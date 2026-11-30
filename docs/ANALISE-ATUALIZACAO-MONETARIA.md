@@ -1,4 +1,4 @@
-# Atualização monetária: análise (30/11/2026)
+# Atualização monetária: análise (30/11/2026, versão 2)
 
 Base do esboço `esboco-atualizacao-telas.png` e `esboco-atualizacao-relatorio-regras.png`. **Nada implementado ainda.**
 
@@ -41,3 +41,17 @@ Ver quadro 7 do esboço. Fundamentos: arts. 397, 405, 412 e 354 do CC; arts. 85 
 
 ## 5. Pontos abertos (viram as perguntas do esboço)
 Regime anterior a 30/08/2024 (Selic ou 1% a.m. + INPC); imputação do abatimento; base da multa e dos honorários do art. 523; PDF direto ou página para impressão; tabelas de tribunal na 2ª fase; escopo desde jul/1994.
+
+## 6. Planilha do TJDFT enviada pelo proprietário (JuriscalcWeb) e decisões da versão 2
+
+**Estrutura do demonstrativo** (adotada no PDF): cabeçalho (moeda, data final, índice, tipo de juros) → valores principais (data, valor, índice, fator, valor da atualização, valor atualizado, % de juros acumulado, juros, total = A) → valores acessórios (multa e honorários do art. 523, com base de cálculo e percentual) → custas recolhidas (data, valor, fator, atualizado) → agrupamento (honorários, "montante em favor do credor", total do cálculo). Acrescentamos: quadro próprio de **abatimentos** (data e valor de cada um) e a **evolução do saldo**.
+
+**Método conferido contra os números da planilha** (índices oficiais do Banco Central, consultados hoje):
+- Correção: **IPCA do mês da data até o último mês publicado, inclusive**. IPCA de 01/2026 a 10/2026 = 4,0968% e atualização de R$ 16.632,63 sobre R$ 405.985,90 (idêntico). Custas de 10/2025: 4,722526% e R$ 651,13 (idêntico).
+- Juros: **soma das taxas legais mensais (SGS 29543), pró-rata dia no mês parcial, simples, aplicados sobre o valor atualizado**; os dias contam da data do valor (inclusive) até a data final (exclusive): janeiro 27/31, novembro 25/30. Resultado 7,742148%, idêntico ao da planilha; 7,742148% de R$ 422.618,53 = R$ 32.719,75, também idêntico.
+- Multa e honorários do art. 523: 10% e 10% da base A (principal atualizado + juros). Montante do credor = A + multa + custas; total = montante + honorários.
+Essa planilha vira o **primeiro caso de teste automático** do motor (só os números, sem nomes).
+
+**Respostas do proprietário (30/11):** um só cenário "Cumprimento de sentença" com os termos iniciais preenchidos conforme a sentença ou o acórdão (sem regra própria de "condenação"); parcelas **sucessivas** (o sistema preenche as datas seguintes) ou **avulsas**, e valor mensal contínuo; honorários sobre o **valor atualizado da causa** (o usuário informa o valor da causa e a data do ajuizamento; o sistema atualiza e aplica o percentual); abatimentos sempre no valor total atualizado, com data e valor de cada um; custas e despesas listadas com data e valor; regra da Lei 14.905/2024 marcada primeiro; base da multa e dos honorários do art. 523 no saldo atualizado, sem calcular o prazo de 15 dias úteis; PDF gerado no app com opção de salvamento; prioridade de tribunais TJGO e STJ.
+
+**TJGO e STJ:** a pesquisa não achou tabela oficial de atualização desses tribunais que possa ser buscada automaticamente (só TJMG, TJDFT e sites privados). Caminho proposto: **perfil de cálculo** reproduzido a partir de uma planilha-modelo de cada tribunal, como foi feito com o TJDFT.
