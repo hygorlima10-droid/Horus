@@ -8,7 +8,7 @@ const agora = new Date().toISOString(), hoje = new Date(Date.now() - 3 * 3600e3)
 const dia = n => new Date(Date.parse(hoje + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 let r = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ senha: SENHA }), headers: { 'cf-connecting-ip': '9.9.9.61' } }); const ck = r.headers.get('set-cookie').split(';')[0];
 const api = (m, p, b) => fetch(B + p, { method: m, headers: { cookie: ck, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
-for (const col of ['agenda', 'processos', 'casos', 'clientes']) { const j = await (await api('GET', '/api/db/' + col)).json(); for (const d of j.docs) await api('DELETE', '/api/db/' + col + '/' + d.id); }
+for (const col of ['agenda', 'processos', 'casos', 'clientes', 'delegadas', 'acordos', 'alvaras']) { const j = await (await api('GET', '/api/db/' + col)).json(); for (const d of j.docs) await api('DELETE', '/api/db/' + col + '/' + d.id); }
 await api('PUT', '/api/db/config/backup', { ultimoEm: agora });
 const ler = async (id) => (await (await api('GET', '/api/db/agenda')).json()).docs.find(d => d.id === id).data;
 const novo = async (o) => (await (await api('POST', '/api/db/agenda', Object.assign({ situacao: 'afazer', concluido: false, avisos: [5, 2, 1, 0], criadoEm: agora }, o))).json()).id;
