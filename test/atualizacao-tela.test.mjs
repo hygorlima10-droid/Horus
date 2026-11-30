@@ -47,6 +47,11 @@ await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTim
 await p.fill('[data-au="dataFinal"]', '2026-11-26');
 await p.click('[data-au-a="set"][data-p="modoParcelas"][data-v="avulsas"]');
 await p.click('[data-au-a="add"][data-l="principais"]'); await p.fill('[data-au-l="principais"][data-i="0"][data-c="data"]', '2026-01-05'); await p.fill('[data-au-l="principais"][data-i="0"][data-c="valor"]', '405985,90');
+{ const campo = '[data-au-l="principais"][data-i="0"][data-c="valor"]';
+  await p.fill(campo, '405985.90'); await p.press(campo, 'Tab'); await p.waitForTimeout(300);
+  check(await p.inputValue(campo) === '405.985,90', 'valor digitado com ponto decimal (405985.90) é entendido e mostrado como 405.985,90: ' + await p.inputValue(campo));
+  await p.fill(campo, '405.985,90'); await p.press(campo, 'Tab'); await p.waitForTimeout(300);
+  check(await p.inputValue(campo) === '405.985,90', 'valor digitado com milhar e vírgula (405.985,90) continua igual'); }
 await p.click('[data-au-a="add"][data-l="custas"]'); await p.fill('[data-au-l="custas"][data-i="0"][data-c="data"]', '2025-10-09'); await p.fill('[data-au-l="custas"][data-i="0"][data-c="valor"]', '621,77'); await p.waitForTimeout(500);
 let res = await txt(p, '#auRes');
 check(/547\.057,0[67]/.test(res), 'total do cálculo = R$ 547.057,06 do demonstrativo do TJDFT: ' + (res.match(/R\$ [\d.]+,\d\d/) || [''])[0]);

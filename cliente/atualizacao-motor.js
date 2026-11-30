@@ -12,7 +12,16 @@
 var AU_INDICES = [['ipca', 'IPCA (IBGE)'], ['inpc', 'INPC (IBGE)'], ['igpm', 'IGP-M (FGV)'], ['igpdi', 'IGP-DI (FGV)'], ['ipca15', 'IPCA-15 (IBGE)'], ['ipcae', 'IPCA-E (IBGE)'], ['selic', 'Selic acumulada no mês'], ['tr', 'TR'], ['nenhum', 'Sem correção']];
 var AU_MARCO_LEI = '2024-08-30', AU_INICIO = '1994-07';
 function auR2(x){ var s = x < 0 ? -1 : 1; return s * Math.round(Math.abs(x) * 100 + 1e-7) / 100; }
-function auNum(v){ var n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; }
+/* lê o valor digitado, em qualquer jeito: 405.985,90 · 405985,90 · 405985.90 · R$ 1.000 · 1,5 (o último separador, se for vírgula ou ponto com 1, 2 ou 4+ dígitos depois, é o decimal; ponto com 3 dígitos depois, como em 1.000, é milhar) */
+function auNum(v){
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  var s = String(v == null ? '' : v).trim(), neg = /^\s*(-|−|\()/.test(s); s = s.replace(/[^\d.,]/g, ''); if (!s) return 0;
+  var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+  if (lc >= 0 && ld >= 0) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (lc >= 0) s = s.split(',').length > 2 ? s.replace(/,/g, '') : s.replace(',', '.');
+  else if (ld >= 0){ var p = s.split('.'); if (p.length > 2) s = s.replace(/\./g, ''); else if (p[1].length === 3 && p[0] !== '0' && p[0] !== '' && p[0].length <= 3) s = p[0] + p[1]; }
+  var n = parseFloat(s); return isFinite(n) ? (neg ? -n : n) : 0;
+}
 function auYM(iso){ return String(iso).slice(0, 7); }
 function auDiasDoMes(y, m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
 function auDias(a, b){ return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000); }

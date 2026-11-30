@@ -34024,7 +34024,16 @@ document.addEventListener('change', function(e){
 var AU_INDICES = [['ipca', 'IPCA (IBGE)'], ['inpc', 'INPC (IBGE)'], ['igpm', 'IGP-M (FGV)'], ['igpdi', 'IGP-DI (FGV)'], ['ipca15', 'IPCA-15 (IBGE)'], ['ipcae', 'IPCA-E (IBGE)'], ['selic', 'Selic acumulada no mês'], ['tr', 'TR'], ['nenhum', 'Sem correção']];
 var AU_MARCO_LEI = '2024-08-30', AU_INICIO = '1994-07';
 function auR2(x){ var s = x < 0 ? -1 : 1; return s * Math.round(Math.abs(x) * 100 + 1e-7) / 100; }
-function auNum(v){ var n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; }
+/* lê o valor digitado, em qualquer jeito: 405.985,90 · 405985,90 · 405985.90 · R$ 1.000 · 1,5 (o último separador, se for vírgula ou ponto com 1, 2 ou 4+ dígitos depois, é o decimal; ponto com 3 dígitos depois, como em 1.000, é milhar) */
+function auNum(v){
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  var s = String(v == null ? '' : v).trim(), neg = /^\s*(-|−|\()/.test(s); s = s.replace(/[^\d.,]/g, ''); if (!s) return 0;
+  var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+  if (lc >= 0 && ld >= 0) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (lc >= 0) s = s.split(',').length > 2 ? s.replace(/,/g, '') : s.replace(',', '.');
+  else if (ld >= 0){ var p = s.split('.'); if (p.length > 2) s = s.replace(/\./g, ''); else if (p[1].length === 3 && p[0] !== '0' && p[0] !== '' && p[0].length <= 3) s = p[0] + p[1]; }
+  var n = parseFloat(s); return isFinite(n) ? (neg ? -n : n) : 0;
+}
 function auYM(iso){ return String(iso).slice(0, 7); }
 function auDiasDoMes(y, m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
 function auDias(a, b){ return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000); }
@@ -34353,12 +34362,12 @@ function auNovoHtml(){
 /* ---------- aba: a tela do cálculo ---------- */
 function auCampo(rot, caminho, val, op){
   op = op || {}; var t = op.tipo || 'text';
-  return '<div class="au-f"><label>' + rot + '</label><input type="' + t + '" data-au="' + caminho + '" data-t="' + (op.t || 's') + '" value="' + escapeHtml(val == null ? '' : val) + '"' + (t === 'text' && op.num ? ' inputmode="decimal" autocomplete="off"' : '') + (op.ph ? ' placeholder="' + escapeHtml(op.ph) + '"' : '') + '></div>';
+  return '<div class="au-f"><label>' + rot + '</label><input type="' + t + '" data-au="' + caminho + '" data-t="' + (op.t || 's') + '" value="' + escapeHtml(val == null ? '' : val) + '"' + (t === 'text' && op.num ? ' inputmode="decimal" autocomplete="off"' : '') + (op.m ? ' data-m="1"' : '') + (op.ph ? ' placeholder="' + escapeHtml(op.ph) + '"' : '') + '></div>';
 }
 function auSel(rot, caminho, val, ops){ return '<div class="au-f"><label>' + rot + '</label><select data-au="' + caminho + '" data-t="s">' + ops.map(function(o){ return '<option value="' + o[0] + '"' + (String(val) === String(o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('') + '</select></div>'; }
 function auLinhas(lista, rotulo){
   var c = auS.calc, a = c[lista] || [];
-  return a.map(function(x, i){ return '<div class="au-lin"><input type="date" data-au-l="' + lista + '" data-i="' + i + '" data-c="data" value="' + escapeHtml(x.data || '') + '" aria-label="Data"><input type="text" inputmode="decimal" autocomplete="off" data-au-l="' + lista + '" data-i="' + i + '" data-c="valor" value="' + escapeHtml(x.valor == null ? '' : x.valor) + '" placeholder="Valor (R$)" aria-label="Valor"><input class="d" type="text" data-au-l="' + lista + '" data-i="' + i + '" data-c="desc" value="' + escapeHtml(x.desc || '') + '" placeholder="Descrição (opcional)" aria-label="Descrição"><button type="button" class="au-x" data-au-a="del" data-l="' + lista + '" data-i="' + i + '" aria-label="Remover">×</button></div>'; }).join('') +
+  return a.map(function(x, i){ return '<div class="au-lin"><input type="date" data-au-l="' + lista + '" data-i="' + i + '" data-c="data" value="' + escapeHtml(x.data || '') + '" aria-label="Data"><input type="text" inputmode="decimal" autocomplete="off" data-au-l="' + lista + '" data-i="' + i + '" data-c="valor" data-m="1" value="' + escapeHtml(x.valor == null ? '' : x.valor) + '" placeholder="Valor (R$)" aria-label="Valor"><input class="d" type="text" data-au-l="' + lista + '" data-i="' + i + '" data-c="desc" value="' + escapeHtml(x.desc || '') + '" placeholder="Descrição (opcional)" aria-label="Descrição"><button type="button" class="au-x" data-au-a="del" data-l="' + lista + '" data-i="' + i + '" aria-label="Remover">×</button></div>'; }).join('') +
     '<div class="au-acts" style="margin:4px 0 0"><button type="button" class="btn btn-ghost" data-au-a="add" data-l="' + lista + '">＋ ' + rotulo + '</button></div>';
 }
 function auAcessoriosHtml(c){
@@ -34368,17 +34377,17 @@ function auAcessoriosHtml(c){
   if (c.cenario !== 'honorarios') h += '<div class="au-ac"><label>' + chk('acessorios.hon523.ativo', a.hon523.ativo) + ' ' + m5[0] + '</label>' + (a.hon523.ativo ? '<div class="au-g"><div class="au-f"><label>Percentual (%)</label><input type="text" inputmode="decimal" data-au="acessorios.hon523.pct" data-t="s" value="' + escapeHtml(a.hon523.pct) + '"></div></div>' + (m5[1] ? '<div class="au-nota">' + m5[1] + '</div>' : '') : '') + '</div>';
   var mc = a.multaContratual;
   if (c.cenario !== 'honorarios') h += '<div class="au-ac"><label>' + chk('acessorios.multaContratual.ativo', mc.ativo) + ' Multa contratual</label>' + (mc.ativo ? '<div class="au-seg"><button type="button" class="' + (mc.modo === 'pct' ? 'on' : '') + '" data-au-a="set" data-p="acessorios.multaContratual.modo" data-v="pct">Percentual</button><button type="button" class="' + (mc.modo === 'fixo' ? 'on' : '') + '" data-au-a="set" data-p="acessorios.multaContratual.modo" data-v="fixo">Valor fixo</button></div>' +
-    (mc.modo === 'fixo' ? '<div class="au-g">' + auCampo('Valor (R$)', 'acessorios.multaContratual.valor', mc.valor, { num: 1 }) + auCampo('Data (vencimento)', 'acessorios.multaContratual.data', mc.data, { tipo: 'date' }) + '</div><div class="au-nota">O valor fixo corre como um principal: correção e juros desde a data.</div>'
+    (mc.modo === 'fixo' ? '<div class="au-g">' + auCampo('Valor (R$)', 'acessorios.multaContratual.valor', mc.valor, { num: 1, m: 1 }) + auCampo('Data (vencimento)', 'acessorios.multaContratual.data', mc.data, { tipo: 'date' }) + '</div><div class="au-nota">O valor fixo corre como um principal: correção e juros desde a data.</div>'
       : '<div class="au-g">' + auCampo('Percentual (%)', 'acessorios.multaContratual.pct', mc.pct, { num: 1 }) + auSel('Calculada sobre', 'acessorios.multaContratual.base', mc.base, [['principal', 'o principal atualizado'], ['total', 'o total atualizado (com juros)']]) + '</div>') : '') + '</div>';
   var hs = a.honSuc;
   h += '<div class="au-ac"><label>' + chk('acessorios.honSuc.ativo', hs.ativo) + ' Honorários sucumbenciais (da condenação)</label>';
   if (hs.ativo){
     h += '<div class="au-seg"><button type="button" class="' + (hs.modo === 'pct' ? 'on' : '') + '" data-au-a="set" data-p="acessorios.honSuc.modo" data-v="pct">Percentual</button><button type="button" class="' + (hs.modo === 'fixo' ? 'on' : '') + '" data-au-a="set" data-p="acessorios.honSuc.modo" data-v="fixo">Valor fixo</button></div>';
-    if (hs.modo === 'fixo') h += '<div class="au-g3">' + auCampo('Valor (R$)', 'acessorios.honSuc.valor', hs.valor, { num: 1 }) + auCampo('Arbitrado em', 'acessorios.honSuc.dataBase', hs.dataBase, { tipo: 'date' }) + auCampo('Trânsito em julgado', 'acessorios.honSuc.transito', hs.transito, { tipo: 'date' }) + '</div><div class="au-nota">Correção desde o arbitramento; juros desde o trânsito em julgado (art. 85, §16 do CPC; REsp 1.984.292/DF).</div>';
+    if (hs.modo === 'fixo') h += '<div class="au-g3">' + auCampo('Valor (R$)', 'acessorios.honSuc.valor', hs.valor, { num: 1, m: 1 }) + auCampo('Arbitrado em', 'acessorios.honSuc.dataBase', hs.dataBase, { tipo: 'date' }) + auCampo('Trânsito em julgado', 'acessorios.honSuc.transito', hs.transito, { tipo: 'date' }) + '</div><div class="au-nota">Correção desde o arbitramento; juros desde o trânsito em julgado (art. 85, §16 do CPC; REsp 1.984.292/DF).</div>';
     else {
       var rotBase = { causa: ['Valor da causa (R$)', 'Ajuizamento'], condenacao: ['Valor da condenação (R$)', 'Fixados em (sentença)'], informado: ['Valor atualizado (R$)', ''] }[hs.base] || ['Valor (R$)', 'Data'];
       h += '<div class="au-g">' + auSel('O percentual incide sobre', 'acessorios.honSuc.base', hs.base, [['causa', 'o valor da causa (o sistema atualiza)'], ['condenacao', 'o valor da condenação'], ['informado', 'um valor atualizado que eu informo']]) + auCampo('Percentual (%)', 'acessorios.honSuc.pct', hs.pct, { num: 1 }) + '</div>' +
-        '<div class="au-g3">' + auCampo(rotBase[0], 'acessorios.honSuc.valorBase', hs.valorBase, { num: 1 }) + (hs.base === 'informado' ? '' : auCampo(rotBase[1], 'acessorios.honSuc.dataBase', hs.dataBase, { tipo: 'date' })) + auCampo('Trânsito em julgado', 'acessorios.honSuc.transito', hs.transito, { tipo: 'date' }) + '</div>' +
+        '<div class="au-g3">' + auCampo(rotBase[0], 'acessorios.honSuc.valorBase', hs.valorBase, { num: 1, m: 1 }) + (hs.base === 'informado' ? '' : auCampo(rotBase[1], 'acessorios.honSuc.dataBase', hs.dataBase, { tipo: 'date' })) + auCampo('Trânsito em julgado', 'acessorios.honSuc.transito', hs.transito, { tipo: 'date' }) + '</div>' +
         '<div class="au-nota">' + (hs.base === 'causa' ? 'Súmula 14 do STJ: a correção do valor da causa conta desde o ajuizamento; o percentual incide sobre o valor já atualizado.' : (hs.base === 'condenacao' ? 'Correção desde a data em que os honorários foram fixados.' : 'O percentual incide direto sobre o valor informado, sem corrigir de novo.')) + ' Juros desde o trânsito em julgado (art. 85, §16 do CPC; REsp 1.984.292/DF).</div>';
     }
   }
@@ -34387,7 +34396,7 @@ function auAcessoriosHtml(c){
 function auPrincipaisHtml(c){
   var g = c.gerador, h = '<div class="au-seg"><button type="button" class="' + (c.modoParcelas === 'sucessivas' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="sucessivas">Sucessivas</button><button type="button" class="' + (c.modoParcelas === 'avulsas' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="avulsas">Avulsas</button></div>';
   if (c.modoParcelas === 'sucessivas'){
-    h += '<div class="au-g3">' + auCampo('1ª data', 'gerador.data', g.data, { tipo: 'date' }) + auCampo('Valor (R$)', 'gerador.valor', g.valor, { num: 1 }) + (g.ate ? '<div class="au-f"><label>Quantidade</label><input type="text" value="até a data final" disabled></div>' : auCampo('Quantidade', 'gerador.qtd', g.qtd, { num: 1 })) + '</div>' +
+    h += '<div class="au-g3">' + auCampo('1ª data', 'gerador.data', g.data, { tipo: 'date' }) + auCampo('Valor (R$)', 'gerador.valor', g.valor, { num: 1, m: 1 }) + (g.ate ? '<div class="au-f"><label>Quantidade</label><input type="text" value="até a data final" disabled></div>' : auCampo('Quantidade', 'gerador.qtd', g.qtd, { num: 1 })) + '</div>' +
       '<div class="au-g">' + auSel('A cada', 'gerador.periodo', g.periodo, [['mes', 'mês'], ['semana', 'semana'], ['ano', 'ano']]) + '<div class="au-f"><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto;min-height:0" data-au="gerador.ate" data-t="b"' + (g.ate ? ' checked' : '') + '> Até a data final do cálculo</label></div></div>' +
       '<div class="au-acts"><button type="button" class="btn btn-primary" data-au-a="gerar">Gerar parcelas</button></div><div class="au-nota">As datas seguintes saem sozinhas (dia 31 vira o último dia dos meses curtos). Cada linha continua editável.</div>';
   }
@@ -34463,8 +34472,9 @@ function auSetCaminho(o, caminho, v){
   o[p[p.length - 1]] = v;
 }
 var AU_ESTRUTURAIS = { perfil: 1, 'termoCorrecao.modo': 1, 'termoJuros.modo': 1, 'jurosPers.tipo': 1, 'acessorios.multa523.ativo': 1, 'acessorios.hon523.ativo': 1, 'acessorios.multaContratual.ativo': 1, 'acessorios.honSuc.ativo': 1, 'acessorios.honSuc.base': 1, 'acessorios.multaContratual.base': 1, 'gerador.ate': 1, 'clienteId': 0 };
-function auEntrada(el){
+function auEntrada(el, saindo){
   var c = auS.calc; if (!c) return;
+  if (saindo && el.getAttribute('data-m') === '1' && String(el.value).trim()){ var n = auNum(el.value); el.value = n ? auFm(n) : el.value; }   /* ao sair do campo de dinheiro, mostra 405.985,90 */
   var cam = el.getAttribute('data-au'), lista = el.getAttribute('data-au-l');
   if (lista){ var i = Number(el.getAttribute('data-i')), k = el.getAttribute('data-c'); if (c[lista] && c[lista][i]) c[lista][i][k] = el.value; auS.sujo = true; auSoResultado(); return; }
   if (!cam) return;
@@ -34642,8 +34652,8 @@ function auAposFichaProcesso(){
       else { var x = auS.itens.filter(function(i){ return i.id === s.getAttribute('data-id'); })[0]; if (x){ try{ fecharPerfil(); }catch(er){} try{ qs('overlayPr').classList.remove('show'); }catch(er){} auAbrirCalc(x, a === 'refazer'); } }
     }
   });
-  document.addEventListener('input', function(e){ var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l')) && el.type !== 'checkbox' && el.tagName !== 'SELECT') auEntrada(el); });
-  document.addEventListener('change', function(e){ var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l'))) auEntrada(el); });
+  document.addEventListener('input', function(e){ var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l')) && el.type !== 'checkbox' && el.tagName !== 'SELECT') auEntrada(el, false); });
+  document.addEventListener('change', function(e){ var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l'))) auEntrada(el, true); });
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { auS: function(){ return auS; }, auCalcular: auCalcular, auEvolucao: auEvolucao, auNovoCalc: auNovoCalc, auPdfBytes: auPdfBytes, auResultado: auResultado });
 })();
 

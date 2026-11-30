@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const src = readFileSync(new URL('../cliente/atualizacao-motor.js', import.meta.url), 'utf8');
-const M = new Function(src + ';return { auCalcular, auEvolucao, auGerarParcelas, auJuros, auCorrecao, auR2 };')();
+const M = new Function(src + ';return { auCalcular, auEvolucao, auGerarParcelas, auJuros, auCorrecao, auR2, auNum };')();
 const S = JSON.parse(readFileSync(new URL('./fixtura-atualizacao.json', import.meta.url), 'utf8'));
 const perto = (a, b, t = 0.0051) => Math.abs(a - b) <= t;
 
@@ -99,5 +99,11 @@ const perto = (a, b, t = 0.0051) => Math.abs(a - b) <= t;
   check(f.indiceAte === '2026-10' && f.principais[0].ultimoMes === '2026-10', 'sem índice publicado: aplica só até o último mês disponível (10/2026)');
   const p = M.auCalcular({ dataFinal: '2027-03-31', perfil: 'lei14905', indice: 'ipca', projetar: true, principais: [{ data: '2026-01-05', valor: 1000 }] }, S);
   check(p.projetados > 0 && p.principais[0].atualizado > f.principais[0].atualizado, 'projeção: completa os meses sem índice com o último conhecido e marca como projetado (' + p.projetados + ')');
+}
+// 9) o valor digitado vale em qualquer jeito (vírgula, ponto, milhar, R$)
+{
+  const casos = [['405.985,90', 405985.9], ['405985,90', 405985.9], ['405985.90', 405985.9], ['R$ 1.000,50', 1000.5], ['1.000', 1000], ['12.345.678,9', 12345678.9], ['5000.5', 5000.5], ['0,5', 0.5], ['0.500', 0.5], ['1,000.25', 1000.25], ['10', 10], ['', 0], ['abc', 0], ['-250,00', -250], ['2,5', 2.5], [3000, 3000]];
+  const ruins = casos.filter(([t, v]) => !perto(M.auNum(t), v, 1e-9)).map(([t, v]) => t + ' → ' + M.auNum(t) + ' (esperado ' + v + ')');
+  check(!ruins.length, 'valor digitado: ' + casos.length + ' formas (405.985,90 · 405985,90 · 405985.90 · R$ · milhar) leem certo' + (ruins.length ? ': ' + ruins.join('; ') : ''));
 }
 process.exit(falhas ? 1 : 0);
