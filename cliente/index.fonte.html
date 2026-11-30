@@ -644,8 +644,8 @@
   .ad-it .ad-t b{display:block;}
   .ad-it .ad-v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
   /* ---- faixa de ações do Início, folha "Novo", alertas na Central ---- */
-  .ini-grid.sem-extr{grid-template-areas:"busca" "acoes" "hero" "kpi" "prazos" "atencao" "divisao";}
-  @media (min-width:1000px){ .ini-grid.sem-extr{grid-template-areas:"busca busca" "acoes acoes" "hero atencao" "kpi atencao" "prazos atencao" "divisao atencao";grid-template-rows:auto auto auto auto auto minmax(0,1fr);} }
+  .ini-grid.sem-extr{grid-template-areas:"busca" "acoes" "meudia" "hero" "kpi" "prazos" "atencao" "divisao";}
+  @media (min-width:1000px){ .ini-grid.sem-extr{grid-template-areas:"busca busca" "acoes acoes" "meudia atencao" "hero atencao" "kpi atencao" "prazos atencao" "divisao atencao";grid-template-rows:auto auto auto auto auto auto minmax(0,1fr);} }
   .ini-acoes{grid-area:acoes;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;}
   .ini-acoes .acao{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:9px 4px;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-weight:600;font-size:var(--t2);cursor:pointer;font-family:inherit;}
   .ini-acoes .acao svg{width:23px;height:23px;}
@@ -932,7 +932,8 @@
     .scrim{display:none!important;}
   }
   /* Início */
-  .ini-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:"busca" "acoes" "hero" "kpi" "prazos" "atencao" "extratos" "divisao";padding-top:12px;}
+  .ini-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:"busca" "acoes" "meudia" "hero" "kpi" "prazos" "atencao" "extratos" "divisao";padding-top:12px;}
+  .ini-meudia{grid-area:meudia;}.ini-meudia:empty{display:none;}
   .ini-busca{grid-area:busca;}
   .ini-busca .busca-global{margin-top:0;}
   .ini-hero{grid-area:hero;}
@@ -942,7 +943,7 @@
   .ini-divisao{grid-area:divisao;}
   .ini-atalhos{grid-area:atalhos;}
   @media (min-width:900px){
-    .ini-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"busca busca" "acoes acoes" "hero atencao" "kpi atencao" "prazos atencao" "extratos atencao" "divisao atencao";grid-template-rows:auto auto auto auto auto auto minmax(0,1fr);align-items:start;}
+    .ini-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"busca busca" "acoes acoes" "meudia atencao" "hero atencao" "kpi atencao" "prazos atencao" "extratos atencao" "divisao atencao";grid-template-rows:auto auto auto auto auto auto auto minmax(0,1fr);align-items:start;}
   }
   .ini-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:13px 15px;}
   .ini-card .lbl,.ini-div-grid .lbl{font-size:var(--t2);color:var(--ink-soft);margin-bottom:3px;}
@@ -1831,6 +1832,7 @@ setTimeout(fechar,20000);})();
         <button type="button" class="acao" id="inicioLerDoc" style="display:none;"><svg><use href="#ic-cam"/></svg><span>Foto/PDF</span></button>
         <button type="button" class="acao" id="inicioPergunte" style="display:none;"><svg><use href="#ic-ask"/></svg><span>Pergunte</span></button>
       </div>
+      <div class="ini-meudia" id="inicioMeuDia"></div>
       <div class="ini-card ini-hero">
         <div class="lbl" id="resumoRecebidoLbl">Recebido no mês</div>
         <div class="hero-val" id="resumoRecebido">R$ 0,00</div>
@@ -17139,6 +17141,8 @@ function ntResumo(){
   try{ if (papelNt === 'proprietario') alertas = paAlertas().filter(function(a){ return String(a.chave).indexOf('cliente|') !== 0; }).map(function(a){ return { chave: a.chave, titulo: a.titulo, detalhe: a.detalhe }; }); }catch(e){}
   var prazos = []; /* prazos processuais, audiências e tarefas da Agenda: aviso separado do dinheiro */
   try{ if (!fam) prazos = agPrazosResumo(hoje, somarDias(hoje, 10)); }catch(e){ console.error('prazos', e); }
+  /* tarefas delegadas a mim com data fatal nos próximos 10 dias entram no mesmo aviso (o dinheiro continua só dentro do app) */
+  try{ if (!fam && typeof dgTarefas === 'function' && dgS.ok){ var meusDg = dgMeus(), limDg = somarDias(hoje, 10); dgTarefas().forEach(function(d){ if (dgFeita(d) || dgEhFixaT(d) || !d.fatal || d.fatal < hoje || d.fatal > limDg || !(d.resp && meusDg.indexOf(d.resp) >= 0)) return; prazos.push({ d: d.fatal, h: '', n: d.cliente || 'Sem nome', l: d.titulo || 'Tarefa delegada', t: 'tarefa', a: [1, 0] }); }); } }catch(e){ console.error('delegadas no aviso', e); }
   return { itens: itens, alertas: alertas, prazos: prazos };
 }
 var ntAtraso = null, ntUltimo = '';
@@ -19118,6 +19122,20 @@ function agRenderInicio(){
   else h += l.slice(0, 5).map(function(i){ return agLinha(i); }).join('') + (l.length > 5 ? '<div class="saldo-data" style="margin-top:6px;">e mais ' + (l.length - 5) + '</div>' : '');
   h += '<div class="ag-rod"><button type="button" class="btn-text" data-ag-ir="agenda">Ver agenda completa ›</button>' + (npub ? '<button type="button" class="btn-text" data-ag-ir="publicacoes">● ' + npub + (npub === 1 ? ' publicação nova' : ' publicações novas') + ' ›</button>' : '') + '</div></div>';
   el.innerHTML = h;
+  agRenderMeuDiaInicio();
+}
+/* cartão-atalho "Meu dia" no alto do Início: só a contagem e o placar; a lista fica na Agenda › Meu dia (sem segunda lista aqui) */
+function agRenderMeuDiaInicio(){
+  var el = qs('inicioMeuDia'); if (!el) return;
+  var pap = typeof ppPapel === 'function' ? ppPapel() : 'proprietario';
+  if (pap === 'familiar' || !agOk){ el.innerHTML = ''; return; }
+  var D = agMdDados(), atrDg = D.dg.filter(function(x){ return x.atrasada; }).length, atr = D.atr.length + atrDg, dgHoje = D.dg.length - atrDg, c = function(n, t, cl){ return n ? '<span class="' + cl + '">' + n + ' ' + t + '</span>' : ''; };
+  var h1 = D.aud.length && D.aud[0].hora ? 'audiência ' + D.aud[0].hora.slice(0, 5) : '';
+  var chips = c(atr, atr === 1 ? 'atrasado' : 'atrasados', 'r') + c(D.vence.length, D.vence.length === 1 ? 'vence hoje' : 'vencem hoje', 'g') + (D.aud.length ? '<span class="a">' + (D.aud.length > 1 ? D.aud.length + ' audiências' : (h1 || '1 audiência')) + '</span>' : '') + c(D.trab.length, 'para trabalhar', 'g') + c(dgHoje, dgHoje === 1 ? 'delegada hoje' : 'delegadas hoje', 'v') + c(D.contas.length + D.din.length, 'contas e parcelas', 'a');
+  el.innerHTML = '<div class="ini-card ag-cartao agm-ini"><div class="ag-cab"><span class="ag-tit">' + fvIc('check', '#17895A') + '<b>Meu dia</b></span><span class="saldo-data">' + escapeHtml(agdDiaSemana(D.hoje) + ', ' + fmtData(D.hoje).slice(0, 5)) + '</span></div>' +
+    (chips ? '<div class="agm-res">' + chips + '</div>' : '<div class="saldo-data" style="margin:6px 0">Nada pedindo ação hoje.</div>') +
+    (D.total ? '<div class="agm-prog"><i style="width:' + Math.round(D.feitos / D.total * 100) + '%"></i></div><div class="saldo-data" style="margin:0 0 2px">' + D.feitos + ' de ' + D.total + ' resolvidos hoje</div>' : '') +
+    '<div class="ag-rod"><button type="button" class="btn-text" data-ag-meudia="1">Abrir o Meu dia ›</button></div></div>';
 }
 function agLinha(i){
   var c = agChip(i), hoje = agHoje(), atr = !i.concluido && i.data < hoje;
@@ -19125,10 +19143,22 @@ function agLinha(i){
 }
 (function(){
   var orig = renderPainelAtencao;
-  renderPainelAtencao = function(){ var r = orig.apply(this, arguments); try{ agRenderInicio(); }catch(e){ console.error('prazos no início', e); } return r; };
+  renderPainelAtencao = function(){ var r = orig.apply(this, arguments); try{ agRenderInicio(); if (activeTab === 'agenda' && agS.vista === 'meudia') agRender(); }catch(e){ console.error('prazos no início', e); } return r; };
+  if (typeof dgAtualizarSelo === 'function'){ var oSelo = dgAtualizarSelo; dgAtualizarSelo = function(){ var r = oSelo.apply(this, arguments); try{ agMdRefazer(); }catch(e){} return r; }; }
+  /* botões das linhas novas do Meu dia (delegadas, contas fixas, dinheiro): usam as mesmas ações das abas de origem */
+  document.addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('[data-agmd]') : null; if (!b) return;
+    var a = b.getAttribute('data-agmd'), id = b.getAttribute('data-id');
+    if (a === 'tfixa') dgTFixaFeita(id).then(agMdRefazer);
+    else if (a === 'dgfeita') dgSalvarCampos(id, { status: 'concluida' }, true).then(agMdRefazer);
+    else if (a === 'conta') dgFixaPagar(id, b.getAttribute('data-c'));
+    else if (a === 'receber') confirmarAcaoUpcoming(b.getAttribute('data-ch'));
+  });
   document.addEventListener('click', function(ev){
     var t = ev.target, a = t.closest ? t.closest('[data-ag-abrir]') : null;
     if (a){ agdAbrir(a.getAttribute('data-ag-abrir')); return; }
+    var md = t.closest ? t.closest('[data-ag-meudia]') : null;
+    if (md){ agS.vista = 'meudia'; agS.mdOk = 1; try{ if (typeof mdLembrar === 'function') mdLembrar('agenda', 'meudia'); }catch(e){} setActiveTab('agenda'); return; }
     var g = t.closest ? t.closest('[data-ag-ir]') : null;
     if (g) setActiveTab(g.getAttribute('data-ag-ir'));
   });
@@ -19410,22 +19440,91 @@ function agMini(i){
   var lab = i.tipo === 'audiencia' ? 'Audiência' + (i.hora ? ' · ' + i.hora : '') : (i.tipo === 'tarefa' ? 'Tarefa' : 'Prazo');
   return ltEnvolver(i, '<div class="agc ' + cls + '" data-ag="det" data-k="' + escapeHtml(i.key) + '"><div style="min-width:0"><div class="agc-top"><span>' + escapeHtml(lab) + '</span><span class="est est-' + c.c + '">' + escapeHtml(c.t) + '</span></div><div class="agc-t">' + escapeHtml(i.titulo) + '</div><div class="agc-s">' + agMiniSub(i) + '</div>' + agAcoesCartao(i) + '</div>' + agBotaoOk(i) + '</div>');
 }
-function agMeuDiaHtml(){
+/* ---- Meu dia: o que vem de outras abas (Delegadas, contas fixas, dinheiro). O Meu dia só LÊ essas abas e oferece o botão de resolver; não guarda nada seu. ---- */
+function agMdRefazer(){ try{ if (activeTab === 'agenda' && agS.vista === 'meudia') agRender(); agRenderInicio(); }catch(e){ console.error('meu dia', e); } }
+function agMdMinha(){ return !esS.eu || agS.escopo === 'minha' || !(typeof ppDono === 'function' && ppDono()); }
+function agMdDelegadas(){
+  if (typeof dgTarefas !== 'function') return [];
+  if (!dgS.ok){ if (!dgS.carregando) dgCarregar(true).then(function(){ agMdRefazer(); }).catch(function(){}); return []; }
+  var hoje = agHoje(), meus = dgMeus(), so = agMdMinha(), l = [];
+  dgTarefas().forEach(function(d){
+    if (dgFeita(d) || (so && !(d.resp && meus.indexOf(d.resp) >= 0))) return;
+    if (dgEhFixaT(d)){ var e = dgTFixaEstado(d); if ((e.est === 'atrasada' || e.est === 'hoje') && e.prox) l.push({ id: d.id, fixa: true, titulo: d.titulo || 'Tarefa fixa', data: e.prox.data, atrasada: e.est === 'atrasada', resp: d.resp, cliente: d.cliente || '' }); return; }
+    var dt = d.trabalhar && d.trabalhar < (d.fatal || '9999') ? d.trabalhar : d.fatal;
+    if (!dt || dt > hoje) return;
+    l.push({ id: d.id, titulo: d.titulo || 'Tarefa', data: dt, atrasada: dt < hoje, resp: d.resp, cliente: d.cliente || '', fatal: d.fatal || '', por: d.delegadoPor || '' });
+  });
+  return l.sort(function(x, y){ return x.data.localeCompare(y.data) || x.titulo.localeCompare(y.titulo, 'pt-BR'); });
+}
+/* contas fixas do escritório: entram 2 dias ANTES do vencimento (para não esquecer), no dia e enquanto estiverem atrasadas; só para quem vê as contas fixas na Central (estagiário e proprietário) */
+function agMdContas(){
+  if (typeof dgFixas !== 'function' || !dgS.ok || (typeof ppItemAtencaoOk === 'function' && !ppItemAtencaoOk({ origem: 'fixa' }))) return [];
+  var lim = pbSoma(agHoje(), 2), out = [];
+  dgFixas().forEach(function(f){
+    if (f.ativa === false) return;
+    dgOcorrencias(f, dgFixaDe(f), lim).forEach(function(o){ if (!dgPagaEm(f, o.c)) out.push({ id: f.id, c: o.c, data: o.data, titulo: f.titulo || 'Conta', valor: Number(f.valor) || 0 }); });
+  });
+  return out.sort(function(x, y){ return x.data.localeCompare(y.data) || x.titulo.localeCompare(y.titulo, 'pt-BR'); });
+}
+/* parcelas, acordos e alvarás a receber que venceram ou vencem hoje (as mesmas regras de papel da Central: proprietário e advogado; o estagiário não vê dinheiro de clientes) */
+function agMdDinheiro(){
+  var hoje = agHoje(), l = [];
+  try{ l = getPainelAtencao().filter(function(x){ return x.origem === 'upcoming' && !x.ehPrazo && x.it && x.it.data && x.it.data <= hoje; }); }catch(e){ console.error('dinheiro no Meu dia', e); }
+  return l.map(function(x){ return x.it; });
+}
+function agMdFeitosExtras(){
+  var hoje = agHoje(), n = 0;
+  try{
+    if (typeof dgTarefas === 'function' && dgS.ok){ var meus = dgMeus(), so = agMdMinha(); dgTarefas().forEach(function(d){ if (dgFeita(d) && d.concluidoEm === hoje && (!so || (d.resp && meus.indexOf(d.resp) >= 0))) n++; }); }
+    if (typeof dgFixas === 'function' && dgS.ok && (typeof ppItemAtencaoOk !== 'function' || ppItemAtencaoOk({ origem: 'fixa' }))) dgFixas().forEach(function(f){ var pg = dgPagamentos(f); Object.keys(pg).forEach(function(c){ if (pg[c] && pg[c].data === hoje) n++; }); });
+  }catch(e){}
+  return n;
+}
+function agMdDados(){
   var hoje = agHoje(), am = pbSoma(hoje, 1), todos = agEscopoLista(agItens()), ab = todos.filter(function(i){ return !i.concluido; });
-  var aud = ab.filter(function(i){ return i.tipo === 'audiencia' && i.data === hoje; }).sort(function(a, b){ return (a.hora || '').localeCompare(b.hora || ''); });
-  var vence = ab.filter(function(i){ return i.tipo === 'prazo' && i.data === hoje; });
-  var prontas = ab.filter(function(i){ return i.tipo === 'prazo' && i.situacao === 'pronta' && i.data > hoje; }).sort(agOrdem);
-  var trab = ab.filter(function(i){ return i.tipo !== 'audiencia' && agDataAgir(i) === hoje && !(i.tipo === 'prazo' && i.data === hoje); }).sort(agOrdemAgir);
-  var atr = ab.filter(function(i){ return i.tipo !== 'audiencia' && agDataAgir(i) < hoje; }).sort(agOrdemAgir);
-  var amanha = ab.filter(function(i){ return (i.tipo === 'audiencia' ? i.data : agDataAgir(i)) === am; }).concat(ab.filter(function(i){ return agTemTrab(i) && i.data === am; })).sort(agOrdemAgir);
-  var feitos = todos.filter(function(i){ var d = i.doc || {}; return (i.concluido && !i.cancelado && d.concluidoEm === hoje) || (i.situacao === 'pronta' && !i.concluido && i.prontaEm === hoje); }).length;
-  var abertosHoje = aud.length + vence.length + trab.length + atr.length, total = feitos + abertosHoje;
+  var D = { hoje: hoje, am: am };
+  D.aud = ab.filter(function(i){ return i.tipo === 'audiencia' && i.data === hoje; }).sort(function(a, b){ return (a.hora || '').localeCompare(b.hora || ''); });
+  D.vence = ab.filter(function(i){ return i.tipo === 'prazo' && i.data === hoje; });
+  D.prontas = ab.filter(function(i){ return i.tipo === 'prazo' && i.situacao === 'pronta' && i.data > hoje; }).sort(agOrdem);
+  D.trab = ab.filter(function(i){ return i.tipo !== 'audiencia' && agDataAgir(i) === hoje && !(i.tipo === 'prazo' && i.data === hoje); }).sort(agOrdemAgir);
+  D.atr = ab.filter(function(i){ return i.tipo !== 'audiencia' && agDataAgir(i) < hoje; }).sort(agOrdemAgir);
+  D.amanha = ab.filter(function(i){ return (i.tipo === 'audiencia' ? i.data : agDataAgir(i)) === am; }).concat(ab.filter(function(i){ return agTemTrab(i) && i.data === am; })).sort(agOrdemAgir);
+  D.dg = agMdDelegadas(); D.contas = agMdContas(); D.din = agMdDinheiro();
+  D.feitos = todos.filter(function(i){ var d = i.doc || {}; return (i.concluido && !i.cancelado && d.concluidoEm === hoje) || (i.situacao === 'pronta' && !i.concluido && i.prontaEm === hoje); }).length + agMdFeitosExtras();
+  D.abertosHoje = D.aud.length + D.vence.length + D.trab.length + D.atr.length + D.dg.length + D.contas.length + D.din.length;
+  D.total = D.feitos + D.abertosHoje;
+  return D;
+}
+function agMdLinha(cls, rot, est, titulo, sub, btn){
+  return '<div class="agc ' + cls + '"><div style="min-width:0"><div class="agc-top"><span>' + rot + '</span>' + (est ? '<span class="est est-' + est[1] + '">' + escapeHtml(est[0]) + '</span>' : '') + '</div><div class="agc-t">' + escapeHtml(titulo) + '</div><div class="agc-s">' + sub + '</div></div>' + btn + '</div>';
+}
+function agMdBtn(a, rot, attrs){ return '<button type="button" class="agc-ok" data-agmd="' + a + '" ' + attrs + ' aria-label="' + rot + '" title="' + rot + '">' + ico('check', 18) + '</button>'; }
+function agMdEstData(iso){
+  var d = agDias(iso);
+  return d < 0 ? ['Atrasada há ' + (-d) + (d === -1 ? ' dia' : ' dias'), 'atraso'] : (d === 0 ? ['Vence hoje', 'breve'] : (d === 1 ? ['Amanhã', 'breve'] : ['Em ' + d + ' dias', 'ok']));
+}
+function agMdDelegadaHtml(x){
+  var dono = typeof ppDono === 'function' && ppDono(), quem = !agMdMinha() && x.resp && typeof dgCurto === 'function' ? dgCurto(x.resp) : '';
+  var sub = [x.cliente ? escapeHtml(x.cliente) : '', x.fixa ? 'tarefa fixa' : (x.por ? 'delegada por ' + escapeHtml(dgCurto(x.por)) : ''), quem ? 'com ' + escapeHtml(quem) : '', x.fatal && x.fatal !== x.data ? 'fatal ' + escapeHtml(agAbrevDia(x.fatal)) : ''].filter(Boolean).join(' · ');
+  return agMdLinha('pe', 'Delegada', x.atrasada ? ['Atrasada', 'atraso'] : ['Hoje', 'breve'], x.titulo, sub, agMdBtn(x.fixa ? 'tfixa' : 'dgfeita', 'Marcar como feita', 'data-id="' + escapeHtml(x.id) + '"'));
+}
+function agMdContaHtml(x){
+  return agMdLinha('pr', 'Conta fixa', agMdEstData(x.data), x.titulo + (x.valor ? ' · ' + fmtMoeda(x.valor) : ''), 'vencimento ' + escapeHtml(fmtData(x.data).slice(0, 5)) + ' · conta do escritório', agMdBtn('conta', 'Registrar o pagamento', 'data-id="' + escapeHtml(x.id) + '" data-c="' + escapeHtml(x.c) + '"'));
+}
+function agMdDinheiroHtml(it){
+  var atr = it.data < agHoje();
+  return agMdLinha('au', 'A receber', atr ? ['Atrasado', 'atraso'] : ['Hoje', 'breve'], (it.cliente || 'Sem nome') + ' · ' + fmtMoeda(it.valor), escapeHtml(it.label || 'Parcela') + ' · ' + (atr ? 'venceu em ' : 'vence em ') + escapeHtml(fmtData(it.data)), agMdBtn('receber', 'Registrar o recebimento', 'data-ch="' + escapeHtml(it.chave) + '"'));
+}
+function agMeuDiaHtml(){
+  var D = agMdDados(), hoje = D.hoje, am = D.am, aud = D.aud, vence = D.vence, prontas = D.prontas, trab = D.trab, atr = D.atr, amanha = D.amanha, feitos = D.feitos, abertosHoje = D.abertosHoje, total = D.total;
   var chip = function(n, txt, cl){ return n ? '<span class="' + cl + '">' + n + ' ' + txt + '</span>' : ''; };
   var h = '<div class="agm-h"><b>' + escapeHtml(agdDiaSemana(hoje) + ', ' + fmtData(hoje).slice(0, 5)) + '</b><small>hoje</small></div>' +
-    '<div class="agm-res">' + chip(aud.length, aud.length === 1 ? 'audiência' : 'audiências', 'a') + chip(vence.length, vence.length === 1 ? 'vence hoje' : 'vencem hoje', 'r') + chip(trab.length, 'para trabalhar', 'g') + chip(atr.length, atr.length === 1 ? 'atrasado' : 'atrasados', 'r') + chip(prontas.length, prontas.length === 1 ? 'peça pronta' : 'peças prontas', 'v') + '</div>';
+    '<div class="agm-res">' + chip(aud.length, aud.length === 1 ? 'audiência' : 'audiências', 'a') + chip(vence.length, vence.length === 1 ? 'vence hoje' : 'vencem hoje', 'r') + chip(trab.length, 'para trabalhar', 'g') + chip(atr.length, atr.length === 1 ? 'atrasado' : 'atrasados', 'r') + chip(prontas.length, prontas.length === 1 ? 'peça pronta' : 'peças prontas', 'v') + chip(D.dg.length, D.dg.length === 1 ? 'delegada' : 'delegadas', 'g') + chip(D.contas.length + D.din.length, 'contas e parcelas', 'a') + '</div>';
   if (total) h += '<div class="agm-prog"><i style="width:' + Math.round(feitos / total * 100) + '%"></i></div><div class="saldo-data" style="margin:0 0 4px">' + feitos + ' de ' + total + ' resolvidos hoje</div>';
   var sec = function(cl, tit, l, nota){ return l.length ? '<div class="agm-sec ' + cl + '"><span>' + tit + '</span><small>' + (nota || l.length) + '</small></div>' + l.map(agMini).join('') : ''; };
   h += sec('a', 'Audiência hoje', aud) + sec('r', 'Vence hoje', vence, 'falta protocolar') + sec('v', 'Peça pronta · conferir e protocolar', prontas) + sec('g', 'Para trabalhar hoje', trab) + sec('r', 'Atrasado', atr);
+  var sx = function(cl, tit, l, f){ return l.length ? '<div class="agm-sec ' + cl + '"><span>' + tit + '</span><small>' + l.length + '</small></div>' + l.map(f).join('') : ''; };
+  h += sx('g', agMdMinha() ? 'Delegadas a mim' : 'Delegadas (escritório)', D.dg, agMdDelegadaHtml) + sx('a', 'Contas fixas · vencem em até 2 dias', D.contas, agMdContaHtml) + sx('v', 'Dinheiro a receber · vencido ou de hoje', D.din, agMdDinheiroHtml);
   if (!abertosHoje && !prontas.length) h += '<div class="financeiro-vazio">Nada pedindo ação hoje.</div>';
   if (amanha.length) h += '<div class="agm-sec"><span>Amanhã · ' + escapeHtml(agdDiaSemana(am).toLowerCase() + ' ' + fmtData(am).slice(0, 5)) + '</span><small>' + amanha.length + '</small></div>' + amanha.slice(0, 6).map(function(i){ var f = i.tipo === 'prazo' && i.data === am && agTemTrab(i); return '<div class="agm-am" data-ag="det" data-k="' + escapeHtml(i.key) + '"><span>' + (f ? ico('flag', 14) + 'Vence: ' : (i.tipo === 'prazo' ? 'Trabalhar: ' : (i.tipo === 'audiencia' ? 'Audiência' + (i.hora ? ' ' + escapeHtml(i.hora) : '') + ': ' : ''))) + escapeHtml(i.titulo) + '</span><span>' + escapeHtml(i.cliente || '') + '</span></div>'; }).join('') + (amanha.length > 6 ? '<div class="saldo-data">e mais ' + (amanha.length - 6) + '</div>' : '');
   return h;

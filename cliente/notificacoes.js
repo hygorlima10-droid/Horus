@@ -62,6 +62,8 @@ function ntResumo(){
   try{ if (papelNt === 'proprietario') alertas = paAlertas().filter(function(a){ return String(a.chave).indexOf('cliente|') !== 0; }).map(function(a){ return { chave: a.chave, titulo: a.titulo, detalhe: a.detalhe }; }); }catch(e){}
   var prazos = []; /* prazos processuais, audiências e tarefas da Agenda: aviso separado do dinheiro */
   try{ if (!fam) prazos = agPrazosResumo(hoje, somarDias(hoje, 10)); }catch(e){ console.error('prazos', e); }
+  /* tarefas delegadas a mim com data fatal nos próximos 10 dias entram no mesmo aviso (o dinheiro continua só dentro do app) */
+  try{ if (!fam && typeof dgTarefas === 'function' && dgS.ok){ var meusDg = dgMeus(), limDg = somarDias(hoje, 10); dgTarefas().forEach(function(d){ if (dgFeita(d) || dgEhFixaT(d) || !d.fatal || d.fatal < hoje || d.fatal > limDg || !(d.resp && meusDg.indexOf(d.resp) >= 0)) return; prazos.push({ d: d.fatal, h: '', n: d.cliente || 'Sem nome', l: d.titulo || 'Tarefa delegada', t: 'tarefa', a: [1, 0] }); }); } }catch(e){ console.error('delegadas no aviso', e); }
   return { itens: itens, alertas: alertas, prazos: prazos };
 }
 var ntAtraso = null, ntUltimo = '';
