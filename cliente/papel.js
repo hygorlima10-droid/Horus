@@ -11,7 +11,7 @@
    - "Configurações" vira "Minha conta" (senha e aparelhos).
    O servidor continua sendo quem decide o que cada pessoa pode ler e gravar; isto aqui só tira da tela o que a pessoa não pode usar.
    ============================================================ */
-var PP_TELAS_DONO = { financeiro: 1, analises: 1, obra: 1, extratos: 1 };
+var PP_TELAS_DONO = { financeiro: 1, analises: 1, obra: 1, extratos: 1, atendimentos: 1 };   /* atendimentos: só proprietário e advogado */
 function ppPapel(){ return window.__papel || 'proprietario'; }
 function ppDono(){ return ppPapel() === 'proprietario'; }
 function ppVerTotais(){ if (ppDono()) return true; var e = window.__horusEu; return !!(e && e.permissoes && e.permissoes.verTotais); }
@@ -40,6 +40,7 @@ function ppAbaValida(tab){ return ppTelaPermitida(tab) ? tab : (ppFamiliar() ? p
 function ppItemAtencaoOk(x){
   if (ppDono()) return true;
   var o = x.origem;
+  if (o === 'atend') return ppPapel() === 'advogado';   /* atendimentos gravados: o estagiário não vê */
   if (o === 'fixa') return ppPapel() !== 'advogado';   /* contas fixas do escritório: estagiários e proprietário */
   if (o === 'despesa') return ppPapel() === 'advogado';   /* o advogado tem as próprias despesas */
   if (o === 'relatorio' || o === 'obra' || o === 'murilo') return false;
@@ -86,7 +87,7 @@ function ppPor(n){
   /* some para todos que não são o proprietário (advogado inclusive): Construção, Relatório do Murilo, backup, leitura por IA (foto/PDF) e o aviso do sistema */
   var finTodos = ['[data-tab="obra"]', '#bodyObra', '#abrirRelMuriloBtn2', '#backupBtn', '#exportBtn', '#abrirLerDocBtn', '#avisoSistema', '#relModoSeg', '#inicioAbrirDivisao', '#inicioAbrirExtratos'];
   /* e só o estagiário perde o resto das Finanças (o advogado usa o cofre dele) */
-  var finEst = ['[data-tab="financeiro"]', '[data-tab="analises"]', '[data-tab="extratos"]', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos'];
+  var finEst = ['[data-tab="financeiro"]', '[data-tab="analises"]', '[data-tab="extratos"]', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos', '[data-tab="atendimentos"]', '#bodyAtendimentos'];
   st.textContent = finTodos.map(function(s){ return (/obra/i.test(s) ? '.so-central:not(.fam-obra) ' : '.so-central ') + s; }).concat(finEst.map(function(s){ return '.papel-estagiario ' + s; })).join(',') + '{display:none!important}' +
     '.so-central:not(.pd-murilo) #abrirRelMuriloBtn,.papel-estagiario #abrirRelMuriloBtn{display:none!important}' +
     '.papel-estagiario [data-baixa-doc],.papel-estagiario [data-pf="baixa"],.papel-estagiario [data-arq-act="baixa"],.papel-estagiario [data-acordo-status],.papel-estagiario [data-alvara-status],.papel-estagiario [data-receita-receber]{display:none!important}' +

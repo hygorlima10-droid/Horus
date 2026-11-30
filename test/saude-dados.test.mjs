@@ -1,4 +1,4 @@
-// Configurações › Saúde dos dados: as 14 checagens (só leitura), abas por área, "Dispensar" que volta só se o dado mudar, bolinha com os itens em "Atenção" e o que cada papel enxerga.
+// Configurações › Saúde dos dados: as 15 checagens (só leitura), abas por área, "Dispensar" que volta só se o dado mudar, bolinha com os itens em "Atenção" e o que cada papel enxerga.
 // Grupo 'telas-isoladas' (banco novo):  node test/rodar.mjs saude-dados
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');

@@ -7,7 +7,7 @@
    Quem usa: proprietário (vê todos) e advogado (só os que ele mesmo gravou). Estagiário e familiar: nada.
 
    Rotas (todas exigem sessão):
-     GET    /api/atendimentos?cliente=&caso=        lista (sem o texto)
+     GET    /api/atendimentos?cliente=&caso=&q=     lista (sem o texto); q procura no assunto, na transcrição e na ficha, e devolve o trecho achado
      POST   /api/atendimentos                       { clienteId?, casoId?, titulo?, data? }  → cria o atendimento
      GET    /api/atendimentos/<id>                  o atendimento com a transcrição na ordem (tempos absolutos)
      PUT    /api/atendimentos/<id>                  { titulo?, clienteId?, casoId?, data?, falantes?: { "0": "Cliente" } }
@@ -63,6 +63,14 @@ function textoCompleto(d) {
   }
   return itens;
 }
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/* busca (assunto, transcrição, ficha): devolve null se não achou, ou o trecho onde achou { t (segundos) | null, texto } */
+function acharTrecho(d, q) {
+  if (semAcento(d.titulo).includes(q)) return { t: null, texto: d.titulo };
+  for (const it of textoCompleto(d)) { const x = semAcento(it.texto), i = x.indexOf(q); if (i >= 0) return { t: it.ini, texto: (i > 40 ? '…' : '') + it.texto.slice(Math.max(0, i - 40), i + q.length + 60) + (i + q.length + 60 < it.texto.length ? '…' : '') }; }
+  const r = d.resumo; if (r && r.secoes) for (const k of Object.keys(r.secoes)) for (const it of r.secoes[k]) if (semAcento(it.texto).includes(q)) return { t: it.t == null ? null : it.t, texto: it.texto, ficha: true };
+  return null;
+}
 const completo = (d, env) => ({ ...resumo(d), trechos: (d.trechos || []).map((t) => ({ i: t.i, dur: t.dur, tam: t.tam, mime: t.mime, temAudio: !!t.r2, provedor: (d.transc && d.transc[t.i] && d.transc[t.i].provedor) || '' })), itens: textoCompleto(d), falantes: d.falantes || {}, erro: d.erro || '', resumo: d.resumo || null, ...listaProv(env) });
 
 async function bytesGuardados(env) { return (await todos(env)).reduce((s, d) => s + (d.trechos || []).reduce((a, t) => a + (t.r2 ? t.tam || 0 : 0), 0), 0); }
@@ -76,7 +84,8 @@ export async function atendimentosRotas(request, env, partes, auth) {
   if (!id) {
     if (m === 'GET') {
       const cli = url.searchParams.get('cliente') || '', caso = url.searchParams.get('caso') || '';
-      const lista = (await todos(env)).filter((d) => podeVer(auth, d) && (!cli || d.clienteId === cli) && (!caso || d.casoId === caso)).map(resumo);
+      const q = semAcento(url.searchParams.get('q') || '').trim();
+      const lista = (await todos(env)).filter((d) => podeVer(auth, d) && (!cli || d.clienteId === cli) && (!caso || d.casoId === caso)).map((d) => { if (!q) return resumo(d); const t = acharTrecho(d, q); return t ? { ...resumo(d), trecho: t } : null; }).filter(Boolean);
       lista.sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
       return json({ itens: lista, ...listaProv(env) });
     }

@@ -67,7 +67,7 @@ function lcEventos(cid){
     });
   }
   /* atendimentos gravados (o app carrega a lista do cliente em segundo plano) */
-  var atl = (typeof atCache !== 'undefined' && atCache[cid] && atCache[cid].itens) || [];
+  var atl = (typeof atL !== 'undefined' && atL.itens && typeof atDoCliente === 'function') ? atDoCliente(cid) : [];
   atl.forEach(function(a){ add(a.data, 'contato', 'Atendimento: ' + a.titulo, (typeof atDurTxt === 'function' ? atDurTxt(a.dur) : '') + (a.temTexto ? ' · gravado e transcrito' : ' · gravado'), '', 'atend|' + a.id, ''); });
   /* contatos e anotações */
   (c.notas || []).forEach(function(n){
@@ -126,7 +126,7 @@ function lcDesenharInt(){
 }
 function lcAbrir(cid){
   lcS = { cid: cid, filtro: 'tudo', proc: '', mais: 40, antigas: null, carregando: false, contato: null };
-  qs('overlayLc').classList.add('show'); lcDesenhar(); try{ if (typeof atCarregarCliente === 'function') atCarregarCliente(cid); }catch(e){}
+  qs('overlayLc').classList.add('show'); lcDesenhar(); try{ if (typeof atCarregarLista === 'function') atCarregarLista(true); }catch(e){}
 }
 function lcFechar(){ var o = qs('overlayLc'); if (o) o.classList.remove('show'); lcS.contato = null; }
 function lcCarregarAntigas(){

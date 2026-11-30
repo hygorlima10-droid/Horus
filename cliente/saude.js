@@ -164,6 +164,16 @@ function sdJurPubs(){
   });
   return out;
 }
+function sdJurAtend(){
+  if (typeof atL === 'undefined' || !atL.itens || typeof atPode !== 'function' || !atPode()) return [];
+  var out = [], vistos = {};
+  atSemCliente().concat(atAPassar()).forEach(function(a){
+    if (vistos[a.id]) return; vistos[a.id] = 1;
+    var sem = !a.clienteId, pend = a.nComAudio > 0 && a.nTranscritos < a.nComAudio;
+    out.push({ k: a.id, t: a.titulo, s: fmtData(a.data) + ' · ' + (sem ? 'sem cliente' : '') + (sem && pend ? ' e ' : '') + (pend ? 'transcrição pendente' : ''), sig: a.id + '|' + (a.clienteId || '') + '|' + a.nTranscritos, go: function(){ sdFechar(); try{ atS.aba = sem ? 'dados' : 'texto'; atAbrir(a.id); }catch(e){} } });
+  });
+  return out;
+}
 function sdJurSemProc(){
   if (typeof prOk !== 'undefined' && !prOk) return [];
   var tem = {}; (prDocs || []).forEach(function(p){ var n = prNum(p.numero); if (n) tem[n] = 1; });
@@ -229,6 +239,7 @@ var SD_CHECKS = [
   { id: 'jur-semcliente', aba: 'jur', gr: 'c', t: 'Processos sem cliente vinculado', sub: 'cadastro de Processos', run: sdJurSemCliente },
   { id: 'jur-semadv', aba: 'jur', gr: 'c', t: 'Registros sem advogado definido', sub: 'Iniciais, acordos, alvarás e processos', papeis: ['proprietario'], run: sdJurSemAdv },
   { id: 'jur-pubs', aba: 'jur', gr: 'c', t: 'Publicações pendentes há mais de 30 dias', sub: 'sem leitura e sem prazo cadastrado', papeis: ['proprietario', 'advogado'], run: sdJurPubs },
+  { id: 'jur-atend', aba: 'jur', gr: 'c', t: 'Atendimentos sem cliente ou sem transcrição', sub: 'gravações que ficaram soltas', papeis: ['proprietario', 'advogado'], run: sdJurAtend },
   { id: 'jur-semproc', aba: 'jur', gr: 'c', t: 'Iniciais, acordos e alvarás sem processo', sub: 'o número não está em Processos', run: sdJurSemProc },
   { id: 'jur-partes', aba: 'jur', gr: 'c', t: 'Mesmo processo, clientes diferentes', sub: 'registros do mesmo número com partes que não batem', run: sdJurPartes },
   { id: 'eq-contas', aba: 'eq', gr: 'a', t: 'Contas fixas do escritório atrasadas', sub: 'Delegadas › Fixas', run: sdEqContas },
@@ -248,6 +259,7 @@ function sdCarregarExtras(){
     if (typeof esJson === 'function') l.push(esJson('/api/sem-advogado').then(function(j){ esS.sem = j; }).catch(function(){}));
   }
   if (typeof dgS !== 'undefined' && !dgS.ok && !dgS.carregando && typeof dgCarregar === 'function' && sdChecksDoPapel().some(function(c){ return c.aba === 'eq'; })) l.push(dgCarregar(true).catch(function(){}));
+  if (typeof atL !== 'undefined' && !atL.itens && typeof atPode === 'function' && atPode() && typeof atCarregarLista === 'function') l.push(atCarregarLista(true).catch(function(){}));
   if (typeof pbS !== 'undefined' && !pbS.carregado && !pbS.carregando && typeof pbCarregar === 'function' && sdChecksDoPapel().some(function(c){ return c.id === 'jur-pubs'; })) l.push(pbCarregar(true).catch(function(){}));
   return Promise.all(l);
 }

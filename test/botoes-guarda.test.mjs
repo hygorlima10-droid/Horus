@@ -20,7 +20,7 @@ await api('PUT', 'obraMov/gg1', { tipo: 'gasto', etapaId: 'e1', descricao: 'Conc
 await api('PUT', 'obraMov/gg2', { tipo: 'gasto', etapaId: 'e2', descricao: 'Tijolos', fornecedor: 'Olaria', valor: 12000, status: 'apagar', data: dia(-1), vencimento: dia(2), criadoEm: agora });
 await api('PUT', 'processos/bg1', { numero: '0000999-99.2026.8.09.0107', partes: 'BANCO ALFA SA x FULANO', clienteIds: [], advogados: [{ oab: '49308/GO', nome: 'Murilo' }], origem: 'diario', honorarios: 'sem', revisar: 'sem-cliente', arquivado: false, criadoEm: agora });
 
-const TABS = ['inicio', 'peticoes', 'acordos', 'alvaras', 'clientes', 'arquivados', 'obra', 'publicacoes', 'agenda', 'processos', 'delegadas', 'analises', 'extratos', 'financeiro', 'configuracoes'];
+const TABS = ['inicio', 'peticoes', 'acordos', 'alvaras', 'clientes', 'arquivados', 'obra', 'publicacoes', 'agenda', 'processos', 'delegadas', 'atendimentos', 'analises', 'extratos', 'financeiro', 'configuracoes'];
 const br = await chromium.launch();
 const coletar = (page) => page.evaluate(() => {
   const alfa = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 0; const p = m[1].split(',').map(Number); return p.length > 3 ? p[3] : 1; };

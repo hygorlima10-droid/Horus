@@ -128,7 +128,7 @@ function atProcessar(id){
     return atApi('/' + encodeURIComponent(id) + '/resumir', 'POST', {}).catch(function(e){ atS.erro = 'A transcrição ficou pronta, mas a ficha não saiu agora: ' + e.message; });
   }).catch(function(e){ atS.erro = e.message + ' O áudio está guardado: abra o atendimento e toque em "Transcrever de novo".'; }).then(function(){ atS.processando = ''; atLimpaCache(); return atAbrir(id, true); });
 }
-function atLimpaCache(){ atCache = {}; }
+function atLimpaCache(){ atCache = {}; atL.em = 0; try{ atCarregarLista(true); }catch(e){} }
 
 /* ---------- enviar um áudio gravado em outro lugar ---------- */
 function atDuracaoDoArquivo(file){
@@ -193,6 +193,7 @@ function atDesenhar(){
   else if (atS.view === 'enviando' || atS.view === 'processando'){ t.textContent = 'Atendimento'; b.innerHTML = '<div class="at-espera"><div class="at-spin" aria-hidden="true"></div><b>' + escapeHtml(atS.processando || atS.msg || 'Aguarde…') + '</b><div class="saldo-data">Pode continuar usando o app: o atendimento fica guardado e aparece na ficha do cliente.</div>' + (atS.erro ? '<div class="at-erro">' + escapeHtml(atS.erro) + '</div>' : '') + '</div>'; }
   else if (atS.view === 'detalhe'){ t.textContent = (atS.det && atS.det.titulo) || 'Atendimento'; b.innerHTML = atDetalheHtml(); atLigarPlayer(); }
   else if (atS.view === 'config'){ t.textContent = 'Transcrição'; b.innerHTML = atConfigHtml(); }
+  else if (atS.view === 'vincular'){ t.textContent = 'Vincular a um cliente'; b.innerHTML = atVincularHtml(); }
   if (atS.confirma === 'sair'){ b.insertAdjacentHTML('afterbegin', '<div class="at-erro">Está gravando. Parar e guardar agora?<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="parar">Parar e guardar</button><button type="button" class="btn btn-ghost" data-at="continuar">Continuar gravando</button></div></div>'); }
 }
 function atNovoHtml(){
@@ -232,10 +233,10 @@ function atRecDesenhar(){
 function atDetalheHtml(){
   var d = atS.det; if (!d) return '<div class="financeiro-vazio">' + escapeHtml(atS.erro || 'Atendimento não encontrado.') + '</div>';
   var cli = d.clienteId ? clienteById(d.clienteId) : null, caso = d.casoId ? (casos || []).filter(function(c){ return c.id === d.casoId; })[0] : null;
-  var h = '<div class="at-cab"><b>' + escapeHtml(d.titulo) + '</b> ' + atStatusChip(d) + '<div class="saldo-data">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + (cli ? ' · ' + escapeHtml(cli.nome) : '') + (caso ? ' · Inicial: ' + escapeHtml(caso.nomeAcao || caso.cliente || '') : '') + '</div></div>';
+  var h = '<div class="at-cab"><b>' + escapeHtml(d.titulo) + '</b> ' + atStatusChip(d) + '<div class="saldo-data">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + '</div><div class="at-chips">' + (cli ? '<button type="button" class="at-chip" data-at="ir-cli" data-id="' + escapeHtml(cli.id) + '">' + ico('user-round', 13) + ' ' + escapeHtml(cli.nome) + '</button>' : '<button type="button" class="at-chip at-aviso-chip" data-at="vincular" data-id="' + escapeHtml(d.id) + '">Sem cliente: vincular</button>') + (caso ? '<button type="button" class="at-chip" data-at="ir-ini" data-id="' + escapeHtml(caso.id) + '">' + ico('file-text', 13) + ' ' + escapeHtml(caso.nomeAcao || caso.cliente || 'Inicial') + '</button>' : '') + '</div></div>';
   if (atS.erro) h += '<div class="at-erro">' + escapeHtml(atS.erro) + '</div>';
   var temAudio = (d.trechos || []).some(function(t){ return t.temAudio; });
-  if (temAudio) h += '<div class="at-player"><button type="button" class="btn btn-ghost at-play" data-at="play" id="atPlay" aria-label="Tocar ou pausar">▶</button><input type="range" id="atSeek" min="0" max="' + Math.max(1, Math.round(d.dur)) + '" value="0" step="1" aria-label="Posição do áudio"><span class="at-hora" id="atHora">00:00 / ' + atTempo(d.dur) + '</span></div><audio id="atAudio" preload="none"></audio>';
+  if (temAudio) h += '<div class="at-player"><button type="button" class="btn btn-ghost at-play" data-at="play" id="atPlay" aria-label="Tocar ou pausar">▶︎</button><input type="range" id="atSeek" min="0" max="' + Math.max(1, Math.round(d.dur)) + '" value="0" step="1" aria-label="Posição do áudio"><span class="at-hora" id="atHora">00:00 / ' + atTempo(d.dur) + '</span></div><audio id="atAudio" preload="none"></audio>';
   else if (d.nTrechos) h += '<div class="at-aviso">O áudio deste atendimento foi apagado; a transcrição continua guardada.</div>';
   h += '<div class="fl-filtros"><button type="button" class="seg-btn' + (atS.aba === 'texto' ? ' active' : '') + '" data-at="aba" data-v="texto">Transcrição</button><button type="button" class="seg-btn' + (atS.aba === 'ficha' ? ' active' : '') + '" data-at="aba" data-v="ficha">Ficha</button><button type="button" class="seg-btn' + (atS.aba === 'dados' ? ' active' : '') + '" data-at="aba" data-v="dados">Dados</button></div>';
   if (atS.aba === 'texto') h += atTextoHtml(d); else if (atS.aba === 'ficha') h += atFichaHtml(d); else h += atDadosHtml(d);
@@ -253,7 +254,7 @@ function atTextoHtml(d){
   var q = atS.busca.trim().toLowerCase(), l = d.itens.filter(function(i){ return !q || String(i.texto).toLowerCase().indexOf(q) >= 0; });
   if (!l.length) h += '<div class="financeiro-vazio">Nada encontrado.</div>';
   l.forEach(function(i){
-    h += '<div class="at-fala"><button type="button" class="btn-text pb-b at-t" data-at="tocar" data-t="' + Math.round(i.ini) + '">' + atTempo(i.ini) + ' ▶</button><span class="at-tx">' + atDestaque(i.texto, q) + '</span></div>';
+    h += '<div class="at-fala"><button type="button" class="btn-text pb-b at-t" data-at="tocar" data-t="' + Math.round(i.ini) + '">' + atTempo(i.ini) + ' ▶︎</button><span class="at-tx">' + atDestaque(i.texto, q) + '</span></div>';
   });
   return h;
 }
@@ -269,7 +270,7 @@ function atFichaHtml(d){
   AT_SECOES.forEach(function(s){
     var l = (r.secoes && r.secoes[s[0]]) || []; if (!l.length) return;
     h += '<div class="at-sec"><div class="plano-tit">' + s[1] + '</div>' + l.map(function(it){
-      return '<div class="at-it"><span class="at-tx">' + escapeHtml(it.texto) + (it.conferir ? ' <span class="lc-chip neg">conferir</span>' : '') + '</span>' + (it.t != null ? '<button type="button" class="btn-text pb-b at-t" data-at="tocar" data-t="' + it.t + '">' + atTempo(it.t) + ' ▶</button>' : '') + '</div>';
+      return '<div class="at-it"><span class="at-tx">' + escapeHtml(it.texto) + (it.conferir ? ' <span class="lc-chip neg">conferir</span>' : '') + '</span>' + (it.t != null ? '<button type="button" class="btn-text pb-b at-t" data-at="tocar" data-t="' + it.t + '">' + atTempo(it.t) + ' ▶︎</button>' : '') + '</div>';
     }).join('') + '</div>';
   });
   if ((r.naoMencionado || []).length) h += '<div class="at-sec"><div class="plano-tit">Não mencionado na conversa</div><div class="at-nm">' + r.naoMencionado.map(function(x){ return '<span class="lc-chip">' + escapeHtml(x) + '</span>'; }).join(' ') + '</div></div>';
@@ -284,6 +285,10 @@ function atDadosHtml(d){
     '<div class="field"><label class="field-label" for="atEdCli">Cliente</label><select id="atEdCli" class="ext-sel">' + atClientesOpts(d.clienteId) + '</select></div>' +
     '<div class="field"><label class="field-label" for="atEdCaso">Inicial</label><select id="atEdCaso" class="ext-sel">' + atCasosOpts(d.clienteId, d.casoId) + '</select></div>' +
     '<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="salvar-dados">Salvar</button></div></div>' +
+    '<div class="f-sec"><div class="f-sec-t">Ligações</div><div class="at-lig">' +
+    (d.clienteId ? '<button type="button" class="btn btn-ghost" data-at="ir-cli" data-id="' + escapeHtml(d.clienteId) + '">Abrir a ficha do cliente</button><button type="button" class="btn btn-ghost" data-at="linha" data-id="' + escapeHtml(d.clienteId) + '">Ver a linha do tempo do cliente</button>' : '<button type="button" class="btn btn-ghost" data-at="vincular" data-id="' + escapeHtml(d.id) + '">Vincular a um cliente</button>') +
+    (d.casoId ? '<button type="button" class="btn btn-ghost" data-at="ir-ini" data-id="' + escapeHtml(d.casoId) + '">Abrir a Inicial</button>' : '<button type="button" class="btn btn-ghost" data-at="criar-ini" data-id="' + escapeHtml(d.id) + '">Criar Inicial a partir deste atendimento</button>') +
+    '</div><div class="saldo-data">"Criar Inicial" abre o cadastro já com o cliente e o assunto; ao salvar, o atendimento fica ligado a ela. A transcrição não é copiada para a petição.</div></div>' +
     '<div class="f-sec"><div class="f-sec-t">Áudio e transcrição</div><div class="saldo-data">' + d.nTrechos + (d.nTrechos === 1 ? ' trecho' : ' trechos') + ' · ' + atTam(d.tam) + ' · transcrição: ' + d.nTranscritos + ' de ' + d.nTrechos + '</div>' +
     '<div class="lc-acts">' + (d.nComAudio ? '<button type="button" class="btn btn-ghost" data-at="transcrever-de-novo">Transcrever de novo</button>' : '') +
     (conf === 'audio' ? '<span class="saldo-data">Apagar só o áudio?</span><button type="button" class="btn btn-ghost acao-excluir" data-at="apagar-audio-sim">Sim, apagar o áudio</button><button type="button" class="btn btn-ghost" data-at="cancelar-conf">Cancelar</button>' : (d.nComAudio ? '<button type="button" class="btn btn-ghost acao-excluir" data-at="apagar-audio">Apagar só o áudio</button>' : '')) +
@@ -307,7 +312,7 @@ function atTocarEm(t){
   for (var i = 0; i < ini.length; i++){ if (t >= ini[i].ini) seg = i; }
   atIrPara(seg, t - ini[seg].ini, true);
 }
-function atAtualizaPlay(){ var b = qs('atPlay'); if (b) b.textContent = atPl.tocando ? '❚❚' : '▶'; }
+function atAtualizaPlay(){ var b = qs('atPlay'); if (b) b.textContent = atPl.tocando ? '❚❚' : '▶︎'; }
 function atLigarPlayer(){
   var a = qs('atAudio'), d = atS.det; if (!a || !d) return;
   var seek = qs('atSeek'), hora = qs('atHora');
@@ -338,24 +343,16 @@ function atAbrirConfig(){
 }
 
 /* ---------- bloco na ficha do cliente e na da Inicial ---------- */
-function atCarregarCliente(cid){
-  if (!atPode() || !window.__SERVIDOR) return;
-  var c = atCache[cid]; if (c && (c.carregando || Date.now() - c.em < 60000)) return;
-  atCache[cid] = { itens: c ? c.itens : null, em: Date.now(), carregando: true };
-  atApi('?cliente=' + encodeURIComponent(cid)).then(function(r){ atCache[cid] = { itens: r.itens || [], em: Date.now() }; }).catch(function(){ atCache[cid] = { itens: [], em: Date.now() }; }).then(function(){
-    try{ if (qs('overlayClientePerfil').classList.contains('show')) renderPerfil(); }catch(e){}
-    try{ if (qs('overlayLc') && qs('overlayLc').classList.contains('show') && typeof lcDesenhar === 'function') lcDesenhar(); }catch(e){}
-  });
-}
+function atCarregarCliente(cid){ return atCarregarLista(); }   /* a lista global (atL) alimenta o bloco da ficha, a linha do tempo, os selos e a aba */
 function atLinhaHtml(d){
   return '<div class="cli-item"><div class="t"><span>' + escapeHtml(d.titulo) + '</span>' + atStatusChip(d) + '</div><div class="s">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + '</div><div class="bt"><button type="button" data-at="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button></div></div>';
 }
 function atPerfilHtml(cid){
   if (!atPode()) return '';
-  atCarregarCliente(cid);
-  var c = atCache[cid], l = (c && c.itens) || [];
+  atCarregarLista();
+  var c = atL.itens ? { itens: atDoCliente(cid) } : null, l = (c && c.itens) || [];
   return '<details class="cli-sec" data-sec="atendimentos"' + (perfilAbertos['atendimentos'] ? ' open' : '') + '><summary><span>Atendimentos' + (c && c.itens ? ' (' + l.length + ')' : '') + '</span></summary><div class="cli-sec-body">' +
-    '<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="novo" data-cli="' + escapeHtml(cid) + '">● Novo atendimento</button></div>' +
+    '<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="novo" data-cli="' + escapeHtml(cid) + '">● Novo atendimento</button>' + (l.length ? '<button type="button" class="btn btn-ghost" data-att="ver-cli" data-cli="' + escapeHtml(cid) + '">Ver todos na aba ›</button>' : '') + '</div>' +
     (c && c.itens ? (l.length ? l.map(atLinhaHtml).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum atendimento gravado ainda.</div>') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Carregando…</div>') + '</div></details>';
 }
 var atInicialId = '';
@@ -369,7 +366,7 @@ function atInicialAtualizar(id){
     if (atInicialId !== id) return;
     var l = r.itens || [];
     box.innerHTML = '<div class="f-sec"><div class="f-sec-t">Atendimento de origem</div>' + (l.length ? l.map(atLinhaHtml).join('') : '<div class="saldo-data">Nenhum atendimento ligado a esta Inicial.</div>') +
-      '<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="novo" data-caso="' + escapeHtml(id) + '" data-cli="' + escapeHtml((caso.clienteIds || [])[0] || '') + '">● Gravar atendimento</button></div></div>';
+      '<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="novo" data-caso="' + escapeHtml(id) + '" data-cli="' + escapeHtml((caso.clienteIds || [])[0] || '') + '">● Gravar atendimento</button>' + (l.length ? '<button type="button" class="btn btn-ghost" data-att="ver-caso" data-caso="' + escapeHtml(id) + '">Ver na aba ›</button>' : '') + '</div></div>';
   }).catch(function(){ box.innerHTML = ''; });
 }
 
@@ -471,4 +468,217 @@ function atReenviarPendentes(){
   var a1 = abrirEdicao, a2 = abrirNovo;
   abrirEdicao = function(id){ var r = a1.apply(this, arguments); try{ atInicialAtualizar(id); }catch(e){} return r; };
   abrirNovo = function(){ var r = a2.apply(this, arguments); try{ atInicialAtualizar(''); }catch(e){} return r; };
+})();
+
+/* ============================================================
+   ABA "ATENDIMENTOS" (menu): todos os atendimentos num lugar só, ligados às abas Clientes e Iniciais.
+   - lista global (atL): alimenta a aba, os selos nos cartões de Clientes e Iniciais, o número no menu, a Central de atenção e a Saúde dos dados;
+   - pontes: atendimento → cliente (ficha), → Inicial (ficha) e → "Criar Inicial a partir deste atendimento" (abre o cadastro com o cliente e o assunto e, ao salvar, liga os dois);
+     cliente/Inicial → "Ver todos na aba" (já filtrada).
+   ============================================================ */
+var atL = { itens: null, em: 0, carregando: null };
+var atT = { filtro: 'todos', periodo: 'todo', busca: '', cliente: '', caso: '', achados: null, tim: null };
+var atLigarProx = null;
+
+function atCarregarLista(forcar){
+  if (!atPode() || !window.__SERVIDOR) return Promise.resolve();
+  if (!forcar && atL.itens && Date.now() - atL.em < 120000) return Promise.resolve();
+  if (atL.carregando) return atL.carregando;
+  atL.carregando = atApi('').then(function(r){ atL.itens = r.itens || []; atL.em = Date.now(); }).catch(function(){ if (!atL.itens) atL.itens = []; }).then(function(){
+    atL.carregando = null; atAtualizarSelo();
+    try{ if (activeTab === 'atendimentos') atTabRender(); }catch(e){}
+    try{ renderPainelAtencao(); }catch(e){}
+    try{ if (qs('overlayClientePerfil').classList.contains('show')) renderPerfil(); }catch(e){}
+    try{ if (activeTab === 'clientes') renderClientes(); }catch(e){}
+    try{ if (activeTab === 'peticoes') render(); }catch(e){}
+    try{ if (qs('overlayLc') && qs('overlayLc').classList.contains('show') && typeof lcDesenhar === 'function') lcDesenhar(); }catch(e){}
+  });
+  return atL.carregando;
+}
+function atSemCliente(){ return (atL.itens || []).filter(function(a){ return !a.clienteId; }); }
+function atAPassar(){ var corte = Date.now() - 20 * 60000; return (atL.itens || []).filter(function(a){ return a.nComAudio > 0 && a.nTranscritos < a.nComAudio && (Date.parse(a.criadoEm) || 0) < corte; }); }
+function atAtualizarSelo(){
+  var e = qs('menuNAtend'); if (!e) return;
+  var ids = {}; atSemCliente().concat(atAPassar()).forEach(function(a){ ids[a.id] = 1; });
+  var n = atPode() ? Object.keys(ids).length : 0; e.textContent = n > 0 ? String(n) : '';
+}
+function atDoCliente(cid){ return (atL.itens || []).filter(function(a){ return a.clienteId === cid; }); }
+function atSeloCliente(cid){
+  if (!atPode() || !atL.itens) return '';
+  var l = atDoCliente(cid); if (!l.length) return '';
+  var u = l.map(function(a){ return a.data; }).sort().pop();
+  return rsChip(ico('headphones', 12) + ' ' + l.length + (l.length === 1 ? ' atendimento' : ' atendimentos') + ' · último ' + escapeHtml(fmtData(u).slice(0, 5)), '');
+}
+function atSeloInicial(id){
+  if (!atPode() || !atL.itens) return '';
+  var l = atL.itens.filter(function(a){ return a.casoId === id; }); if (!l.length) return '';
+  return '<div class="at-selo">' + ico('headphones', 12) + ' Atendimento de origem · ' + escapeHtml(atDurTxt(l[0].dur)) + '</div>';
+}
+
+/* Central de atenção */
+function atAtencao(){
+  if (!atPode() || !atL.itens) return [];
+  var hoje = Date.now(), out = [];
+  atSemCliente().forEach(function(a){ var dias = Math.floor((hoje - (Date.parse(a.criadoEm) || hoje)) / 86400000); if (dias >= 2) out.push({ tipo: 'semcli', a: a, dias: dias }); });
+  atAPassar().forEach(function(a){ out.push({ tipo: 'pend', a: a, dias: Math.floor((hoje - (Date.parse(a.criadoEm) || hoje)) / 86400000) }); });
+  return out.slice(0, 6);
+}
+function atCentralChip(x){
+  var a = x.a, tit = x.tipo === 'semcli' ? 'Atendimento sem cliente há ' + x.dias + (x.dias === 1 ? ' dia' : ' dias') : 'Transcrição de atendimento não terminou';
+  var sub = x.tipo === 'semcli' ? 'vincule a um cliente ou apague' : 'o áudio está guardado';
+  return '<div class="stall-chip at-central" data-att="central" data-tipo="' + x.tipo + '" data-id="' + escapeHtml(a.id) + '">' + upData(String(a.data || a.criadoEm).slice(0, 10), '') +
+    '<div class="up-top"><span>' + escapeHtml(tit) + ' <span class="est est-breve">Atendimento</span></span></div><div class="up-when">' + escapeHtml(a.titulo) + ' · ' + escapeHtml(fmtData(a.data)) + ' · ' + sub + ' · toque para abrir</div></div>';
+}
+
+/* a aba */
+function atTabAbrir(){ atCarregarLista(true); atTabRender(); }
+function atFiltrados(){
+  var base = atT.achados || atL.itens || [], hoje = todayISO(), ini = atT.periodo === 'mes' ? hoje.slice(0, 7) + '-01' : (atT.periodo === 'semana' ? somarDias(hoje, -6) : '');
+  return base.filter(function(a){
+    if (atT.cliente && a.clienteId !== atT.cliente) return false;
+    if (atT.caso && a.casoId !== atT.caso) return false;
+    if (ini && String(a.data) < ini) return false;
+    if (atT.filtro === 'semcli') return !a.clienteId;
+    if (atT.filtro === 'pend') return a.nComAudio > 0 && a.nTranscritos < a.nComAudio;
+    if (atT.filtro === 'ini') return !!a.casoId;
+    return true;
+  }).sort(function(x, y){ return String(y.data).localeCompare(String(x.data)) || String(y.criadoEm).localeCompare(String(x.criadoEm)); });
+}
+function atCartaoHtml(a){
+  var cli = a.clienteId ? clienteById(a.clienteId) : null, caso = a.casoId ? (casos || []).filter(function(c){ return c.id === a.casoId; })[0] : null;
+  var h = '<div class="at-card' + (!a.clienteId ? ' at-sem' : '') + '"><div class="t"><b>' + escapeHtml(a.titulo) + '</b>' + atStatusChip(a.clienteId ? a : Object.assign({}, a, { status: a.status === 'pronto' ? 'pronto' : a.status })) + (a.clienteId ? '' : '<span class="lc-chip">sem cliente</span>') + '</div>' +
+    '<div class="saldo-data">' + escapeHtml(fmtData(a.data)) + ' · ' + atDurTxt(a.dur) + '</div><div class="at-chips">' +
+    (cli ? '<button type="button" class="at-chip" data-att="cli" data-id="' + escapeHtml(cli.id) + '">' + ico('user-round', 13) + ' ' + escapeHtml(cli.nome) + '</button>' : '') +
+    (caso ? '<button type="button" class="at-chip" data-att="ini" data-id="' + escapeHtml(caso.id) + '">' + ico('file-text', 13) + ' ' + escapeHtml(caso.nomeAcao || caso.cliente || 'Inicial') + '</button>' : '') + '</div>' +
+    (a.trecho ? '<div class="at-trecho">“' + atDestaque(a.trecho.texto, atT.busca.trim().toLowerCase()) + '”' + (a.trecho.ficha ? ' <span class="saldo-data">(na ficha)</span>' : '') + '</div>' : '') +
+    '<div class="lc-acts">' + (a.nComAudio ? '<button type="button" class="btn btn-ghost" data-att="ouvir" data-id="' + escapeHtml(a.id) + '">▶︎ Ouvir</button>' : '') + (a.clienteId ? '' : '<button type="button" class="btn btn-primary" data-att="vincular" data-id="' + escapeHtml(a.id) + '">Vincular a um cliente</button>') + '<button type="button" class="btn ' + (a.clienteId ? 'btn-primary' : 'btn-ghost') + '" data-att="abrir" data-id="' + escapeHtml(a.id) + '">Abrir</button></div></div>';
+  return h;
+}
+function atTabRender(){
+  var w = qs('atWrap'); if (!w) return;
+  if (!atPode()){ w.innerHTML = ''; return; }
+  var td = atL.itens;
+  if (!td){ w.innerHTML = '<div class="financeiro-vazio">Carregando os atendimentos…</div>'; return; }
+  var foco = document.activeElement && document.activeElement.id === 'atTBusca', pos = foco ? document.activeElement.selectionStart : 0;
+  var nSem = atSemCliente().length, nPend = td.filter(function(a){ return a.nComAudio > 0 && a.nTranscritos < a.nComAudio; }).length, nIni = td.filter(function(a){ return a.casoId; }).length;
+  var F = [['todos', 'Todos ' + td.length], ['semcli', 'Sem cliente ' + nSem], ['pend', 'A transcrever ' + nPend], ['ini', 'Com Inicial ' + nIni]], P = [['todo', 'Todo o período'], ['mes', 'Este mês'], ['semana', 'Esta semana']];
+  var h = '<div class="at-topo"><button type="button" class="btn btn-primary" data-att="novo">● Novo atendimento</button></div>' +
+    '<input type="search" id="atTBusca" class="ext-sel at-busca-in" placeholder="Buscar: cliente, assunto ou o que foi dito" value="' + escapeHtml(atT.busca) + '" aria-label="Buscar atendimentos">' +
+    '<div class="fl-filtros">' + F.map(function(f){ return '<button type="button" class="seg-btn' + (atT.filtro === f[0] ? ' active' : '') + '" data-att="filtro" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="fl-filtros">' + P.map(function(f){ return '<button type="button" class="seg-btn' + (atT.periodo === f[0] ? ' active' : '') + '" data-att="periodo" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
+  if (atT.cliente){ var c = clienteById(atT.cliente); h += '<div class="at-filtro-ativo"><span>Cliente: <b>' + escapeHtml(c ? c.nome : '') + '</b></span><button type="button" class="btn btn-ghost" data-att="limpar-cli">Tirar o filtro</button></div>'; }
+  if (atT.caso){ var k = (casos || []).filter(function(x){ return x.id === atT.caso; })[0]; h += '<div class="at-filtro-ativo"><span>Inicial: <b>' + escapeHtml(k ? (k.nomeAcao || k.cliente) : '') + '</b></span><button type="button" class="btn btn-ghost" data-att="limpar-caso">Tirar o filtro</button></div>'; }
+  var l = atFiltrados();
+  if (!l.length) h += '<div class="financeiro-vazio">' + (td.length ? 'Nenhum atendimento com esses filtros.' : 'Nenhum atendimento ainda. Toque em "Novo atendimento" para gravar ou enviar um áudio.') + '</div>';
+  var mes = '';
+  l.forEach(function(a){ var m = String(a.data).slice(0, 7); if (m !== mes){ mes = m; h += '<div class="lc-mes">' + escapeHtml(LC_MESES[Number(m.slice(5, 7)) - 1] + ' de ' + m.slice(0, 4)) + '</div>'; } h += atCartaoHtml(a); });
+  w.innerHTML = h;
+  if (foco){ var i = qs('atTBusca'); if (i){ i.focus(); try{ i.setSelectionRange(pos, pos); }catch(e){} } }
+}
+function atBuscar(){
+  var q = atT.busca.trim();
+  if (q.length < 2){ atT.achados = null; atTabRender(); return; }
+  atApi('?q=' + encodeURIComponent(q)).then(function(r){ if (atT.busca.trim() === q){ atT.achados = r.itens || []; atTabRender(); } }).catch(function(){});
+}
+
+/* vincular um atendimento solto a um cliente (e, se quiser, a uma Inicial) */
+function atAbrirVincular(id){
+  var a = (atL.itens || []).filter(function(x){ return x.id === id; })[0] || (atS.det && atS.det.id === id ? atS.det : null);
+  atS.vinc = { id: id, titulo: a ? a.titulo : '', clienteId: a ? a.clienteId || '' : '', casoId: a ? a.casoId || '' : '' }; atS.view = 'vincular'; atS.erro = '';
+  qs('overlayAt').classList.add('show'); atDesenhar();
+}
+function atVincularHtml(){
+  var v = atS.vinc || {};
+  return '<div class="f-sec"><div class="f-sec-t">' + escapeHtml(v.titulo || 'Atendimento') + '</div>' +
+    '<div class="field"><label class="field-label" for="atVCli">Cliente</label><select id="atVCli" class="ext-sel">' + atClientesOpts(v.clienteId) + '</select></div>' +
+    '<div class="field"><label class="field-label" for="atVCaso">Inicial (opcional)</label><select id="atVCaso" class="ext-sel">' + atCasosOpts(v.clienteId, v.casoId) + '</select></div>' +
+    (atS.erro ? '<div class="at-erro">' + escapeHtml(atS.erro) + '</div>' : '') +
+    '<div class="lc-acts"><button type="button" class="btn btn-primary" data-at="vinc-ok">Vincular</button><button type="button" class="btn btn-ghost" data-at="vinc-cancelar">Cancelar</button></div>' +
+    '<div class="saldo-data">Cliente novo? Cadastre-o na aba Clientes e volte aqui.</div></div>';
+}
+function atVoltarDaFicha(){ qs('overlayAt').classList.remove('show'); atParaAudio(); atS.view = ''; }
+function atIrCliente(cid){ atVoltarDaFicha(); setActiveTab('clientes'); setTimeout(function(){ try{ abrirPerfilCliente(cid); }catch(e){} }, 80); }
+function atIrInicial(id){ atVoltarDaFicha(); setActiveTab('peticoes'); setTimeout(function(){ try{ abrirEdicao(id); }catch(e){} }, 80); }
+function atCriarInicialDe(id){
+  var d = atS.det && atS.det.id === id ? atS.det : (atL.itens || []).filter(function(x){ return x.id === id; })[0]; if (!d) return;
+  atLigarProx = { atId: id, em: Date.now(), tinhaCliente: !!d.clienteId };
+  atVoltarDaFicha(); setActiveTab('peticoes');
+  setTimeout(function(){
+    try{
+      abrirNovo();
+      if (d.clienteId){ var cl = clienteById(d.clienteId); if (cl){ qs('clienteInput').value = cl.nome; pickerAbrir('caso', [d.clienteId]); } }
+      qs('nomeAcaoInput').value = d.titulo || '';
+    }catch(e){ console.error('criar Inicial do atendimento', e); }
+  }, 80);
+}
+/* ao salvar a Inicial nova que veio de um atendimento, liga os dois */
+(function(){
+  var pn = persistNovo;
+  persistNovo = function(data){
+    var lk = atLigarProx, p = pn.apply(this, arguments);
+    if (lk && Date.now() - lk.em < 30 * 60000 && data && data.tipo === 'inicial'){
+      atLigarProx = null;
+      return Promise.resolve(p).then(function(ref){
+        var id = ref && ref.id; if (!id) return ref;
+        var corpo = { casoId: id }, c0 = (data.clienteIds || [])[0]; if (c0 && !lk.tinhaCliente) corpo.clienteId = c0;
+        atApi('/' + encodeURIComponent(lk.atId), 'PUT', corpo).then(function(){ atLimpaCache(); toast('Inicial criada e ligada ao atendimento.'); }).catch(function(){});
+        return ref;
+      });
+    }
+    return p;
+  };
+})();
+
+/* cliques da aba e dos selos (fora do painel de atendimento) */
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-att]') : null; if (!b || b.disabled) return;
+  var a = b.getAttribute('data-att'), id = b.getAttribute('data-id') || '', v = b.getAttribute('data-v') || '';
+  if (a === 'novo'){ atAbrirNovo({ clienteId: atT.cliente, casoId: atT.caso }); atMostrarPendentes(); }
+  else if (a === 'filtro'){ atT.filtro = v; atTabRender(); }
+  else if (a === 'periodo'){ atT.periodo = v; atTabRender(); }
+  else if (a === 'limpar-cli'){ atT.cliente = ''; atTabRender(); }
+  else if (a === 'limpar-caso'){ atT.caso = ''; atTabRender(); }
+  else if (a === 'cli') { setActiveTab('clientes'); setTimeout(function(){ try{ abrirPerfilCliente(id); }catch(er){} }, 80); }
+  else if (a === 'ini') { setActiveTab('peticoes'); setTimeout(function(){ try{ abrirEdicao(id); }catch(er){} }, 80); }
+  else if (a === 'abrir'){ atS.aba = 'texto'; atS.erro = ''; atAbrir(id); }
+  else if (a === 'ouvir'){ atS.aba = 'texto'; atS.erro = ''; atAbrir(id).then(function(){ setTimeout(function(){ atTocarEm(0); }, 300); }); }
+  else if (a === 'vincular') atAbrirVincular(id);
+  else if (a === 'ver-cli'){ atT.cliente = b.getAttribute('data-cli') || ''; atT.caso = ''; atT.filtro = 'todos'; atT.periodo = 'todo'; atT.busca = ''; atT.achados = null; try{ fecharPerfil(); }catch(er){} setActiveTab('atendimentos'); }
+  else if (a === 'ver-caso'){ atT.caso = b.getAttribute('data-caso') || ''; atT.cliente = ''; atT.filtro = 'todos'; atT.periodo = 'todo'; atT.busca = ''; atT.achados = null; try{ fecharModal(); }catch(er){} setActiveTab('atendimentos'); }
+  else if (a === 'central'){ atS.aba = b.getAttribute('data-tipo') === 'semcli' ? 'dados' : 'texto'; atS.erro = ''; if (b.getAttribute('data-tipo') === 'semcli') atAbrirVincular(id); else atAbrir(id); }
+});
+document.addEventListener('input', function(e){
+  if (!e.target || e.target.id !== 'atTBusca') return;
+  atT.busca = e.target.value; clearTimeout(atT.tim); atT.tim = setTimeout(atBuscar, 350);
+  if (atT.busca.trim().length < 2){ atT.achados = null; atTabRender(); }
+});
+/* cliques do painel (ficha do atendimento) que levam a outras abas ou mudam o vínculo */
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('#overlayAt [data-at]') : null; if (!b || b.disabled) return;
+  var a = b.getAttribute('data-at'), id = b.getAttribute('data-id') || '';
+  if (a === 'ir-cli') atIrCliente(id);
+  else if (a === 'ir-ini') atIrInicial(id);
+  else if (a === 'linha'){ atVoltarDaFicha(); try{ lcAbrir(id); }catch(er){} }
+  else if (a === 'criar-ini') atCriarInicialDe(id);
+  else if (a === 'vincular') atAbrirVincular(id);
+  else if (a === 'vinc-cancelar'){ var v0 = atS.vinc; atS.vinc = null; if (atS.det && v0 && atS.det.id === v0.id){ atS.view = 'detalhe'; atDesenhar(); } else atFechar(); }
+  else if (a === 'vinc-ok'){
+    var v = atS.vinc; if (!v) return; var cli = (qs('atVCli') || {}).value || '', caso = (qs('atVCaso') || {}).value || '';
+    if (!cli){ atS.erro = 'Escolha o cliente.'; atDesenhar(); return; }
+    atApi('/' + encodeURIComponent(v.id), 'PUT', { clienteId: cli, casoId: caso }).then(function(){ atS.vinc = null; atLimpaCache(); toast('Atendimento vinculado.'); if (atS.det && atS.det.id === v.id){ return atAbrir(v.id, true); } atFechar(); }).catch(function(er){ atS.erro = er.message; atDesenhar(); });
+  }
+});
+document.addEventListener('change', function(e){
+  if (e.target && e.target.id === 'atVCli' && atS.vinc){ atS.vinc.clienteId = e.target.value; atS.vinc.casoId = ''; var s1 = qs('atVCaso'); if (s1) s1.innerHTML = atCasosOpts(e.target.value, ''); }
+});
+(function(){
+  function iniciar(){ if (!atPode()) return; atCarregarLista(true); setInterval(function(){ if (!document.hidden) atCarregarLista(true); }, 300000); document.addEventListener('visibilitychange', function(){ if (!document.hidden) atCarregarLista(); }); }
+  window.addEventListener('horus-eu', iniciar, { once: true }); if (window.__horusEu && window.__horusEu.pronto) iniciar();
+  var st = document.createElement('style'); st.id = 'atCss2';
+  st.textContent = '.at-topo{display:flex;justify-content:flex-start;margin-bottom:8px}#atWrap .at-busca-in{flex:none;height:44px;min-height:0;width:100%;box-sizing:border-box;margin:6px 0}.at-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:8px 0}.at-card.at-sem{border-left:4px solid #C98500}.at-card .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}' +
+    '.at-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.at-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:rgba(42,120,214,.1);color:#1F4E9E;border-radius:99px;padding:4px 11px;font:inherit;font-size:var(--t2);font-weight:700;cursor:pointer;max-width:100%}.at-chip svg{flex:none}.at-aviso-chip{background:rgba(201,133,0,.16);color:#7a5200}' +
+    '.at-trecho{font-size:var(--t2);color:var(--ink-soft);margin:6px 0;line-height:1.45;overflow-wrap:anywhere}.at-filtro-ativo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:var(--t3)}.at-lig{display:flex;flex-direction:column;gap:8px;margin:6px 0}.at-lig .btn{justify-content:center;width:100%}' +
+    '.at-selo{display:inline-flex;align-items:center;gap:5px;margin-top:5px;border-radius:99px;background:rgba(42,120,214,.1);color:#1F4E9E;font-size:var(--t1);font-weight:700;padding:2px 9px}.at-central{cursor:pointer}';
+  document.head.appendChild(st);
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { atL: function(){ return atL; }, atAtencao: atAtencao, atCarregarLista: atCarregarLista, atT: function(){ return atT; } });
 })();
