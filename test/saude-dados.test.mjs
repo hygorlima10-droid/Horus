@@ -45,22 +45,42 @@ check(/Farmácia Pague Menos/.test(fin) && /sugestão:/.test(fin), 'Finanças: a
 await p.click('[data-sd="ck"][data-id="fin-fatura"]'); await p.waitForTimeout(300); await p.click('[data-sd="ck"][data-id="fin-reserva"]'); await p.waitForTimeout(300); fin = await t(p, '#overlaySdC');
 check(/Fatura SD Itaú/.test(fin) && /diferença R\$ 394,63/.test(fin), 'Finanças: acha a fatura com total diferente das compras');
 check(/SD Reserva de emergência/.test(fin) && /há 70 dias/.test(fin), 'Finanças: acha a reserva sem conferência há mais de 40 dias');
+if (process.env.FOTOS) await p.screenshot({ path: process.env.FOTOS + '/saude-fin.png' });
+// ---- os registros aparecem na própria tela (não é preciso ir caçar nas abas)
+const nDespDup = await p.locator('#overlaySdC .sd-it:has-text("SD Material de escritório") .sd-d').count();
+check(nDespDup === 2 && (fin.match(/SD Material de escritório · R\$ 321,45 PF · data/g) || []).length === 2 && /categoria/.test(fin) && /em aberto/.test(fin) && (fin.match(/lançada em \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/g) || []).length >= 4, 'duplicados: as 2 despesas aparecem na tela, cada uma com conta, data, categoria, situação e quando foi lançada (' + nDespDup + ' linhas)');
+check(await p.locator('#overlaySdC .sd-it:has-text("SD Honorário avulso") .sd-d').count() === 2, 'duplicados: as 2 receitas também aparecem em linhas próprias');
+check(await p.locator('#overlaySdC .sd-it:has-text("SD Material de escritório") .sd-d [data-sd="irdet"]').count() === 2, 'cada registro tem o seu botão "Abrir"');
+check(/Falta o outro lado/.test(fin) && /SD Repasse PJ para PF · R\$ 500,00 PJ/.test(fin), 'transferência: mostra o registro que existe e o que falta');
+check(/Total da fatura/.test(fin) && /Soma das compras lidas/.test(fin) && /Diferença/.test(fin) && /Arquivo/.test(fin), 'fatura: total, soma das compras, diferença e arquivo');
+check(/Valor guardado no app hoje/.test(fin) && /Última conferência/.test(fin) && /Aporte de R\$ 300,00/.test(fin), 'reserva: valor guardado, última conferência e os últimos movimentos');
 // ---- Jurídico
 await p.click('[data-sd="aba"][data-v="jur"]'); await p.waitForTimeout(400);
 for (const id of ['jur-semcliente', 'jur-semadv', 'jur-semproc', 'jur-partes']) { const aberto = await p.evaluate((id) => document.querySelector('[data-sd="ck"][data-id="' + id + '"]') && document.querySelector('[data-sd="ck"][data-id="' + id + '"]').getAttribute('aria-expanded') === 'true', id); if (!aberto && await p.locator('[data-sd="ck"][data-id="' + id + '"]').count()) await p.click('[data-sd="ck"][data-id="' + id + '"]'); }
 await p.waitForTimeout(300); const jur = await t(p, '#overlaySdC');
+if (process.env.FOTOS) await p.screenshot({ path: process.env.FOTOS + '/saude-jur.png' });
 check(/Clientes com nome quase igual/.test(jur) && /SD Banco Alfa S\.A\. ≈ SD Banco Alfa SA|SD Banco Alfa SA ≈ SD Banco Alfa S\.A\./.test(jur), 'Jurídico: acha clientes com nome quase igual' + (/Clientes com nome quase igual/.test(jur) ? '' : ' — texto: ' + jur.slice(0, 400)));
 check(/0000777-77\.2026\.8\.09\.0777/.test(jur) && /nenhum cliente vinculado/.test(jur), 'Jurídico: acha processo sem cliente');
 check(/Registros sem advogado definido/.test(jur), 'Jurídico: mostra os registros sem advogado definido (proprietário)');
 check(/não está cadastrado em Processos/.test(jur), 'Jurídico: acha inicial/acordo/alvará com processo que não está cadastrado');
 check(/Mesmo processo, clientes diferentes/.test(jur) && /SD Cliente Totalmente Diferente/.test(jur), 'Jurídico: acha o mesmo processo com clientes que não batem');
+check(await p.locator('#overlaySdC .sd-it:has-text("SD Banco Alfa") .sd-d').count() === 2 && /cadastrado em/.test(jur) && /0 processos|1 processo/.test(jur), 'clientes parecidos: os 2 cadastros aparecem com telefone, e-mail, data de cadastro e quantos processos têm');
+check(/SD Sem cliente x Alguém/.test(jur) && /Cadastrado/.test(jur), 'processo sem cliente: mostra as partes, o órgão e quando foi cadastrado');
+check(/Acordo · SD Cliente Totalmente Diferente/.test(jur), 'mesmo processo, clientes diferentes: cada registro aparece (tipo e cliente)');
 // ---- Equipe e Sistema
 await p.click('[data-sd="aba"][data-v="eq"]'); await p.waitForTimeout(400); await p.evaluate(() => { const b = document.querySelector('[data-sd="ck"][data-id="eq-tarefas"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await p.waitForTimeout(300);
 const eq = await t(p, '#overlaySdC');
 check(/SD Aluguel do escritório/.test(eq) && /venceu em/.test(eq), 'Equipe: acha conta fixa atrasada');
+check(/Como resolver/.test(eq) && /sem responsável/.test(eq), 'Equipe: a conta mostra como resolver e a tarefa solta mostra o que falta (sem responsável)');
 check(/SD Tarefa solta/.test(eq) && /sem responsável e sem data/.test(eq), 'Equipe: acha tarefa sem responsável e sem data');
 await p.click('[data-sd="aba"][data-v="sis"]'); await p.waitForTimeout(400); await p.evaluate(() => { const b = document.querySelector('[data-sd="ck"][data-id="sis-backup"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await p.waitForTimeout(300);
 check(/Nenhum backup automático encontrado/.test(await t(p, '#overlaySdC')), 'Sistema: avisa que não há backup automático');
+check(/O que fazer/.test(await t(p, '#overlaySdC')) && /Backup e restauração/.test(await t(p, '#overlaySdC')), 'Sistema: diz o que fazer');
+// "Abrir" de um registro leva direto àquele cadastro
+await p.click('[data-sd="aba"][data-v="fin"]'); await p.waitForTimeout(300);
+await p.locator('#overlaySdC .sd-it:has-text("SD Material de escritório") .sd-d [data-sd="irdet"]').nth(1).click(); await p.waitForTimeout(800);
+check(await p.locator('#overlayDespesa.show').count() === 1 && /Editar despesa/.test(await t(p, '#modalDespesaTitle')) && await p.locator('#overlaySd.show').count() === 0, 'o "Abrir" de um dos registros duplicados abre a edição daquela despesa (e fecha a Saúde dos dados)');
+await p.evaluate(() => { document.getElementById('overlayDespesa').classList.remove('show'); window.__horusTeste.sdAbrir(); }); await p.waitForTimeout(2500);
 // ---- "Tudo certo" e só leitura
 await p.click('[data-sd="aba"][data-v="fin"]'); await p.waitForTimeout(300);
 check(await p.locator('.sd-ok').count() === 0 || /Tudo certo nesta área/.test(await t(p, '.sd-ok')), 'checagens sem problema aparecem em "Tudo certo nesta área"');
