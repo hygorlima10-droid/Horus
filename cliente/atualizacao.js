@@ -10,7 +10,7 @@ var AU_CENARIOS = [
   ['execucao', 'Execução de título extrajudicial', 'Juros e multa do contrato; honorários do art. 827 do CPC.'],
   ['monitoria', 'Ação monitória', 'Demonstrativo da inicial; honorários do art. 701 do CPC.'],
   ['honorarios', 'Honorários sucumbenciais (avulso)', 'Só os honorários: valor da causa atualizado, condenação, valor informado ou valor fixo.'],
-  ['projecao', 'Projeção · juros futuros', 'Saldo mês a mês até uma data futura, com os meses sem índice marcados como projetados.']
+  ['juros', 'Juros futuros', 'Quanto vai dar daqui a um prazo (termo de acordo longo, novação de dívida): calculadora simples de juros, simples ou compostos.']
 ];
 var AU_PERFIS = [['lei14905', 'Lei 14.905/2024 (padrão)'], ['selic', 'Selic até 29/08/2024 e Lei 14.905 depois'], ['personalizado', 'Personalizado']];
 function auCss(){
@@ -67,17 +67,18 @@ function auNovoCalc(cenario, pre){
   if (cenario === 'execucao'){ c.acessorios.multa523.ativo = false; }
   if (cenario === 'monitoria'){ c.acessorios.multa523.ativo = false; c.acessorios.hon523.pct = '5'; }
   if (cenario === 'honorarios'){ c.acessorios.multa523.ativo = false; c.acessorios.hon523.ativo = false; c.acessorios.honSuc.ativo = true; }
-  if (cenario === 'projecao'){ c.projetar = true; c.dataFinal = auMais(hoje.slice(0, 7), 3) + '-' + hoje.slice(8, 10); if (c.dataFinal.slice(8) > '28') c.dataFinal = auUltimoDia(auMais(hoje.slice(0, 7), 3)); }
+  c.pensao = { pct: '30', data: '', decimo13: false, geradoAte: '' };
+  c.juros = { calc: 'futuro', tipo: 'simples', taxa: '', tipTaxa: '1', prazo: '', tipPrazo: '1', presente: '', futuro: '', cronograma: false };
   return c;
 }
 function auSeriesObj(){ return auS.series || {}; }
-function auResultado(){ var c = auS.calc; if (!c || !auS.series) return null; try{ return auCalcular(auLimpo(c), auS.series); }catch(e){ console.error('atualização', e); return null; } }
+function auResultado(){ var c = auS.calc; if (c && c.cenario === 'juros'){ try{ return auJurosFuturos(c.juros); }catch(e){ return null; } } if (!c || !auS.series) return null; try{ return auCalcular(auLimpo(c), auS.series); }catch(e){ console.error('atualização', e); return null; } }
 function auLimpo(c){
   var o = JSON.parse(JSON.stringify(c));
   if (o.troca && !(o.troca.data && o.troca.indice)) o.troca = null;
   return o;
 }
-function auNomeCenario(c){ return (AU_CENARIOS.filter(function(x){ return x[0] === c; })[0] || ['', 'Cálculo'])[1]; }
+function auNomeCenario(c){ return c === 'projecao' ? 'Projeção' : (AU_CENARIOS.filter(function(x){ return x[0] === c; })[0] || ['', 'Cálculo'])[1]; }
 function auCliNome(id){ try{ var x = id ? clienteById(id) : null; return x ? x.nome : ''; }catch(e){ return ''; } }
 
 /* ---------- aba: lista e novo cálculo ---------- */
@@ -85,7 +86,7 @@ function auTabAbrir(){ auCss(); auCarregarSeries(); auCarregarLista(); if (auS.v
 function auAtualizar(){ try{ if (activeTab === 'atualizacao') auRender(); }catch(e){} try{ auRefazerSecoes(); }catch(e){} }
 function auItemHtml(x){
   var r = x.resumo || {};
-  return '<div class="au-it"><div style="min-width:0"><b>' + escapeHtml(x.titulo || 'Cálculo') + '</b><small>' + escapeHtml(auCliNome(x.clienteId) || '') + (x.processo ? ' · proc. ' + escapeHtml(x.processo) : '') + ' · até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal)) + '</small>' +
+  return '<div class="au-it"><div style="min-width:0"><b>' + escapeHtml(x.titulo || 'Cálculo') + '</b><small>' + escapeHtml(auCliNome(x.clienteId) || '') + (x.processo ? ' · proc. ' + escapeHtml(x.processo) : '') + ' · ' + (r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal))) + '</small>' +
     '<div class="au-acts" style="margin:6px 0 0"><button type="button" class="btn btn-ghost" data-au-a="abrir" data-id="' + escapeHtml(x.id) + '">Abrir</button><button type="button" class="btn btn-primary" data-au-a="refazer" data-id="' + escapeHtml(x.id) + '">Refazer até hoje</button><button type="button" class="btn btn-ghost" data-au-a="apagar" data-id="' + escapeHtml(x.id) + '" aria-label="Apagar">Apagar</button></div></div>' +
     '<span class="v">' + auRs(r.total) + '</span></div>';
 }
@@ -142,7 +143,16 @@ function auAcessoriosHtml(c){
   return h + '</div>';
 }
 function auPrincipaisHtml(c){
-  var g = c.gerador, h = '<div class="au-seg"><button type="button" class="' + (c.modoParcelas === 'sucessivas' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="sucessivas">Sucessivas</button><button type="button" class="' + (c.modoParcelas === 'avulsas' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="avulsas">Avulsas</button></div>';
+  var g = c.gerador, h = '<div class="au-seg"><button type="button" class="' + (c.modoParcelas === 'sucessivas' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="sucessivas">Sucessivas</button><button type="button" class="' + (c.modoParcelas === 'avulsas' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="avulsas">Avulsas</button><button type="button" class="' + (c.modoParcelas === 'pensao' ? 'on' : '') + '" data-au-a="set" data-p="modoParcelas" data-v="pensao">Pensão alimentícia</button></div>';
+  if (c.modoParcelas === 'pensao'){
+    var pn = c.pensao || (c.pensao = { pct: '30', data: '', decimo13: false, geradoAte: '' });
+    h += '<div class="au-g">' + auCampo('Percentual do salário mínimo (%)', 'pensao.pct', pn.pct, { num: 1 }) + auCampo('Data do 1º vencimento', 'pensao.data', pn.data, { tipo: 'date' }) + '</div>' +
+      '<div class="au-f"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto;min-height:0" data-au="pensao.decimo13" data-t="b"' + (pn.decimo13 ? ' checked' : '') + '> Incluir o 13º (uma parcela extra em dezembro, no mesmo valor e dia)</label></div>' +
+      '<div class="au-acts"><button type="button" class="btn btn-primary" data-au-a="gerar-pensao">Gerar parcelas da pensão</button></div>' +
+      '<div class="au-nota">Cada parcela é o percentual do <b>salário mínimo vigente no mês do vencimento</b> (valor oficial, buscado do Banco Central) e vai até a data final do cálculo. Para 1,5 salário, digite 150. Cada linha continua editável.</div>' +
+      (pn.geradoAte && pn.geradoAte !== c.dataFinal ? '<div class="au-av">A data final mudou depois que as parcelas foram geradas: gere de novo para incluir ou tirar competências.</div>' : '');
+    return h + auLinhas('principais', 'Adicionar parcela');
+  }
   if (c.modoParcelas === 'sucessivas'){
     h += '<div class="au-g3">' + auCampo('1ª data', 'gerador.data', g.data, { tipo: 'date' }) + auCampo('Valor (R$)', 'gerador.valor', g.valor, { num: 1, m: 1 }) + (g.ate ? '<div class="au-f"><label>Quantidade</label><input type="text" value="até a data final" disabled></div>' : auCampo('Quantidade', 'gerador.qtd', g.qtd, { num: 1 })) + '</div>' +
       '<div class="au-g">' + auSel('A cada', 'gerador.periodo', g.periodo, [['mes', 'mês'], ['semana', 'semana'], ['ano', 'ano']]) + '<div class="au-f"><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto;min-height:0" data-au="gerador.ate" data-t="b"' + (g.ate ? ' checked' : '') + '> Até a data final do cálculo</label></div></div>' +
@@ -163,12 +173,13 @@ function auNotaPerfil(c){
   return 'Taxa legal (Selic − IPCA, art. 406 do CC) desde 30/08/2024; antes, juros legais de 0,5% a.m. (até 10/01/2003) e 1% a.m. depois. Juros simples, pró-rata dia.';
 }
 function auCalcHtml(){
+  if (auS.calc && auS.calc.cenario === 'juros') return auJurosTela();
   var c = auS.calc, h = '<div class="au-h"><b>' + escapeHtml(auNomeCenario(c.cenario)) + '</b><button type="button" class="btn btn-ghost" data-au-a="lista">Voltar</button></div>' + auSerieAviso();
   var cli = (typeof clientes !== 'undefined' ? clientes : []).filter(function(x){ return !x.arquivado; }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
   var procs = []; try{ procs = Object.keys(prMapa().m); }catch(e){}
   h += '<div class="au-sec"><h3>Processo e cliente</h3><div class="au-g">' + '<div class="au-f"><label>Processo</label><input type="text" list="auProcs" data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número do processo" autocomplete="off"><datalist id="auProcs">' + procs.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist></div>' +
     auSel('Cliente', 'clienteId', c.clienteId, [['', '—']].concat(cli.map(function(x){ return [x.id, x.nome]; }))) + '</div></div>';
-  h += '<div class="au-sec"><h3>Datas e índices</h3><div class="au-g3">' + auCampo('Atualizar até', 'dataFinal', c.dataFinal, { tipo: 'date' }) + auSel('Regra de juros', 'perfil', c.perfil, AU_PERFIS) + auSel('Índice de correção', 'indice', c.indice, AU_INDICES) + '</div><div class="au-acts" style="margin:2px 0"><button type="button" class="btn btn-ghost" data-au-a="hoje">Usar hoje</button></div><div class="au-nota">' + auNotaPerfil(c) + '</div>' +
+  h += '<div class="au-sec"><h3>Datas e índices</h3><div class="au-g3">' + auCampo('Atualizar até', 'dataFinal', c.dataFinal, { tipo: 'date' }) + auSel('Regra de juros', 'perfil', c.perfil, AU_PERFIS) + auSel('Índice de correção', 'indice', c.indice, AU_INDICES) + '</div><div class="au-acts" style="margin:2px 0"><button type="button" class="btn btn-ghost" data-au-a="hoje">Usar hoje</button></div><div class="au-nota">' + auNotaPerfil(c) + '</div><label class="au-nota" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;min-height:0" data-au="projetar" data-t="b"' + (c.projetar ? ' checked' : '') + '> Projetar até uma data futura: completar os meses sem índice publicado com o último conhecido (sai marcado como projetado)</label>' +
     '<details class="au-ac"' + (c.termoCorrecao.modo === 'unica' || c.termoJuros.modo === 'unica' || c.troca ? ' open' : '') + '><summary><b>Termos iniciais conforme a decisão (sentença ou acórdão)</b></summary>' + auTermosHtml(c) + '</details></div>';
   if (c.cenario !== 'honorarios') h += '<div class="au-sec"><h3>Valores principais</h3>' + auPrincipaisHtml(c) + '</div>';
   h += '<div class="au-sec"><h3>Valores acessórios</h3>' + auAcessoriosHtml(c) + '</div>';
@@ -180,6 +191,7 @@ function auCalcHtml(){
   return h;
 }
 function auResHtml(){
+  if (auS.calc && auS.calc.cenario === 'juros') return auJurosRes();
   var c = auS.calc, r = auResultado();
   if (!auS.series) return '<div class="au-nota">Buscando os índices oficiais…</div>';
   if (!r) return '<div class="au-nota">Preencha os valores para ver o resultado.</div>';
@@ -214,6 +226,38 @@ function auRender(){
 }
 function auSoResultado(){ var a = qs('auRes'), b = qs('auEvol'); if (a) a.innerHTML = auResHtml(); if (b) b.innerHTML = auS.evol ? auEvolHtml() : ''; }
 
+/* ---------- juros futuros: a calculadora simples ---------- */
+function auJurosTela(){
+  var c = auS.calc, J = c.juros, un = [['0', 'ao dia'], ['1', 'ao mês'], ['2', 'ao ano']], pz = [['0', 'dias'], ['1', 'meses'], ['2', 'anos']], cb = function(k, rot){ return '<button type="button" class="' + (J.calc === k ? 'on' : '') + '" data-au-a="set" data-p="juros.calc" data-v="' + k + '">' + rot + '</button>'; };
+  var h = '<div class="au-h"><b>Juros futuros</b><button type="button" class="btn btn-ghost" data-au-a="lista">Voltar</button></div><div class="au-nota">Para saber quanto vai dar num termo de acordo de prazo longo, numa novação de dívida ou em qualquer prazo futuro. Mês de 30 dias e ano de 360 dias, como na calculadora do DrCalc.</div>';
+  h += '<div class="au-sec"><h3>O que você quer calcular</h3><div class="au-seg">' + cb('futuro', 'Valor futuro') + cb('presente', 'Valor presente') + cb('taxa', 'Taxa de juros') + cb('prazo', 'Prazo') + '</div>' +
+    '<div class="au-g">' + auSel('Capitalização', 'juros.tipo', J.tipo, [['simples', 'Juros simples'], ['composto', 'Juros compostos']]) + '<div></div></div>' +
+    '<div class="au-g">' + (J.calc === 'presente' ? '<div class="au-f"><label>Valor presente (R$)</label><input type="text" value="calculado" disabled></div>' : auCampo('Valor presente (R$)', 'juros.presente', J.presente, { num: 1, m: 1 })) + (J.calc === 'futuro' ? '<div class="au-f"><label>Valor futuro (R$)</label><input type="text" value="calculado" disabled></div>' : (J.calc === 'presente' || J.calc === 'taxa' || J.calc === 'prazo' ? auCampo('Valor futuro (R$)', 'juros.futuro', J.futuro, { num: 1, m: 1 }) : '')) + '</div>' +
+    '<div class="au-g">' + (J.calc === 'taxa' ? '<div class="au-f"><label>Taxa de juros (%)</label><input type="text" value="calculada" disabled></div>' : auCampo('Taxa de juros (%)', 'juros.taxa', J.taxa, { num: 1 })) + auSel('Período da taxa', 'juros.tipTaxa', J.tipTaxa, un) + '</div>' +
+    '<div class="au-g">' + (J.calc === 'prazo' ? '<div class="au-f"><label>Prazo</label><input type="text" value="calculado" disabled></div>' : auCampo('Prazo', 'juros.prazo', J.prazo, { num: 1 })) + auSel('Unidade do prazo', 'juros.tipPrazo', J.tipPrazo, pz) + '</div></div>';
+  h += '<div id="auRes">' + auJurosRes() + '</div>';
+  h += '<div class="au-sec"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto;min-height:0" data-au="juros.cronograma" data-t="b"' + (J.cronograma ? ' checked' : '') + '> Incluir o cronograma mês a mês (na tela e no PDF)</label></div>';
+  h += '<div class="au-sec"><h3>Processo e cliente (opcional)</h3><div class="au-g"><div class="au-f"><label>Processo</label><input type="text" data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número do processo" autocomplete="off"></div>' + auSel('Cliente', 'clienteId', c.clienteId, [['', '—']].concat((typeof clientes !== 'undefined' ? clientes : []).filter(function(x){ return !x.arquivado; }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }).map(function(x){ return [x.id, x.nome]; }))) + '</div></div>';
+  h += '<div class="au-acts"><button type="button" class="btn btn-primary" data-au-a="pdf">Gerar PDF</button><button type="button" class="btn btn-ghost" data-au-a="salvar">Salvar</button></div><div class="au-nota" id="auMsg">' + escapeHtml(auS.msg) + '</div>';
+  return h;
+}
+function auJurosRes(){
+  var c = auS.calc, r = auJurosFuturos(c.juros);
+  if (!r) return '<div class="au-nota">Preencha os dados para ver o resultado.</div>';
+  var un = ['dia', 'mês', 'ano'], unp = ['dias', 'meses', 'anos'], tit, val;
+  if (r.calc === 'futuro'){ tit = 'Valor futuro (juros ' + (r.tipo === 'composto' ? 'compostos' : 'simples') + ')'; val = auRs(r.futuro); }
+  else if (r.calc === 'presente'){ tit = 'Valor presente'; val = auRs(r.presente); }
+  else if (r.calc === 'taxa'){ tit = 'Taxa de juros'; val = auPct(r.taxa) + ' ao ' + un[r.tipTaxa]; }
+  else { tit = 'Prazo de pagamento'; val = auNum2(r.prazo) + ' ' + unp[r.tipPrazo]; }
+  var h = '<div class="au-res"><div class="t">' + tit + '</div><div class="v">' + val + '</div><div class="l"><span>Valor presente</span><span>' + auFm(r.presente) + '</span></div><div class="l"><span>Juros no período</span><span>' + auFm(r.juros) + '</span></div><div class="l s"><span>Valor futuro</span><span>' + auFm(r.futuro) + '</span></div></div>';
+  if (r.comparacao) h += '<div class="au-av">Para comparar, em <b>juros ' + (r.comparacao.tipo === 'composto' ? 'compostos' : 'simples') + '</b> daria <b>' + auRs(r.comparacao.futuro) + '</b>.</div>';
+  if (c.juros.cronograma){
+    var cr = auCronogramaJuros(r);
+    h += '<div class="au-sec"><h3>Cronograma</h3><div style="overflow-x:auto"><table class="au-tb"><tr><th>Mês</th><th>Dias</th><th>Juros acumulados</th><th>Saldo</th></tr>' + cr.map(function(x){ return '<tr><td>' + x.mes + 'º' + (x.parcial ? ' (final)' : '') + '</td><td>' + auNum2(x.dias) + '</td><td>' + auFm(x.juros) + '</td><td><b>' + auFm(x.saldo) + '</b></td></tr>'; }).join('') + '</table></div></div>';
+  }
+  return h;
+}
+
 /* ---------- eventos ---------- */
 function auSetCaminho(o, caminho, v){
   var p = caminho.split('.'), i; for (i = 0; i < p.length - 1; i++){ if (o[p[i]] == null || typeof o[p[i]] !== 'object') o[p[i]] = {}; o = o[p[i]]; }
@@ -229,7 +273,7 @@ function auEntrada(el, saindo){
   var t = el.getAttribute('data-t'), v = t === 'b' ? el.checked : el.value;
   auSetCaminho(c, cam, v); auS.sujo = true;
   if (cam === 'troca.data' || cam === 'troca.indice'){ if (!c.troca) c.troca = {}; }
-  if (t === 'b' || el.tagName === 'SELECT' || AU_ESTRUTURAIS[cam]) auRender(); else auSoResultado();
+  if (t === 'b' || el.tagName === 'SELECT' || AU_ESTRUTURAIS[cam] || (saindo && cam === 'dataFinal')) auRender(); else auSoResultado();
 }
 function auAcao(a, b){
   var c = auS.calc;
@@ -249,13 +293,21 @@ function auAcao(a, b){
     c.principais = auGerarParcelas({ data: g.data, valor: g.valor, qtd: g.qtd, periodo: g.periodo, ate: g.ate ? c.dataFinal : null }); auS.sujo = true; auRender();
     toast(c.principais.length + (c.principais.length === 1 ? ' parcela gerada.' : ' parcelas geradas.'));
   }
+  else if (a === 'gerar-pensao'){
+    var pn2 = c.pensao || {}; if (!pn2.data || !auNum(pn2.pct)){ toast('Informe o percentual e a data do 1º vencimento.'); return; }
+    if (!auS.series || !Object.keys(auS.series.salminimo || {}).length){ toast('O salário mínimo oficial ainda não foi carregado. Tente de novo em instantes.'); auCarregarSeries(true); return; }
+    var ln = auGerarPensao({ pct: pn2.pct, dia: pn2.data.slice(8, 10), de: pn2.data.slice(0, 7), ate: c.dataFinal, decimo13: pn2.decimo13 }, auS.series);
+    if (!ln.length){ toast('Nenhuma parcela no período: confira a data do 1º vencimento e a data final.'); return; }
+    c.principais = ln; pn2.geradoAte = c.dataFinal; auS.sujo = true; auRender();
+    toast(ln.length + (ln.length === 1 ? ' parcela gerada' : ' parcelas geradas') + (ln.some(function(x){ return x.proj; }) ? ' (algumas usam o último salário mínimo conhecido).' : '.'));
+  }
   else if (a === 'evol'){ auS.evol = !auS.evol; auRender(); }
   else if (a === 'salvar') auSalvar(false);
   else if (a === 'pdf') auGerarPdf(false);
   else if (a === 'compartilhar') auGerarPdf(true);
 }
 function auAbrirCalc(x, hoje){
-  auS.calc = JSON.parse(JSON.stringify(x)); delete auS.calc.resumo; if (hoje){ auS.calc.dataFinal = todayISO(); auS.sujo = true; } else auS.sujo = false;
+  var base = auNovoCalc(x.cenario || 'cumprimento'); auS.calc = Object.assign(base, JSON.parse(JSON.stringify(x))); delete auS.calc.resumo; auS.calc.pensao = Object.assign(base.pensao, auS.calc.pensao || {}); auS.calc.juros = Object.assign(base.juros, auS.calc.juros || {}); if (hoje){ auS.calc.dataFinal = todayISO(); auS.sujo = true; } else auS.sujo = false;
   auS.view = 'calc'; auS.evol = false; auS.msg = ''; try{ if (activeTab !== 'atualizacao') setActiveTab('atualizacao'); }catch(e){} auCarregarSeries(); auRender();
   if (hoje) toast('Cálculo refeito até hoje. Salve para guardar a nova versão.');
 }
@@ -266,9 +318,10 @@ function auAbrirPara(pre){ auS.pre = pre || {}; auS.view = 'novo'; auS.calc = nu
 function auSalvar(silencioso){
   var c = auS.calc; if (!c) return Promise.resolve();
   var r = auResultado(); if (!r){ toast('Preencha o cálculo antes de salvar.'); return Promise.resolve(); }
+  var ehJ = c.cenario === 'juros';
   var corpo = JSON.parse(JSON.stringify(c)); delete corpo.id;
   corpo.titulo = auNomeCenario(c.cenario) + (auCliNome(c.clienteId) ? ' · ' + auCliNome(c.clienteId) : '') + (c.processo ? ' · ' + c.processo : '');
-  corpo.resumo = { total: r.agrupamento.totalCalculo, montante: r.agrupamento.montanteCredor, honorarios: r.agrupamento.totalHonorarios, dataFinal: c.dataFinal };
+  corpo.resumo = ehJ ? { total: r.calc === 'taxa' || r.calc === 'prazo' ? r.futuro : (r.calc === 'presente' ? r.presente : r.futuro), rotulo: 'prazo de ' + auNum2(r.prazo) + ' ' + ['dias', 'meses', 'anos'][r.tipPrazo] + ' a ' + auPct(r.taxa).replace(/(,\d{2})\d{2}%$/, '$1%') + ' ao ' + ['dia', 'mês', 'ano'][r.tipTaxa], dataFinal: '' } : { total: r.agrupamento.totalCalculo, montante: r.agrupamento.montanteCredor, honorarios: r.agrupamento.totalHonorarios, dataFinal: c.dataFinal };
   corpo.atualizadoEm = new Date().toISOString(); if (!corpo.criadoEm) corpo.criadoEm = corpo.atualizadoEm;
   var p = c.id ? auApi('/api/db/calculos/' + encodeURIComponent(c.id), 'PUT', corpo).then(function(){ return c.id; }) : auApi('/api/db/calculos', 'POST', corpo).then(function(j){ return j.id; });
   return p.then(function(id){ c.id = id; corpo.id = id; var i = auS.itens.map(function(x){ return x.id; }).indexOf(id); if (i >= 0) auS.itens[i] = corpo; else auS.itens.unshift(corpo); auS.sujo = false; auS.msg = 'Salvo às ' + new Date().toTimeString().slice(0, 5) + '. Fica na ficha do processo e do cliente.'; var m = qs('auMsg'); if (m) m.textContent = auS.msg; if (!silencioso) toast('Cálculo salvo.'); auRefazerSecoes(); })
@@ -276,90 +329,133 @@ function auSalvar(silencioso){
 }
 
 /* ---------- PDF ---------- */
-function auPdfBytes(c, r, ev){
-  var d = pdfCriar({ titulo: 'Demonstrativo de débito atualizado', autor: 'Horus' }), M = 36, L = PDF_L - M, y = 0, pagina = 0, tam = 8;
-  var nova = function(){ d.nova(); pagina++; y = 44; };
-  var chk = function(h){ if (y + h > PDF_A - 52) nova(); };
-  var tx = function(x, s, op){ return d.texto(x, y, s, op); };
-  nova();
-  d.texto(PDF_L / 2, y, 'DEMONSTRATIVO DE DÉBITO ATUALIZADO', { tam: 14, neg: true, alinha: 'c' }); y += 16;
-  var cab = auNomeCenario(c.cenario) + (c.processo ? ' · Proc. ' + c.processo : '') + (auCliNome(c.clienteId) ? ' · ' + auCliNome(c.clienteId) : '') + ' · cálculo em ' + fmtData(todayISO());
-  d.texto(PDF_L / 2, y, cab, { tam: 8.5, alinha: 'c', cor: [0.3, 0.3, 0.3] }); y += 16;
-  var perfilTxt = c.perfil === 'selic' ? 'Selic acumulada até 29/08/2024; depois, taxa legal (Lei 14.905/2024)' : (c.perfil === 'personalizado' ? 'Regra personalizada: ' + ({ taxalegal: 'taxa legal', legais: 'juros legais', fixo: 'taxa fixa de ' + (c.jurosPers.taxa || 0) + '% a.m.', nenhum: 'sem juros' }[c.jurosPers.tipo] || '') : 'Taxa legal (Lei 14.905/2024, art. 406 do CC) desde 30/08/2024; antes, juros legais de 0,5% e 1% a.m.');
-  var idxNome = (AU_INDICES.filter(function(x){ return x[0] === c.indice; })[0] || ['', c.indice])[1];
-  var cx = [M, M + 150, M + 340], bw = [145, 185, L - M - 340 + 0];
-  d.ret(M, y - 8, L - M, 46, { borda: [0.7, 0.7, 0.7] });
-  d.texto(cx[0] + 4, y + 2, 'Moeda', { neg: true, tam: 8.5 }); d.texto(cx[0] + 4, y + 13, 'Real (R$), de 01/07/1994 a ' + fmtData(c.dataFinal), { tam: 7.5 });
-  d.texto(cx[1] + 4, y + 2, 'Atualização monetária' + (r.indiceAte ? ' até ' + auMes(r.indiceAte) : ''), { neg: true, tam: 8.5 }); d.texto(cx[1] + 4, y + 13, 'Data final do cálculo: ' + fmtData(c.dataFinal), { tam: 7.5 }); d.texto(cx[1] + 4, y + 23, 'Índice: ' + idxNome + (c.troca && c.troca.data ? ' (troca em ' + fmtData(c.troca.data) + ')' : ''), { tam: 7.5 });
-  d.texto(cx[2] + 4, y + 2, 'Juros', { neg: true, tam: 8.5 });
-  var jl = d.largura(perfilTxt, 7.5), jw = L - cx[2] - 8, palavras = perfilTxt.split(' '), lin = '', yy = y + 13;
-  palavras.forEach(function(p){ if (d.largura(lin + ' ' + p, 7.5) > jw){ d.texto(cx[2] + 4, yy, lin, { tam: 7.5 }); yy += 9; lin = p; } else lin = lin ? lin + ' ' + p : p; }); if (lin) d.texto(cx[2] + 4, yy, lin, { tam: 7.5 });
-  var termo = (c.termoCorrecao.modo === 'unica' && c.termoCorrecao.data ? 'Correção desde ' + fmtData(c.termoCorrecao.data) : 'Correção desde a data de cada valor') + ' · ' + (c.termoJuros.modo === 'unica' && c.termoJuros.data ? 'juros desde ' + fmtData(c.termoJuros.data) : 'juros desde a data de cada valor');
-  y += 50; d.texto(M, y, termo + '. Juros simples, pró-rata dia.', { tam: 7.5, cor: [0.3, 0.3, 0.3] }); y += 14;
-  /* tabela genérica: cols = [{ t, w, al, v(linha) }]; as linhas "total" saem em negrito com filete */
-  var tabela = function(titulo, cols, linhas){
-    chk(40); d.texto(M, y, titulo.toUpperCase(), { neg: true, tam: 8.5 }); y += 4; d.linha(M, y, L, y, { larg: 0.8 }); y += 11;
-    var cab2 = function(){ var x = M; cols.forEach(function(k){ d.texto(k.al === 'd' ? x + k.w - 3 : x + 3, y, k.t, { neg: true, tam: 7, alinha: k.al === 'd' ? 'd' : 'e' }); x += k.w; }); y += 4; d.linha(M, y, L, y, { larg: 0.6 }); y += 10; };
-    cab2();
-    linhas.forEach(function(l){
-      if (y + 14 > PDF_A - 52){ nova(); cab2(); }
-      var x = M; if (l.tot) d.linha(M, y - 8, L, y - 8, { larg: 0.6 });
-      cols.forEach(function(k){ var s = k.v(l); d.texto(k.al === 'd' ? x + k.w - 3 : x + 3, y, s == null ? '' : String(s), { tam: 7.5, neg: !!l.tot, alinha: k.al === 'd' ? 'd' : 'e' }); x += k.w; });
-      y += 11;
+/* ---------- PDF: uma tabela para cada item, como no demonstrativo do TJDFT ---------- */
+var AU_COR = { verde: [0.23, 0.65, 0.36], azul: [0.16, 0.47, 0.84], laranja: [0.91, 0.64, 0.09], cinza: [0.55, 0.55, 0.55] };
+function auPdfDoc(){
+  var d = pdfCriar({ titulo: 'Demonstrativo de débito atualizado', autor: 'Horus' }), M = 36, L = PDF_L - M, W = L - M, st = { y: 44 };
+  var o = { d: d, M: M, L: L, W: W, st: st };
+  o.nova = function(){ d.nova(); st.y = 44; };
+  o.chk = function(h){ if (st.y + h > PDF_A - 52) o.nova(); };
+  o.ajusta = function(sx, w, tam, neg){ sx = String(sx == null ? '' : sx); if (d.largura(sx, tam, neg) <= w - 6) return sx; while (sx.length > 1 && d.largura(sx + '…', tam, neg) > w - 6) sx = sx.slice(0, -1); return sx + '…'; };
+  o.quebra = function(sx, w, tam, neg){ var pal = String(sx).split(' '), lin = '', out = []; pal.forEach(function(p){ var t = lin ? lin + ' ' + p : p; if (d.largura(t, tam, neg) > w - 6 && lin){ out.push(lin); lin = p; } else lin = t; }); if (lin) out.push(lin); return out; };
+  /* tabela: { titulo, cols: [{ t, w (proporção), al, v(l) }], linhas, total: bool (última linha é total) } */
+  o.tabela = function(op){
+    var cols = op.cols, soma = cols.reduce(function(a, k){ return a + k.w; }, 0), x0 = M, ws = cols.map(function(k){ return k.w / soma * W; }), TAM = 7.5, linhas = op.linhas, i, top, ini;
+    var cabecalho = function(){
+      var ls = cols.map(function(k, j){ return o.quebra(k.t, ws[j], 6.8, true); }), n = Math.max.apply(null, ls.map(function(l){ return l.length; })), h = 8 * n + 6, x = x0;
+      d.ret(M, st.y, W, h, { preenche: [0.94, 0.94, 0.94] });
+      cols.forEach(function(k, j){ ls[j].forEach(function(t, q){ d.texto(k.al === 'd' ? x + ws[j] - 4 : x + 4, st.y + 9 + q * 8, t, { tam: 6.8, neg: true, alinha: k.al === 'd' ? 'd' : 'e' }); }); x += ws[j]; });
+      d.linha(M, st.y + h, L, st.y + h, { larg: 0.5, cor: [0.75, 0.75, 0.75] }); st.y += h;
+    };
+    var abre = function(cont){
+      o.chk(18 + 22 + 13 * 3); top = st.y; d.ret(M, st.y, W, 18, { preenche: [1, 1, 1] }); d.texto(PDF_L / 2, st.y + 12.5, op.titulo + (cont ? ' (continuação)' : ''), { tam: 9, neg: true, alinha: 'c' });
+      d.linha(M, st.y + 18, L, st.y + 18, { larg: 0.5, cor: [0.75, 0.75, 0.75] }); st.y += 18; cabecalho();
+    };
+    var fecha = function(){ d.ret(M, top, W, st.y - top, { borda: [0.72, 0.72, 0.72], larg: 0.6 }); };
+    abre(false);
+    linhas.forEach(function(l, k){
+      if (st.y + 13 > PDF_A - 52){ fecha(); o.nova(); abre(true); }
+      var x = x0;
+      if (l.tot) d.ret(M, st.y, W, 13, { preenche: [0.9, 0.9, 0.9] }); else if (k % 2 === 1) d.ret(M, st.y, W, 13, { preenche: [0.972, 0.972, 0.972] });
+      if (l.tot) d.linha(M, st.y, L, st.y, { larg: 0.7, cor: [0.6, 0.6, 0.6] });
+      cols.forEach(function(kk, j){ var sx = kk.v(l); sx = o.ajusta(sx, ws[j], TAM, !!l.tot); d.texto(kk.al === 'd' ? x + ws[j] - 4 : x + 4, st.y + 9.2, sx, { tam: TAM, neg: !!l.tot, alinha: kk.al === 'd' ? 'd' : 'e' }); x += ws[j]; });
+      st.y += 13;
     });
-    y += 8;
+    fecha(); st.y += 12;
   };
-  var W = L - M;
+  o.cabecalhoDoc = function(titulo, sub){
+    d.texto(PDF_L / 2, st.y, titulo, { tam: 14, neg: true, alinha: 'c' }); st.y += 14; d.texto(PDF_L / 2, st.y, sub, { tam: 8, alinha: 'c', cor: [0.35, 0.35, 0.35] }); st.y += 14;
+  };
+  o.quadros = function(q){   /* três quadros com filete colorido no alto: moeda, atualização, juros */
+    var ws = [0.26, 0.34, 0.40].map(function(f){ return f * W; }), x = M, alt = 0, cores = [AU_COR.verde, AU_COR.azul, AU_COR.laranja], ls = q.map(function(b, j){ var arr = [], t; b.linhas.forEach(function(sx){ o.quebra(sx, ws[j] - 8, 7.5, false).forEach(function(z){ arr.push(z); }); }); return arr; });
+    alt = 26 + 9 * Math.max.apply(null, ls.map(function(l){ return l.length; }));
+    q.forEach(function(b, j){ d.ret(x, st.y, ws[j], alt, { preenche: [0.985, 0.985, 0.985] }); d.ret(x, st.y, ws[j], 2.2, { preenche: cores[j] }); d.texto(x + 5, st.y + 14, b.titulo, { tam: 8.5, neg: true, cor: cores[j] });
+      ls[j].forEach(function(z, k){ d.texto(x + 5, st.y + 25 + k * 9, z, { tam: 7.5 }); }); x += ws[j]; });
+    st.y += alt + 10;
+  };
+  o.rodape = function(){ var n = d.paginas(), i; for (i = 1; i <= n; i++){ d.ir(i); d.linha(M, PDF_A - 34, L, PDF_A - 34, { larg: 0.4, cor: [0.6, 0.6, 0.6] }); d.texto(M, PDF_A - 24, 'Gerado pelo Horus', { tam: 7, cor: [0.4, 0.4, 0.4] }); d.texto(L, PDF_A - 24, 'Página ' + i + '/' + n, { tam: 7, cor: [0.4, 0.4, 0.4], alinha: 'd' }); } };
+  o.nova();
+  return o;
+}
+function auPdfBytes(c, r, ev){
+  if (c.cenario === 'juros') return auPdfJuros(c);
+  var D = auPdfDoc(), d = D.d, M = D.M, L = D.L, W = D.W, st = D.st;
+  var cab = auNomeCenario(c.cenario) + (c.processo ? ' · Proc. ' + c.processo : '') + (auCliNome(c.clienteId) ? ' · ' + auCliNome(c.clienteId) : '') + ' · cálculo em ' + fmtData(todayISO());
+  D.cabecalhoDoc('DEMONSTRATIVO DE DÉBITO ATUALIZADO', cab);
+  var perfilTxt = c.perfil === 'selic' ? 'Selic acumulada até 29/08/2024 (sem juros à parte); depois, taxa legal (Lei 14.905/2024) · ' : (c.perfil === 'personalizado' ? ({ taxalegal: 'Taxa legal (Selic − IPCA)', legais: 'Juros legais (0,5% e 1% a.m.)', fixo: 'Taxa fixa de ' + (c.jurosPers.taxa || 0) + '% a.m.', nenhum: 'Sem juros' }[c.jurosPers.tipo] || '') + ' · ' : 'Juros legais (0,5% até 10/01/2003 e 1% a partir de 11/01/2003) e taxa legal a partir de 30/08/2024 (Lei 14.905/2024) · ');
+  var idxNome = (AU_INDICES.filter(function(x){ return x[0] === c.indice; })[0] || ['', c.indice])[1], datas = r.principais.map(function(p){ return p.data; }).sort();
+  var termoJ = c.termoJuros.modo === 'unica' && c.termoJuros.data ? 'a partir de ' + fmtData(c.termoJuros.data) : 'a partir da data de cada valor', termoC = c.termoCorrecao.modo === 'unica' && c.termoCorrecao.data ? 'desde ' + fmtData(c.termoCorrecao.data) : 'desde a data de cada valor';
+  D.quadros([{ titulo: 'Moeda', linhas: ['Valores em Real (R$), de 01/07/1994 a ' + fmtData(c.dataFinal)] },
+    { titulo: 'Atualização monetária' + (r.indiceAte ? ' até ' + auMes(r.indiceAte) : ''), linhas: ['Data final do cálculo: ' + fmtData(c.dataFinal), 'Índice: ' + idxNome + (datas.length && r.indiceAte ? ' de ' + auMes(datas[0].slice(0, 7)) + ' até ' + auMes(r.indiceAte) : '') + (c.troca && c.troca.data ? ' (troca em ' + fmtData(c.troca.data) + ')' : ''), 'Correção ' + termoC] },
+    { titulo: 'Juros', linhas: [perfilTxt + 'juros simples, pró-rata dia, ' + termoJ] }]);
+  var pensao = r.principais.some(function(p){ return p.sm; }), temDesc = !pensao && r.principais.some(function(p){ return p.desc; });
+  var fm = function(v){ return auFm(v); }, pc = function(v){ return auPct(v); };
   if (r.principais.length){
-    var cw = [52, 66, 46, 62, 66, 48, 62, 0]; cw[7] = W - cw.slice(0, 7).reduce(function(a, b){ return a + b; }, 0);
-    tabela('Demonstrativo dos valores principais', [{ t: 'Data', w: cw[0], v: function(l){ return l.tot ? 'Total (A)' : fmtData(l.data); } }, { t: 'Valor', w: cw[1], al: 'd', v: function(l){ return auFm(l.valor); } }, { t: 'Fator', w: cw[2], al: 'd', v: function(l){ return l.tot ? '' : auPct(l.fatorPct); } }, { t: 'Atualização', w: cw[3], al: 'd', v: function(l){ return auFm(l.atualizacao); } },
-      { t: 'Atualizado', w: cw[4], al: 'd', v: function(l){ return auFm(l.atualizado); } }, { t: '% juros', w: cw[5], al: 'd', v: function(l){ return l.tot ? '' : auPct(l.jurosPct); } }, { t: 'Juros', w: cw[6], al: 'd', v: function(l){ return auFm(l.juros); } }, { t: 'Total', w: cw[7], al: 'd', v: function(l){ return auFm(l.total); } }],
-      r.principais.concat([{ tot: true, valor: r.A.valor, atualizacao: r.A.atualizacao, atualizado: r.A.atualizado, juros: r.A.juros, total: r.A.total }]));
+    var cols = [{ t: pensao ? 'Vencimento' : 'Data', w: 52, v: function(l){ return l.tot ? 'Total (A)' : fmtData(l.data); } }];
+    if (pensao) cols.push({ t: 'Sal. mínimo', w: 50, al: 'd', v: function(l){ return l.sm ? fm(l.sm) : ''; } }); else if (temDesc) cols.push({ t: 'Descrição', w: 70, v: function(l){ return l.desc || ''; } });
+    cols = cols.concat([{ t: 'Valor', w: 54, al: 'd', v: function(l){ return fm(l.valor); } }, { t: 'Fator da atualização', w: 50, al: 'd', v: function(l){ return l.tot ? '' : pc(l.fatorPct); } }, { t: 'Valor da atualização', w: 52, al: 'd', v: function(l){ return fm(l.atualizacao); } }, { t: 'Valor atualizado', w: 56, al: 'd', v: function(l){ return fm(l.atualizado); } },
+      { t: '% de juros acumulado', w: 54, al: 'd', v: function(l){ return l.tot ? '' : pc(l.jurosPct); } }, { t: 'Valor dos juros', w: 52, al: 'd', v: function(l){ return fm(l.juros); } }, { t: 'Total', w: 58, al: 'd', v: function(l){ return fm(l.total); } }]);
+    D.tabela({ titulo: 'Demonstrativo dos valores principais' + (pensao ? ' · pensão alimentícia' : ''), cols: cols, linhas: r.principais.concat([{ tot: true, valor: r.A.valor, atualizacao: r.A.atualizacao, atualizado: r.A.atualizado, juros: r.A.juros, total: r.A.total }]) });
   }
-  if (r.abatimentos.length){
-    var aw = [60, 80, 60, 90]; aw.push(W - aw.reduce(function(a, b){ return a + b; }, 0));
-    tabela('Demonstrativo dos abatimentos', [{ t: 'Data', w: aw[0], v: function(l){ return l.tot ? 'Total (D)' : fmtData(l.data); } }, { t: 'Valor pago', w: aw[1], al: 'd', v: function(l){ return auFm(l.valor); } }, { t: 'Fator', w: aw[2], al: 'd', v: function(l){ return l.tot ? '' : auPct(l.fatorPct); } }, { t: 'Atualização', w: aw[3], al: 'd', v: function(l){ return auFm(l.atualizacao); } }, { t: 'Atualizado', w: aw[4], al: 'd', v: function(l){ return auFm(l.atualizado); } }],
-      r.abatimentos.concat([{ tot: true, valor: r.D.valor, atualizacao: r.D.atualizacao, atualizado: r.D.atualizado }]));
+  if (r.abatimentos.length) D.tabela({ titulo: 'Demonstrativo dos abatimentos (pagamentos já feitos)', cols: [{ t: 'Data', w: 52, v: function(l){ return l.tot ? 'Total (D)' : fmtData(l.data); } }, { t: 'Descrição', w: 120, v: function(l){ return l.desc || ''; } }, { t: 'Valor pago', w: 70, al: 'd', v: function(l){ return fm(l.valor); } }, { t: 'Fator da atualização', w: 70, al: 'd', v: function(l){ return l.tot ? '' : pc(l.fatorPct); } }, { t: 'Valor da atualização', w: 70, al: 'd', v: function(l){ return fm(l.atualizacao); } }, { t: 'Valor atualizado', w: 76, al: 'd', v: function(l){ return fm(l.atualizado); } }],
+    linhas: r.abatimentos.concat([{ tot: true, valor: r.D.valor, atualizacao: r.D.atualizacao, atualizado: r.D.atualizado }]) });
+  var letras = { multa523: 'B', hon523: 'C', multaContratual: 'E', honSuc: 'F' }, ordem = ['multa523', 'hon523', 'multaContratual'], ac = r.acessorios.filter(function(x){ return x.tipo !== 'honSuc'; }).sort(function(x, y){ return ordem.indexOf(x.tipo) - ordem.indexOf(y.tipo); }), hs = r.acessorios.filter(function(x){ return x.tipo === 'honSuc'; })[0];
+  if (ac.length){
+    var somaP = 0, somaJ = 0, somaT = 0; ac.forEach(function(x){ somaP += x.principal != null ? x.principal : x.total; somaJ += x.juros || 0; somaT += x.total; });
+    D.tabela({ titulo: 'Demonstrativo dos valores acessórios', cols: [{ t: 'Descrição', w: 215, v: function(l){ return l.tot ? 'Total acessórios' : l.desc; } }, { t: 'Base de cálculo', w: 70, al: 'd', v: function(l){ return l.base != null ? fm(l.base) : ''; } }, { t: 'Percentual', w: 48, al: 'd', v: function(l){ return l.pct != null ? auPct(l.pct, 2) : ''; } }, { t: 'Principal', w: 64, al: 'd', v: function(l){ return fm(l.principal != null ? l.principal : l.total); } }, { t: 'Juros', w: 50, al: 'd', v: function(l){ return l.juros ? fm(l.juros) : '—'; } }, { t: 'Total', w: 72, al: 'd', v: function(l){ return l.tot ? fm(l.total) : fm(l.total) + ' (' + letras[l.tipo] + ')'; } }],
+      linhas: ac.concat([{ tot: true, principal: auR2(somaP), juros: auR2(somaJ), total: auR2(somaT) }]) });
   }
-  if (r.acessorios.length){
-    var wb = 78, wp = 40, wt = 78, wd = W - wb - wp - wt;
-    tabela('Demonstrativo dos valores acessórios', [{ t: 'Descrição', w: wd, v: function(l){ return l.desc; } }, { t: 'Base de cálculo', w: wb, al: 'd', v: function(l){ return l.base != null ? auFm(l.base) : ''; } }, { t: '%', w: wp, al: 'd', v: function(l){ return l.pct != null ? auPct(l.pct, 2) : ''; } }, { t: 'Total', w: wt, al: 'd', v: function(l){ return auFm(l.total); } }], r.acessorios);
+  if (hs){
+    var fixo = hs.pct == null, cols2 = [{ t: fixo ? 'Valor fixado' : (/causa/.test(hs.desc) ? 'Valor da causa' : (/condena/.test(hs.desc) ? 'Valor da condenação' : 'Valor informado')), w: 62, al: 'd', v: function(l){ return fm(l.baseHistorica); } }];
+    if (hs.dataBase) cols2.push({ t: /causa/.test(hs.desc) ? 'Ajuizamento' : 'Fixados em', w: 54, v: function(l){ return fmtData(l.dataBase); } }, { t: 'Fator da atualização', w: 50, al: 'd', v: function(l){ return pc(l.fatorPct); } }, { t: 'Valor atualizado', w: 62, al: 'd', v: function(l){ return fm(l.base); } });
+    if (!fixo) cols2.push({ t: 'Percentual', w: 44, al: 'd', v: function(l){ return auPct(l.pct, 2); } }, { t: 'Honorários', w: 56, al: 'd', v: function(l){ return fm(l.principal); } });
+    cols2.push({ t: 'Trânsito em julgado', w: 62, v: function(l){ return l.transito ? fmtData(l.transito) : '—'; } }, { t: '% de juros', w: 46, al: 'd', v: function(l){ return l.transito ? pc(l.jurosPct) : '—'; } }, { t: 'Juros', w: 48, al: 'd', v: function(l){ return fm(l.juros); } }, { t: 'Total', w: 66, al: 'd', v: function(l){ return fm(l.total) + ' (F)'; } });
+    D.tabela({ titulo: 'Demonstrativo dos honorários sucumbenciais' + (fixo ? ' · valor fixo' : ''), cols: cols2, linhas: [hs] });
   }
-  if (r.custas.length){
-    var kw = [56, 0, 70, 56, 70, 0]; kw[1] = 120; kw[5] = W - kw.slice(0, 5).reduce(function(a, b){ return a + b; }, 0);
-    tabela('Demonstrativo dos valores de custas e despesas', [{ t: 'Data', w: kw[0], v: function(l){ return l.tot ? 'Total' : fmtData(l.data); } }, { t: 'Descrição', w: kw[1], v: function(l){ return l.desc || (l.tot ? '' : 'Custas/despesa'); } }, { t: 'Valor', w: kw[2], al: 'd', v: function(l){ return auFm(l.valor); } }, { t: 'Fator', w: kw[3], al: 'd', v: function(l){ return l.tot ? '' : auPct(l.fatorPct); } }, { t: 'Atualização', w: kw[4], al: 'd', v: function(l){ return auFm(l.atualizacao); } }, { t: 'Atualizado', w: kw[5], al: 'd', v: function(l){ return auFm(l.atualizado); } }],
-      r.custas.concat([{ tot: true, valor: r.C.valor, atualizacao: r.C.atualizacao, atualizado: r.C.atualizado }]));
-  }
-  var g = r.agrupamento, ag = [];
-  if (r.principais.length || r.abatimentos.length) ag.push(['Principal atualizado, com juros (A)' + (r.abatimentos.length ? ' − abatimentos (D)' : ''), auFm(r.base523)]);
-  r.acessorios.forEach(function(x){ if (x.tipo !== 'hon523' && x.tipo !== 'honSuc') ag.push([x.desc, auFm(x.total)]); });
-  if (r.custas.length) ag.push(['Custas e despesas atualizadas', auFm(r.C.atualizado)]);
-  ag.push(['MONTANTE EM FAVOR DO(S) CREDOR(A)(ES)', auFm(g.montanteCredor), 1]);
-  r.acessorios.forEach(function(x){ if (x.tipo === 'hon523' || x.tipo === 'honSuc') ag.push([x.desc, auFm(x.total)]); });
-  ag.push(['TOTAL DOS HONORÁRIOS ADVOCATÍCIOS', auFm(g.totalHonorarios), 1]);
-  chk(24 + ag.length * 12); d.texto(M, y, 'AGRUPAMENTO DOS VALORES APURADOS', { neg: true, tam: 8.5 }); y += 4; d.linha(M, y, L, y, { larg: 0.8 }); y += 11;
-  ag.forEach(function(l){ d.texto(M + 3, y, l[0], { tam: 8, neg: !!l[2] }); d.texto(L - 3, y, l[1], { tam: 8, neg: !!l[2], alinha: 'd' }); y += 12; });
-  y += 2; d.linha(M, y - 6, L, y - 6, { larg: 1 }); d.texto(M + 3, y + 6, 'TOTAL DO CÁLCULO', { neg: true, tam: 10 }); d.texto(L - 3, y + 6, auRs(g.totalCalculo), { neg: true, tam: 10, alinha: 'd' }); y += 22;
+  if (r.custas.length) D.tabela({ titulo: 'Demonstrativo dos valores de custas e despesas', cols: [{ t: 'Data', w: 52, v: function(l){ return l.tot ? 'Total' : fmtData(l.data); } }, { t: 'Descrição', w: 120, v: function(l){ return l.tot ? '' : (l.desc || 'Custas / despesa'); } }, { t: 'Valor', w: 70, al: 'd', v: function(l){ return fm(l.valor); } }, { t: 'Fator da atualização', w: 70, al: 'd', v: function(l){ return l.tot ? '' : pc(l.fatorPct); } }, { t: 'Valor da atualização', w: 70, al: 'd', v: function(l){ return fm(l.atualizacao); } }, { t: 'Valor atualizado', w: 76, al: 'd', v: function(l){ return fm(l.atualizado); } }],
+    linhas: r.custas.concat([{ tot: true, valor: r.C.valor, atualizacao: r.C.atualizacao, atualizado: r.C.atualizado }]) });
+  /* agrupamento */
+  var g = r.agrupamento, linhasAg = [], partes = [];
+  if (r.principais.length) partes.push('Principal (A)'); if (r.abatimentos.length) partes.push('abatimentos (D)'); if (letras && r.acessorios.some(function(x){ return x.tipo === 'multa523'; })) partes.push('multa (B)'); if (r.acessorios.some(function(x){ return x.tipo === 'multaContratual'; })) partes.push('multa contratual (E)'); if (r.custas.length) partes.push('custas');
+  var tx = partes.length ? partes.join(' − ').replace(' − abatimentos', ' − abatimentos').replace(/ − multa/g, ' + multa').replace(/ − custas/, ' + custas') : '';
+  linhasAg.push({ a: tx, b: 'Montante em favor do(s) credor(a)(es)', v: fm(g.montanteCredor) });
+  var hp = []; if (r.acessorios.some(function(x){ return x.tipo === 'hon523'; })) hp.push('Honorários art. 523 (C)'); if (hs) hp.push('sucumbenciais (F)');
+  linhasAg.push({ a: hp.join(' + '), b: 'Total dos honorários advocatícios', v: fm(g.totalHonorarios) });
+  linhasAg.push({ tot: true, a: 'TOTAL DO CÁLCULO', b: '', v: auRs(g.totalCalculo) });
+  D.tabela({ titulo: 'Agrupamento dos valores apurados', cols: [{ t: 'Composição', w: 300, v: function(l){ return l.a; } }, { t: 'Resultado', w: 150, al: 'd', v: function(l){ return l.b; } }, { t: 'Valor (R$)', w: 90, al: 'd', v: function(l){ return l.v; } }], linhas: linhasAg });
   /* evolução do saldo, numa folha à parte */
   if (ev && ev.length){
-    nova(); d.texto(M, y, 'EVOLUÇÃO DO SALDO', { neg: true, tam: 10 }); y += 4; d.linha(M, y, L, y, { larg: 0.8 }); y += 12;
-    d.texto(M, y, 'Saldo = principais atualizados + juros − abatimentos atualizados, ao fim de cada mês (base da multa e dos honorários do art. 523).', { tam: 7.5, cor: [0.3, 0.3, 0.3] }); y += 10;
-    var mn = Math.min.apply(null, ev.map(function(x){ return x.saldo; })), mx = Math.max.apply(null, ev.map(function(x){ return x.saldo; })), rg = (mx - mn) || 1, gx = M, gw = W, gy = y + 4, gh = 90;
+    if (st.y > PDF_A - 52 - 270) D.nova(); else st.y += 8;
+    d.texto(M, st.y, 'EVOLUÇÃO DO SALDO', { neg: true, tam: 11 }); st.y += 14;
+    d.texto(M, st.y, 'Saldo = principais atualizados + juros − abatimentos atualizados, ao fim de cada mês (é a base da multa e dos honorários do art. 523).', { tam: 7.5, cor: [0.3, 0.3, 0.3] }); st.y += 10;
+    var mn = Math.min.apply(null, ev.map(function(x){ return x.saldo; })), mx = Math.max.apply(null, ev.map(function(x){ return x.saldo; })), rg = (mx - mn) || 1, gx = M, gw = W, gy = st.y + 4, gh = 90;
     d.ret(gx, gy, gw, gh, { borda: [0.8, 0.8, 0.8] });
     d.polilinha(ev.map(function(x, i){ return [gx + 6 + i * (gw - 12) / Math.max(1, ev.length - 1), gy + gh - 8 - (x.saldo - mn) * (gh - 16) / rg]; }), { cor: [0.72, 0.47, 0.1], larg: 1.6 });
-    d.texto(gx + 4, gy + gh + 9, auMes(ev[0].mes), { tam: 7 }); d.texto(gx + gw - 4, gy + gh + 9, auMes(ev[ev.length - 1].mes), { tam: 7, alinha: 'd' }); y = gy + gh + 22;
-    var ew = [70, 80, 78, 78, 90]; ew.push(W - ew.reduce(function(a, b){ return a + b; }, 0));
-    tabela('Saldo mês a mês', [{ t: 'Mês', w: ew[0], v: function(l){ return auMes(l.mes) + (l.projetado ? ' (proj.)' : ''); } }, { t: 'Principal', w: ew[1], al: 'd', v: function(l){ return auFm(l.historico); } }, { t: 'Correção', w: ew[2], al: 'd', v: function(l){ return auFm(l.correcao); } }, { t: 'Juros', w: ew[3], al: 'd', v: function(l){ return auFm(l.juros); } }, { t: 'Abatimentos', w: ew[4], al: 'd', v: function(l){ return l.abatimentos ? '-' + auFm(l.abatimentos) : '-'; } }, { t: 'Saldo', w: ew[5], al: 'd', v: function(l){ return auFm(l.saldo); } }], ev);
+    d.texto(gx + 4, gy + gh + 9, auMes(ev[0].mes), { tam: 7 }); d.texto(gx + gw - 4, gy + gh + 9, auMes(ev[ev.length - 1].mes), { tam: 7, alinha: 'd' }); st.y = gy + gh + 20;
+    D.tabela({ titulo: 'Saldo mês a mês', cols: [{ t: 'Mês', w: 70, v: function(l){ return auMes(l.mes) + (l.projetado ? ' (proj.)' : ''); } }, { t: 'Principal', w: 80, al: 'd', v: function(l){ return fm(l.historico); } }, { t: 'Correção', w: 78, al: 'd', v: function(l){ return fm(l.correcao); } }, { t: 'Juros', w: 78, al: 'd', v: function(l){ return fm(l.juros); } }, { t: 'Abatimentos', w: 90, al: 'd', v: function(l){ return l.abatimentos ? '-' + fm(l.abatimentos) : '-'; } }, { t: 'Saldo', w: 100, al: 'd', v: function(l){ return fm(l.saldo); } }], linhas: ev });
   }
-  var src = 'Índices: Banco Central do Brasil (SGS) e IBGE' + (auS.serieEm ? ', consultados em ' + fmtData(String(auS.serieEm).slice(0, 10)) : '') + '. Correção do mês da data até o último mês publicado; juros simples, pró-rata dia.';
-  chk(30); d.texto(M, y, src, { tam: 7, cor: [0.3, 0.3, 0.3] }); y += 9; d.texto(M, y, 'Memória de cálculo conforme o método do demonstrativo do TJDFT. Conferir com a decisão antes de juntar ao processo.', { tam: 7, cor: [0.3, 0.3, 0.3] });
-  var n = d.paginas(), i; for (i = 1; i <= n; i++){ d.ir(i); d.linha(M, PDF_A - 34, L, PDF_A - 34, { larg: 0.4, cor: [0.6, 0.6, 0.6] }); d.texto(M, PDF_A - 24, 'Gerado pelo Horus', { tam: 7, cor: [0.4, 0.4, 0.4] }); d.texto(L, PDF_A - 24, 'Página ' + i + '/' + n, { tam: 7, cor: [0.4, 0.4, 0.4], alinha: 'd' }); }
+  var src = 'Índices: Banco Central do Brasil (SGS) e IBGE' + (auS.serieEm ? ', consultados em ' + fmtData(String(auS.serieEm).slice(0, 10)) : '') + (pensao ? '; salário mínimo: Banco Central (SGS 1619)' : '') + '. Correção do mês da data até o último mês publicado; juros simples, pró-rata dia.';
+  D.chk(30); d.texto(M, st.y, src, { tam: 7, cor: [0.3, 0.3, 0.3] }); st.y += 9; d.texto(M, st.y, 'Memória de cálculo conforme o método do demonstrativo do TJDFT. Conferir com a decisão antes de juntar ao processo.', { tam: 7, cor: [0.3, 0.3, 0.3] });
+  D.rodape();
   return d.bytes();
 }
-function auNomeArquivo(c){ var base = 'Atualizacao-' + (String(c.processo || '').replace(/\D/g, '') || (auCliNome(c.clienteId) || 'calculo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-')) + '-' + String(c.dataFinal || '').replace(/-/g, ''); return base + '.pdf'; }
+function auPdfJuros(c){
+  var D = auPdfDoc(), d = D.d, st = D.st, J = c.juros, r = auJurosFuturos(J), fm = function(v){ return auFm(v); }, un = ['dia', 'mês', 'ano'], unp = ['dias', 'meses', 'anos'];
+  D.cabecalhoDoc('CÁLCULO DE JUROS FUTUROS', (auCliNome(c.clienteId) ? auCliNome(c.clienteId) + ' · ' : '') + (c.processo ? 'Proc. ' + c.processo + ' · ' : '') + 'cálculo em ' + fmtData(todayISO()));
+  if (!r){ d.texto(D.M, st.y, 'Cálculo incompleto.', { tam: 9 }); D.rodape(); return d.bytes(); }
+  var nomeCalc = { futuro: 'Valor futuro', presente: 'Valor presente', taxa: 'Taxa de juros', prazo: 'Prazo de pagamento' }[r.calc];
+  D.quadros([{ titulo: 'Moeda', linhas: ['Real (R$)'] }, { titulo: 'Cálculo realizado', linhas: [nomeCalc, 'Capitalização: ' + (r.tipo === 'composto' ? 'juros compostos' : 'juros simples')] }, { titulo: 'Convenção', linhas: ['Mês de 30 dias e ano de 360 dias (como na calculadora do DrCalc).'] }]);
+  D.tabela({ titulo: 'Cálculo de juros futuros · ' + (r.tipo === 'composto' ? 'juros compostos' : 'juros simples'), cols: [{ t: 'Valor presente', w: 80, al: 'd', v: function(l){ return fm(l.presente); } }, { t: 'Taxa', w: 90, al: 'd', v: function(l){ return auPct(l.taxa).replace(/(,\d{2})\d{2}%$/, '$1%') + ' ao ' + un[l.tipTaxa]; } }, { t: 'Prazo', w: 80, al: 'd', v: function(l){ return auNum2(l.prazo) + ' ' + unp[l.tipPrazo]; } }, { t: 'Capitalização', w: 80, v: function(l){ return l.tipo === 'composto' ? 'Composta' : 'Simples'; } }, { t: 'Juros no período', w: 90, al: 'd', v: function(l){ return fm(l.juros); } }, { t: 'Valor futuro', w: 90, al: 'd', v: function(l){ return fm(l.futuro); } }], linhas: [r] });
+  if (r.comparacao) D.tabela({ titulo: 'Para comparar · ' + (r.comparacao.tipo === 'composto' ? 'juros compostos' : 'juros simples'), cols: [{ t: 'Capitalização', w: 120, v: function(l){ return l.t; } }, { t: 'Valor futuro', w: 120, al: 'd', v: function(l){ return fm(l.futuro); } }, { t: 'Juros no período', w: 120, al: 'd', v: function(l){ return fm(l.juros); } }], linhas: [{ t: r.comparacao.tipo === 'composto' ? 'Composta' : 'Simples', futuro: r.comparacao.futuro, juros: auR2(r.comparacao.futuro - r.presente) }] });
+  if (J.cronograma){ var cr = auCronogramaJuros(r); if (cr.length) D.tabela({ titulo: 'Cronograma · saldo ao fim de cada mês de 30 dias', cols: [{ t: 'Mês', w: 60, v: function(l){ return l.mes + 'º' + (l.parcial ? ' (final)' : ''); } }, { t: 'Dias', w: 60, al: 'd', v: function(l){ return auNum2(l.dias); } }, { t: 'Juros acumulados', w: 120, al: 'd', v: function(l){ return fm(l.juros); } }, { t: 'Saldo', w: 120, al: 'd', v: function(l){ return fm(l.saldo); } }], linhas: cr }); }
+  D.chk(24); d.texto(D.M, st.y, 'Conferir o regime de juros combinado no acordo ou no contrato antes de juntar ao processo.', { tam: 7, cor: [0.3, 0.3, 0.3] });
+  D.rodape(); return d.bytes();
+}
+function auNum2(v){ return (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); }
+function auNomeArquivo(c){ if (c.cenario === 'juros') return 'Juros-futuros-' + todayISO().replace(/-/g, '') + '.pdf'; var base = 'Atualizacao-' + (String(c.processo || '').replace(/\D/g, '') || (auCliNome(c.clienteId) || 'calculo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-')) + '-' + String(c.dataFinal || '').replace(/-/g, ''); return base + '.pdf'; }
 function auGerarPdf(compartilhar){
-  var c = auS.calc, r = auResultado(); if (!r || !auS.series){ toast('Preencha o cálculo antes de gerar o PDF.'); return; }
-  var ev = []; try{ ev = auEvolucao(auLimpo(c), auS.series); }catch(e){}
+  var c = auS.calc, r = auResultado(); if (!r || (c.cenario !== 'juros' && !auS.series)){ toast('Preencha o cálculo antes de gerar o PDF.'); return; }
+  var ev = []; try{ if (c.cenario !== 'juros') ev = auEvolucao(auLimpo(c), auS.series); }catch(e){}
   var bytes; try{ bytes = auPdfBytes(c, r, ev); }catch(e){ console.error('pdf', e); toast('Não consegui gerar o PDF.'); return; }
   var blob = new Blob([bytes], { type: 'application/pdf' }), nome = auNomeArquivo(c);
   auS.ultimoPdf = { nome: nome, bytes: bytes.length };
@@ -371,7 +467,7 @@ function auGerarPdf(compartilhar){
 /* ---------- blocos nas fichas do cliente e do processo ---------- */
 function auSecaoHtml(chave, lista, pre){
   if (!auPode()) return '';
-  var linhas = lista.map(function(x){ var r = x.resumo || {}; return '<div class="cli-item"><div class="t"><span>' + escapeHtml(x.titulo || 'Cálculo') + '</span><span>' + auRs(r.total) + '</span></div><div class="s">até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal)) + ' · <button type="button" class="btn-text" data-aut="abrir" data-id="' + escapeHtml(x.id) + '">Abrir</button> · <button type="button" class="btn-text" data-aut="refazer" data-id="' + escapeHtml(x.id) + '">Refazer até hoje</button></div></div>'; }).join('');
+  var linhas = lista.map(function(x){ var r = x.resumo || {}; return '<div class="cli-item"><div class="t"><span>' + escapeHtml(x.titulo || 'Cálculo') + '</span><span>' + auRs(r.total) + '</span></div><div class="s">' + (r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal))) + ' · <button type="button" class="btn-text" data-aut="abrir" data-id="' + escapeHtml(x.id) + '">Abrir</button> · <button type="button" class="btn-text" data-aut="refazer" data-id="' + escapeHtml(x.id) + '">Refazer até hoje</button></div></div>'; }).join('');
   return '<details class="cli-sec" data-sec="calculos-' + chave + '"><summary><span>Cálculos de atualização' + (auS.ok ? ' (' + lista.length + ')' : '') + '</span></summary><div class="cli-sec-body"><div class="lc-acts"><button type="button" class="btn btn-primary" data-aut="novo" data-cli="' + escapeHtml(pre.clienteId || '') + '" data-proc="' + escapeHtml(pre.processo || '') + '">Atualizar valor</button></div>' +
     (auS.ok ? (lista.length ? linhas : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum cálculo salvo ainda.</div>') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Carregando…</div>') + '</div></details>';
 }

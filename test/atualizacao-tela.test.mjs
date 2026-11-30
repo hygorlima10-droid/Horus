@@ -13,7 +13,7 @@ let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA 
 const api = (q, m, p, b) => fetch(B + '/api/' + p, { method: m, headers: { cookie: 'sessao=' + TOK[q], ...(b ? { 'content-type': 'application/json' } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }).then(async (r) => ({ s: r.status, j: await r.json().catch(() => ({})) }));
 const F = JSON.parse(readFileSync(new URL('./fixtura-atualizacao.json', import.meta.url), 'utf8'));
 // Banco Central de mentira, com as séries fixas do teste (as que faltam repetem o IPCA)
-const SER = { 433: F.ipca, 188: F.inpc, 4390: F.selic, 29543: F.taxalegal };
+const SER = { 433: F.ipca, 188: F.inpc, 4390: F.selic, 29543: F.taxalegal, 1619: F.salminimo };
 const bcb = http.createServer((q, r) => {
   const cod = Number((/sgs\.(\d+)/.exec(q.url) || [])[1]), ini = /dataInicial=(\d\d)\/(\d\d)\/(\d{4})/.exec(q.url), s = SER[cod] || F.ipca, de = ini ? ini[3] + '-' + ini[2] : '0000-00';
   r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(Object.keys(s).filter((k) => k >= de).sort().map((k) => ({ data: '01/' + k.slice(5) + '/' + k.slice(0, 4), valor: String(s[k]) }))));
@@ -41,7 +41,7 @@ check(/Atualização monetária/.test(await txt(p, '#auWrap')) && /Nenhum cálcu
 check(/Débito atualizado com índices oficiais/.test(await txt(p, '#subtitle')), 'o subtítulo da tela');
 await p.click('[data-au-a="novo"]');
 const cen = await p.locator('.au-cen').allInnerTexts();
-check(cen.length === 5 && /Cumprimento de sentença/.test(cen[0]) && cen.some((x) => /Honorários sucumbenciais/.test(x)) && cen.some((x) => /Projeção/.test(x)) && !cen.some((x) => /^Condenação/i.test(x)), 'cenários: cumprimento de sentença, execução, monitória, honorários, projeção (sem "condenação" à parte)');
+check(cen.length === 5 && /Cumprimento de sentença/.test(cen[0]) && cen.some((x) => /Honorários sucumbenciais/.test(x)) && cen.some((x) => /Juros futuros/.test(x)) && !cen.some((x) => /^Condenação/i.test(x)), 'cenários: cumprimento de sentença, execução, monitória, honorários, projeção (sem "condenação" à parte)');
 await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTimeout(800);
 // o demonstrativo do TJDFT: valor, data, custas, art. 523
 await p.fill('[data-au="dataFinal"]', '2026-11-26');
@@ -94,7 +94,7 @@ const bytes = readFileSync(arq); if (process.env.FOTOS) writeFileSync(process.en
 check(bytes.slice(0, 5).toString() === '%PDF-' && /^Atualizacao-0001234562026809000.*\.pdf$/.test(dl.suggestedFilename()), 'o PDF é baixado: ' + dl.suggestedFilename() + ' (' + bytes.length + ' bytes)');
 let pdfTxt = ''; try { pdfTxt = execFileSync('pdftotext', ['-layout', arq, '-'], { encoding: 'utf8' }); } catch (e) { pdfTxt = null; }
 if (pdfTxt === null) console.log('  (pdftotext não instalado: leitura do PDF pulada)');
-else check(/DEMONSTRATIVO DE DÉBITO ATUALIZADO/.test(pdfTxt) && /Demonstrativo dos valores principais/i.test(pdfTxt) && /abatimentos/i.test(pdfTxt) && /valores acessórios/i.test(pdfTxt) && /custas e despesas/i.test(pdfTxt) && /AGRUPAMENTO/.test(pdfTxt) && /TOTAL DO CÁLCULO/.test(pdfTxt) && /EVOLUÇÃO DO SALDO/.test(pdfTxt) && /Honorários sucumbenciais/.test(pdfTxt), 'o PDF tem todos os quadros do demonstrativo e a evolução do saldo, em texto pesquisável');
+else check(/DEMONSTRATIVO DE DÉBITO ATUALIZADO/.test(pdfTxt) && /Demonstrativo dos valores principais/i.test(pdfTxt) && /abatimentos/i.test(pdfTxt) && /valores acessórios/i.test(pdfTxt) && /custas e despesas/i.test(pdfTxt) && /Agrupamento dos valores apurados/i.test(pdfTxt) && /TOTAL DO CÁLCULO/.test(pdfTxt) && /EVOLUÇÃO DO SALDO/.test(pdfTxt) && /honorários sucumbenciais/i.test(pdfTxt), 'o PDF tem todos os quadros do demonstrativo e a evolução do saldo, em texto pesquisável');
 // lista, refazer até hoje, abrir
 await p.click('[data-au-a="lista"]'); await p.waitForTimeout(500);
 check(/Maria Souza/i.test(await txt(p, '#auWrap')) && /Refazer até hoje/.test(await txt(p, '#auWrap')), 'o cálculo salvo aparece na lista');
@@ -112,6 +112,44 @@ if (await bloco.count()) {
   await bloco.first().locator('[data-aut="novo"]').click(); await p.waitForTimeout(600); await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTimeout(500);
   check(await p.inputValue('[data-au="clienteId"]') === 'au-c1', 'o atalho abre o cálculo já ligado ao cliente');
 }
+// pensão alimentícia: 30% do salário mínimo vigente no mês do vencimento, de 10/12/2023 até 30/11/2026
+await p.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await p.waitForTimeout(600);
+await p.click('[data-au-a="lista"]').catch(() => { }); await p.click('[data-au-a="novo"]'); await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTimeout(600);
+await p.fill('[data-au="dataFinal"]', '2026-11-30'); await p.click('[data-au-a="set"][data-p="modoParcelas"][data-v="pensao"]'); await p.waitForTimeout(300);
+await p.fill('[data-au="pensao.pct"]', '30'); await p.fill('[data-au="pensao.data"]', '2023-12-10'); await p.click('[data-au-a="gerar-pensao"]'); await p.waitForTimeout(800);
+const pens = await p.locator('[data-au-l="principais"][data-c="valor"]').evaluateAll((l) => l.map((x) => x.value));
+check(pens.length === 36 && pens[0] === '396' && /423[,.]6/.test(pens[1]) && /486[,.]3/.test(pens[35]), 'pensão alimentícia: 36 parcelas geradas com o salário mínimo oficial de cada mês (' + pens.slice(0, 2).join(' · ') + ' … ' + pens[35] + ')');
+check(/Pensão alimentícia · 30% do salário mínimo \(R\$ 1\.320,00\)/.test(await p.inputValue('[data-au-l="principais"][data-i="0"][data-c="desc"]')), 'cada linha mostra o salário mínimo usado');
+res = await txt(p, '#auRes'); check(/23\.608,32/.test(res) && /19\.673,60/.test(res), 'resultado da pensão: A = 19.673,60 e total R$ 23.608,32');
+await p.check('[data-au="pensao.decimo13"]'); await p.click('[data-au-a="gerar-pensao"]'); await p.waitForTimeout(600);
+check(await p.locator('[data-au-l="principais"][data-c="valor"]').count() === 39, 'com o 13º: 3 parcelas extras (dezembros de 2023, 2024 e 2025)');
+await p.fill('[data-au="dataFinal"]', '2026-12-31'); await p.waitForTimeout(400);
+check(/data final mudou/.test(await txt(p, '#auWrap')), 'avisa quando a data final muda depois de gerar as parcelas');
+await p.fill('[data-au="dataFinal"]', '2026-11-30'); await p.uncheck('[data-au="pensao.decimo13"]'); await p.click('[data-au-a="gerar-pensao"]'); await p.waitForTimeout(500);
+const [dlp] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('[data-au-a="pdf"]')]);
+const arqp = join(mkdtempSync(join(tmpdir(), 'au-')), 'p.pdf'); await dlp.saveAs(arqp);
+let tp = ''; try { tp = execFileSync('pdftotext', ['-layout', arqp, '-'], { encoding: 'utf8' }); } catch (e) { tp = null; }
+if (tp !== null) check(/pensão alimentícia/.test(tp) && /Sal\. mínimo/.test(tp) && /1\.320,00/.test(tp) && /Total \(A\)/.test(tp) && /23\.608,32/.test(tp), 'o PDF da pensão tem a coluna do salário mínimo e o total');
+// juros futuros: a calculadora simples
+await p.click('[data-au-a="lista"]'); await p.click('[data-au-a="novo"]'); await p.click('[data-au-a="cenario"][data-v="juros"]'); await p.waitForTimeout(600);
+await p.fill('[data-au="juros.presente"]', '50.000,00'); await p.fill('[data-au="juros.taxa"]', '1'); await p.fill('[data-au="juros.prazo"]', '60'); await p.waitForTimeout(400);
+res = await txt(p, '#auRes');
+check(/R\$ 80\.000,00/.test(res) && /Juros no período/.test(res) && /R\$ 90\.834,83/.test(res), 'juros futuros: 50.000 a 1% ao mês por 60 meses = R$ 80.000,00 (simples) e R$ 90.834,83 (composto, para comparar)');
+await p.selectOption('[data-au="juros.tipo"]', 'composto'); await p.waitForTimeout(300);
+check(/R\$ 90\.834,83/.test(await txt(p, '#auRes')), 'trocando para juros compostos: R$ 90.834,83');
+await p.click('[data-au-a="set"][data-p="juros.calc"][data-v="prazo"]'); await p.fill('[data-au="juros.futuro"]', '90.834,83'); await p.waitForTimeout(400);
+{ const rr = await txt(p, '#auRes'); check(/Prazo de pagamento/i.test(rr) && /60 meses/.test(rr), 'calculando o prazo a partir do valor futuro: 60 meses (' + rr.slice(0, 120) + ')'); }
+await p.click('[data-au-a="set"][data-p="juros.calc"][data-v="futuro"]'); await p.check('[data-au="juros.cronograma"]'); await p.waitForTimeout(400);
+check(await p.locator('#auRes .au-tb tr').count() === 61, 'cronograma mês a mês: 60 linhas');
+await p.click('[data-au-a="salvar"]'); await p.waitForTimeout(1000);
+const dj = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.cenario === 'juros');
+check(dj.length === 1 && dj[0].data.resumo.total === 90834.83 && /60 meses/.test(dj[0].data.resumo.rotulo), 'o cálculo de juros futuros também é salvo: ' + (dj[0] && dj[0].data.resumo.rotulo));
+const [dlj] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('[data-au-a="pdf"]')]);
+const arqj = join(mkdtempSync(join(tmpdir(), 'au-')), 'j.pdf'); await dlj.saveAs(arqj);
+let tj = ''; try { tj = execFileSync('pdftotext', ['-layout', arqj, '-'], { encoding: 'utf8' }); } catch (e) { tj = null; }
+if (tj !== null) check(/CÁLCULO DE JUROS FUTUROS/.test(tj) && /90\.834,83/.test(tj) && /Cronograma/.test(tj) && /Juros compostos/i.test(tj) && /Juros no período/.test(tj), 'o PDF dos juros futuros tem a tabela do cálculo e o cronograma');
+check(/^Juros-futuros-\d{8}\.pdf$/.test(dlj.suggestedFilename()), 'nome do arquivo: ' + dlj.suggestedFilename());
+if (process.env.FOTOS) { writeFileSync(process.env.FOTOS + '/atualizacao-pensao.pdf', readFileSync(arqp)); writeFileSync(process.env.FOTOS + '/atualizacao-juros.pdf', readFileSync(arqj)); }
 // ficha do processo: bloco com os cálculos daquele processo e o atalho
 await api('dono', 'POST', 'db/processos', { numero: '0001234-56.2026.8.09.0001', partes: 'Maria Souza x Banco X', orgao: 'TJGO · 1ª Vara Cível', clienteIds: ['au-c1'], honorarios: 'sem', arquivado: false, origem: 'manual', criadoEm: new Date().toISOString() });
 await p.reload(); await p.waitForFunction(() => window.__horusEu && window.__horusEu.pronto, null, { timeout: 60000 }); await p.waitForTimeout(2500);

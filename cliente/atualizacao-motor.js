@@ -113,7 +113,7 @@ function auCalcular(c, S){
   var termoJ = c.termoJuros && c.termoJuros.modo === 'unica' && c.termoJuros.data ? c.termoJuros.data : null;
   var reg = function(x){ if (x.ultimoMes) ultimos.push(x.ultimoMes); proj += x.projetados || 0; (x.avisos || []).forEach(function(a){ if (avisos.indexOf(a) < 0) avisos.push(a); }); return x; };
   var principais = (c.principais || []).filter(function(p){ return p.data && auNum(p.valor); }).map(function(p){
-    var x = reg(auLinha(c, S, termoC || p.data, auNum(p.valor), fim, true, termoJ || p.data)); x.data = p.data; x.desc = p.desc || ''; return x; });
+    var x = reg(auLinha(c, S, termoC || p.data, auNum(p.valor), fim, true, termoJ || p.data)); x.data = p.data; x.desc = p.desc || ''; if (p.sm) x.sm = auNum(p.sm); return x; });
   if (fim) principais.forEach(function(p){ if (p.data > fim) avisos.indexOf('Há valor com data posterior à data final do cálculo.') < 0 && avisos.push('Há valor com data posterior à data final do cálculo.'); });
   var A = auSoma(principais, ['valor', 'atualizacao', 'atualizado', 'juros', 'total']);
   var abatimentos = (c.abatimentos || []).filter(function(p){ return p.data && auNum(p.valor); }).map(function(p){
@@ -181,4 +181,52 @@ function auGerarParcelas(o){
     l.push({ data: d, valor: valor, desc: '' });
   }
   return l;
+}
+
+/* PENSÃO ALIMENTÍCIA: parcelas sucessivas cujo valor é um percentual do SALÁRIO MÍNIMO vigente no MÊS DO VENCIMENTO (série oficial do Banco Central).
+   o = { pct: 30 (ou 150 para 1,5 salário), dia: 10, de: 'AAAA-MM' (1ª competência), ate: data final ISO, decimo13: true | false }.
+   Mês sem salário mínimo publicado usa o último conhecido (marcado em `proj`). O 13º vence no mesmo dia da parcela de dezembro, no mesmo valor. */
+function auGerarPensao(o, S){
+  var sm = (S && S.salminimo) || {}, pct = auNum(o.pct), dia = Math.max(1, Math.min(31, parseInt(o.dia, 10) || 1)), ym = String(o.de || '').slice(0, 7), fim = o.ate, out = [], ult = null, i;
+  if (!ym || !fim || !pct) return out;
+  Object.keys(sm).forEach(function(k){ if (ult == null || k > ult) ult = k; });
+  for (i = 0; i < 480; i++){
+    var d = ym + '-' + (function(x){ return x < 10 ? '0' + x : '' + x; })(Math.min(dia, auDiasDoMes(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)))));
+    if (d > fim) break;
+    var v = sm[ym], proj = false; if (v == null && ult && ym > ult){ v = sm[ult]; proj = true; }
+    if (v != null){
+      var val = auR2(v * pct / 100), rot = pct === 100 ? '1 salário mínimo' : (auNum(pct).toLocaleString('pt-BR') + '% do salário mínimo');
+      out.push({ data: d, valor: val, sm: v, proj: proj, desc: 'Pensão alimentícia · ' + rot + ' (R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + ')' });
+      if (o.decimo13 && ym.slice(5, 7) === '12') out.push({ data: d, valor: val, sm: v, proj: proj, desc: '13º da pensão alimentícia · ' + rot });
+    }
+    ym = auMais(ym, 1);
+  }
+  return out;
+}
+
+/* JUROS FUTUROS: a calculadora simples (como a do DrCalc) para termo de acordo longo, novação de dívida e qualquer prazo futuro.
+   o = { calc: 'futuro' | 'presente' | 'taxa' | 'prazo', tipo: 'simples' | 'composto', taxa (%), tipTaxa: 0 dia | 1 mês | 2 ano, prazo, tipPrazo: 0 dias | 1 meses | 2 anos, presente (R$), futuro (R$) }.
+   Mês de 30 dias e ano de 360 dias. Devolve null se faltar dado. */
+var AU_DIAS_UN = [1, 30, 360];
+function auJurosFuturos(o){
+  var tt = Number(o.tipTaxa) || 0, tp = Number(o.tipPrazo) || 0, comp = o.tipo === 'composto', P = auNum(o.presente), F = auNum(o.futuro), i = auNum(o.taxa) / 100, pz = auNum(o.prazo), n = pz * AU_DIAS_UN[tp] / AU_DIAS_UN[tt], r = { calc: o.calc, tipo: comp ? 'composto' : 'simples' };
+  var fut = function(p, ii, nn){ return comp ? p * Math.pow(1 + ii, nn) : p * (1 + ii * nn); };
+  if (o.calc === 'futuro'){ if (!(P > 0) || !(i > 0) || !(n > 0)) return null; F = fut(P, i, n); }
+  else if (o.calc === 'presente'){ if (!(F > 0) || !(i > 0) || !(n > 0)) return null; P = comp ? F / Math.pow(1 + i, n) : F / (1 + i * n); }
+  else if (o.calc === 'taxa'){ if (!(P > 0) || !(F > 0) || !(n > 0)) return null; i = comp ? Math.pow(F / P, 1 / n) - 1 : (F / P - 1) / n; }
+  else if (o.calc === 'prazo'){ if (!(P > 0) || !(F > 0) || !(i > 0)) return null; n = comp ? Math.log(F / P) / Math.log(1 + i) : (F / P - 1) / i; pz = n * AU_DIAS_UN[tt] / AU_DIAS_UN[tp]; }
+  else return null;
+  if (!isFinite(F) || !isFinite(P) || !isFinite(i) || !isFinite(pz)) return null;
+  r.presente = auR2(P); r.futuro = auR2(F); r.juros = auR2(F - P); r.taxa = i * 100; r.tipTaxa = tt; r.prazo = pz; r.tipPrazo = tp; r.dias = n * AU_DIAS_UN[tt];
+  /* para comparar: o outro regime de capitalização, com os mesmos dados */
+  if (o.calc === 'futuro') r.comparacao = { tipo: comp ? 'simples' : 'composto', futuro: auR2(comp ? P * (1 + i * n) : P * Math.pow(1 + i, n)) };
+  return r;
+}
+/* cronograma: saldo ao fim de cada mês de 30 dias (e do último trecho, se o prazo não for múltiplo de 30 dias) */
+function auCronogramaJuros(r){
+  if (!r || !(r.dias > 0)) return [];
+  var comp = r.tipo === 'composto', im = r.taxa / 100, mensal = comp ? Math.pow(1 + im, 30 / AU_DIAS_UN[r.tipTaxa]) - 1 : im * 30 / AU_DIAS_UN[r.tipTaxa], out = [], k, total = r.dias;
+  for (k = 1; k * 30 <= total + 1e-9 && k <= 600; k++) out.push({ mes: k, dias: k * 30, saldo: auR2(comp ? r.presente * Math.pow(1 + mensal, k) : r.presente * (1 + mensal * k)) });
+  if (total % 30 > 1e-9 && out.length < 600) out.push({ mes: Math.ceil(total / 30), dias: total, saldo: r.futuro, parcial: true });
+  return out.map(function(x){ x.juros = auR2(x.saldo - r.presente); return x; });
 }

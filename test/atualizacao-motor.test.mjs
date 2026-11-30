@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const src = readFileSync(new URL('../cliente/atualizacao-motor.js', import.meta.url), 'utf8');
-const M = new Function(src + ';return { auCalcular, auEvolucao, auGerarParcelas, auJuros, auCorrecao, auR2, auNum };')();
+const M = new Function(src + ';return { auCalcular, auEvolucao, auGerarParcelas, auJuros, auCorrecao, auR2, auNum, auGerarPensao, auJurosFuturos, auCronogramaJuros };')();
 const S = JSON.parse(readFileSync(new URL('./fixtura-atualizacao.json', import.meta.url), 'utf8'));
 const perto = (a, b, t = 0.0051) => Math.abs(a - b) <= t;
 
@@ -105,5 +105,39 @@ const perto = (a, b, t = 0.0051) => Math.abs(a - b) <= t;
   const casos = [['405.985,90', 405985.9], ['405985,90', 405985.9], ['405985.90', 405985.9], ['R$ 1.000,50', 1000.5], ['1.000', 1000], ['12.345.678,9', 12345678.9], ['5000.5', 5000.5], ['0,5', 0.5], ['0.500', 0.5], ['1,000.25', 1000.25], ['10', 10], ['', 0], ['abc', 0], ['-250,00', -250], ['2,5', 2.5], [3000, 3000]];
   const ruins = casos.filter(([t, v]) => !perto(M.auNum(t), v, 1e-9)).map(([t, v]) => t + ' → ' + M.auNum(t) + ' (esperado ' + v + ')');
   check(!ruins.length, 'valor digitado: ' + casos.length + ' formas (405.985,90 · 405985,90 · 405985.90 · R$ · milhar) leem certo' + (ruins.length ? ': ' + ruins.join('; ') : ''));
+}
+// 10) pensão alimentícia: percentual do salário mínimo vigente no mês do vencimento
+{
+  const l = M.auGerarPensao({ pct: '30', dia: '10', de: '2023-12', ate: '2026-11-30', decimo13: false }, S);
+  check(l.length === 36 && l[0].data === '2023-12-10' && l[0].valor === 396 && l[1].valor === 423.6 && l[13].valor === 455.4 && l[35].data === '2026-11-10' && l[35].valor === 486.3, 'pensão de 30% do salário mínimo: 36 parcelas (396,00 em 12/2023; 423,60 em 2024; 455,40 em 2025; 486,30 em 2026)');
+  check(M.auR2(l.reduce((a, b) => a + b.valor, 0)) === 16293.3, 'soma nominal R$ 16.293,30');
+  check(l.every((x, i) => i === 0 || x.data > l[i - 1].data) && l[0].sm === 1320 && /30% do salário mínimo/.test(l[1].desc), 'cada linha traz o salário mínimo e a descrição');
+  const t = M.auGerarPensao({ pct: '100', dia: '31', de: '2026-01', ate: '2026-04-30', decimo13: false }, S).map((x) => x.data);
+  check(t.join() === '2026-01-31,2026-02-28,2026-03-31,2026-04-30' && M.auGerarPensao({ pct: '100', dia: '5', de: '2026-01', ate: '2026-01-31' }, S)[0].desc.startsWith('Pensão alimentícia · 1 salário mínimo'), 'dia 31 vira o último dia dos meses curtos; 100% é "1 salário mínimo"');
+  const d13 = M.auGerarPensao({ pct: '30', dia: '10', de: '2025-11', ate: '2026-01-31', decimo13: true }, S);
+  check(d13.length === 4 && d13.filter((x) => /13º/.test(x.desc)).length === 1 && d13[1].data === '2025-12-10' && d13[2].data === '2025-12-10' && d13[2].valor === d13[1].valor, 'com o 13º: uma parcela extra em dezembro, no mesmo valor e no mesmo dia');
+  const fut = M.auGerarPensao({ pct: '30', dia: '10', de: '2026-10', ate: '2027-02-28' }, S);
+  check(fut.length === 5 && fut[4].valor === 486.3 && fut[4].proj === true && fut[0].proj === false, 'mês sem salário mínimo publicado usa o último conhecido e fica marcado como projetado');
+  check(M.auGerarPensao({ pct: '1,5', dia: '10', de: '2026-01', ate: '2026-01-31' }, S).length === 1 && M.auGerarPensao({ pct: '150', dia: '10', de: '2026-01', ate: '2026-01-31' }, S)[0].valor === 2431.5, 'em número de salários: 150% do salário mínimo');
+  const r = M.auCalcular({ dataFinal: '2026-11-30', perfil: 'lei14905', indice: 'ipca', principais: l, acessorios: { multa523: { ativo: true, pct: 10 }, hon523: { ativo: true, pct: 10 } } }, S);
+  check(r.principais[0].sm === 1320 && r.A.valor === 16293.3 && r.A.total === 19673.6 && r.agrupamento.totalCalculo === 23608.32, 'o cálculo da pensão (valores do esboço): A = 19.673,60; total R$ 23.608,32');
+}
+// 11) juros futuros (a calculadora do DrCalc): três contas conferidas lá e as inversas
+{
+  const j = (o) => M.auJurosFuturos({ calc: 'futuro', tipo: 'simples', taxa: '1', tipTaxa: 1, prazo: '18', tipPrazo: 1, presente: '10.000,00', ...o });
+  check(j({}).futuro === 11800 && j({ tipo: 'composto' }).futuro === 11961.47, 'R$ 10.000 a 1% ao mês por 18 meses: 11.800,00 (simples) e 11.961,47 (composto), como no DrCalc');
+  check(j({ tipo: 'composto', taxa: '12', tipTaxa: 2, prazo: '540', tipPrazo: 0 }).futuro === 11852.97, '12% ao ano por 540 dias, composto: 11.852,97 (ano de 360 dias), como no DrCalc');
+  check(j({ calc: 'presente', futuro: '11800', presente: '' }).presente === 10000 && j({ calc: 'presente', futuro: '11961,47', presente: '', tipo: 'composto' }).presente === 10000, 'valor presente a partir do futuro (simples e composto)');
+  check(perto(j({ calc: 'taxa', futuro: '11800' }).taxa, 1, 1e-9) && perto(j({ calc: 'taxa', futuro: '11961.47', tipo: 'composto' }).taxa, 1, 1e-4), 'taxa a partir do presente, do futuro e do prazo');
+  check(perto(j({ calc: 'prazo', futuro: '11800' }).prazo, 18, 1e-9) && perto(j({ calc: 'prazo', futuro: '11961.47', tipo: 'composto' }).prazo, 18, 1e-3), 'prazo a partir do presente, do futuro e da taxa (18 meses)');
+  const a = j({ calc: 'prazo', futuro: '11800', taxa: '1', tipTaxa: 1, tipPrazo: 2 });
+  check(perto(a.prazo, 1.5, 1e-9), 'o prazo sai na unidade escolhida (1,5 ano)');
+  const c = j({ presente: '50000', prazo: '60' });
+  check(c.futuro === 80000 && c.comparacao.tipo === 'composto' && c.comparacao.futuro === 90834.83 && c.juros === 30000, '50.000 a 1% a.m. por 60 meses: 80.000,00 simples; 90.834,83 composto para comparar');
+  check(M.auJurosFuturos({ calc: 'futuro', tipo: 'simples', taxa: '0', tipTaxa: 1, prazo: '10', tipPrazo: 1, presente: '100' }) === null && M.auJurosFuturos({ calc: 'futuro', tipo: 'simples', taxa: '1', tipTaxa: 1, prazo: '', tipPrazo: 1, presente: '100' }) === null, 'faltou dado: não calcula');
+  const cr = M.auCronogramaJuros(j({ tipo: 'composto' }));
+  check(cr.length === 18 && cr[17].saldo === 11961.47 && cr[0].saldo === 10100, 'cronograma: 18 linhas, 10.100,00 no 1º mês e 11.961,47 no último');
+  const cs = M.auCronogramaJuros(j({ prazo: '45', tipPrazo: 0, taxa: '0,1', tipTaxa: 0 }));
+  check(cs.length === 2 && cs[1].parcial === true && cs[1].saldo === j({ prazo: '45', tipPrazo: 0, taxa: '0,1', tipTaxa: 0 }).futuro, 'prazo que não é múltiplo de 30 dias: a última linha é o trecho parcial');
 }
 process.exit(falhas ? 1 : 0);
