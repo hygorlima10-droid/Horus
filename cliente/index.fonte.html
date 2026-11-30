@@ -4638,9 +4638,6 @@ setTimeout(fechar,20000);})();
     try{ if (typeof dgTFixasAtencao === 'function') dgTFixasAtencao().forEach(function(it){ itens.push({ origem:'tfixa', ordem:1, dataOrdenacao: it.data, atrasado: it.atrasada, it: it }); }); }catch(e){ console.error('tarefas fixas', e); }
     try{ if (typeof ptAtencao === 'function'){ ptAtencao().forEach(function(p){ itens.push({ origem:'pet', ordem:0, dataOrdenacao:0, p: p }); }); var ua = ptUsoAlerta(); if (ua) itens.push({ origem:'petuso', ordem:0, dataOrdenacao:0, u: ua }); } }catch(e){ console.error('petições', e); }
     try{ if (typeof atAtencao === 'function') atAtencao().forEach(function(a){ itens.push({ origem:'atend', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('atendimentos', e); }
-    try{ if (typeof dgFixasAtencao === 'function') dgFixasAtencao().forEach(function(it){ itens.push({ origem:'fixa', ordem:1, dataOrdenacao: it.data, atrasado: it.data < hoje, it: it }); }); }catch(e){ console.error('contas fixas', e); }
-    try{ if (typeof dgTFixasAtencao === 'function') dgTFixasAtencao().forEach(function(it){ itens.push({ origem:'tfixa', ordem:1, dataOrdenacao: it.data, atrasado: it.atrasada, it: it }); }); }catch(e){ console.error('tarefas fixas', e); }
-    try{ if (typeof ptAtencao === 'function'){ ptAtencao().forEach(function(p){ itens.push({ origem:'pet', ordem:0, dataOrdenacao:0, p: p }); }); var ua = ptUsoAlerta(); if (ua) itens.push({ origem:'petuso', ordem:0, dataOrdenacao:0, u: ua }); } }catch(e){ console.error('petições', e); }
     try{ itens = itens.filter(ppItemAtencaoOk); }catch(e){}
     itens.sort(function(a,b){
       if (a.ordem !== b.ordem) return a.ordem - b.ordem;
