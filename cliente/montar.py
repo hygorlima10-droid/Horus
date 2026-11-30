@@ -248,6 +248,13 @@ if '/*AT-INICIO*/' in s:
 else:
     assert s.count('/*LC-FIM*/\n') == 1
     s = s.replace('/*LC-FIM*/\n', '/*LC-FIM*/\n' + bloco_at)
+au_js = open(R + 'cliente/atualizacao-motor.js', encoding='utf-8').read() + '\n' + open(R + 'cliente/pdf-simples.js', encoding='utf-8').read() + '\n' + open(R + 'cliente/atualizacao.js', encoding='utf-8').read()   # Atualização monetária: motor, PDF e tela
+bloco_au = '/*AU-INICIO*/\n' + au_js + '\n/*AU-FIM*/\n'
+if '/*AU-INICIO*/' in s:
+    s = re.sub(r'/\*AU-INICIO\*/.*?/\*AU-FIM\*/\n', lambda m: bloco_au, s, flags=re.S)
+else:
+    assert s.count('/*AT-FIM*/\n') == 1
+    s = s.replace('/*AT-FIM*/\n', '/*AT-FIM*/\n' + bloco_au)
 ai_js = open(R + 'cliente/arquivar-iniciais.js', encoding='utf-8').read()
 bloco_ai = '/*AI-INICIO*/\n' + ai_js + '\n/*AI-FIM*/\n'
 if '/*AI-INICIO*/' in s:

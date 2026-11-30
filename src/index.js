@@ -13,6 +13,7 @@ import { restauracaoRotas } from './restauracao.js';
 import { usuariosRotas } from './usuarios.js';
 import { avisarAtividade, avisarRepasseA, avisarRecebimentoA, prefsDe, equipeDe, limparPrefs, PREFS_PADRAO, EQUIPE_PADRAO, textoSemanal, usuariosAtivos } from './avisos.js';
 import { indicesRotas, buscarIndices } from './indices.js';
+import { atualizacaoRotas, buscarAtualizacao } from './indices-atualizacao.js';
 import { calendarioRotas, calendarioFeed } from './calendario.js';
 import { planilhaRotas, planilhaSync } from './planilha.js';
 import { equipeRotas, semAdvogadoRotas, agendaRotas } from './responsaveis.js';
@@ -210,7 +211,7 @@ const VERSAO_BACKUP_APP = 1;
 function backupNoFormatoDoApp(docs, exportadoEm) {
   const por = (c) => docs.filter((d) => d.colecao === c).map((d) => Object.assign({}, d.dados, { id: d.id }));
   const mapa = (c) => { const o = {}; docs.filter((d) => d.colecao === c).forEach((d) => { o[d.id] = d.dados; }); return o; };
-  return { versao: VERSAO_BACKUP_APP, exportadoEm, casos: por('casos'), acordos: por('termosAcordo'), alvaras: por('alvaras'), clientes: por('clientes'), despesas: por('despesas'), receitasManuais: por('receitasManuais'), saldos: mapa('saldos'), metas: por('metas'), extratos: por('extratos'), obraMov: por('obraMov'), processos: por('processos'), agenda: por('agenda'), delegadas: por('delegadas'), pecasAprendidas: por('pecasAprendidas'), config: mapa('config') };
+  return { versao: VERSAO_BACKUP_APP, exportadoEm, casos: por('casos'), acordos: por('termosAcordo'), alvaras: por('alvaras'), clientes: por('clientes'), despesas: por('despesas'), receitasManuais: por('receitasManuais'), saldos: mapa('saldos'), metas: por('metas'), extratos: por('extratos'), obraMov: por('obraMov'), processos: por('processos'), agenda: por('agenda'), delegadas: por('delegadas'), calculos: por('calculos'), pecasAprendidas: por('pecasAprendidas'), config: mapa('config') };
 }
 async function backups(request, env, partes) {
   const dia = partes[1];
@@ -658,7 +659,7 @@ async function enviarSemanal(env) {
 }
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
+    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
   },
   async fetch(request, env, ctx) {
     return comSeguranca(await tratar(request, env, ctx));
@@ -713,6 +714,7 @@ const ROTAS = {
   indices: ['sessao', (r, e, p, a) => (ehDono(a) || ehFamiliarAuth(a) ? indicesRotas(r, e, p, a) : erro(403, 'forbidden', 'Só o proprietário pode usar isto.'))], calendario: ['sessao', (r, e, p, a) => calendarioRotas(r, e, p, a)], planilha: ['sessao', (r, e, p, a) => planilhaRotas(r, e, p, a)], equipe: ['sessao', (r, e) => equipeRotas(r, e)], agenda: ['sessao', (r, e, p, a) => agendaRotas(r, e, p, a)], 'sem-advogado': ['proprietario', (r, e, p, a) => semAdvogadoRotas(r, e, p, a)],
   peticoes: ['sessao', (r, e, p, a) => peticoesRotas(r, e, p, a, { enviarAviso, donoId })],
   atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a)],
+  'indices-atualizacao': ['sessao', (r, e, p, a) => (ehFamiliarAuth(a) ? erro(403, 'forbidden', 'Esta ferramenta não está liberada para o seu acesso.') : atualizacaoRotas(r, e))],
   eu: ['sessao', (r, e, p, a) => json(a && a.usuario ? (({ id, papel, nome, oabs, permissoes, modulos }) => ({ id, papel, nome, oabs, permissoes, modulos }))(normalizarUsuario(a.usuario)) : { papel: 'proprietario', nome: '', oabs: [], permissoes: { excluir: true, verTotais: true } })],   // quem está usando (a tela esconde o que é só do proprietário)
 };
 export const RAIZES_API = Object.keys(ROTAS);

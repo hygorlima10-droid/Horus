@@ -1,0 +1,140 @@
+// Aba "Atualização" (atualização monetária): menu, índices oficiais (Banco Central simulado), cálculo no formato do TJDFT, parcelas sucessivas, honorários sucumbenciais,
+// abatimentos, salvar no processo/cliente, refazer até hoje, PDF baixado (texto pesquisável), fichas, permissões e celular.  Grupo 'atualizacao':  node test/rodar.mjs atualizacao-tela
+import http from 'node:http';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const B = process.env.BASE || 'http://127.0.0.1:8824';
+const TOK = { dono: 'tok-dono-0000000000000000000000000001', ana: 'tok-adv-ana-00000000000000000000000002', bruno: 'tok-adv-bruno-000000000000000000000003', caio: 'tok-est-caio-0000000000000000000000004' };
+let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
+const api = (q, m, p, b) => fetch(B + '/api/' + p, { method: m, headers: { cookie: 'sessao=' + TOK[q], ...(b ? { 'content-type': 'application/json' } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }).then(async (r) => ({ s: r.status, j: await r.json().catch(() => ({})) }));
+const F = JSON.parse(readFileSync(new URL('./fixtura-atualizacao.json', import.meta.url), 'utf8'));
+// Banco Central de mentira, com as séries fixas do teste (as que faltam repetem o IPCA)
+const SER = { 433: F.ipca, 188: F.inpc, 4390: F.selic, 29543: F.taxalegal };
+const bcb = http.createServer((q, r) => {
+  const cod = Number((/sgs\.(\d+)/.exec(q.url) || [])[1]), ini = /dataInicial=(\d\d)\/(\d\d)\/(\d{4})/.exec(q.url), s = SER[cod] || F.ipca, de = ini ? ini[3] + '-' + ini[2] : '0000-00';
+  r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(Object.keys(s).filter((k) => k >= de).sort().map((k) => ({ data: '01/' + k.slice(5) + '/' + k.slice(0, 4), valor: String(s[k]) }))));
+});
+await new Promise((ok) => bcb.listen(8897, '127.0.0.1', ok));
+const semCookie = await fetch(B + '/api/indices-atualizacao');
+check(semCookie.status === 401 || semCookie.status === 403, 'sem login os índices não abrem (' + semCookie.status + ')');
+const ind = await api('dono', 'GET', 'indices-atualizacao?atualizar=1');
+check(ind.s === 200 && ind.j.series.ipca['2026-10'] !== undefined && ind.j.series.taxalegal['2026-11'] !== undefined, 'o servidor busca e entrega os índices oficiais');
+await api('dono', 'PUT', 'db/clientes/au-c1', { nome: 'MARIA SOUZA', pagador: 'cliente', criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), notas: [], cobrancas: [], promessas: [] });
+
+const br = await chromium.launch(); const erros = [];
+async function abrir(q, w, h) {
+  const ctx = await br.newContext({ viewport: { width: w, height: h }, acceptDownloads: true }); await ctx.addCookies([{ name: 'sessao', value: TOK[q], url: B }]);
+  const p = await ctx.newPage(); p.on('pageerror', (e) => erros.push(q + ': ' + e.message)); await p.route(/fonts\./, (r) => r.abort()); await p.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); } catch (e) { } });
+  await p.goto(B + '/'); await p.waitForFunction(() => window.__horusEu && window.__horusEu.pronto, null, { timeout: 60000 }); await p.waitForTimeout(3000);
+  return p;
+}
+const txt = async (p, sel) => (await p.locator(sel).innerText()).replace(/\s+/g, ' ');
+const p = await abrir('dono', 1280, 900);
+const item = p.locator('#drawer [data-tab="atualizacao"]');
+check(await item.count() === 1 && /Atualização/.test(await item.innerText()), 'o menu tem "Atualização"');
+await item.click(); await p.waitForTimeout(2500);
+check(/Atualização monetária/.test(await txt(p, '#auWrap')) && /Nenhum cálculo salvo/.test(await txt(p, '#auWrap')), 'a aba abre com a lista vazia e a explicação');
+check(/Débito atualizado com índices oficiais/.test(await txt(p, '#subtitle')), 'o subtítulo da tela');
+await p.click('[data-au-a="novo"]');
+const cen = await p.locator('.au-cen').allInnerTexts();
+check(cen.length === 5 && /Cumprimento de sentença/.test(cen[0]) && cen.some((x) => /Honorários sucumbenciais/.test(x)) && cen.some((x) => /Projeção/.test(x)) && !cen.some((x) => /^Condenação/i.test(x)), 'cenários: cumprimento de sentença, execução, monitória, honorários, projeção (sem "condenação" à parte)');
+await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTimeout(800);
+// o demonstrativo do TJDFT: valor, data, custas, art. 523
+await p.fill('[data-au="dataFinal"]', '2026-11-26');
+await p.click('[data-au-a="set"][data-p="modoParcelas"][data-v="avulsas"]');
+await p.click('[data-au-a="add"][data-l="principais"]'); await p.fill('[data-au-l="principais"][data-i="0"][data-c="data"]', '2026-01-05'); await p.fill('[data-au-l="principais"][data-i="0"][data-c="valor"]', '405985,90');
+await p.click('[data-au-a="add"][data-l="custas"]'); await p.fill('[data-au-l="custas"][data-i="0"][data-c="data"]', '2025-10-09'); await p.fill('[data-au-l="custas"][data-i="0"][data-c="valor"]', '621,77'); await p.waitForTimeout(500);
+let res = await txt(p, '#auRes');
+check(/547\.057,0[67]/.test(res), 'total do cálculo = R$ 547.057,06 do demonstrativo do TJDFT: ' + (res.match(/R\$ [\d.]+,\d\d/) || [''])[0]);
+check(/455\.338,28/.test(res) && /45\.533,83/.test(res) && /501\.523,2[34]/.test(res) && /Índice aplicado até 10\/2026/.test(res), 'A = 455.338,28; multa e honorários 45.533,83; montante do credor 501.523,23; índice até 10/2026');
+check(/Total dos honorários advocatícios/.test(res), 'agrupamento: montante em favor do credor e total dos honorários advocatícios');
+// parcelas sucessivas
+await p.click('[data-au-a="set"][data-p="modoParcelas"][data-v="sucessivas"]');
+await p.fill('[data-au="gerador.data"]', '2026-01-31'); await p.fill('[data-au="gerador.valor"]', '1000'); await p.fill('[data-au="gerador.qtd"]', '4'); await p.click('[data-au-a="gerar"]'); await p.waitForTimeout(500);
+const datas = await p.locator('[data-au-l="principais"][data-c="data"]').evaluateAll((l) => l.map((x) => x.value));
+check(datas.join() === '2026-01-31,2026-02-28,2026-03-31,2026-04-30', 'parcelas sucessivas: o sistema preenche as datas seguintes: ' + datas.join());
+// abatimento: só correção, na lista
+await p.click('[data-au-a="add"][data-l="abatimentos"]'); await p.fill('[data-au-l="abatimentos"][data-i="0"][data-c="data"]', '2026-05-10'); await p.fill('[data-au-l="abatimentos"][data-i="0"][data-c="valor"]', '1000'); await p.waitForTimeout(500);
+res = await txt(p, '#auRes'); check(/Abatimentos atualizados/.test(res), 'abatimento entra no resultado, com a sua linha');
+// honorários sucumbenciais sobre o valor da causa atualizado
+await p.fill('[data-au="dataFinal"]', '2026-11-30');
+await p.check('[data-au="acessorios.honSuc.ativo"]'); await p.waitForTimeout(400);
+await p.fill('[data-au="acessorios.honSuc.valorBase"]', '30000'); await p.fill('[data-au="acessorios.honSuc.dataBase"]', '2025-03-20'); await p.fill('[data-au="acessorios.honSuc.transito"]', '2025-10-20'); await p.waitForTimeout(500);
+res = await txt(p, '#auRes');
+check(/Honorários sucumbenciais \(10% do valor da causa atualizado\)/.test(res) && /3\.536,04/.test(res), 'honorários sucumbenciais: 10% do valor da causa atualizado, com juros desde o trânsito = 3.536,04');
+await p.click('[data-au-a="set"][data-p="acessorios.honSuc.modo"][data-v="fixo"]'); await p.fill('[data-au="acessorios.honSuc.valor"]', '1000'); await p.fill('[data-au="acessorios.honSuc.dataBase"]', '2025-09-15'); await p.waitForTimeout(400);
+check(/valor fixo atualizado/.test(await txt(p, '#auRes')), 'honorários sucumbenciais também em valor fixo');
+await p.click('[data-au-a="set"][data-p="acessorios.honSuc.modo"][data-v="pct"]');
+await p.check('[data-au="acessorios.multaContratual.ativo"]'); await p.waitForTimeout(300);
+check(/Multa contratual \(sobre o principal atualizado\)/.test(await txt(p, '#auRes')), 'multa contratual em percentual');
+await p.click('[data-au-a="set"][data-p="acessorios.multaContratual.modo"][data-v="fixo"]'); await p.fill('[data-au="acessorios.multaContratual.valor"]', '500'); await p.fill('[data-au="acessorios.multaContratual.data"]', '2026-02-10'); await p.waitForTimeout(400);
+check(/Multa contratual \(valor fixo\)/.test(await txt(p, '#auRes')), 'multa contratual também em valor fixo');
+// evolução
+await p.click('[data-au-a="evol"]'); await p.waitForTimeout(400);
+check(await p.locator('#auEvol .au-tb tr').count() >= 10 && await p.locator('#auEvol svg polyline').count() === 1, 'evolução do saldo: tabela mês a mês e gráfico');
+// salvar no processo e no cliente
+await p.fill('[data-au="processo"]', '0001234-56.2026.8.09.0001'); await p.selectOption('[data-au="clienteId"]', 'au-c1');
+await p.click('[data-au-a="salvar"]'); await p.waitForTimeout(1200);
+const salvos = (await api('dono', 'GET', 'db/calculos')).j.docs || [];
+check(salvos.length === 1 && salvos[0].data.clienteId === 'au-c1' && salvos[0].data.processo === '0001234-56.2026.8.09.0001' && salvos[0].data.resumo.total > 0, 'o cálculo foi salvo na coleção, ligado ao processo e ao cliente');
+check(/Salvo às/.test(await txt(p, '#auMsg')), 'a tela confirma "Salvo às hh:mm"');
+// PDF direto no app
+const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('[data-au-a="pdf"]')]);
+const dir = mkdtempSync(join(tmpdir(), 'au-')), arq = join(dir, 'a.pdf'); await dl.saveAs(arq);
+const bytes = readFileSync(arq); if (process.env.FOTOS) writeFileSync(process.env.FOTOS + '/atualizacao.pdf', bytes);
+check(bytes.slice(0, 5).toString() === '%PDF-' && /^Atualizacao-0001234562026809000.*\.pdf$/.test(dl.suggestedFilename()), 'o PDF é baixado: ' + dl.suggestedFilename() + ' (' + bytes.length + ' bytes)');
+let pdfTxt = ''; try { pdfTxt = execFileSync('pdftotext', ['-layout', arq, '-'], { encoding: 'utf8' }); } catch (e) { pdfTxt = null; }
+if (pdfTxt === null) console.log('  (pdftotext não instalado: leitura do PDF pulada)');
+else check(/DEMONSTRATIVO DE DÉBITO ATUALIZADO/.test(pdfTxt) && /Demonstrativo dos valores principais/i.test(pdfTxt) && /abatimentos/i.test(pdfTxt) && /valores acessórios/i.test(pdfTxt) && /custas e despesas/i.test(pdfTxt) && /AGRUPAMENTO/.test(pdfTxt) && /TOTAL DO CÁLCULO/.test(pdfTxt) && /EVOLUÇÃO DO SALDO/.test(pdfTxt) && /Honorários sucumbenciais/.test(pdfTxt), 'o PDF tem todos os quadros do demonstrativo e a evolução do saldo, em texto pesquisável');
+// lista, refazer até hoje, abrir
+await p.click('[data-au-a="lista"]'); await p.waitForTimeout(500);
+check(/Maria Souza/i.test(await txt(p, '#auWrap')) && /Refazer até hoje/.test(await txt(p, '#auWrap')), 'o cálculo salvo aparece na lista');
+await p.click('[data-au-a="refazer"]'); await p.waitForTimeout(800);
+const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+check(await p.inputValue('[data-au="dataFinal"]') === hoje, '"Refazer até hoje" reabre o cálculo com a data de hoje');
+// ficha do cliente: bloco com os cálculos e o atalho "Atualizar valor"
+await p.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await p.waitForTimeout(1200);
+await p.evaluate(() => { const l = [...document.querySelectorAll('[data-cli-abrir],[data-cliente],[data-pf-abrir],.cli-card,.cli-item')].find((e) => /MARIA SOUZA/i.test(e.textContent)); if (l) l.click(); }); await p.waitForTimeout(1200);
+const bloco = p.locator('details[data-sec^="calculos-"]');
+check(await bloco.count() >= 1, 'a ficha do cliente tem o bloco "Cálculos de atualização"');
+if (await bloco.count()) {
+  await bloco.first().evaluate((d) => { d.open = true; }); await p.waitForTimeout(300);
+  check(/Cálculos de atualização \(1\)/.test(await bloco.first().innerText()) && /Atualizar valor/.test(await bloco.first().innerText()), 'o bloco mostra o cálculo salvo e o botão "Atualizar valor"');
+  await bloco.first().locator('[data-aut="novo"]').click(); await p.waitForTimeout(600); await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTimeout(500);
+  check(await p.inputValue('[data-au="clienteId"]') === 'au-c1', 'o atalho abre o cálculo já ligado ao cliente');
+}
+// ficha do processo: bloco com os cálculos daquele processo e o atalho
+await api('dono', 'POST', 'db/processos', { numero: '0001234-56.2026.8.09.0001', partes: 'Maria Souza x Banco X', orgao: 'TJGO · 1ª Vara Cível', clienteIds: ['au-c1'], honorarios: 'sem', arquivado: false, origem: 'manual', criadoEm: new Date().toISOString() });
+await p.reload(); await p.waitForFunction(() => window.__horusEu && window.__horusEu.pronto, null, { timeout: 60000 }); await p.waitForTimeout(2500);
+await p.evaluate(() => document.querySelector('#drawer [data-tab="processos"]').click()); await p.waitForTimeout(1500);
+await p.evaluate(() => { const b = document.querySelector('#bodyProcessos [data-pr="sub"][data-v="lista"]'); if (b) b.click(); }); await p.waitForTimeout(800); const sel = '#bodyProcessos [data-pr="abrir"][data-n*="12345620268090001"]', nAbrir = await p.locator(sel).count(); if (nAbrir) await p.locator(sel).first().click({ force: true }); await p.waitForTimeout(1500); if (process.env.DEPURAR) console.log('abrir:', nAbrir, await p.evaluate(() => !!document.querySelector('#overlayPr.show')));
+const blocoPr = p.locator('#auPrBox details[data-sec="calculos-proc"]');
+check(await blocoPr.count() === 1, 'a ficha do processo tem o bloco "Cálculos de atualização"');
+if (await blocoPr.count()) {
+  await blocoPr.evaluate((d) => { d.open = true; }); await p.waitForTimeout(300);
+  if (process.env.DEPURAR) console.log('BLOCO:', (await blocoPr.innerText()).replace(/\s+/g, ' '), '| prNum:', await p.evaluate(() => (window.__horusTeste.auS().prNum)));
+  check(/Cálculos de atualização \(1\)/.test(await blocoPr.innerText()) && /Atualizar valor/.test(await blocoPr.innerText()), 'o bloco mostra o cálculo salvo daquele processo');
+  await blocoPr.locator('[data-aut="novo"]').click(); await p.waitForTimeout(800); await p.click('[data-au-a="cenario"][data-v="cumprimento"]'); await p.waitForTimeout(500);
+  check(await p.inputValue('[data-au="processo"]') === '0001234-56.2026.8.09.0001' && await p.inputValue('[data-au="clienteId"]') === 'au-c1', 'o atalho abre o cálculo já com o processo e o cliente');
+}
+// permissões: advogado só vê os cálculos dele ou dos processos dele
+const pa = await api('ana', 'GET', 'db/calculos');
+check(pa.s === 200 && (pa.j.docs || []).length === 0, 'advogada não vê o cálculo do proprietário (de outro processo)');
+const mine = await api('ana', 'POST', 'db/calculos', { cenario: 'cumprimento', titulo: 'Da Ana', processo: '', principais: [], dataFinal: hoje, perfil: 'lei14905', indice: 'ipca' });
+check(mine.s === 200 || mine.s === 201, 'advogada cria o próprio cálculo');
+check(((await api('ana', 'GET', 'db/calculos')).j.docs || []).length === 1 && ((await api('bruno', 'GET', 'db/calculos')).j.docs || []).length === 0, 'cada advogado vê só os seus; o proprietário vê todos (' + ((await api('dono', 'GET', 'db/calculos')).j.docs || []).length + ')');
+const pc = await abrir('caio', 1280, 900);
+check(await pc.locator('#drawer [data-tab="atualizacao"]').count() === 1, 'o estagiário também tem a aba');
+// celular: sem rolagem horizontal
+const cel = await abrir('dono', 390, 900);
+await cel.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await cel.waitForTimeout(1500); await cel.click('[data-au-a="novo"]'); await cel.click('[data-au-a="cenario"][data-v="cumprimento"]'); await cel.waitForTimeout(800);
+await cel.click('[data-au-a="add"][data-l="principais"]'); await cel.click('[data-au-a="add"][data-l="abatimentos"]'); await cel.check('[data-au="acessorios.honSuc.ativo"]'); await cel.waitForTimeout(500);
+const geo = await cel.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, fora: [...document.querySelectorAll('#auWrap input,#auWrap select,#auWrap button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > document.documentElement.clientWidth + 1 || r.left < -1); }).length }));
+check(geo.sw <= geo.cw + 1 && geo.fora === 0, 'celular: sem rolagem lateral e nada fora da tela (' + geo.sw + ' x ' + geo.cw + ', ' + geo.fora + ' fora)');
+if (process.env.FOTOS) { await cel.screenshot({ path: process.env.FOTOS + '/atualizacao-cel.png', fullPage: true }); await p.setViewportSize({ width: 1280, height: 1500 }); await p.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await p.waitForTimeout(800); await p.screenshot({ path: process.env.FOTOS + '/atualizacao-pc.png' }); }
+check(!erros.length, 'sem erros de script na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));
+await br.close(); bcb.close(); process.exit(falhas ? 1 : 0);

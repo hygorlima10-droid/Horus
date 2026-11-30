@@ -81,6 +81,7 @@ export function podeVer(colecao, d, auth, esc) {
   if (u.papel !== 'advogado') return false;
   if (PARTICIPACAO.has(colecao)) return participa(auth, d) || (!!esc && esc.processos.has(digitos(d && (d.numero || d.numeroProcesso))));   // ou o processo dele (mesmo número) tem outro registro com ele
   if (COM_PROCESSO.has(colecao)) return !!esc && esc.processos.has(digitos(d && (d.processo || d.numero)));
+  if (colecao === 'calculos') return !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo))));   // cálculo de atualização: de quem o criou ou do processo dele
   if (colecao === 'clientes') return !!d && (d.criadoPor === u.id || (!!esc && (esc.clienteIds.has(String(d.id || '')) || esc.clienteNomes.has(normNome(d.nome)))));
   if (colecao === 'agenda') return agendaVisivel(d, u, esc);
   return false;
@@ -142,7 +143,7 @@ function agendaVisivel(d, u, esc) {
 }
 
 /* ---------- decisão por rota e coleção ---------- */
-const COL_JURIDICAS = new Set(['repasses', 'recebimentos', 'casos', 'termosAcordo', 'alvaras', 'clientes', 'processos', 'agenda', 'pecasAprendidas', 'delegadas', 'prazosPub', 'diasSemExpediente']);
+const COL_JURIDICAS = new Set(['repasses', 'recebimentos', 'casos', 'termosAcordo', 'alvaras', 'clientes', 'processos', 'agenda', 'pecasAprendidas', 'calculos', 'delegadas', 'prazosPub', 'diasSemExpediente']);
 /* coleção inteira: o papel pode abri-la? (a filtragem registro a registro vem depois) */
 export function checarAcessoColecao(colecao, auth) {
   if (ehDono(auth)) return null;
@@ -179,7 +180,7 @@ export async function linhasVisiveis(env, colecao, auth) {
    Devolve uma resposta de recusa, ou null se pode (e então `depois` já vem com os carimbos do servidor). */
 /* carimbo de autor (agenda e clientes): quem criou, inclusive o proprietário; o autor não muda depois */
 export function carimbarAutor(colecao, antes, depois, auth) {
-  if (!auth || !auth.usuario || (colecao !== 'agenda' && colecao !== 'clientes')) return;
+  if (!auth || !auth.usuario || (colecao !== 'agenda' && colecao !== 'clientes' && colecao !== 'calculos')) return;
   if (!antes) { if (!(ehDono(auth) && depois.criadoPor)) depois.criadoPor = auth.usuario.id; }   // o proprietário pode informar o autor (importações); os demais, nunca
   else if (antes.criadoPor) depois.criadoPor = antes.criadoPor;
 }
@@ -202,8 +203,8 @@ export async function autorizarGravacao(env, colecao, id, antes, depois, auth, e
   if (antes) { const ant = { ...antes, id: antes.id || id }; if (!podeVer(colecao, ant, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.'); }
   if (LIVRES.has(colecao)) return null;
   if (colecao === 'agenda' && antes && !agendaAlteravel(antes, depois, u, esc)) return NEGADO('Só quem criou, quem é responsável ou quem está no processo pode alterar esta tarefa.');
-  if (!antes && (colecao === 'agenda' || colecao === 'clientes')) depois.criadoPor = u.id;
-  if (antes && antes.criadoPor && (colecao === 'agenda' || colecao === 'clientes')) depois.criadoPor = antes.criadoPor;   // o autor não muda
+  if (!antes && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos')) depois.criadoPor = u.id;
+  if (antes && antes.criadoPor && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos')) depois.criadoPor = antes.criadoPor;   // o autor não muda
   if (u.papel === 'estagiario') {
     if (PARTICIPACAO.has(colecao) && mexeEmPagamento(antes || {}, depois)) return NEGADO('Estagiário não marca recebimento de honorários.');
     return null;
