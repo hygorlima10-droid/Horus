@@ -68,7 +68,7 @@ function lcEventos(cid){
   }
   /* atendimentos gravados (o app carrega a lista do cliente em segundo plano) */
   var atl = (typeof atL !== 'undefined' && atL.itens && typeof atDoCliente === 'function') ? atDoCliente(cid) : [];
-  atl.forEach(function(a){ add(a.data, 'contato', 'Atendimento: ' + a.titulo, (typeof atDurTxt === 'function' ? atDurTxt(a.dur) : '') + (a.temTexto ? ' · gravado e transcrito' : ' · gravado'), '', 'atend|' + a.id, ''); });
+  atl.forEach(function(a){ add(a.data, 'contato', 'Atendimento: ' + a.titulo, (typeof atDurTxt === 'function' ? atDurTxt(a.dur) : '') + (a.temTexto ? ' · gravado e transcrito' : ' · gravado') + (a.temNotas ? ' · com anotações' : ''), '', 'atend|' + a.id, ''); });
   /* contatos e anotações */
   (c.notas || []).forEach(function(n){
     var canal = lcCanalRotulo(n.canal);

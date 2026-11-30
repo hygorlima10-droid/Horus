@@ -58,6 +58,17 @@ r = await J(await f('dono', 'PUT', '/config', { apagarAudioDias: 90 }));
 check(r.s === 200 && r.j.apagarAudioDias === 90 && (await J(await f('dono', 'GET', '/config'))).j.apagarAudioDias === 90, 'o proprietário muda o prazo');
 check((await f('ana', 'PUT', '/config', { apagarAudioDias: 1 })).status === 403 && (await f('caio', 'GET', '/config')).status === 403, 'advogado não muda o prazo; estagiário nem vê');
 check((await J(await f('dono', 'GET', ''))).j.itens.length === 1, 'a configuração não aparece como atendimento na lista');
+// 6d) anotações do advogado
+r = await J(await f('dono', 'PUT', `/${id}`, { notas: 'POSSÍVEIS TESES:\n- Verbas rescisórias\n\nDOCUMENTOS A PEDIR AO CLIENTE:\n- Carteira de trabalho' }));
+check(r.s === 200 && /Carteira de trabalho/.test(r.j.notas) && r.j.temNotas === true && r.j.notasEm && /^POSSÍVEIS TESES: - Verbas/.test(r.j.notasPrev), 'grava as anotações (com data) e a lista passa a ter a prévia');
+r = await J(await f('dono', 'GET', '?q=carteira'));
+check(r.j.itens.length === 1 && r.j.itens[0].trecho && r.j.itens[0].trecho.nota === true && /Carteira de trabalho/.test(r.j.itens[0].trecho.texto), 'a busca também acha o que foi anotado (e diz que veio das anotações)');
+r = await J(await f('dono', 'PUT', `/${id}`, { titulo: 'Maria: demissão' }));
+check(/Carteira de trabalho/.test(r.j.notas), 'mudar outro dado não apaga as anotações');
+r = await J(await f('dono', 'PUT', `/${id}`, { notas: 'x'.repeat(25000) }));
+check(r.j.notas.length === 20000, 'as anotações têm limite de 20 mil caracteres');
+await f('dono', 'PUT', `/${id}`, { notas: 'POSSÍVEIS TESES:\n- Verbas rescisórias\n\nDOCUMENTOS A PEDIR AO CLIENTE:\n- Carteira de trabalho' });
+check((await f('ana', 'PUT', `/${id}`, { notas: 'invasão' })).status === 404, 'outro advogado não mexe nas anotações');
 // 7) lista com filtro por cliente
 r = await J(await f('dono', 'GET', '?cliente=c1'));
 check(r.s === 200 && r.j.itens.length === 1 && r.j.itens[0].id === id && r.j.itens[0].temTexto && !('itens' in r.j.itens[0]), 'a lista filtra por cliente e não traz o texto');

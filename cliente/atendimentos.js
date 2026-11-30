@@ -164,12 +164,13 @@ function atAbrirNovo(pre){
 }
 function atFechar(){
   if (atS.rec && !atS.rec.finalizado && !atS.rec.parou){ atS.confirma = 'sair'; atDesenhar(); return; }
+  try{ atNotasSalvar(); }catch(e){}
   qs('overlayAt').classList.remove('show'); atParaAudio(); atS.view = ''; atS.id = ''; atS.confirma = '';
 }
 function atAbrir(id, sem){
   if (!sem){ qs('overlayAt').classList.add('show'); }
   atS.id = id; atS.view = 'detalhe'; atS.aba = atS.aba || 'texto'; atS.busca = '';
-  return atApi('/' + encodeURIComponent(id)).then(function(d){ atS.det = d; atS.provedores = d.provedores || []; atDesenhar(); }).catch(function(e){ atS.det = null; atS.erro = e.message; atDesenhar(); });
+  return atApi('/' + encodeURIComponent(id)).then(function(d){ d.notasSalvas = d.notas || ''; atS.det = d; atS.provedores = d.provedores || []; atNt.estado = ''; atDesenhar(); }).catch(function(e){ atS.det = null; atS.erro = e.message; atDesenhar(); });
 }
 
 /* destaque de números, valores, datas e nomes (só marca; não muda o texto) */
@@ -238,8 +239,8 @@ function atDetalheHtml(){
   var temAudio = (d.trechos || []).some(function(t){ return t.temAudio; });
   if (temAudio) h += '<div class="at-player"><button type="button" class="btn btn-ghost at-play" data-at="play" id="atPlay" aria-label="Tocar ou pausar">▶︎</button><input type="range" id="atSeek" min="0" max="' + Math.max(1, Math.round(d.dur)) + '" value="0" step="1" aria-label="Posição do áudio"><span class="at-hora" id="atHora">00:00 / ' + atTempo(d.dur) + '</span></div><audio id="atAudio" preload="none"></audio>';
   else if (d.nTrechos) h += '<div class="at-aviso">O áudio deste atendimento foi apagado; a transcrição continua guardada.</div>';
-  h += '<div class="fl-filtros"><button type="button" class="seg-btn' + (atS.aba === 'texto' ? ' active' : '') + '" data-at="aba" data-v="texto">Transcrição</button><button type="button" class="seg-btn' + (atS.aba === 'ficha' ? ' active' : '') + '" data-at="aba" data-v="ficha">Ficha</button><button type="button" class="seg-btn' + (atS.aba === 'dados' ? ' active' : '') + '" data-at="aba" data-v="dados">Dados</button></div>';
-  if (atS.aba === 'texto') h += atTextoHtml(d); else if (atS.aba === 'ficha') h += atFichaHtml(d); else h += atDadosHtml(d);
+  h += '<div class="fl-filtros"><button type="button" class="seg-btn' + (atS.aba === 'texto' ? ' active' : '') + '" data-at="aba" data-v="texto">Transcrição</button><button type="button" class="seg-btn' + (atS.aba === 'ficha' ? ' active' : '') + '" data-at="aba" data-v="ficha">Ficha</button><button type="button" class="seg-btn' + (atS.aba === 'notas' ? ' active' : '') + '" data-at="aba" data-v="notas">Anotações' + (d.temNotas ? ' <b class="at-pt" aria-label="com anotações">•</b>' : '') + '</button><button type="button" class="seg-btn' + (atS.aba === 'dados' ? ' active' : '') + '" data-at="aba" data-v="dados">Dados</button></div>';
+  if (atS.aba === 'texto') h += atTextoHtml(d); else if (atS.aba === 'ficha') h += atFichaHtml(d); else if (atS.aba === 'notas') h += atNotasHtml(d); else h += atDadosHtml(d);
   return h;
 }
 function atTextoHtml(d){
@@ -276,6 +277,25 @@ function atFichaHtml(d){
   if ((r.naoMencionado || []).length) h += '<div class="at-sec"><div class="plano-tit">Não mencionado na conversa</div><div class="at-nm">' + r.naoMencionado.map(function(x){ return '<span class="lc-chip">' + escapeHtml(x) + '</span>'; }).join(' ') + '</div></div>';
   h += '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-at="copiar-ficha">Copiar a ficha</button><button type="button" class="btn btn-ghost" data-at="resumir"' + (atS.processando ? ' disabled' : '') + '>Gerar de novo</button></div>';
   return h;
+}
+/* anotações do advogado: teses a usar, documentos a pedir, pontos de atenção… Salvam sozinhas; ficam na ficha do atendimento, aparecem nos blocos do cliente e da Inicial e entram na busca */
+var AT_MODELOS = [['Possíveis teses', 'POSSÍVEIS TESES'], ['Documentos a pedir', 'DOCUMENTOS A PEDIR AO CLIENTE'], ['Pontos de atenção', 'PONTOS DE ATENÇÃO'], ['Próximos passos', 'PRÓXIMOS PASSOS']];
+var atNt = { tim: null, salvando: false, estado: '' };
+function atNotasHtml(d){
+  return '<div class="f-sec"><div class="f-sec-t">Anotações do advogado</div>' +
+    '<div class="saldo-data">Seu espaço para o caso: possíveis teses, documentos imprescindíveis a pedir ao cliente, pontos de atenção. Salva sozinho; fica ligado a este atendimento (e, por ele, ao cliente e à Inicial).</div>' +
+    '<div class="at-chips">' + AT_MODELOS.map(function(m, i){ return '<button type="button" class="at-chip" data-at="nota-modelo" data-i="' + i + '">+ ' + escapeHtml(m[0]) + '</button>'; }).join('') + '</div>' +
+    '<textarea id="atNotas" class="at-notas" rows="14" maxlength="20000" placeholder="Ex.: POSSÍVEIS TESES&#10;- Dispensa sem justa causa: verbas rescisórias&#10;&#10;DOCUMENTOS A PEDIR AO CLIENTE&#10;- Carteira de trabalho&#10;- Últimos 3 holerites" aria-label="Anotações do advogado">' + escapeHtml(d.notas || '') + '</textarea>' +
+    '<div class="at-nt-rod"><span class="saldo-data" id="atNotasSt">' + escapeHtml(atNt.estado || (d.notasEm ? 'Salvo em ' + extFmtQuando(d.notasEm) : 'Ainda sem anotações')) + '</span><button type="button" class="btn btn-ghost" data-at="notas-copiar">Copiar anotações</button></div></div>';
+}
+function atNotasSalvar(){
+  var d = atS.det, ta = qs('atNotas'); if (!d || !ta) return Promise.resolve();
+  clearTimeout(atNt.tim); var texto = ta.value; if (texto === (d.notasSalvas || '')) return Promise.resolve();
+  atNt.salvando = true; var st = qs('atNotasSt'); if (st) st.textContent = 'Salvando…';
+  return atApi('/' + encodeURIComponent(d.id), 'PUT', { notas: texto }).then(function(r){
+    d.notasSalvas = texto; d.notasEm = r.notasEm || new Date().toISOString(); d.temNotas = !!texto.trim(); atNt.estado = 'Salvo às ' + extFmtQuando(d.notasEm).slice(-5); atNt.salvando = false;
+    var s2 = qs('atNotasSt'); if (s2) s2.textContent = atNt.estado; atL.em = 0; atCarregarLista(true);
+  }).catch(function(e){ atNt.salvando = false; atNt.estado = 'Não consegui salvar (' + e.message + '). Continue digitando: tento de novo.'; var s3 = qs('atNotasSt'); if (s3) s3.textContent = atNt.estado; });
 }
 function atDadosHtml(d){
   var conf = atS.confirma;
@@ -345,7 +365,7 @@ function atAbrirConfig(){
 /* ---------- bloco na ficha do cliente e na da Inicial ---------- */
 function atCarregarCliente(cid){ return atCarregarLista(); }   /* a lista global (atL) alimenta o bloco da ficha, a linha do tempo, os selos e a aba */
 function atLinhaHtml(d){
-  return '<div class="cli-item"><div class="t"><span>' + escapeHtml(d.titulo) + '</span>' + atStatusChip(d) + '</div><div class="s">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + '</div><div class="bt"><button type="button" data-at="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button></div></div>';
+  return '<div class="cli-item"><div class="t"><span>' + escapeHtml(d.titulo) + '</span>' + atStatusChip(d) + '</div><div class="s">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + '</div>' + (d.notasPrev ? '<div class="s at-prev"><b>Anotações:</b> ' + escapeHtml(d.notasPrev) + (d.notasPrev.length >= 160 ? '…' : '') + '</div>' : '') + '<div class="bt"><button type="button" data-at="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' + (d.temNotas ? '<button type="button" data-at="abrir" data-aba="notas" data-id="' + escapeHtml(d.id) + '">Ver anotações</button>' : '') + '</div></div>';
 }
 function atPerfilHtml(cid){
   if (!atPode()) return '';
@@ -377,7 +397,8 @@ function atInicialAtualizar(id){
   document.body.appendChild(ov);
   qs('atFecha').addEventListener('click', atFechar);
   ov.addEventListener('click', function(e){ if (e.target === ov) atFechar(); });
-  ov.addEventListener('input', function(e){ if (e.target.id === 'atBusca'){ atS.busca = e.target.value; var pos = e.target.selectionStart; atDesenhar(); var n = qs('atBusca'); if (n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(er){} } } if (e.target.id === 'atTit' && atS.form) atS.form.titulo = e.target.value; });
+  ov.addEventListener('input', function(e){ if (e.target.id === 'atNotas' && atS.det){ atS.det.notas = e.target.value; atNt.estado = 'Digitando…'; var s0 = qs('atNotasSt'); if (s0) s0.textContent = 'Digitando…'; clearTimeout(atNt.tim); atNt.tim = setTimeout(atNotasSalvar, 1200); return; } if (e.target.id === 'atBusca'){ atS.busca = e.target.value; var pos = e.target.selectionStart; atDesenhar(); var n = qs('atBusca'); if (n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(er){} } } if (e.target.id === 'atTit' && atS.form) atS.form.titulo = e.target.value; });
+  ov.addEventListener('focusout', function(e){ if (e.target && e.target.id === 'atNotas') atNotasSalvar(); });
   ov.addEventListener('change', function(e){
     var id = e.target.id;
     if (id === 'atCli' && atS.form){ atS.form.clienteId = e.target.value; atS.form.casoId = ''; var tt = qs('atTit'); if (tt) atS.form.titulo = tt.value; atDesenhar(); }
@@ -391,7 +412,7 @@ document.addEventListener('click', function(e){
   var b = e.target.closest ? e.target.closest('[data-at]') : null; if (!b || b.disabled) return;
   var a = b.getAttribute('data-at'), v = b.getAttribute('data-v') || '';
   if (a === 'novo'){ if (typeof lcFechar === 'function' && b.closest('#overlayLc')) lcFechar(); atAbrirNovo({ clienteId: b.getAttribute('data-cli') || '', casoId: b.getAttribute('data-caso') || '' }); atMostrarPendentes(); }
-  else if (a === 'abrir'){ atS.aba = 'texto'; atS.erro = ''; atAbrir(b.getAttribute('data-id')); }
+  else if (a === 'abrir'){ atS.aba = b.getAttribute('data-aba') || 'texto'; atS.erro = ''; atAbrir(b.getAttribute('data-id')); }
   else if (!b.closest('#overlayAt')) return;
   else if (a === 'gravar'){
     var f = atS.form || {}; var tt = qs('atTit'); if (tt) f.titulo = tt.value;
@@ -405,7 +426,9 @@ document.addEventListener('click', function(e){
   else if (a === 'retomar') atRecRetomar();
   else if (a === 'parar'){ atS.confirma = ''; atRecParar(); }
   else if (a === 'continuar'){ atS.confirma = ''; atDesenhar(); }
-  else if (a === 'aba'){ atS.aba = v; atDesenhar(); }
+  else if (a === 'aba'){ atNotasSalvar().then(function(){ atS.aba = v; atNt.estado = ''; atDesenhar(); }); }
+  else if (a === 'nota-modelo'){ var ta = qs('atNotas'), m = AT_MODELOS[Number(b.getAttribute('data-i'))]; if (!ta || !m) return; var v0 = ta.value; ta.value = v0 + (v0 && !/\n\n$/.test(v0) ? (/\n$/.test(v0) ? '\n' : '\n\n') : '') + m[1] + ':\n- '; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+  else if (a === 'notas-copiar'){ var t2 = qs('atNotas'); if (!t2) return; var okc = function(){ toast('Anotações copiadas.'); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t2.value).then(okc, function(){ toast('Não consegui copiar.'); }); else toast('Não consegui copiar.'); }
   else if (a === 'tocar') atTocarEm(Number(b.getAttribute('data-t')) || 0);
   else if (a === 'play'){ var au = qs('atAudio'); if (!au) return; if (atPl.tocando) au.pause(); else if (au.getAttribute('data-seg')){ var pp = au.play(); if (pp && pp.catch) pp.catch(function(){}); } else atTocarEm(Number((qs('atSeek') || {}).value) || 0); }
   else if (a === 'transcrever' || a === 'transcrever-de-novo'){
@@ -550,8 +573,9 @@ function atCartaoHtml(a){
     '<div class="saldo-data">' + escapeHtml(fmtData(a.data)) + ' · ' + atDurTxt(a.dur) + '</div><div class="at-chips">' +
     (cli ? '<button type="button" class="at-chip" data-att="cli" data-id="' + escapeHtml(cli.id) + '">' + ico('user-round', 13) + ' ' + escapeHtml(cli.nome) + '</button>' : '') +
     (caso ? '<button type="button" class="at-chip" data-att="ini" data-id="' + escapeHtml(caso.id) + '">' + ico('file-text', 13) + ' ' + escapeHtml(caso.nomeAcao || caso.cliente || 'Inicial') + '</button>' : '') + '</div>' +
-    (a.trecho ? '<div class="at-trecho">“' + atDestaque(a.trecho.texto, atT.busca.trim().toLowerCase()) + '”' + (a.trecho.ficha ? ' <span class="saldo-data">(na ficha)</span>' : '') + '</div>' : '') +
-    '<div class="lc-acts">' + (a.nComAudio ? '<button type="button" class="btn btn-ghost" data-att="ouvir" data-id="' + escapeHtml(a.id) + '">▶︎ Ouvir</button>' : '') + (a.clienteId ? '' : '<button type="button" class="btn btn-primary" data-att="vincular" data-id="' + escapeHtml(a.id) + '">Vincular a um cliente</button>') + '<button type="button" class="btn ' + (a.clienteId ? 'btn-primary' : 'btn-ghost') + '" data-att="abrir" data-id="' + escapeHtml(a.id) + '">Abrir</button></div></div>';
+    (a.temNotas && !a.trecho ? '<div class="at-trecho"><b>Anotações:</b> ' + escapeHtml(a.notasPrev) + (a.notasPrev.length >= 160 ? '…' : '') + '</div>' : '') +
+    (a.trecho ? '<div class="at-trecho">“' + atDestaque(a.trecho.texto, atT.busca.trim().toLowerCase()) + '”' + (a.trecho.ficha ? ' <span class="saldo-data">(na ficha)</span>' : (a.trecho.nota ? ' <span class="saldo-data">(nas anotações)</span>' : '')) + '</div>' : '') +
+    '<div class="lc-acts">' + (a.nComAudio ? '<button type="button" class="btn btn-ghost" data-att="ouvir" data-id="' + escapeHtml(a.id) + '">▶︎ Ouvir</button>' : '') + (a.temNotas ? '<button type="button" class="btn btn-ghost" data-att="abrir" data-aba="notas" data-id="' + escapeHtml(a.id) + '">Anotações</button>' : '') + (a.clienteId ? '' : '<button type="button" class="btn btn-primary" data-att="vincular" data-id="' + escapeHtml(a.id) + '">Vincular a um cliente</button>') + '<button type="button" class="btn ' + (a.clienteId ? 'btn-primary' : 'btn-ghost') + '" data-att="abrir" data-id="' + escapeHtml(a.id) + '">Abrir</button></div></div>';
   return h;
 }
 function atTabRender(){
@@ -563,7 +587,7 @@ function atTabRender(){
   var nSem = atSemCliente().length, nPend = td.filter(function(a){ return a.nComAudio > 0 && a.nTranscritos < a.nComAudio; }).length, nIni = td.filter(function(a){ return a.casoId; }).length;
   var F = [['todos', 'Todos ' + td.length], ['semcli', 'Sem cliente ' + nSem], ['pend', 'A transcrever ' + nPend], ['ini', 'Com Inicial ' + nIni]], P = [['todo', 'Todo o período'], ['mes', 'Este mês'], ['semana', 'Esta semana']];
   var h = '<div class="at-topo"><button type="button" class="btn btn-primary" data-att="novo">● Novo atendimento</button></div>' +
-    '<input type="search" id="atTBusca" class="ext-sel at-busca-in" placeholder="Buscar: cliente, assunto ou o que foi dito" value="' + escapeHtml(atT.busca) + '" aria-label="Buscar atendimentos">' +
+    '<input type="search" id="atTBusca" class="ext-sel at-busca-in" placeholder="Buscar: cliente, assunto, o que foi dito ou anotações" value="' + escapeHtml(atT.busca) + '" aria-label="Buscar atendimentos">' +
     '<div class="fl-filtros">' + F.map(function(f){ return '<button type="button" class="seg-btn' + (atT.filtro === f[0] ? ' active' : '') + '" data-att="filtro" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
     '<div class="fl-filtros">' + P.map(function(f){ return '<button type="button" class="seg-btn' + (atT.periodo === f[0] ? ' active' : '') + '" data-att="periodo" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
   if (atT.cliente){ var c = clienteById(atT.cliente); h += '<div class="at-filtro-ativo"><span>Cliente: <b>' + escapeHtml(c ? c.nome : '') + '</b></span><button type="button" class="btn btn-ghost" data-att="limpar-cli">Tirar o filtro</button></div>'; }
@@ -640,7 +664,7 @@ document.addEventListener('click', function(e){
   else if (a === 'limpar-caso'){ atT.caso = ''; atTabRender(); }
   else if (a === 'cli') { setActiveTab('clientes'); setTimeout(function(){ try{ abrirPerfilCliente(id); }catch(er){} }, 80); }
   else if (a === 'ini') { setActiveTab('peticoes'); setTimeout(function(){ try{ abrirEdicao(id); }catch(er){} }, 80); }
-  else if (a === 'abrir'){ atS.aba = 'texto'; atS.erro = ''; atAbrir(id); }
+  else if (a === 'abrir'){ atS.aba = b.getAttribute('data-aba') || 'texto'; atS.erro = ''; atAbrir(id); }
   else if (a === 'ouvir'){ atS.aba = 'texto'; atS.erro = ''; atAbrir(id).then(function(){ setTimeout(function(){ atTocarEm(0); }, 300); }); }
   else if (a === 'vincular') atAbrirVincular(id);
   else if (a === 'ver-cli'){ atT.cliente = b.getAttribute('data-cli') || ''; atT.caso = ''; atT.filtro = 'todos'; atT.periodo = 'todo'; atT.busca = ''; atT.achados = null; try{ fecharPerfil(); }catch(er){} setActiveTab('atendimentos'); }
@@ -677,7 +701,7 @@ document.addEventListener('change', function(e){
   var st = document.createElement('style'); st.id = 'atCss2';
   st.textContent = '.at-topo{display:flex;justify-content:flex-start;margin-bottom:8px}#atWrap .at-busca-in{flex:none;height:44px;min-height:0;width:100%;box-sizing:border-box;margin:6px 0}.at-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:8px 0}.at-card.at-sem{border-left:4px solid #C98500}.at-card .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}' +
     '.at-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.at-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:rgba(42,120,214,.1);color:#1F4E9E;border-radius:99px;padding:4px 11px;font:inherit;font-size:var(--t2);font-weight:700;cursor:pointer;max-width:100%}.at-chip svg{flex:none}.at-aviso-chip{background:rgba(201,133,0,.16);color:#7a5200}' +
-    '.at-trecho{font-size:var(--t2);color:var(--ink-soft);margin:6px 0;line-height:1.45;overflow-wrap:anywhere}.at-filtro-ativo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:var(--t3)}.at-lig{display:flex;flex-direction:column;gap:8px;margin:6px 0}.at-lig .btn{justify-content:center;width:100%}' +
+    '.at-trecho{font-size:var(--t2);color:var(--ink-soft);margin:6px 0;line-height:1.45;overflow-wrap:anywhere}.at-filtro-ativo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:var(--t3)}.at-notas{width:100%;box-sizing:border-box;min-height:260px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.5;padding:10px 12px;resize:vertical}.at-nt-rod{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.at-prev{white-space:normal;overflow-wrap:anywhere}.at-pt{color:#C98500;margin-left:2px}.at-lig{display:flex;flex-direction:column;gap:8px;margin:6px 0}.at-lig .btn{justify-content:center;width:100%}' +
     '.at-selo{display:inline-flex;align-items:center;gap:5px;margin-top:5px;border-radius:99px;background:rgba(42,120,214,.1);color:#1F4E9E;font-size:var(--t1);font-weight:700;padding:2px 9px}.at-central{cursor:pointer}';
   document.head.appendChild(st);
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { atL: function(){ return atL; }, atAtencao: atAtencao, atCarregarLista: atCarregarLista, atT: function(){ return atT; } });

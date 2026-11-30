@@ -65,6 +65,19 @@ t = await p.locator('#atBody').innerText().then((x) => x.replace(/\s+/g, ' '));
 check(/Gerada por inteligência artificial/.test(t) && /Fatos, em ordem/i.test(t) && /Não mencionado na conversa/i.test(t) && /data dos fatos/.test(t), 'a ficha mostra o aviso de IA, os fatos e o que não foi mencionado');
 check(await p.locator('#atBody .at-it [data-at="tocar"]').count() >= 1 && /conferir/.test(t), 'cada item tem o horário que toca o áudio, e o número que não está na conversa vem como "conferir"');
 await geometria('Ficha de atendimento');
+// ---- 4b) anotações do advogado
+await p.click('#atBody [data-at="aba"][data-v="notas"]'); await p.waitForTimeout(300);
+check(await p.locator('#atNotas').count() === 1 && await p.locator('#atBody [data-at="nota-modelo"]').count() === 4, 'a aba "Anotações" tem o campo de texto e os 4 modelos de título (teses, documentos, pontos de atenção, próximos passos)');
+await geometria('Anotacoes');
+await p.click('#atBody [data-at="nota-modelo"][data-i="0"]'); await p.keyboard.type('Dispensa sem justa causa: verbas rescisórias e multa de 40% do FGTS'); await p.waitForTimeout(2200);
+let dn = await (await api('GET', 'atendimentos/' + idAt)).json();
+check(/^POSSÍVEIS TESES:\n- Dispensa sem justa causa/.test(dn.notas) && /Salvo às/.test(await p.locator('#atNotasSt').innerText()), 'o modelo insere o título, o que se digita é salvo sozinho e a tela mostra "Salvo às"');
+await p.click('#atBody [data-at="nota-modelo"][data-i="1"]'); await p.keyboard.type('Carteira de trabalho e últimos 3 holerites');
+await p.click('#atBody [data-at="aba"][data-v="texto"]'); await p.waitForTimeout(1200);
+dn = await (await api('GET', 'atendimentos/' + idAt)).json();
+check(/DOCUMENTOS A PEDIR AO CLIENTE:\n- Carteira de trabalho e últimos 3 holerites/.test(dn.notas) && /POSSÍVEIS TESES/.test(dn.notas) && dn.temNotas, 'trocar de aba salva na hora o que ainda estava sendo digitado, sem perder o que já estava');
+await p.click('#atBody [data-at="aba"][data-v="notas"]'); await p.waitForTimeout(300);
+check(/Carteira de trabalho e últimos 3 holerites/.test(await p.inputValue('#atNotas')) && /Anotações/.test(await p.locator('#atBody .seg-btn.active').innerText()), 'ao voltar, as anotações estão lá');
 // ---- 5) dados e apagar
 await p.click('#atBody [data-at="aba"][data-v="dados"]'); await p.waitForTimeout(300);
 await geometria('Dados');

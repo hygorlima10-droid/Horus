@@ -10,7 +10,7 @@
      GET    /api/atendimentos?cliente=&caso=&q=     lista (sem o texto); q procura no assunto, na transcrição e na ficha, e devolve o trecho achado
      POST   /api/atendimentos                       { clienteId?, casoId?, titulo?, data? }  → cria o atendimento
      GET    /api/atendimentos/<id>                  o atendimento com a transcrição na ordem (tempos absolutos)
-     PUT    /api/atendimentos/<id>                  { titulo?, clienteId?, casoId?, data?, falantes?: { "0": "Cliente" } }
+     PUT    /api/atendimentos/<id>                  { titulo?, clienteId?, casoId?, data?, notas?: texto (até 20 mil caracteres), falantes? }
      PUT    /api/atendimentos/<id>/trecho/<n>?dur=<segundos>   corpo = o áudio do trecho n (até 25 MB); refazer o mesmo n substitui
      GET    /api/atendimentos/<id>/trecho/<n>       o áudio (aceita Range: o Safari exige)
      POST   /api/atendimentos/<id>/transcrever      { trecho?, refazer?, provedor? }  → transcreve UM trecho pendente por chamada; devolve quanto falta
@@ -46,7 +46,7 @@ const chaveR2 = (d, n) => `aten/${d.uid || 'dono'}/${d.id}/${n}`;
 function resumo(d) {
   const trechos = (d.trechos || []).filter((t) => t.r2), durTotal = (d.trechos || []).reduce((s, t) => s + (t.dur || 0), 0), feitos = Object.keys(d.transc || {}).length;
   return { id: d.id, titulo: d.titulo, data: d.data, clienteId: d.clienteId || '', casoId: d.casoId || '', criadoEm: d.criadoEm, nTrechos: (d.trechos || []).length, nComAudio: trechos.length, dur: durTotal,
-    tam: (d.trechos || []).reduce((s, t) => s + (t.tam || 0), 0), nTranscritos: feitos, status: statusDe(d), temTexto: feitos > 0 };
+    tam: (d.trechos || []).reduce((s, t) => s + (t.tam || 0), 0), nTranscritos: feitos, status: statusDe(d), temTexto: feitos > 0, temNotas: !!(d.notas && d.notas.trim()), notasPrev: String(d.notas || '').replace(/\s+/g, ' ').trim().slice(0, 160) };
 }
 function statusDe(d) {
   const n = (d.trechos || []).length, f = Object.keys(d.transc || {}).length;
@@ -68,10 +68,11 @@ const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, ''
 function acharTrecho(d, q) {
   if (semAcento(d.titulo).includes(q)) return { t: null, texto: d.titulo };
   for (const it of textoCompleto(d)) { const x = semAcento(it.texto), i = x.indexOf(q); if (i >= 0) return { t: it.ini, texto: (i > 40 ? '…' : '') + it.texto.slice(Math.max(0, i - 40), i + q.length + 60) + (i + q.length + 60 < it.texto.length ? '…' : '') }; }
+  const nt = String(d.notas || ''), ni = semAcento(nt).indexOf(q); if (ni >= 0) return { t: null, texto: (ni > 40 ? '…' : '') + nt.slice(Math.max(0, ni - 40), ni + q.length + 60).replace(/\s+/g, ' ') + (ni + q.length + 60 < nt.length ? '…' : ''), nota: true };
   const r = d.resumo; if (r && r.secoes) for (const k of Object.keys(r.secoes)) for (const it of r.secoes[k]) if (semAcento(it.texto).includes(q)) return { t: it.t == null ? null : it.t, texto: it.texto, ficha: true };
   return null;
 }
-const completo = (d, env) => ({ ...resumo(d), trechos: (d.trechos || []).map((t) => ({ i: t.i, dur: t.dur, tam: t.tam, mime: t.mime, temAudio: !!t.r2, provedor: (d.transc && d.transc[t.i] && d.transc[t.i].provedor) || '' })), itens: textoCompleto(d), falantes: d.falantes || {}, erro: d.erro || '', resumo: d.resumo || null, ...listaProv(env) });
+const completo = (d, env) => ({ ...resumo(d), trechos: (d.trechos || []).map((t) => ({ i: t.i, dur: t.dur, tam: t.tam, mime: t.mime, temAudio: !!t.r2, provedor: (d.transc && d.transc[t.i] && d.transc[t.i].provedor) || '' })), itens: textoCompleto(d), falantes: d.falantes || {}, erro: d.erro || '', resumo: d.resumo || null, notas: d.notas || '', notasEm: d.notasEm || '', ...listaProv(env) });
 
 async function bytesGuardados(env) { return (await todos(env)).reduce((s, d) => s + (d.trechos || []).reduce((a, t) => a + (t.r2 ? t.tam || 0 : 0), 0), 0); }
 
@@ -116,6 +117,7 @@ export async function atendimentosRotas(request, env, partes, auth) {
     if (m === 'PUT') {
       const b = await request.json().catch(() => ({}));
       if (b.titulo !== undefined) d.titulo = txt(b.titulo, 120) || 'Atendimento';
+      if (b.notas !== undefined){ const n = txt(b.notas, 20000); if (n !== (d.notas || '')){ d.notas = n; d.notasEm = new Date().toISOString(); } }   /* anotações do advogado: teses, documentos a pedir, pontos de atenção… */
       if (b.clienteId !== undefined) d.clienteId = txt(b.clienteId, 60);
       if (b.casoId !== undefined) d.casoId = txt(b.casoId, 60);
       if (/^\d{4}-\d{2}-\d{2}$/.test(b.data || '')) d.data = b.data;

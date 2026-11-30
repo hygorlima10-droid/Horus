@@ -18,6 +18,7 @@ await api('dono', 'PUT', 'db/clientes/ab-c2', { nome: 'JOAO PEREIRA', pagador: '
 const caso = (id, cli, nome, cid) => api('dono', 'PUT', 'db/casos/' + id, { tipo: 'inicial', cliente: cli, nomeAcao: nome, origem: 'proprio', prioridade: 'normal', status: 'pendente', statusDesde: agora, modalidadeHonorario: 'fixo', formaPagamento: 'avista', valorHonorarios: 1000, avista: { data: agora.slice(0, 10), pago: false }, clienteIds: [cid], criadoEm: agora, atualizadoEm: agora });
 await caso('ab-k1', 'Maria da Silva', 'Reclamação trabalhista', 'ab-c1');
 const A1 = await novoAt('Demissão sem justa causa', 'ab-c1', 'ab-k1', '0: Fui demitido em março de 2024, sem justa causa.\n0: Recebi só metade das verbas.');
+await api('dono', 'PUT', 'atendimentos/' + A1, { notas: 'POSSÍVEIS TESES:\n- Verbas rescisórias\n\nDOCUMENTOS A PEDIR AO CLIENTE:\n- Carteira de trabalho' });
 const A2 = await novoAt('Primeira conversa', '', '', '0: Quero saber sobre pensão.\n0: Meu filho tem 8 anos.');
 const A3 = await novoAt('Pensão alimentícia', 'ab-c2', '', '');
 await api('dono', 'PUT', `atendimentos/${A3}/trecho/0?dur=90`, new TextEncoder().encode('0: Pagamento atrasado.\n0: Valor combinado de 800 reais.'), { 'content-type': 'audio/mp4' });   // enviado, ainda sem transcrição
@@ -65,9 +66,19 @@ check(await p.locator('#atWrap .at-card').count() >= 2, 'a busca ignora acento (
 await p.fill('#atTBusca', 'zzzzzz'); await p.waitForTimeout(1200);
 check(await p.locator('#atWrap .at-card').count() === 0 && /Nenhum atendimento com esses filtros/.test(await txt('#atWrap')), 'busca sem resultado diz que não há');
 await p.fill('#atTBusca', ''); await p.waitForTimeout(500);
+// 3b) anotações: prévia no cartão, botão e busca
+check(/Anotações: POSSÍVEIS TESES/.test(await txt('#atWrap .at-card:has-text("Demissão")')) && await p.locator('#atWrap .at-card:has-text("Demissão") [data-aba="notas"]').count() === 1, 'o cartão com anotações mostra a prévia delas e o botão "Anotações"');
+await p.fill('#atTBusca', 'carteira'); await p.waitForTimeout(1200);
+check(await p.locator('#atWrap .at-card').count() === 1 && /nas anotações/.test(await txt('#atWrap')), 'a busca acha o que foi anotado e diz que veio das anotações');
+await p.fill('#atTBusca', ''); await p.waitForTimeout(500);
+await p.click('#atWrap .at-card:has-text("Demissão") [data-aba="notas"]'); await p.waitForTimeout(1000);
+check(await p.locator('#overlayAt.show').count() === 1 && /Carteira de trabalho/.test(await p.inputValue('#atNotas')), '"Anotações" abre o atendimento direto na aba de anotações');
+await p.click('#atFecha'); await p.waitForTimeout(300);
 // 4) ponte: atendimento → cliente
 await p.click('#atWrap .at-card:has-text("Demissão") [data-att="cli"]'); await p.waitForTimeout(1500);
 check(await p.locator('#overlayClientePerfil.show').count() === 1 && /MARIA DA SILVA/.test(await txt('#perfilTitulo')), 'tocar o cliente no cartão abre a ficha do cliente (na aba Clientes)');
+await p.evaluate(() => { const d = document.querySelector('#perfilBody details[data-sec="atendimentos"]'); if (d) d.open = true; }); await p.waitForTimeout(200);
+check(/Anotações: POSSÍVEIS TESES/.test(await txt('#perfilBody')), 'a ficha do cliente mostra a prévia das anotações do atendimento');
 check(/Atendimentos \(1\)/.test(await txt('#perfilBody')) && await p.locator('#perfilBody [data-att="ver-cli"]').count() === 1, 'a ficha do cliente tem o bloco com "Ver todos na aba"');
 await p.evaluate(() => { const d = document.querySelector('#perfilBody details[data-sec="atendimentos"]'); if (d) d.open = true; });
 await p.click('#perfilBody [data-att="ver-cli"]'); await p.waitForTimeout(1000);
@@ -86,6 +97,7 @@ await p.evaluate(() => { document.querySelector('.card[data-card="ab-k1"] [data-
 await p.evaluate(() => document.querySelector('[data-editar="ab-k1"]').click()); await p.waitForTimeout(1500);
 check(/Atendimento de origem/i.test(await txt('#atInicialBox')) && await p.locator('#atInicialBox [data-att="ver-caso"]').count() === 1, 'a ficha da Inicial mostra o bloco com "Ver na aba"');
 await p.click('#atInicialBox [data-att="ver-caso"]'); await p.waitForTimeout(1000);
+check(/Anotações: POSSÍVEIS TESES/.test(await txt('#atInicialBox')), 'a ficha da Inicial mostra a prévia das anotações do atendimento de origem');
 check(/Inicial: Reclamação trabalhista/.test(await txt('#atWrap')) && await p.locator('#atWrap .at-card').count() === 1, '"Ver na aba" abre a aba filtrada pela Inicial');
 await p.click('#atWrap [data-att="limpar-caso"]'); await p.waitForTimeout(300);
 // 7) vincular
