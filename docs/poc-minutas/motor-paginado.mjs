@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
-import { esc, nomeSL } from './motor.mjs';
+import { esc, nomeSL, salvarHtmlFinal } from './motor.mjs';
 const req = createRequire(import.meta.url);
 const { chromium } = req('playwright');
 const P = (emu) => emu / 12700;
@@ -125,7 +125,7 @@ function paginarNoNavegador({ H }) {
   return quebras;
 }
 
-export async function gerarPdfPaginado(blocos, saida, ASSETS, { decor = decoracao } = {}) {
+export async function gerarPdfPaginado(blocos, saida, ASSETS, { decor = decoracao, final = false } = {}) {
   const A = (f) => 'file://' + path.join(ASSETS, f);
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>
 @font-face{font-family:"Segoe UI";src:url("${A('segoeui.ttf')}");font-weight:400}
@@ -178,6 +178,7 @@ ${CSS_C}
     document.querySelector('#medida').remove();
   }, { paginasHtml, deco: paginasHtml.map((_, k) => decor(k + 1, N, ASSETS)) });
   await pg.evaluate(() => document.fonts.ready);
+  if (final) await salvarHtmlFinal(pg, saida);
   await pg.pdf({ path: saida, preferCSSPageSize: true, printBackground: true });
   await bw.close();
   return { paginas: N, quebras };

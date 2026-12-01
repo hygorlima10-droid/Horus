@@ -49,3 +49,10 @@ Poderes especiais ("Procuração válida especialmente para requerer"): só apar
 - Gerar o PDF no Cloudflare Browser Rendering (precisa de token) e repetir a comparação.
 - Contrato de honorários (7 páginas, cabeçalho das demais páginas, tabelas, Quadro Resumo, assinatura em imagem).
 - Integrar ao Horus (ficha do cliente, atendimentos, editor) e à entrega em .docx.
+
+## PDF pelo Cloudflare Browser Run (verificado em 1/12/2026)
+
+`FINAL=1` no `gerar.mjs` grava também `<saida>.final.html`: o HTML já paginado, com fontes e imagens embutidas (data URI), que não depende de nenhum arquivo local. `browser-run.mjs` envia esse HTML ao endpoint `/pdf` do Browser Run (`CF_ACCOUNT_ID` e `CF_API_TOKEN` pelo ambiente, token com a permissão Browser Run – Edit).
+
+Resultado com os quatro exemplos (declaração, procuração, procuração para vistas e contrato de 6 páginas): mesmo número de páginas, mesmo texto e **todas as palavras na mesma posição do Chromium local (diferença 0,00 pt)**, com as quatro fontes Segoe UI embutidas. A paginação é feita antes, no HTML, por isso o resultado não depende do navegador que imprime. Limite observado: respostas 429 com `Retry-After: 10` quando se mandam vários pedidos em sequência (o script espera e repete).
+

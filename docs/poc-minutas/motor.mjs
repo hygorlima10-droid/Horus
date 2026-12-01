@@ -149,12 +149,26 @@ async function posProcessar(pg) {
   }, { dic, zona: 30, maxSeg: 3 });
 }
 
-export async function gerarPdf(corpo, saida, ASSETS) {
+/* Troca cada file:///… do HTML por data URI (fontes e imagens vão dentro do arquivo): o HTML sai autossuficiente para outro navegador (ex.: Cloudflare Browser Run). */
+const MIME = { ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp' };
+export function embutirArquivos(html) {
+  return html.replace(/file:\/\/(\/[^"')\s]+)/g, (_, p) => {
+    const f = decodeURIComponent(p); const ext = path.extname(f).slice(1).toLowerCase();
+    return `data:${MIME[ext] || 'application/octet-stream'};base64,${fs.readFileSync(f).toString('base64')}`;
+  });
+}
+export async function salvarHtmlFinal(pg, saida) {
+  const arq = saida.replace(/\.pdf$/, '.final.html');
+  fs.writeFileSync(arq, embutirArquivos('<!doctype html>' + await pg.evaluate(() => document.documentElement.outerHTML)));
+  return arq;
+}
+export async function gerarPdf(corpo, saida, ASSETS, { final = false } = {}) {
   const html = pagina(corpo, ASSETS);
   const arq = saida.replace(/\.pdf$/, '.html'); fs.writeFileSync(arq, html);
   const bw = await chromium.launch(); const pg = await bw.newPage();
   await pg.goto('file://' + path.resolve(arq)); await pg.evaluate(() => document.fonts.ready);
   await posProcessar(pg);
+  if (final) await salvarHtmlFinal(pg, saida);
   await pg.pdf({ path: saida, preferCSSPageSize: true, printBackground: true });
   await bw.close();
 }
