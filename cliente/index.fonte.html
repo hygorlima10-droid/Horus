@@ -18263,10 +18263,10 @@ function pbPecasBase(p){
 function pbPecasDe(p){ var b = pbPecasBase(p); return b ? pbAplicaAprend(b) : b; }
 
 /* ---------- aprendizado (Fase 2): o app guarda o seu jeito de escolher a peça e passa a sugerir o que você mais usa ---------- */
-var pbAprend = [], PB_MIN_USOS = 2, PB_MAX_TROCAS = 3, PB_SIM = 0.6;
+var pbAprend = [], pbAprendOk = false, PB_MIN_USOS = 2, PB_MAX_TROCAS = 3, PB_SIM = 0.6;
 function pbCarregarAprend(){
   if (!window.__SERVIDOR) return Promise.resolve();
-  return pbApi('/api/db/pecasAprendidas').then(function(r){ pbAprend = (r.docs || []).map(function(d){ var x = d.data || {}; x.id = d.id; return x; }); }).catch(function(){}).then(function(){ try{ if (activeTab === 'publicacoes') pbRender(); }catch(e){} });
+  return pbApi('/api/db/pecasAprendidas').then(function(r){ pbAprend = (r.docs || []).map(function(d){ var x = d.data || {}; x.id = d.id; return x; }); pbAprendOk = true; }).catch(function(){}).then(function(){ try{ if (activeTab === 'publicacoes') pbRender(); }catch(e){} });
 }
 function pbRegraOver(rid){ for (var i = 0; i < pbAprend.length; i++) if (pbAprend[i].tipo === 'regra' && pbAprend[i].rid === rid) return pbAprend[i]; return null; }
 function pbAplicaAprend(pc){
@@ -18305,7 +18305,7 @@ function pbRegistrarEscolha0(p, pcMostrado, psel, desc, diasBase, contagem){
   }
   if (igual && principal && principal.origem !== 'aprendida') return Promise.all(ps);   /* aceitou a regra da lei: nada novo a aprender */
   if (igual) return Promise.all(ps);
-  var cur = pbAprend.filter(function(x){ return x.tipo !== 'regra' && x.peca === escolhida && pcJaccard(feats, x.feats || []) >= 0.75; })[0];
+  var cur = pbAprend.filter(function(x){ return x.tipo !== 'regra' && x.tipo !== 'manual' && x.peca === escolhida && pcJaccard(feats, x.feats || []) >= 0.75; })[0];
   if (cur){
     var inter = feats.filter(function(f){ return (cur.feats || []).indexOf(f) >= 0; });
     cur.usos = (cur.usos || 0) + 1; cur.ultimaEm = todayISO(); cur.dias = diasBase || cur.dias; cur.contagem = contagem; cur.ativa = true; cur.trocas = 0; if (inter.length >= 4) cur.feats = inter;
@@ -18326,17 +18326,56 @@ function pbMontarPecas(){
     if (e.target === d || (e.target.closest && e.target.closest('#pcsX'))){ d.classList.remove('show'); return; }
     var b = e.target.closest ? e.target.closest('[data-pcs]') : null; if (!b) return;
     var a = b.getAttribute('data-pcs'), id = b.getAttribute('data-id'), ent = pbAprend.filter(function(x){ return x.id === id; })[0];
+    if (a === 'tnovo'){
+      var peca = String((qs('pcs_nt_peca') || {}).value || '').trim().replace(/\s+/g, ' '), dias = parseInt((qs('pcs_nt_dias') || {}).value, 10), cont = (qs('pcs_nt_cont') || {}).value === 'corridos' ? 'corridos' : 'uteis', cat = (qs('pcs_nt_cat') || {}).value || 'manif', base = String((qs('pcs_nt_base') || {}).value || '').trim();
+      if (!peca){ toast('Digite o nome da peça ou do tipo de prazo.'); return; }
+      if (!(dias >= 1 && dias <= 365)){ toast('Informe o prazo em dias, de 1 a 365.'); return; }
+      var kn = pcNorm(peca), sis = pbCatSistema().filter(function(x){ return pcNorm(x.peca) === kn; })[0];
+      if (pbManuais().some(function(x){ return pcNorm(x.peca) === kn; })){ toast('Você já cadastrou esse tipo.'); return; }
+      if (sis){ toast('Esse nome já está na lista do sistema (' + (typeof sis.dias === 'number' ? sis.dias + ' dias' : 'prazo do texto') + ').'); return; }
+      pbGravarAprend({ tipo: 'manual', peca: peca, dias: dias, contagem: cont, base: base, kind: cat === 'recurso' ? 'recurso' : 'manif', categoria: cat, criadoEm: new Date().toISOString() }).then(function(){ toast('Tipo de prazo cadastrado.'); pbDesenharPecas(); }).catch(function(er){ toast((er && er.message) || 'Não consegui salvar.'); });
+      return;
+    }
+    if (a === 'tsalvar' && ent){ var dv = parseInt((qs('pcs_td_' + id) || {}).value, 10); if (!(dv >= 1 && dv <= 365)){ toast('Informe o prazo em dias, de 1 a 365.'); return; } ent.dias = dv; ent.contagem = (qs('pcs_tc_' + id) || {}).value === 'corridos' ? 'corridos' : 'uteis'; pbGravarAprend(ent).then(function(){ toast('Prazo atualizado.'); pbDesenharPecas(); }); return; }
+    if (a === 'tapagar' && ent){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo para apagar'; return; } pbApi('/api/db/pecasAprendidas/' + encodeURIComponent(ent.id), 'DELETE').then(function(){ pbAprend = pbAprend.filter(function(x){ return x.id !== id; }); toast('Tipo de prazo apagado.'); pbDesenharPecas(); }).catch(function(er){ toast((er && er.message) || 'Não consegui apagar.'); }); return; }
     if (a === 'toggle' && ent){ ent.ativa = ent.ativa === false; ent.trocas = 0; pbGravarAprend(ent).then(pbDesenharPecas); }
     else if (a === 'apagar' && ent){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo para apagar'; return; } pbApi('/api/db/pecasAprendidas/' + encodeURIComponent(ent.id), 'DELETE').then(function(){ pbAprend = pbAprend.filter(function(x){ return x.id !== id; }); pbDesenharPecas(); pbRender(); }); }
     else if (a === 'regra'){ var rid = b.getAttribute('data-rid'), o = pbRegraOver(rid); if (o){ o.desativada = !o.desativada; pbGravarAprend(o).then(pbDesenharPecas); } else pbGravarAprend({ tipo: 'regra', rid: rid, desativada: true, criadoEm: new Date().toISOString() }).then(pbDesenharPecas); }
     else if (a === 'dias' && ent){ var v = parseInt((qs('pcs_dias_' + id) || {}).value, 10); if (v >= 1 && v <= 365){ ent.dias = v; pbGravarAprend(ent).then(function(){ toast('Prazo atualizado.'); pbDesenharPecas(); }); } }
-    else if (a === 'zerar'){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo para apagar tudo'; return; } var todos = pbAprend.filter(function(x){ return x.tipo !== 'regra'; }); Promise.all(todos.map(function(x){ return pbApi('/api/db/pecasAprendidas/' + encodeURIComponent(x.id), 'DELETE'); })).then(function(){ pbAprend = pbAprend.filter(function(x){ return x.tipo === 'regra'; }); pbDesenharPecas(); pbRender(); toast('O que o app aprendeu foi apagado.'); }); }
+    else if (a === 'zerar'){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo para apagar tudo'; return; } var todos = pbAprend.filter(function(x){ return x.tipo !== 'regra' && x.tipo !== 'manual'; }); Promise.all(todos.map(function(x){ return pbApi('/api/db/pecasAprendidas/' + encodeURIComponent(x.id), 'DELETE'); })).then(function(){ pbAprend = pbAprend.filter(function(x){ return x.tipo === 'regra'; }); pbDesenharPecas(); pbRender(); toast('O que o app aprendeu foi apagado.'); }); }
   });
 }
-function pbAbrirPecas(){ pbMontarPecas(); pbDesenharPecas(); qs('overlayPcs').classList.add('show'); }
+function pbAbrirPecas(){ pbMontarPecas(); pbDesenharPecas(); qs('overlayPcs').classList.add('show'); if (!pbAprendOk) pbCarregarAprend().then(function(){ if (qs('overlayPcs') && qs('overlayPcs').classList.contains('show') && !(document.activeElement && /^pcs_nt_/.test(document.activeElement.id || ''))) pbDesenharPecas(); }); }
+var PB_CAT_NOMES = { manif: 'Manifestação ou defesa', recurso: 'Recurso', exec: 'Execução e cumprimento' };
+function pbSisLinhas(q){
+  var l = pbCatSistema().filter(function(x){ return !q || pcNorm(x.peca + ' ' + x.base + ' ' + x.grupo).indexOf(pcNorm(q)) >= 0; });
+  if (!l.length) return '<div class="saldo-data">Nenhuma peça com esse nome.</div>';
+  var h = '';
+  PB_CAT_GRUPOS.filter(function(g){ return g !== 'Cadastradas por você' && g !== 'Aprendidas com você'; }).forEach(function(g){
+    var a = l.filter(function(x){ return x.grupo === g; }); if (!a.length) return;
+    h += '<div class="pb-cat-g">' + escapeHtml(g) + ' (' + a.length + ')</div>' + a.map(function(x){ return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(x.peca) + '</b><br><span class="saldo-data">' + escapeHtml((typeof x.dias === 'number' ? x.dias + ' dias úteis' : 'prazo ' + x.dias) + (x.base ? ' · ' + x.base : '')) + '</span></span></div>'; }).join('');
+  });
+  return h;
+}
+function pbTiposHtml(){
+  var man = pbManuais(), sis = pbCatSistema();
+  var h = '<div class="pb-sec"><div class="pb-sec-t">Cadastrar novo tipo de prazo</div><div class="saldo-data">Para o que não está na lista do sistema (por exemplo, memoriais). O tipo passa a aparecer na escolha de peças das publicações e na sugestão ao digitar na Agenda.</div>' +
+    '<div class="field"><label class="field-label" for="pcs_nt_peca">Peça ou tipo de prazo</label><input type="text" id="pcs_nt_peca" maxlength="90" placeholder="Ex.: Memoriais (alegações finais)" autocomplete="off"></div>' +
+    '<div class="pb-dois"><div class="field"><label class="field-label" for="pcs_nt_dias">Prazo (dias)</label><input type="number" id="pcs_nt_dias" min="1" max="365" value="15" inputmode="numeric"></div><div class="field"><label class="field-label" for="pcs_nt_cont">Contagem</label><select id="pcs_nt_cont"><option value="uteis">Dias úteis</option><option value="corridos">Dias corridos</option></select></div></div>' +
+    '<div class="pb-dois"><div class="field"><label class="field-label" for="pcs_nt_cat">Tipo</label><select id="pcs_nt_cat">' + Object.keys(PB_CAT_NOMES).map(function(k){ return '<option value="' + k + '">' + PB_CAT_NOMES[k] + '</option>'; }).join('') + '</select></div><div class="field"><label class="field-label" for="pcs_nt_base">Base legal (opcional)</label><input type="text" id="pcs_nt_base" maxlength="60" placeholder="Ex.: CPC 364, §2º" autocomplete="off"></div></div>' +
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-pcs="tnovo">Cadastrar tipo de prazo</button></div></div>';
+  h += '<div class="pb-sec"><div class="pb-sec-t">Seus tipos de prazo (' + man.length + ')</div>' + (man.length ? man.map(function(e){
+    var id = escapeHtml(e.id);
+    return '<div class="pb-oab"><div><b style="color:var(--ink)">' + escapeHtml(e.peca) + '</b><br><span class="saldo-data">' + e.dias + ' dias ' + (e.contagem === 'corridos' ? 'corridos' : 'úteis') + (e.base ? ' · ' + escapeHtml(e.base) : '') + ' · ' + escapeHtml(PB_CAT_NOMES[e.categoria] || 'Manifestação ou defesa') + '</span></div>' +
+      '<div class="pb-dois"><div class="field"><label class="field-label" for="pcs_td_' + id + '">Prazo (dias)</label><input type="number" id="pcs_td_' + id + '" min="1" max="365" value="' + (e.dias || '') + '" inputmode="numeric"></div><div class="field"><label class="field-label" for="pcs_tc_' + id + '">Contagem</label><select id="pcs_tc_' + id + '"><option value="uteis"' + (e.contagem === 'corridos' ? '' : ' selected') + '>Dias úteis</option><option value="corridos"' + (e.contagem === 'corridos' ? ' selected' : '') + '>Dias corridos</option></select></div></div>' +
+      '<div class="pb-acts" style="margin:0"><button type="button" class="btn btn-ghost pb-b" data-pcs="tsalvar" data-id="' + id + '">Salvar prazo</button><button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-pcs="tapagar" data-id="' + id + '">Apagar</button></div></div>';
+  }).join('') : '<div class="saldo-data">Nenhum ainda. Cadastre acima o primeiro.</div>') + '</div>';
+  h += '<details class="pb-sec"><summary class="pb-sec-t" style="cursor:pointer">Lista de peças do sistema (' + sis.length + ')</summary><div class="saldo-data">Estas já vêm prontas, com o prazo e a base legal. Para um prazo diferente, cadastre um tipo seu acima.</div><input type="search" id="pcsBusca" class="pb-cat-busca" placeholder="Digite para filtrar as peças…" autocomplete="off"><div id="pcsSisLista">' + pbSisLinhas('') + '</div></details>';
+  return h;
+}
 function pbDesenharPecas(){
   var c = qs('pcsCorpo'); if (!c) return;
-  var ap = pbAprend.filter(function(x){ return x.tipo !== 'regra'; }).sort(function(a, b){ return (b.usos || 0) - (a.usos || 0); });
+  var ap = pbAprend.filter(function(x){ return x.tipo !== 'regra' && x.tipo !== 'manual'; }).sort(function(a, b){ return (b.usos || 0) - (a.usos || 0); });
   var h = '<div class="parcela-sum">O app já sugere a peça pelas regras do CPC. Aqui ele guarda o <b>seu</b> jeito: quando você escolhe a mesma peça duas vezes para o mesmo tipo de ato, passa a sugeri-la como “aprendida”. Se você trocar a sugestão ' + PB_MAX_TROCAS + ' vezes seguidas, ela é desativada.</div>';
   h += '<div class="pb-sec"><div class="pb-sec-t">Aprendido com você (' + ap.length + ')</div>' + (ap.length ? ap.map(function(e){
     var ativa = e.ativa !== false && (e.usos || 0) >= PB_MIN_USOS, est = e.ativa === false ? 'desativada' : ((e.usos || 0) >= PB_MIN_USOS ? 'ativa' : 'aprendendo (' + (e.usos || 0) + '/' + PB_MIN_USOS + ')');
@@ -18350,7 +18389,7 @@ function pbDesenharPecas(){
     var o = pbRegraOver(r.id), it = r.itens[0];
     return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(it.peca) + '</b><br><span class="saldo-data">' + escapeHtml((typeof it.dias === 'number' ? it.dias + ' dias · ' : (it.dias === 'texto' ? 'prazo do texto · ' : '')) + it.base) + ' · ' + escapeHtml(r.id) + '</span></span><button type="button" class="btn btn-ghost pb-b" data-pcs="regra" data-rid="' + escapeHtml(r.id) + '">' + (o && o.desativada ? 'Ativar' : 'Desativar') + '</button></div>';
   }).join('') + '</div>';
-  c.innerHTML = h;
+  c.innerHTML = pbTiposHtml() + h;
   try{ if (activeTab === 'publicacoes') pbRender(); }catch(e){}   /* os cartões atrás já refletem a mudança */
 }
 
@@ -18359,7 +18398,7 @@ function pbPecaPrincipal(pc){ if (!pc) return null; for (var i = 0; i < pc.itens
    Serve para quando a peça sugerida não é a do andamento do processo: escolher aqui preenche descrição, dias, contagem e
    recalcula o vencimento (mesma conta de sempre). A sugestão de cima não muda. Ao confirmar, a escolha entra no aprendizado. */
 var PB_CAT_EXEC = { 'exec-extra': 1, 'cumpr-pagar': 1, 'exeq-bens': 1, 'penhora-exec': 1, 'penhora-exeq': 1, 'leilao': 1, 'calculos': 1, 'impug-cumpr-rejeitada': 1 };
-var PB_CAT_GRUPOS = ['Manifestações e defesas', 'Recursos', 'Execução e cumprimento', 'Aprendidas com você'];
+var PB_CAT_GRUPOS = ['Cadastradas por você', 'Manifestações e defesas', 'Recursos', 'Execução e cumprimento', 'Aprendidas com você'];
 var pbCat = { id: '', itens: [] };
 function pbCatLista(p, pc){
   var t = pbTextos[p.id], sug = (t && t.ok && t.sug) || p.sug, vistos = {}, itens = [];
@@ -18372,10 +18411,23 @@ function pbCatLista(p, pc){
   }); });
   if (pc && pc.instancia === 'juizado'){ try{ itens = pcJuizado(itens).filter(function(x){ return x.dias; }); }catch(e){} }
   itens.sort(function(a, b){ return a.peca.localeCompare(b.peca, 'pt-BR'); });
-  pbAprend.forEach(function(e){ if (e.tipo === 'regra' || e.ativa === false || !e.peca) return; itens.push({ rid: 'catalogo', peca: e.peca, base: e.base || 'aprendida com você', kind: e.kind || 'manif', nota: 'você usou ' + (e.usos || 1) + ((e.usos || 1) === 1 ? ' vez' : ' vezes'), dias: e.dias || 5, contagem: e.contagem || 'uteis', origemPrazo: 'aprendida', principal: false, grupo: 'Aprendidas com você' }); });
+  pbAprend.forEach(function(e){ if (e.tipo === 'manual' && e.peca) itens.push({ rid: 'catalogo', peca: e.peca, base: e.base || 'cadastrado por você', kind: e.kind || 'manif', nota: '', dias: e.dias || 5, contagem: e.contagem || 'uteis', origemPrazo: 'manual', principal: false, grupo: 'Cadastradas por você' }); });
+  pbAprend.forEach(function(e){ if (e.tipo === 'regra' || e.tipo === 'manual' || e.ativa === false || !e.peca) return; itens.push({ rid: 'catalogo', peca: e.peca, base: e.base || 'aprendida com você', kind: e.kind || 'manif', nota: 'você usou ' + (e.usos || 1) + ((e.usos || 1) === 1 ? ' vez' : ' vezes'), dias: e.dias || 5, contagem: e.contagem || 'uteis', origemPrazo: 'aprendida', principal: false, grupo: 'Aprendidas com você' }); });
   itens.forEach(function(x, k){ x._k = k; });
   return itens;
 }
+/* a lista de peças do sistema como ela é, sem o contexto de uma publicação (usada na tela de Configurações) */
+function pbCatSistema(){
+  var vistos = {}, itens = [];
+  PC_REGRAS.forEach(function(rg){ (rg.itens || []).forEach(function(it){
+    if (it.kind === 'registro' || !(it.dias || it.dias === 'texto') || vistos[it.peca]) return; vistos[it.peca] = 1;
+    itens.push({ peca: it.peca, base: it.base || '', dias: it.dias === 'texto' ? 'do texto' : it.dias, grupo: it.kind === 'recurso' ? 'Recursos' : (PB_CAT_EXEC[rg.id] ? 'Execução e cumprimento' : 'Manifestações e defesas') });
+  }); });
+  return itens.sort(function(a, b){ return a.peca.localeCompare(b.peca, 'pt-BR'); });
+}
+function pbManuais(){ return pbAprend.filter(function(x){ return x.tipo === 'manual' && x.peca; }).sort(function(a, b){ return a.peca.localeCompare(b.peca, 'pt-BR'); }); }
+/* nomes de peças (os seus primeiro) para sugerir ao digitar, por exemplo na Agenda */
+function pbNomesPecas(){ var v = {}, o = []; pbManuais().map(function(x){ return x.peca; }).concat(pbCatSistema().map(function(x){ return x.peca; })).forEach(function(n){ var k = pcNorm(n); if (!v[k]){ v[k] = 1; o.push(n); } }); return o; }
 function pbCatHtml(filtro){
   var q = pcNorm(filtro || ''), h = '';
   PB_CAT_GRUPOS.forEach(function(g){
@@ -18398,7 +18450,7 @@ function pbCatEscolher(k){
   var st = pbPeca[pbDetId] = pbPeca[pbDetId] || {}; st.cat = JSON.parse(JSON.stringify(it)); pbDesenharDetalhe();
   var bx = qs('pbPrazoBox'); if (bx && bx.scrollIntoView) bx.scrollIntoView();
 }
-document.addEventListener('input', function(ev){ var t = ev.target; if (t && t.id === 'pbCatBusca'){ var l = qs('pbCatLista'); if (l) l.innerHTML = pbCatHtml(t.value); } });
+document.addEventListener('input', function(ev){ var t = ev.target; if (t && t.id === 'pcsBusca'){ var ls = qs('pcsSisLista'); if (ls) ls.innerHTML = pbSisLinhas(t.value); return; } if (t && t.id === 'pbCatBusca'){ var l = qs('pbCatLista'); if (l) l.innerHTML = pbCatHtml(t.value); } });
 function pbPecaIdx(p, pc){
   var st = pbPeca[p.id]; if (st && st.cat) return -1;   /* peça escolhida na lista completa: nenhuma das sugeridas fica marcada */
   if (st && typeof st.i === 'number' && pc.itens[st.i]) return st.i;
@@ -19805,7 +19857,7 @@ function agAbrir(key, pre){
   var SES = (i && i.doc && i.doc.sessao) || (P && P.sessao) || {};
   var h = '<div class="segmented" id="age_seg"' + (i ? ' style="display:none"' : '') + '>' + ['prazo', 'audiencia', 'tarefa'].map(function(t){ return '<button type="button" class="seg-btn' + (agEditTipo === t ? ' active' : '') + '" data-age="tipo" data-v="' + t + '">' + AG_TIPOS[t] + '</button>'; }).join('') + '</div>';
   if (caso) h += '<div class="parcela-sum">Este prazo é da inicial <b>' + escapeHtml(i.cliente) + '</b>. Aqui você muda a data e a situação; o texto se edita na própria ação.</div>';
-  h += fSec('O quê', '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" id="age_tit_l" for="age_tit">Peça</label><input type="text" id="age_tit" maxlength="90" value="' + escapeHtml(V('titulo')) + '" placeholder="Ex.: Contestação"></div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_proc">Processo (opcional)</label><input type="text" id="age_proc" maxlength="40" value="' + escapeHtml(V('processo')) + '" placeholder="0000000-00.0000.0.00.0000"><div class="saldo-data" id="age_dica"></div><div id="age_sug"></div></div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_cli">Cliente / partes</label><input type="text" id="age_cli" maxlength="90" value="' + escapeHtml(V('cliente')) + '"></div>' + '<div id="age_aud_box"><div class="pb-dois"><div class="field"><label class="field-label" for="age_audtipo">Tipo da audiência</label><select id="age_audtipo" class="filter-select" style="width:100%"><option value="">Não informado</option>' + AG_AUDS.map(function(t){ return '<option' + (V('audTipo') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div class="field"><label class="field-label" for="age_mod">Modalidade</label><select id="age_mod" class="filter-select" style="width:100%"><option value="">Não informada</option>' + Object.keys(AG_MODAL).map(function(k){ return '<option value="' + k + '"' + (V('modalidade') === k ? ' selected' : '') + '>' + AG_MODAL[k] + '</option>'; }).join('') + '</select></div></div>' + '<div class="field"><label class="field-label" for="age_local">Local</label><input type="text" id="age_local" maxlength="140" value="' + escapeHtml(V('local')) + '" placeholder="Ex.: Fórum de Morrinhos, sala 2"></div>' + '<div class="field"><label class="field-label" for="age_link">Link da sala virtual (opcional)</label><input type="text" inputmode="url" autocapitalize="off" id="age_link" maxlength="300" value="' + escapeHtml(V('link')) + '" placeholder="https://…"></div>' +
+  h += fSec('O quê', '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" id="age_tit_l" for="age_tit">Peça</label><input type="text" id="age_tit" maxlength="90" value="' + escapeHtml(V('titulo')) + '" placeholder="Ex.: Contestação"' + (typeof pbNomesPecas === 'function' ? ' list="age_pecas" autocomplete="off"' : '') + '>' + (typeof pbNomesPecas === 'function' ? '<datalist id="age_pecas">' + pbNomesPecas().map(function(n){ return '<option value="' + escapeHtml(n) + '"></option>'; }).join('') + '</datalist>' : '') + '</div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_proc">Processo (opcional)</label><input type="text" id="age_proc" maxlength="40" value="' + escapeHtml(V('processo')) + '" placeholder="0000000-00.0000.0.00.0000"><div class="saldo-data" id="age_dica"></div><div id="age_sug"></div></div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_cli">Cliente / partes</label><input type="text" id="age_cli" maxlength="90" value="' + escapeHtml(V('cliente')) + '"></div>' + '<div id="age_aud_box"><div class="pb-dois"><div class="field"><label class="field-label" for="age_audtipo">Tipo da audiência</label><select id="age_audtipo" class="filter-select" style="width:100%"><option value="">Não informado</option>' + AG_AUDS.map(function(t){ return '<option' + (V('audTipo') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div class="field"><label class="field-label" for="age_mod">Modalidade</label><select id="age_mod" class="filter-select" style="width:100%"><option value="">Não informada</option>' + Object.keys(AG_MODAL).map(function(k){ return '<option value="' + k + '"' + (V('modalidade') === k ? ' selected' : '') + '>' + AG_MODAL[k] + '</option>'; }).join('') + '</select></div></div>' + '<div class="field"><label class="field-label" for="age_local">Local</label><input type="text" id="age_local" maxlength="140" value="' + escapeHtml(V('local')) + '" placeholder="Ex.: Fórum de Morrinhos, sala 2"></div>' + '<div class="field"><label class="field-label" for="age_link">Link da sala virtual (opcional)</label><input type="text" inputmode="url" autocapitalize="off" id="age_link" maxlength="300" value="' + escapeHtml(V('link')) + '" placeholder="https://…"></div>' +
     '<div id="age_ses_box" class="pb-sec" style="display:none"><div class="pb-sec-t">Sessão de julgamento</div>' +
     '<div class="field"><label class="field-label" for="age_ses_org">Órgão julgador</label><input type="text" id="age_ses_org" maxlength="120" value="' + escapeHtml(SES.orgao || '') + '" placeholder="Ex.: 2ª Turma Cível — TJGO"></div>' +
     '<div class="field"><label class="field-label" for="age_ses_rel">Relator(a)</label><input type="text" id="age_ses_rel" maxlength="90" value="' + escapeHtml(SES.relator || '') + '" placeholder="Ex.: Des. Fulana de Tal"></div>' +
@@ -22474,6 +22526,7 @@ var CF_LINHAS = [
   { id: 'extapl', ic: 'piggy-bank', t: 'Extratos: aplicações e reserva', s: 'palavras de aplicação, resgate e rendimento; qual conta é da reserva', go: function(){ if (typeof apAbrirConfig === 'function') apAbrirConfig(); } },
   { id: 'transcricao', ic: 'headphones', t: 'Transcrição de atendimentos', s: 'serviços ligados, áudios guardados e prazo para apagar o áudio', go: function(){ if (typeof atAbrirConfig === 'function') atAbrirConfig(); } },
   { id: 'cal', ic: 'calendar-days', t: 'Audiências no calendário do iPhone', s: 'link para assinar no Calendário (só audiências)', go: function(){ clAbrir(); } },
+  { id: 'pecas', ic: 'calendar-clock', t: 'Peças e tipos de prazo', s: 'a lista de peças do sistema e os tipos de prazo que você cadastra (ex.: memoriais)', go: function(){ if (typeof pbAbrirPecas === 'function') pbAbrirPecas(); } },
   { id: 'dias', ic: 'calendar-days', t: 'Dias sem expediente', s: 'feriado municipal, ponto facultativo, suspensão de prazos', go: function(){ dxAbrir(); } },
   { id: 'planilha', ic: 'table', t: 'Planilha de tarefas', s: 'Controle de Petições: duas vias com a Agenda', go: function(){ plAbrir(); } },
   { id: 'usuarios', ic: 'users', t: 'Usuários', s: 'convidar pessoas, permissões e aparelhos', go: function(){ usAbrir(); } },
@@ -22511,7 +22564,7 @@ function cfRender(){
   /* "Cobrança de clientes" do menu: a mesma tela de cobrança de antes, direto no modo de clientes próprios (o Relatório do Murilo tem o seu próprio item no grupo Financeiro) */
   var cb = qs('abrirCobrancaMenuBtn');
   if (cb) cb.addEventListener('click', function(){ if (typeof fecharMenu === 'function') fecharMenu(); abrirRelMurilo(mesSelecionado, 'proprio'); });
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { cfRender: cfRender });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { cfRender: cfRender, pbNomesPecas: function(){ return typeof pbNomesPecas === 'function' ? pbNomesPecas() : []; } });
 })();
 
 /*CF-FIM*/

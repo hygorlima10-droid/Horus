@@ -13,6 +13,7 @@ var CF_LINHAS = [
   { id: 'extapl', ic: 'piggy-bank', t: 'Extratos: aplicações e reserva', s: 'palavras de aplicação, resgate e rendimento; qual conta é da reserva', go: function(){ if (typeof apAbrirConfig === 'function') apAbrirConfig(); } },
   { id: 'transcricao', ic: 'headphones', t: 'Transcrição de atendimentos', s: 'serviços ligados, áudios guardados e prazo para apagar o áudio', go: function(){ if (typeof atAbrirConfig === 'function') atAbrirConfig(); } },
   { id: 'cal', ic: 'calendar-days', t: 'Audiências no calendário do iPhone', s: 'link para assinar no Calendário (só audiências)', go: function(){ clAbrir(); } },
+  { id: 'pecas', ic: 'calendar-clock', t: 'Peças e tipos de prazo', s: 'a lista de peças do sistema e os tipos de prazo que você cadastra (ex.: memoriais)', go: function(){ if (typeof pbAbrirPecas === 'function') pbAbrirPecas(); } },
   { id: 'dias', ic: 'calendar-days', t: 'Dias sem expediente', s: 'feriado municipal, ponto facultativo, suspensão de prazos', go: function(){ dxAbrir(); } },
   { id: 'planilha', ic: 'table', t: 'Planilha de tarefas', s: 'Controle de Petições: duas vias com a Agenda', go: function(){ plAbrir(); } },
   { id: 'usuarios', ic: 'users', t: 'Usuários', s: 'convidar pessoas, permissões e aparelhos', go: function(){ usAbrir(); } },
@@ -50,5 +51,5 @@ function cfRender(){
   /* "Cobrança de clientes" do menu: a mesma tela de cobrança de antes, direto no modo de clientes próprios (o Relatório do Murilo tem o seu próprio item no grupo Financeiro) */
   var cb = qs('abrirCobrancaMenuBtn');
   if (cb) cb.addEventListener('click', function(){ if (typeof fecharMenu === 'function') fecharMenu(); abrirRelMurilo(mesSelecionado, 'proprio'); });
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { cfRender: cfRender });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { cfRender: cfRender, pbNomesPecas: function(){ return typeof pbNomesPecas === 'function' ? pbNomesPecas() : []; } });
 })();
