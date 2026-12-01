@@ -46,19 +46,19 @@ p{line-height:${1.33*11}pt}
 .dir{text-align:right;letter-spacing:.7pt}
 .vaz{height:${1.33*11}pt}
 .ass{position:relative;text-align:center;font-weight:700;letter-spacing:.7pt}
-.ass i{position:absolute;left:50%;margin-left:${-P(3013710)/2}pt;top:8.5pt;width:${P(3013710)}pt;border-top:.75pt solid #000}
+.ass i{position:absolute;left:50%;margin-left:${-P(3013710)/2}pt;top:8.5pt;width:${P(3013710)}pt;border-top:.5pt solid #000}
 /* cabeçalho e rodapé da 1ª página (geometria lida de header2.xml / footer2.xml) */
 .logo{position:absolute;left:${T(1928)}pt;top:${T(709)+P(-214850)}pt;width:${P(1084194)}pt;height:${P(779765)}pt}
-.fio{position:absolute;left:${T(1928)+P(-405296)}pt;top:${T(709)+P(-4942)}pt;width:${P(421419)}pt;border-top:.75pt solid #CB863F}
+.fio{position:absolute;left:${T(1928)+P(-405296)}pt;top:${T(709)+P(-4942)}pt;width:${P(421419)}pt;height:1pt;overflow:visible}
 .col{position:absolute;left:${T(1928)+P(-716280)}pt;top:${T(709)+P(14605)}pt}
 .barra{position:absolute;left:${T(1928)+P(-270344)}pt;width:${P(6887210)}pt;height:${P(323850)}pt;bottom:__BARRA__pt}
-.fio2{position:absolute;left:${T(1928)+P(-427990)}pt;width:${P(2381885)}pt;border-top:.75pt solid #CB863F;bottom:__FIO2__pt}
+.fio2{position:absolute;left:${T(1928)+P(-427990)}pt;width:${P(2381885)}pt;height:1pt;bottom:__FIO2__pt;overflow:visible}
 </style></head><body><div class="pag">
 <img class="logo" src="${A('image2.png')}">
-<div class="fio"></div>
-<svg class="col" width="${P(321310)}pt" height="${P(9870440)}pt" viewBox="0 0 ${P(321310)} ${P(9870440)}" style="overflow:visible"><path fill="none" stroke="#CB863F" stroke-width=".75" d="M ${P(321310)},0 A ${P(321310)},${P(321310)*1.00197} 0 0 0 0,${P(321310)*1.00197} L 0,${P(9870440)-P(321310)*1.00197} A ${P(321310)},${P(321310)*1.00197} 0 0 0 ${P(321310)},${P(9870440)}"/></svg>
-<img class="barra" src="${A('image3.png')}">
-<div class="fio2"></div>
+<svg class="fio"><line x1="0" y1="0" x2="${P(421419)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
+<svg class="col" width="${P(321310)}pt" height="${P(9870440)}pt" viewBox="0 0 ${P(321310)} ${P(9870440)}" style="overflow:visible"><path fill="none" stroke="#CB863F" stroke-width=".5" d="M ${P(321310)},0 A ${P(321310)},${P(321310)*1.00197} 0 0 0 0,${P(321310)*1.00197} L 0,${P(9870440)-P(321310)*1.00197} A ${P(321310)},${P(321310)*1.00197} 0 0 0 ${P(321310)},${P(9870440)}"/></svg>
+<svg class="fio2"><line x1="0" y1="0" x2="${P(2381885)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
+<img class="barra" src="${A('image3.png')}"><!-- a linha fica ATRÁS da barra, como no Word -->
 <div class="corpo">
 <p class="end">DECLARAÇÃO DE HIPOSSUFICIÊNCIA</p>
 <p class="tit">Declarante</p>
@@ -72,7 +72,7 @@ p{line-height:${1.33*11}pt}
 <p class="ass">Declarante</p>
 </div></div></body></html>`;
 
-const barra = 11.75, fio2 = 27.9; // medidos contra o PDF do Word
+const barra = 11.75, fio2 = 27.3; // medidos contra o PDF do Word
 const out = html.replace('__BARRA__', barra).replace('__FIO2__', fio2);
 fs.writeFileSync(path.join(dir, 'declaracao.html'), out);
 const { hyphenateSync } = req('hyphen/pt');

@@ -19,6 +19,9 @@ Objetivo: provar que o Horus gera o PDF **igual ao do Word**, sem o Word. Gabari
 4. Hífen antes de número ("291-03"): o Word quebra, o Chrome não → inserir espaço de largura zero depois do hífen.
 5. Hifenização: o Word **não** hifeniza texto marcado "não verificar ortografia" (`noProof`, caso do estilo F Parágrafo) e só hifeniza quando a sobra da linha passa de ~30 pt, com mínimo de 2 letras antes e 3 depois. O Chrome hifeniza tudo e o dicionário pode faltar no servidor → hifenização própria (padrões pt, biblioteca `hyphen`, ISC) com `hyphens:manual`. **Esta regra foi calibrada com um único parágrafo; precisa ser confirmada nos outros 3 PDFs (contrato de 7 páginas tem muitos casos).**
 
+## Correção após conferência do proprietário (1/12)
+A linha horizontal do rodapé fica **atrás** da barra cinza (no Word só aparece à esquerda dela) e emenda na ponta da curva; fios e curva a 0,5 pt, desenhados em SVG (vetor, sem arredondar para o pixel).
+
 ## Pendente
 - Gerar o PDF no Cloudflare Browser Rendering (precisa de token) e repetir a comparação — o motor é o mesmo (Chromium), mas a versão pode mudar a quebra de linha.
 - Repetir a prova nas procurações e no contrato (várias páginas, tabelas, Quadro Resumo, cabeçalho das demais páginas, assinatura em imagem).
