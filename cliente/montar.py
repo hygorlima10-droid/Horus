@@ -358,6 +358,13 @@ for a, b in [
     assert a in s or b in s, a[:60]
     s = s.replace(a, b)
 
+ti_js = open(R + 'cliente/tela-iphone.js', encoding='utf-8').read()
+bloco_ti = '/*TI-INICIO*/\n' + ti_js + '\n/*TI-FIM*/\n'
+if '/*TI-INICIO*/' in s:
+    s = re.sub(r'/\*TI-INICIO\*/.*?/\*TI-FIM\*/\n', lambda m: bloco_ti, s, flags=re.S)
+else:
+    assert s.count('/*BP-FIM*/\n') == 1
+    s = s.replace('/*BP-FIM*/\n', '/*BP-FIM*/\n' + bloco_ti)
 # ---- ícones e botões no padrão da tela inicial (Publicações e Agenda) ----
 rep('<symbol id="ic-agenda" ', '<symbol id="ic-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 01-15.5 6.2M3 12A9 9 0 0118.5 5.8M18.5 2v4h-4M5.5 22v-4h4"/></symbol>\n<symbol id="ic-mes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></symbol>\n<symbol id="ic-lista" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>\n<symbol id="ic-agenda" ')
 rep('  .ini-acoes .acao.acao-ouro{background:var(--gold-btn);color:var(--gold-ink);border-color:transparent;}', '  .ini-acoes .acao.acao-ouro{background:var(--gold-btn);color:var(--gold-ink);border-color:transparent;}\n  .ini-acoes .acao.on{background:var(--ink);color:var(--bg);border-color:var(--ink);}\n  .ini-acoes .acao:disabled{opacity:.6;cursor:default;}')

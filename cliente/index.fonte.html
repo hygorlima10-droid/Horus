@@ -1208,7 +1208,7 @@
     .hero-val{font-size:var(--t8);}
     .ini-card{padding:18px 18px;}
     .ini-grid,.kpi-row{gap:14px;}
-    .btbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:26px;padding:6px;gap:2px;box-shadow:var(--shadow);}
+    .btbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom) - var(--vv-folga, 0px));z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:26px;padding:6px;gap:2px;box-shadow:var(--shadow);}
     .bt-it{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;border-radius:18px;padding:8px 0 6px;color:var(--ink-soft);font-size:var(--t1);font-weight:600;cursor:pointer;position:relative;}
     .bt-it svg{width:22px;height:22px;}
     .bt-it.on{background:var(--surface-2);color:var(--ink);}
@@ -1223,7 +1223,7 @@
     .stat{padding:12px 9px;min-width:0;}
     .stat .lbl{font-size:var(--t1);}
     .stat .val{font-size:var(--t4);white-space:nowrap;letter-spacing:-0.01em;font-family:var(--font-sans);}
-    .fab{bottom:calc(88px + env(safe-area-inset-bottom));right:16px;width:46px;height:46px;}
+    .fab{bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga, 0px));right:16px;width:46px;height:46px;}
     .fin-fab-menu{bottom:164px;}
     .toast{bottom:104px;}
     body{padding-bottom:130px;}
@@ -35422,6 +35422,28 @@ document.addEventListener('change', function(ev){
 })();
 
 /*BP-FIM*/
+/*TI-INICIO*/
+/* TELA DO IPHONE (app na tela de início, 1/12): depois de fechar o teclado, o Safari às vezes deixa a "área da página" menor que a tela visível.
+   A barra de baixo e o botão + são "fixos" nessa área menor, então ficam no meio da tela e tampam o conteúdo (print do proprietário na aba Finanças).
+   Duas defesas, só no iPhone/iPad:
+   1) depois de sair de um campo de texto (e ao voltar para o app, e ao girar), "cutuca" a rolagem em 1 px e volta: o Safari refaz as contas do tamanho da tela;
+   2) se mesmo assim a tela visível passar da área da página, a diferença vai para a variável --vv-folga, que abaixa a barra e o botão + (CSS: .btbar e .fab).
+   Com o teclado aberto a tela visível é MENOR que a página, a folga é 0 e nada muda. */
+(function(){
+  var vv = window.visualViewport;
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) || !vv) return;
+  var raiz = document.documentElement;
+  function folga(){ var f = Math.round(vv.height + vv.offsetTop - window.innerHeight); return f > 24 ? f : 0; }
+  function ajustar(){ raiz.style.setProperty('--vv-folga', folga() + 'px'); }
+  function recalcular(){ var x = window.pageXOffset, y = window.pageYOffset; window.scrollTo(x, y + 1); window.scrollTo(x, y); ajustar(); }
+  vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar);
+  window.addEventListener('orientationchange', function(){ setTimeout(recalcular, 400); });
+  document.addEventListener('focusout', function(e){ var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)){ setTimeout(recalcular, 300); setTimeout(recalcular, 1000); } });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) setTimeout(recalcular, 300); });
+  ajustar();
+})();
+
+/*TI-FIM*/
 
 /* ---------- adiar parcela (só o vencimento de uma parcela; as outras não mudam) ---------- */
 function adPodeAdiar(u){

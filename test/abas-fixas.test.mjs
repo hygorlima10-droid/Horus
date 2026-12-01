@@ -21,6 +21,10 @@ async function varrer(ctx, nome, celular) {
   }
   check(vistas > 10 && ruins.length === 0, nome + ': ' + vistas + ' barras de sub-abas conferidas: nenhuma mexe na vertical, todas numa linha só, com a sub-aba ativa à vista' + (ruins.length ? ' → ' + ruins.join(' | ') : ''));
   if (celular) {
+    /* defesa do iPhone: se a tela visível passar da área da página (teclado que "ficou"), a barra de baixo e o botão + descem pela diferença */
+    const medir = () => page.evaluate(() => { const b = document.getElementById('btbar').getBoundingClientRect(), f = document.getElementById('fabNew').getBoundingClientRect(); return { b: b.bottom, f: f.bottom, vis: getComputedStyle(document.getElementById('btbar')).display !== 'none' }; });
+    const a0 = await medir(); await page.evaluate(() => document.documentElement.style.setProperty('--vv-folga', '80px')); const a1 = await medir(); await page.evaluate(() => document.documentElement.style.setProperty('--vv-folga', '0px')); const a2 = await medir();
+    check(a0.vis && Math.round(a1.b - a0.b) === 80 && Math.round(a2.b - a0.b) === 0, nome + ': com a "folga" da tela do iPhone a barra de baixo desce pela diferença e volta ao normal (' + Math.round(a1.b - a0.b) + ' px)');
     await page.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"][data-fin="resumo"]').click()); await page.waitForTimeout(600);
     const b = (await barras())[0]; check(b.n === 8 && b.rola && b.linhas === 1, nome + ': as 8 sub-abas do Financeiro ficam numa linha só, com rolagem na horizontal');
     /* a rolagem é só na horizontal: tentar mexer na vertical não move nada, e na horizontal a barra anda */
