@@ -32313,9 +32313,9 @@ function dgpCorpo(pre){
   }
   h += '<label class="field-label">Usar uma peça ou um prazo <small class="saldo-data">(opcional; ou escreva a tarefa acima)</small></label>';
   if (s.sug.length){
-    h += '<div class="dgp-sub">Sugeridas para esta publicação</div><div class="pbdg-ch">' + s.sug.map(function(x, k){
+    h += '<div class="dgp-sub">Sugeridas para esta publicação</div><div class="dgp-l">' + s.sug.map(function(x, k){
       var v = dgpVenc(c, x);
-      return '<button type="button" class="pbdg-c dgp-c" data-dgp="sug" data-pre="' + pre + '" data-k="' + k + '" title="' + escapeHtml(x.base) + '">' + escapeHtml(x.peca) + (v ? ' · ' + escapeHtml(fmtData(v).slice(0, 5)) : '') + '</button>';
+      return '<button type="button" class="dgp-p dgp-s" data-dgp="sug" data-pre="' + pre + '" data-k="' + k + '"><span class="dgp-n">' + escapeHtml(x.peca) + '</span><span class="dgp-m">' + (v ? 'vence ' + escapeHtml(fmtData(v)) + ' · ' : '') + x.dias + ' dias ' + (x.contagem === 'corridos' ? 'corridos' : 'úteis') + (x.base ? ' · ' + escapeHtml(x.base) : '') + '</span></button>';
     }).join('') + '</div>';
   }
   if (s.prazos.length){
@@ -32340,7 +32340,7 @@ function dgpCatHtml(pre, filtro){
   return h || '<div class="saldo-data" style="padding:10px 12px">Nenhuma peça com esse nome.</div>';
 }
 /* preenche o formulário: título e (se houver) o prazo fatal */
-function dgpUsar(pre, titulo, data, ligacao){
+function dgpUsar(pre, titulo, data, ligacao, marca){
   var t = qs(pre + '_titulo'); if (t) t.value = titulo;
   if (dgpS[pre]) dgpS[pre].ligacao = ligacao || null;
   if (data){
@@ -32359,6 +32359,8 @@ function dgpUsar(pre, titulo, data, ligacao){
   }
   var e = qs(pre + '_erro'); if (e) e.textContent = '';
   if (t){ try{ t.focus(); }catch(x){} }
+  Array.prototype.forEach.call(document.querySelectorAll('#' + pre + '_dgp .dgp-p'), function(b){ b.classList.remove('on'); });
+  if (marca && marca.classList) marca.classList.add('on');
   var cx = qs(pre + '_dgpCat'); if (cx) cx.hidden = true;
   var bt = document.querySelector('#' + pre + '_dgp [data-dgp="cat"]'); if (bt) bt.setAttribute('aria-expanded', 'false');
 }
@@ -32373,9 +32375,9 @@ document.addEventListener('click', function(ev){
   var b = ev.target.closest ? ev.target.closest('[data-dgp]') : null; if (!b) return;
   var a = b.getAttribute('data-dgp'), pre = b.getAttribute('data-pre'), s = dgpS[pre]; if (!s) return;
   var k = parseInt(b.getAttribute('data-k'), 10), c = dgpCtxDe(pre);
-  if (a === 'sug'){ var x = s.sug[k]; if (x) dgpUsar(pre, x.peca, dgpVenc(c, x), null); }
+  if (a === 'sug'){ var x = s.sug[k]; if (x) dgpUsar(pre, x.peca, dgpVenc(c, x), null, b); }
   else if (a === 'item'){ var y = s.itens[k]; if (y) dgpUsar(pre, y.peca, dgpVenc(c, y), null); }
-  else if (a === 'prazo'){ var z = s.prazos[k]; if (z) dgpUsar(pre, z.titulo, z.data, { key: z.key, titulo: z.titulo }); }
+  else if (a === 'prazo'){ var z = s.prazos[k]; if (z) dgpUsar(pre, z.titulo, z.data, { key: z.key, titulo: z.titulo }, b); }
   else if (a === 'cat'){
     var box = qs(pre + '_dgpCat'); if (!box) return;
     if (!box.hidden){ box.hidden = true; b.setAttribute('aria-expanded', 'false'); return; }
@@ -32400,8 +32402,9 @@ document.addEventListener('input', function(ev){ if (ev.target && ev.target.id =
 document.addEventListener('change', function(ev){ if (ev.target && ev.target.id === 'dgf_processo') dgpRefazerDgf(); });
 (function(){
   var st = document.createElement('style');
-  st.textContent = '.dgp-sub{font-size:var(--t1);color:var(--ink-soft);font-weight:700;margin:8px 0 5px}.dgp-c{min-height:36px}.dgp-l{display:flex;flex-direction:column;gap:6px}' +
-    '.dgp-p{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;border:1.5px solid var(--line,#d6d9e0);border-left:4px solid #E3B25A;border-radius:10px;background:transparent;color:inherit;padding:7px 10px;font:inherit;cursor:pointer}' +
+  st.textContent = '.dgp-sub{font-size:var(--t1);color:var(--ink-soft);font-weight:700;margin:8px 0 5px}.dgp-l{display:flex;flex-direction:column;gap:6px}' +
+    '.dgp-p{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;box-sizing:border-box;border:1.5px solid var(--line,#d6d9e0);border-left:4px solid #E3B25A;border-radius:12px;background:var(--surface,transparent);color:inherit;padding:9px 12px;font:inherit;cursor:pointer;min-height:44px}.dgp-s{border-left-color:#2A78D6}' +
+    '.dgp-p.on{background:#fdf1d8;border-color:#e3b25a;color:#6b4500}.dgp-s.on{background:#e6f0fc;border-color:#2A78D6;color:#12365f}.dgp-p.on .dgp-m{color:inherit;opacity:.85}' +
     '.dgp-n{font-weight:700;font-size:var(--t2)}.dgp-m{font-size:var(--t1);color:var(--ink-soft)}.dgp-cat{margin-top:6px}';
   document.head.appendChild(st);
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { dgpPrazosDoProcesso: dgpPrazosDoProcesso, dgpCatalogo: dgpCatalogo });

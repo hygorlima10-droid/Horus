@@ -27,6 +27,19 @@ await p.click('#overlayPb [data-pbd="delegada"]'); await p.waitForTimeout(600);
 check(await visivel('#pbdg_dgp'), 'o bloco de sugestões aparece sob o campo da tarefa');
 check(/Prazos deste processo na Agenda/.test(await p.locator('#pbdg_dgp').innerText()) && /TESTE-PC Réplica/.test(await p.locator('#pbdg_dgp').innerText()), 'lista o prazo que o processo já tem na Agenda');
 check(/^Providência/.test(await p.inputValue('#pbdg_titulo')), 'continua vindo com o título padrão (dá para escrever como antes)');
+if (process.env.FOTOS) {   // só para a foto: sem sugestões reais na semente, simula as duas do print do usuário
+  await p.evaluate(() => { const l = document.querySelector('#pbdg_dgp .dgp-l'); const mk = (n, m, k) => '<button type="button" class="dgp-p dgp-s" data-dgp="sug" data-pre="pbdg" data-k="' + k + '"><span class="dgp-n">' + n + '</span><span class="dgp-m">' + m + '</span></button>'; const h = document.createElement('div'); h.innerHTML = '<div class="dgp-sub">Sugeridas para esta publicação</div><div class="dgp-l">' + mk('Manifestação sobre os honorários periciais / depósito', 'vence 10/12/2026 · 15 dias úteis · CPC art. 465', 9) + mk('Cumprimento da determinação (recolher custas / providenciar diligência)', 'vence 10/12/2026 · 5 dias úteis · CPC art. 218, §3º', 8).replace('dgp-s"', 'dgp-s on"') + '</div>'; document.getElementById('pbdg_dgp').insertBefore(h, document.getElementById('pbdg_dgp').children[1]); });
+  await p.locator('#pbdg_dgp').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.FOTOS + '/delegada-sug.png' });
+}
+const nSug = await p.locator('#pbdg_dgp [data-dgp="sug"]').count();
+if (nSug) {
+  const caixas = await p.evaluate(() => [...document.querySelectorAll('#pbdg_dgp .dgp-p')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
+  check(caixas.every((c) => c[0] === caixas[0][0] && c[1] === caixas[0][1]), 'as sugestões e os prazos têm o mesmo alinhamento e largura: ' + JSON.stringify(caixas));
+  if (process.env.FOTOS) { await p.locator('#pbdg_dgp').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.FOTOS + '/delegada-sug.png' }); }
+  await p.click('#pbdg_dgp [data-dgp="sug"] >> nth=0'); await p.waitForTimeout(200);
+  check(await p.evaluate(() => document.querySelectorAll('#pbdg_dgp .dgp-p.on').length) === 1, 'a sugestão escolhida fica destacada');
+  if (process.env.FOTOS) await p.screenshot({ path: process.env.FOTOS + '/delegada-sug-on.png' });
+}
 await p.click('#pbdg_dgp [data-dgp="cat"]'); await p.waitForTimeout(200);
 check(await visivel('#pbdg_dgpCat') && await p.locator('#pbdg_dgpLista .pb-cat-i').count() > 20, 'a lista de todas as peças abre com a busca');
 await p.fill('#pbdg_dgpBusca', 'contesta'); await p.waitForTimeout(200);
