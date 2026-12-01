@@ -313,7 +313,7 @@ rep("else info += '<div class=\"saldo-data\">Prazo: ' + fmtData(m.prazo) + (falt
 
 # ---- aba Publicações (Diário Oficial) ----
 repm('id="bodyPublicacoes"', '  <div id="bodyAnalises" style="display:none;">', '  <div id="bodyPublicacoes" style="display:none;">\n    <div class="ob-wrap" id="pbWrap"></div>\n  </div>\n\n  <div id="bodyAnalises" style="display:none;">')
-rep('      <button type="button" class="dr-it" data-tab="clientes" title="Clientes">', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial"><svg><use href="#ic-news"/></svg><span class="lab">Publicações</span><span class="dr-n red" id="menuNPub"></span></button>\n      <button type="button" class="dr-it" data-tab="clientes" title="Clientes">')
+rep('      <button type="button" class="dr-it" data-tab="clientes" title="Clientes">', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial"><svg><use href="#ic-lc-newspaper"/></svg><span class="lab">Publicações</span><span class="dr-n red" id="menuNPub"></span></button>\n      <button type="button" class="dr-it" data-tab="clientes" title="Clientes">')
 rep('<symbol id="ic-bell" ', '<symbol id="ic-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14a2 2 0 002 2H6a2 2 0 01-2-2z"/><path d="M17 9h3v10a2 2 0 01-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/></symbol>\n<symbol id="ic-bell" ')
 rep("    qs('bodyObra').style.display = (tab === 'obra') ? '' : 'none';\n", "    qs('bodyObra').style.display = (tab === 'obra') ? '' : 'none';\n    qs('bodyPublicacoes').style.display = (tab === 'publicacoes') ? '' : 'none';\n")
 rep("qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra') ? 'none' : '';", "qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra' || tab === 'publicacoes') ? 'none' : '';")
@@ -324,7 +324,7 @@ rep("    else if (activeTab === 'extratos') qs('subtitle').textContent = 'Leitur
 
 # ---- Agenda, cartão de prazos no Início, "Iniciais" e menu lateral ----
 repm('id="bodyAgenda"', '  <div id="bodyAnalises" style="display:none;">', '  <div id="bodyAgenda" style="display:none;">\n    <div class="ob-wrap" id="agWrap"></div>\n  </div>\n\n  <div id="bodyAnalises" style="display:none;">')
-repm('data-tab="agenda"', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">', '      <button type="button" class="dr-it" data-tab="agenda" title="Agenda de prazos"><svg><use href="#ic-agenda"/></svg><span class="lab">Agenda</span><span class="dr-n red" id="menuNAgenda"></span></button>\n      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">')
+repm('data-tab="agenda"', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">', '      <button type="button" class="dr-it" data-tab="agenda" title="Agenda de prazos"><svg><use href="#ic-lc-calendar-clock"/></svg><span class="lab">Agenda</span><span class="dr-n red" id="menuNAgenda"></span></button>\n      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">')
 rep('<symbol id="ic-news" ', '<symbol id="ic-agenda" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/></symbol>\n<symbol id="ic-news" ')
 rep("    qs('bodyPublicacoes').style.display = (tab === 'publicacoes') ? '' : 'none';\n", "    qs('bodyPublicacoes').style.display = (tab === 'publicacoes') ? '' : 'none';\n    qs('bodyAgenda').style.display = (tab === 'agenda') ? '' : 'none';\n")
 rep("qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra' || tab === 'publicacoes') ? 'none' : '';", "qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda') ? 'none' : '';")
@@ -341,7 +341,7 @@ rep('grid-template-areas:"busca busca" "acoes acoes" "hero atencao" "kpi atencao
 rep('  .ini-atencao{grid-area:atencao;}', '  .ini-atencao{grid-area:atencao;}\n  .ini-prazos{grid-area:prazos;}')
 # nomes: Petições -> Iniciais
 for a, b in [
-  ('data-tab="peticoes" title="Petições"><svg><use href="#ic-file"/></svg><span class="lab">Petições</span>', 'data-tab="peticoes" title="Iniciais"><svg><use href="#ic-file"/></svg><span class="lab">Iniciais</span>'),
+  ('data-tab="peticoes" title="Petições"><svg><use href="#ic-file"/></svg><span class="lab">Petições</span>', 'data-tab="peticoes" title="Iniciais"><svg><use href="#ic-lc-file-pen-line"/></svg><span class="lab">Iniciais</span>'),
   ('data-tab="peticoes"><svg><use href="#ic-file"/></svg><span>Petições</span>', 'data-tab="peticoes"><svg><use href="#ic-file"/></svg><span>Iniciais</span>'),
   ('<option value="caso">Petições</option>', '<option value="caso">Iniciais</option>'),
   ('placeholder="Buscar em petições, acordos, alvarás e clientes…"', 'placeholder="Buscar em iniciais, acordos, alvarás e clientes…"'),
@@ -364,7 +364,7 @@ rep('  .ini-acoes .acao.acao-ouro{background:var(--gold-btn);color:var(--gold-in
 
 # ---- aba Processos ----
 repm('id="bodyProcessos"', '  <div id="bodyAnalises" style="display:none;">', '  <div id="bodyProcessos" style="display:none;">\n    <div class="ob-wrap" id="prWrap"></div>\n  </div>\n\n  <div id="bodyAnalises" style="display:none;">')
-repm('data-tab="processos"', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">', '      <button type="button" class="dr-it" data-tab="processos" title="Processos"><svg><use href="#ic-proc"/></svg><span class="lab">Processos</span></button>\n      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">')
+repm('data-tab="processos"', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">', '      <button type="button" class="dr-it" data-tab="processos" title="Processos"><svg><use href="#ic-lc-folders"/></svg><span class="lab">Processos</span></button>\n      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">')
 repm('id="ic-proc"', '<symbol id="ic-sync" ', '<symbol id="ic-proc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>\n<symbol id="ic-sync" ')
 rep("    qs('bodyAgenda').style.display = (tab === 'agenda') ? '' : 'none';\n", "    qs('bodyAgenda').style.display = (tab === 'agenda') ? '' : 'none';\n    qs('bodyProcessos').style.display = (tab === 'processos') ? '' : 'none';\n")
 s = s.replace("tab === 'publicacoes' || tab === 'agenda') ? 'none'", "tab === 'publicacoes' || tab === 'agenda' || tab === 'processos') ? 'none'")
@@ -430,21 +430,21 @@ repm("obj.vinculoAuto", "    if (atual) obj.arquivado = qs('cliArquivadoInput').
 rep("        backupImportadoPendente = dados;\n        var resumo = (dados.exportadoEm", "        backupImportadoPendente = dados;\n        if (window.__SERVIDOR && typeof bkConferir === 'function'){ bkConferir(dados); return; }\n        var resumo = (dados.exportadoEm")
 rep("    var dados = backupImportadoPendente;\n    var btn = qs('confirmarImportarBackup');\n    btn.disabled = true;", "    var dados = backupImportadoPendente;\n    if (window.__SERVIDOR && typeof bkAplicar === 'function'){ bkAplicar(dados); return; }\n    var btn = qs('confirmarImportarBackup');\n    btn.disabled = true;")
 # ---- menu lateral enxuto e aba Configurações ----
-MENU_NOVO = """      <button type="button" class="dr-it" id="abrirCobrancaMenuBtn" title="Cobrar clientes inadimplentes"><svg><use href="#ic-receipt"/></svg><span class="lab">Cobrança de clientes</span></button>
+MENU_NOVO = """      <button type="button" class="dr-it" id="abrirCobrancaMenuBtn" title="Cobrar clientes inadimplentes"><svg><use href="#ic-lc-receipt-text"/></svg><span class="lab">Cobrança de clientes</span></button>
       <div class="dr-grp">Financeiro</div>
-      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês"><svg><use href="#ic-pie"/></svg><span class="lab">Divisão do mês</span></button>
-      <button type="button" class="dr-it" data-tab="financeiro" data-fin="pj" title="Hygor (PJ)"><svg><use href="#ic-brief"/></svg><span class="lab">Hygor (PJ)</span></button>
-      <button type="button" class="dr-it" data-tab="financeiro" data-fin="pf" title="Pessoa física"><svg><use href="#ic-user"/></svg><span class="lab">Pessoa física</span></button>
-      <button type="button" class="dr-it" data-tab="financeiro" data-fin="patrimonio" title="Patrimônio e metas"><svg><use href="#ic-trend"/></svg><span class="lab">Patrimônio e metas</span></button>
-      <button type="button" class="dr-it" data-tab="analises" title="Análises e projeção"><svg><use href="#ic-chart"/></svg><span class="lab">Análises</span></button>
-      <button type="button" class="dr-it" data-tab="obra" title="Construção da casa"><svg><use href="#ic-house"/></svg><span class="lab">Construção</span></button>
-      <button type="button" class="dr-it" data-tab="extratos" title="Extratos do banco"><svg><use href="#ic-bank"/></svg><span class="lab">Extratos do banco</span><span class="dr-n red" id="menuNExtratos"></span></button>
-      <button type="button" class="dr-it" id="abrirLerDocBtn" style="display:none;" title="Cadastrar por foto ou PDF"><svg><use href="#ic-cam"/></svg><span class="lab">Ler foto ou PDF</span></button>
-      <button type="button" class="dr-it" id="abrirRecebiBtn" title="Recebi R$ (registrar recebimento)"><svg><use href="#ic-coin"/></svg><span class="lab">Recebi R$</span></button>
-      <button type="button" class="dr-it" id="abrirFechamentoBtn" title="Fechamento do mês"><svg><use href="#ic-cal"/></svg><span class="lab">Fechamento do mês</span></button>
+      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês"><svg><use href="#ic-lc-chart-pie"/></svg><span class="lab">Divisão do mês</span></button>
+      <button type="button" class="dr-it" data-tab="financeiro" data-fin="pj" title="Hygor (PJ)"><svg><use href="#ic-lc-briefcase-business"/></svg><span class="lab">Hygor (PJ)</span></button>
+      <button type="button" class="dr-it" data-tab="financeiro" data-fin="pf" title="Pessoa física"><svg><use href="#ic-lc-wallet"/></svg><span class="lab">Pessoa física</span></button>
+      <button type="button" class="dr-it" data-tab="financeiro" data-fin="patrimonio" title="Patrimônio e metas"><svg><use href="#ic-lc-trending-up"/></svg><span class="lab">Patrimônio e metas</span></button>
+      <button type="button" class="dr-it" data-tab="analises" title="Análises e projeção"><svg><use href="#ic-lc-chart-line"/></svg><span class="lab">Análises</span></button>
+      <button type="button" class="dr-it" data-tab="obra" title="Construção da casa"><svg><use href="#ic-lc-hammer"/></svg><span class="lab">Construção</span></button>
+      <button type="button" class="dr-it" data-tab="extratos" title="Extratos do banco"><svg><use href="#ic-lc-landmark"/></svg><span class="lab">Extratos do banco</span><span class="dr-n red" id="menuNExtratos"></span></button>
+      <button type="button" class="dr-it" id="abrirLerDocBtn" style="display:none;" title="Cadastrar por foto ou PDF"><svg><use href="#ic-lc-scan-text"/></svg><span class="lab">Ler foto ou PDF</span></button>
+      <button type="button" class="dr-it" id="abrirRecebiBtn" title="Recebi R$ (registrar recebimento)"><svg><use href="#ic-lc-hand-coins"/></svg><span class="lab">Recebi R$</span></button>
+      <button type="button" class="dr-it" id="abrirFechamentoBtn" title="Fechamento do mês"><svg><use href="#ic-lc-calendar-check"/></svg><span class="lab">Fechamento do mês</span></button>
       <button type="button" class="dr-it" id="abrirRelMuriloBtn" title="Relatório do Murilo"><svg><use href="#ic-send"/></svg><span class="lab">Relatório do Murilo</span></button>
       <div class="dr-grp">Sistema</div>
-      <button type="button" class="dr-it" data-tab="configuracoes" title="Configurações"><svg><use href="#ic-gear"/></svg><span class="lab">Configurações</span></button>
+      <button type="button" class="dr-it" data-tab="configuracoes" title="Configurações"><svg><use href="#ic-lc-settings"/></svg><span class="lab">Configurações</span></button>
       <button type="button" class="dr-it" id="sairBtn" title="Sair (pede a senha de novo)" onclick="location.href='/sair'"><svg><use href="#ic-out"/></svg><span class="lab">Sair</span></button>
       <button type="button" class="dr-it" id="backupBtn" title="Backup e restauração"><svg><use href="#ic-dl"/></svg><span class="lab">Backup e restauração</span></button>
       <button type="button" class="dr-it" id="exportBtn" title="Exportar lista (CSV)"><svg><use href="#ic-table"/></svg><span class="lab">Exportar lista (CSV)</span></button>"""
@@ -528,7 +528,7 @@ s = re.sub(r"localStorage\.setItem\('controlePeticoes\.finTab\.v1', finTab\); \}
 rep("  h += '</div>';\n  el.innerHTML = h;\n  mfObra(el, r, cfg);\n}\n(function(){\n  var wrap = qs('obraWrap');", "  h += '</div>';\n  el.innerHTML = h;\n}\n(function(){\n  var wrap = qs('obraWrap');")   # a Construção é separada em sub-abas por cliente/modulo-financeiro.js, que embrulha renderObra depois do obra7
 rep("function renderAnalises(){\n  var el = qs('anWrap');\n  if (!el) return;", "function renderAnalises(){\n  mfBarraAnalises();\n  var el = qs('anWrap');\n  if (!el) return;")
 rep('<button type="button" class="bt-it" data-tab="financeiro" data-fin="geral"><svg><use href="#ic-pie"/></svg><span>Finanças</span></button>', '<button type="button" class="bt-it" data-tab="financeiro"><svg><use href="#ic-pie"/></svg><span>Finanças</span></button>')
-rep('      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês">', '      <button type="button" class="dr-it" data-tab="financeiro" data-fin="resumo" title="Visão geral das finanças"><svg><use href="#ic-chart"/></svg><span class="lab">Visão geral</span></button>\n      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês">')
+rep('      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês">', '      <button type="button" class="dr-it" data-tab="financeiro" data-fin="resumo" title="Visão geral das finanças"><svg><use href="#ic-lc-chart-no-axes-combined"/></svg><span class="lab">Visão geral</span></button>\n      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês">')
 rep("  var FIN_NOMES = { geral:'Finanças', pj:'Hygor (PJ)', pf:'Minha PF', patrimonio:'Patrimônio' };", "  var FIN_NOMES = { resumo:'Finanças', geral:'Divisão do mês', pj:'Hygor (PJ)', pf:'Minha PF', patrimonio:'Patrimônio' };")
 
 # limpeza: um ajuste antigo repetia os desenhos ic-proc e ic-gear a cada montagem; fica só o primeiro de cada
@@ -600,7 +600,7 @@ rep("  if (storageMode === 'db' && configRef) return Promise.resolve(configRef.d
 
 # ---------- Delegadas: a "planilha" de tarefas delegadas da equipe (cliente/delegadas.js tem a lógica) ----------
 repm('id="bodyDelegadas"', '  <div id="bodyAnalises" style="display:none;">', '  <div id="bodyDelegadas" style="display:none;">\n    <div class="ob-wrap" id="dgWrap"></div>\n  </div>\n\n  <div id="bodyAnalises" style="display:none;">')
-repm('data-tab="delegadas"', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">', '      <button type="button" class="dr-it" data-tab="delegadas" title="Tarefas delegadas da equipe"><svg><use href="#ic-delegadas"/></svg><span class="lab">Delegadas</span><span class="dr-n red" id="menuNDelegadas"></span></button>\n      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">')
+repm('data-tab="delegadas"', '      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">', '      <button type="button" class="dr-it" data-tab="delegadas" title="Tarefas delegadas da equipe"><svg><use href="#ic-lc-list-checks"/></svg><span class="lab">Delegadas</span><span class="dr-n red" id="menuNDelegadas"></span></button>\n      <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial">')
 rep('<symbol id="ic-news" ', '<symbol id="ic-delegadas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7 5M3.5 12l1.5 1.5L7 11M3.5 18l1.5 1.5L7 17"/></symbol>\n<symbol id="ic-news" ')
 rep("    qs('bodyAgenda').style.display = (tab === 'agenda') ? '' : 'none';\n", "    qs('bodyAgenda').style.display = (tab === 'agenda') ? '' : 'none';\n    qs('bodyDelegadas').style.display = (tab === 'delegadas') ? '' : 'none';\n")
 if "tab === 'delegadas') ? 'none'" not in s:

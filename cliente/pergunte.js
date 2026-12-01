@@ -191,7 +191,7 @@ paMontarTela();
 /* ---------- onde abrir ---------- */
 (function(){
   var dr = qs('abrirRecebiBtn');
-  if (dr && dr.parentNode){ var it = document.createElement('button'); it.type = 'button'; it.className = 'dr-it'; it.id = 'abrirPergunteBtn'; it.style.display = 'none'; it.title = 'Pergunte ao app'; it.innerHTML = '<svg><use href="#ic-ask"/></svg><span class="lab">Pergunte ao app</span>'; dr.parentNode.insertBefore(it, dr); }
+  if (dr && dr.parentNode){ var it = document.createElement('button'); it.type = 'button'; it.className = 'dr-it'; it.id = 'abrirPergunteBtn'; it.style.display = 'none'; it.title = 'Pergunte ao app'; it.innerHTML = '<svg><use href="#ic-lc-message-circle-question-mark"/></svg><span class="lab">Pergunte ao app</span>'; dr.parentNode.insertBefore(it, dr); }
   paSample().then(function(s){ ['inicioPergunte', 'abrirPergunteBtn'].forEach(function(id){ var e = qs(id); if (e) e.style.display = s ? '' : 'none'; }); });
   document.addEventListener('click', function(ev){
     var t = ev.target.closest ? ev.target.closest('#inicioPergunte, #abrirPergunteBtn, [data-pa-abrir]') : null;
