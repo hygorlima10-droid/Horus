@@ -7,7 +7,8 @@ var esqS = { firma: null, advs: {}, oabs: [], ok: false, form: null, assin: '' }
 function esqDados(r){ var m = {}; (r.docs || []).forEach(function(d){ m[d.id] = d.data || {}; }); return m; }
 function esqCarregar(){
   qs('overlayEsqC').innerHTML = esqS.ok ? qs('overlayEsqC').innerHTML : '<div class="saldo-data">Carregando…</div>';
-  return Promise.all([pbApi('/api/db/escritorio'), pbApi('/api/djen/estado').catch(function(){ return { oabs: [] }; })]).then(function(r){
+  return Promise.all([pbApi('/api/db/escritorio'), pbApi('/api/djen/estado').catch(function(){ return { oabs: [] }; }), pbApi('/api/minutas/ativos').catch(function(){ return null; })]).then(function(r){
+    esqS.ativos = r[2];
     var m = esqDados(r[0]); esqS.firma = m.firma || null; esqS.advs = {};
     Object.keys(m).forEach(function(k){ if (/^adv-/.test(k)) esqS.advs[k] = m[k]; });
     esqS.oabs = (r[1].oabs || []).filter(function(o){ return o.numero && o.uf; }); esqS.ok = true; esqDesenhar();
@@ -30,8 +31,33 @@ function esqDesenhar(){
         (x.existe ? (fal.length ? '<small class="esq-falta">falta: ' + escapeHtml(fal.join(', ')) + '</small>' : '<small class="esq-ok">dados completos</small>') : '<small class="esq-falta">ainda não cadastrado</small>') + '</div>' +
         '<button type="button" class="btn btn-ghost pb-b" data-esq="adv" data-id="' + escapeHtml(x.id) + '">' + (x.existe ? 'Editar' : 'Cadastrar') + '</button></div>';
     }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">＋ Outro advogado</button></div></div>' +
+    '<div class="pb-painel"><div class="pb-sec-t">Gerador de minutas (PDF)</div>' + esqAtivosHtml() + '</div>' +
     '<div class="pb-aviso" style="margin:10px 4px">Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
   qs('overlayEsqC').innerHTML = h;
+}
+/* ---------- gerador de minutas: fontes (Segoe UI, no R2) e o renderizador (Browser Run) ---------- */
+var ESQ_NOMES_FONTE = { 'segoeui.ttf': 'segoeui.ttf', 'segoeuib.ttf': 'segoeuib.ttf', 'segoeuii.ttf': 'segoeuii.ttf', 'segoeuiz.ttf': 'segoeuibi.ttf', 'segoeuibi.ttf': 'segoeuibi.ttf', 'seguisbi.ttf': 'seguisbi.ttf' };
+var ESQ_ROTULO_FONTE = { 'segoeui.ttf': 'Segoe UI (normal)', 'segoeuib.ttf': 'Segoe UI (negrito)', 'segoeuii.ttf': 'Segoe UI (itálico)', 'segoeuibi.ttf': 'Segoe UI (negrito itálico)', 'seguisbi.ttf': 'Segoe UI Semibold (itálico)' };
+function esqAtivosHtml(){
+  var a = esqS.ativos; if (!a) return '<div class="saldo-data">Não consegui consultar o gerador agora.</div>';
+  var fontes = a.ativos.filter(function(x){ return x.tipo === 'fonte'; }), faltam = fontes.filter(function(x){ return !x.ok; });
+  var rend = a.renderizador === 'nenhum' ? '<div class="esq-falta">O gerador de PDF ainda não está ligado (Browser Run).</div><div class="saldo-data">No painel da Cloudflare, em Workers e Pages › controle-juridico › Configurações › Variáveis e segredos, crie os segredos <b>CF_ACCOUNT_ID</b> (o ID da conta) e <b>CF_API_TOKEN</b> (um token com a permissão Browser Run – Editar). Depois, publique de novo.</div>'
+    : '<div class="esq-ok">Gerador de PDF ligado (' + (a.renderizador === 'binding' ? 'ligação direta do Worker' : (a.renderizador === 'rest' ? 'API do Browser Run' : 'modo de teste')) + ').</div>';
+  return rend + '<div class="saldo-data" style="margin-top:6px">Fontes das minutas (' + (fontes.length - faltam.length) + ' de ' + fontes.length + '):</div>' +
+    fontes.map(function(x){ return '<div class="cli-linha"><span class="l">' + escapeHtml(ESQ_ROTULO_FONTE[x.nome] || x.nome) + '</span><span class="' + (x.ok ? 'esq-ok' : 'esq-falta') + '">' + (x.ok ? 'enviada' : 'falta') + '</span></div>'; }).join('') +
+    (faltam.length ? '<div class="saldo-data">Escolha os arquivos na pasta <b>C:\\Windows\\Fonts</b> do seu computador: <b>segoeui.ttf</b>, <b>segoeuib.ttf</b>, <b>segoeuii.ttf</b>, <b>segoeuiz.ttf</b> e <b>seguisbi.ttf</b>. Pode escolher os cinco de uma vez. As fontes são da Microsoft e ficam só no armazenamento privado do app.</div>' : '') +
+    '<div class="pb-acts"><label class="btn btn-ghost pb-b" for="esq_fontes" style="cursor:pointer">' + (faltam.length ? 'Enviar as fontes' : 'Enviar de novo') + '</label><input type="file" id="esq_fontes" accept=".ttf" multiple hidden></div><div class="saldo-data" id="esq_fontes_msg">' + escapeHtml(esqS.msgFontes || '') + '</div>';
+}
+function esqEnviarFontes(files){
+  var msg = qs('esq_fontes_msg'), lista = Array.prototype.slice.call(files || []), ok = 0, falhas = [];
+  var seguinte = function(i){
+    if (i >= lista.length){ esqS.msgFontes = ok + ' fonte(s) enviada(s)' + (falhas.length ? '; não aceitei: ' + falhas.join('; ') : '') + '.'; if (msg) msg.textContent = esqS.msgFontes; return esqCarregar(); }
+    var f = lista[i], nome = ESQ_NOMES_FONTE[String(f.name || '').toLowerCase()];
+    if (!nome){ falhas.push(f.name + ' (nome não reconhecido)'); return seguinte(i + 1); }
+    if (msg) msg.textContent = 'Enviando ' + f.name + '…';
+    return fetch('/api/minutas/ativos/' + nome, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/octet-stream' }, body: f }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (r.ok) ok++; else falhas.push(f.name + ' (' + ((j.error && j.error.message) || r.status) + ')'); }); }).catch(function(e){ falhas.push(f.name + ' (' + e.message + ')'); }).then(function(){ return seguinte(i + 1); });
+  };
+  return seguinte(0);
 }
 /* ---------- formulários ---------- */
 function esqCampo(id, rot, html){ return '<div class="field"><label class="field-label" for="' + id + '">' + rot + '</label>' + html + '</div>'; }
@@ -50,7 +76,8 @@ function esqAbrirFirma(){
   var ov = esqSheet('Dados do escritório');
   qs('overlayEsqFC').innerHTML = esqCampo('esqf_nome', 'Nome do escritório', '<input type="text" id="esqf_nome" maxlength="80" autocomplete="off" value="' + escapeHtml(f.nome || '') + '" placeholder="Ex.: Falone Advogados">') +
     '<div class="f-sec-t" style="margin-top:8px">Endereço (rodapé das minutas)</div>' + esqEndHtml('esqfe', f.end) +
-    '<div class="pb-dois">' + esqCampo('esqf_tel', 'Telefone', '<input type="text" id="esqf_tel" maxlength="30" autocomplete="off" value="' + escapeHtml(f.telefone || '') + '">') + esqCampo('esqf_mail', 'E-mail', '<input type="email" id="esqf_mail" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.email || '') + '">') + '</div>' +
+    '<div class="pb-dois">' + esqCampo('esqf_tel', 'Telefone', '<input type="text" id="esqf_tel" maxlength="30" autocomplete="off" value="' + escapeHtml(f.telefone || '') + '">') + esqCampo('esqf_zapg', 'WhatsApp geral', '<input type="text" id="esqf_zapg" maxlength="30" autocomplete="off" value="' + escapeHtml(f.whatsapp || '') + '" placeholder="(64) 99999-9999">') + '</div>' +
+    '<div class="pb-dois">' + esqCampo('esqf_mail', 'E-mail', '<input type="email" id="esqf_mail" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.email || '') + '">') + '</div>' +
     esqCampo('esqf_site', 'Site', '<input type="text" id="esqf_site" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.site || '') + '">') +
     esqCampo('esqf_local', 'Cidade da assinatura', '<input type="text" id="esqf_local" maxlength="60" autocomplete="off" value="' + escapeHtml(f.local || '') + '" placeholder="Ex.: Morrinhos"><div class="saldo-data">Aparece antes da data nas procurações e declarações (“Morrinhos, 1 de dezembro de 2026”).</div>') +
     '<div class="form-error" id="esqf_erro"></div><div class="f-rod-in"><button type="button" class="btn btn-ghost" data-esq="cancelar">Cancelar</button><button type="button" class="btn btn-primary" data-esq="salvar">Salvar</button></div>';
@@ -121,7 +148,7 @@ function esqSalvar(){
   var err = qs('esqf_erro'), f = esqS.form, V = function(i){ var e = qs(i); return e ? e.value : ''; }, doc, id;
   if (f.tipo === 'firma'){
     if (qlDigitos(V('esqfe_cep')).length && qlDigitos(V('esqfe_cep')).length !== 8){ err.textContent = 'O CEP deve ter 8 números.'; return; }
-    doc = qlFirmaLimpar({ nome: V('esqf_nome'), telefone: V('esqf_tel'), email: V('esqf_mail'), site: V('esqf_site'), local: V('esqf_local'), end: esqLerEnd('esqfe') }); id = 'firma';
+    doc = qlFirmaLimpar({ nome: V('esqf_nome'), telefone: V('esqf_tel'), whatsapp: V('esqf_zapg'), email: V('esqf_mail'), site: V('esqf_site'), local: V('esqf_local'), end: esqLerEnd('esqfe') }); id = 'firma';
   } else {
     var nome = V('esqf_nome').trim(), num = qlOabNum(V('esqf_oabn')), uf = V('esqf_oabuf') || ((esqS.form.id.match(/-([A-Z]{2})$/) || [])[1] || '');
     if (!nome){ err.textContent = 'Informe o nome do advogado.'; return; }
@@ -141,6 +168,7 @@ function esqAbrir(){
   if (!ov.getAttribute('data-esq')){
     ov.setAttribute('data-esq', '1');
     ov.addEventListener('click', esqClique);
+    ov.addEventListener('change', function(e){ var t = e.target; if (t && t.id === 'esq_fontes' && t.files && t.files.length) esqEnviarFontes(t.files); });
     var f = sgMontar('overlayEsqF', 'Advogado'); f.addEventListener('click', esqClique);
     f.addEventListener('change', function(e){
       var t = e.target; if (!t) return;

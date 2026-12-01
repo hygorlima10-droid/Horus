@@ -107,5 +107,59 @@ function qlAdvLimpar(a){
 }
 function qlFirmaLimpar(f){
   f = f || {}; var e = qlLimpar(f.end || {});
-  return { tipo: 'firma', nome: qlTitulo(f.nome), telefone: qlTitulo(f.telefone), email: qlTitulo(f.email), site: qlTitulo(f.site), local: qlTitulo(f.local), end: { cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf } };
+  return { tipo: 'firma', nome: qlTitulo(f.nome), telefone: qlTitulo(f.telefone), whatsapp: qlTitulo(f.whatsapp), email: qlTitulo(f.email), site: qlTitulo(f.site), local: qlTitulo(f.local), end: { cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf } };
+}
+
+/* ---------- montar os dados de uma minuta (o que a tela "Gerar minuta" envia a /api/minutas/pdf) ---------- */
+var QL_MODELOS = [
+  { id: 'procuracao', t: 'Procuração', s: 'poderes gerais (ad judicia et extra)', pessoas: 'outorgantes', max: 4 },
+  { id: 'vistas', t: 'Procuração para vistas', s: 'poderes limitados a ver os autos', pessoas: 'outorgantes', max: 4 },
+  { id: 'declaracao', t: 'Declaração de hipossuficiência', s: 'gratuidade da justiça', pessoas: 'declarante', max: 1 },
+  { id: 'contrato', t: 'Contrato de honorários', s: 'prestação de serviços de advocacia', pessoas: 'contratantes', max: 4 }
+];
+function qlPrimeiroNome(n){ return qlTitulo(n).split(' ')[0] || ''; }
+function qlDinheiro(v){ var s = String(v == null ? '' : v).trim(); if (!s) return NaN; if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, ''); var n = Number(s.replace(/[^\d.\-]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; }
+/* ent: { principal, outros: [cliente], advogados: [perfil], titular: perfil, firma, form: { data, local, endereco, especial, autos, acao, objetoResumo, foro, total, parcelas, primeiroVencimento, pagamento, chavePix } }
+   Devolve { dados, faltando: [texto…] }: "faltando" impede de gerar (a tela mostra); o servidor confere tudo de novo. */
+function qlMontarMinuta(modelo, ent){
+  var f = ent.form || {}, firma = ent.firma || {}, faltando = [], pessoas = [], c, k, m;
+  var lista = [ent.principal].concat(ent.outros || []).filter(Boolean), mod = QL_MODELOS.filter(function(x){ return x.id === modelo; })[0];
+  if (!mod) return { dados: null, faltando: ['modelo'] };
+  lista = lista.slice(0, mod.max);
+  lista.forEach(function(cl){ var r = qlParaMinuta(cl); pessoas.push(r.pessoa); if (r.faltando.length) faltando.push(qlTitulo(cl.nome) + ': ' + r.faltando.join(', ')); });
+  var endereco = qlTitulo(f.endereco) || (lista[0] ? qlEnderecoLinha((lista[0].qual) || {}) : '');
+  if (!endereco) faltando.push('endereço do cliente');
+  var local = qlTitulo(f.local) || qlTitulo(firma.local); if (!local) faltando.push('cidade da assinatura');
+  var data = f.data; if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) faltando.push('data');
+  var d = { data: data, local: local, endereco: endereco };
+  var advs = (ent.advogados || []).map(function(a){ return qlAdvParaMinuta(a, firma); });
+  advs.forEach(function(a, i){ var fa = a.faltando.filter(function(x){ return x !== 'assinatura'; }); if (fa.length) faltando.push(qlTitulo(a.advogado.nome || 'advogado') + ': ' + fa.join(', ')); });
+  if (modelo === 'declaracao'){ d.declarante = pessoas[0]; return { dados: d, faltando: faltando }; }
+  if (modelo === 'procuracao' || modelo === 'vistas'){
+    d.outorgantes = pessoas; d.outorgados = advs.map(function(a){ return a.advogado; });
+    if (!d.outorgados.length) faltando.push('escolha ao menos um advogado');
+    if (modelo === 'procuracao') d.especial = qlTitulo(f.especial);
+    else { d.autos = qlTitulo(f.autos); if (!d.autos) faltando.push('número dos autos'); }
+    return { dados: d, faltando: faltando };
+  }
+  /* contrato */
+  d.contratantes = pessoas; d.foro = qlTitulo(f.foro) || local; d.acao = qlTitulo(f.acao); d.objetoResumo = qlTitulo(f.objetoResumo); d.pagamento = f.pagamento;
+  if (!d.acao) faltando.push('ação'); if (!d.objetoResumo) faltando.push('resumo do objeto');
+  var tit = ent.titular ? qlAdvParaMinuta(ent.titular, firma) : null;
+  if (!tit) faltando.push('advogado titular');
+  else {
+    var t = tit.advogado; if (!t.sociedade) faltando.push('sociedade do titular (nome e CNPJ no cadastro do advogado)');
+    d.contratado = { titular: { nome: t.nome, nacionalidade: t.nacionalidade, estadoCivil: t.estadoCivil, sexo: t.sexo, oab: t.oab, escritorio: t.escritorio }, sociedade: t.sociedade || null };
+    d.assinaturaDe = qlOabNum(t.oab.numero) + '-' + t.oab.uf;
+  }
+  var total = qlDinheiro(f.total), parc = parseInt(f.parcelas, 10);
+  if (!(total > 0)) faltando.push('valor dos honorários'); if (!(parc >= 1 && parc <= 120)) faltando.push('número de parcelas'); if (!/^\d{4}-\d{2}-\d{2}$/.test(f.primeiroVencimento || '')) faltando.push('primeiro vencimento');
+  d.honorarios = { total: total, parcelas: parc, primeiroVencimento: f.primeiroVencimento };
+  if (['boleto', 'pix', 'cartao'].indexOf(f.pagamento) < 0) faltando.push('forma de pagamento');
+  if (f.pagamento === 'pix'){ d.chavePix = qlTitulo(f.chavePix); if (!d.chavePix) faltando.push('chave Pix'); }
+  var wz = qlTitulo(firma.whatsapp) || qlTitulo(firma.telefone), em = qlTitulo(firma.email);
+  if (!wz || !em) faltando.push('WhatsApp e e-mail do escritório (Configurações › Advogados e escritório)');
+  var cont = (ent.advogados && ent.advogados.length ? ent.advogados : (ent.titular ? [ent.titular] : [])).filter(function(a){ return qlTitulo(a.whatsapp); });
+  d.canais = { geral: { telefone: wz, email: em }, advogados: cont.map(function(a){ return { tratamento: qlSexo(a) === 'F' ? 'Dra.' : 'Dr.', nome: qlPrimeiroNome(a.nome), whatsapp: qlTitulo(a.whatsapp) }; }) };
+  return { dados: d, faltando: faltando };
 }

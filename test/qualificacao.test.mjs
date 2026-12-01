@@ -1,8 +1,9 @@
 // Qualificação do cliente para as minutas (cliente/qualificacao.js): CPF, máscaras, concordância de gênero, endereço em uma linha e o que falta.  Sem servidor:  node test/rodar.mjs qualificacao
 import { readFileSync } from 'node:fs';
+import { validarDados } from '../src/minutas.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8');
-const Q = new Function(src + ';return { qlCpfValido, qlCpfMascara, qlCepMascara, qlEstadoCivilTexto, qlNacionalidadePadrao, qlEnderecoLinha, qlRgTexto, qlFaltando, qlParaMinuta, qlLimpar, QL_ESTADOS, qlCnpjValido, qlCnpjMascara, qlOabPontos, qlAdvDocId, qlAdvFaltando, qlAdvParaMinuta, qlAdvLimpar, qlFirmaLimpar };')();
+const Q = new Function(src + ';return { qlCpfValido, qlCpfMascara, qlCepMascara, qlEstadoCivilTexto, qlNacionalidadePadrao, qlEnderecoLinha, qlRgTexto, qlFaltando, qlParaMinuta, qlLimpar, QL_ESTADOS, qlCnpjValido, qlCnpjMascara, qlOabPontos, qlAdvDocId, qlAdvFaltando, qlAdvParaMinuta, qlAdvLimpar, qlFirmaLimpar, qlMontarMinuta, qlDinheiro, QL_MODELOS };')();
 const ex = JSON.parse(readFileSync(new URL('../docs/poc-minutas/exemplos/procuracao-casal.json', import.meta.url), 'utf8'));
 
 console.log('\n— CPF e máscaras');
@@ -54,4 +55,27 @@ const al = Q.qlAdvLimpar({ nome: '  Fulano   de Tal ', sexo: 'M', oab: { numero:
 check(al.nome === 'Fulano de Tal' && al.oab.numero === '60456' && al.oab.uf === 'GO' && !al.sociedade && al.usaEnderecoDoEscritorio === true, 'ao salvar: normaliza nome, OAB e UF; sem sociedade não cria o campo');
 const fl = Q.qlFirmaLimpar({ nome: ' Falone  Advogados ', end: { cep: '75650079', uf: 'go', logradouro: 'Av. X' }, local: 'Morrinhos' });
 check(fl.tipo === 'firma' && fl.nome === 'Falone Advogados' && fl.end.cep === '75.650-079' && fl.end.uf === 'GO' && fl.local === 'Morrinhos', 'dados do escritório normalizados');
+
+console.log('\n— dados das minutas (o que a tela envia ao servidor)');
+const cliF = { nome: 'Maria das Dores da Silva', qual: { sexo: 'F', nacionalidade: 'brasileira', estadoCivil: 'casado', profissao: 'produtora rural', cpf: '529.982.247-25', rg: '7654321', rgOrgao: 'DGPC/GO', logradouro: 'Fazenda Exemplo', numero: 's/n', cidade: 'Cidade', uf: 'GO', cep: '00.000-000' } };
+const cliM = { nome: 'João Carlos da Silva', qual: { sexo: 'M', nacionalidade: 'brasileiro', estadoCivil: 'casado', profissao: 'produtor rural', cpf: '123.456.789-09', rg: '1234567', rgOrgao: 'SSP/GO', logradouro: 'Fazenda Exemplo', numero: 's/n', cidade: 'Cidade', uf: 'GO', cep: '00.000-000' } };
+const advA = { ...adv, whatsapp: '(00) 90000-0000' }, advC = { tipo: 'advogado', nome: 'Carlos Eduardo Prado', sexo: 'M', nacionalidade: 'brasileiro', estadoCivil: 'casado', oab: { numero: '22222', uf: 'GO' }, usaEnderecoDoEscritorio: true, whatsapp: '(00) 90000-1111' };
+const firma2 = { ...firma, local: 'Morrinhos', telefone: '(00) 0000-0000', email: 'contato@exemplo.com.br' };
+const base = { principal: cliF, outros: [cliM], advogados: [advA, advC], titular: advA, firma: firma2, form: { data: '2026-12-01' } };
+let mm = Q.qlMontarMinuta('declaracao', base);
+check(mm.faltando.length === 0 && mm.dados.declarante.nome === 'Maria das Dores da Silva' && mm.dados.declarante.estadoCivil === 'casada' && mm.dados.declarante.rg === '7654321 DGPC/GO' && !mm.dados.outorgantes && validarDados('declaracao', mm.dados) === null, 'declaração: só a pessoa principal, completa e aceita pelo servidor');
+mm = Q.qlMontarMinuta('procuracao', { ...base, form: { ...base.form, especial: 'Poderes especiais.' } });
+check(mm.faltando.length === 0 && mm.dados.outorgantes.length === 2 && mm.dados.outorgados.length === 2 && mm.dados.outorgados[0].sociedade.cnpj === '11.222.333/0001-81' && !mm.dados.outorgados[1].sociedade && mm.dados.endereco.startsWith('Fazenda Exemplo, s/n.º') && validarDados('procuracao', mm.dados) === null, 'procuração: dois outorgantes, dois advogados (um sem sociedade), endereço do primeiro; aceita pelo servidor');
+mm = Q.qlMontarMinuta('vistas', { ...base, form: { ...base.form, autos: '0000000-00.2026.8.09.0000' } });
+check(mm.faltando.length === 0 && mm.dados.autos === '0000000-00.2026.8.09.0000' && validarDados('vistas', mm.dados) === null, 'vistas: com o número dos autos, aceita pelo servidor');
+check(Q.qlMontarMinuta('vistas', base).faltando.indexOf('número dos autos') >= 0, 'vistas sem autos: aponta o que falta');
+const fc = { ...base.form, acao: 'Ação Anulatória de Leilão Extrajudicial', objetoResumo: 'propositura e acompanhamento de Ação Anulatória', total: '70.000,00', parcelas: '7', primeiroVencimento: '2026-12-30', pagamento: 'boleto' };
+mm = Q.qlMontarMinuta('contrato', { ...base, form: fc });
+check(mm.faltando.length === 0 && mm.dados.honorarios.total === 70000 && mm.dados.honorarios.parcelas === 7 && mm.dados.contratado.sociedade.nome.startsWith('Souza Lima') && mm.dados.assinaturaDe === '11111-GO' && mm.dados.foro === 'Morrinhos' && validarDados('contrato', mm.dados) === null, 'contrato: honorários, titular com sociedade, assinatura do titular, foro padrão; aceito pelo servidor');
+check(mm.dados.canais.geral.email === 'contato@exemplo.com.br' && mm.dados.canais.advogados.length === 2 && mm.dados.canais.advogados[0].tratamento === 'Dra.' && mm.dados.canais.advogados[0].nome === 'Ana' && mm.dados.canais.advogados[1].tratamento === 'Dr.', 'contrato: canais oficiais (escritório e WhatsApp dos advogados, Dra./Dr. pelo sexo)');
+mm = Q.qlMontarMinuta('contrato', { ...base, form: { ...fc, pagamento: 'pix' } }); check(mm.faltando.indexOf('chave Pix') >= 0, 'contrato com Pix: pede a chave');
+mm = Q.qlMontarMinuta('contrato', { ...base, titular: advC, form: fc }); check(mm.faltando.some((x) => /sociedade do titular/.test(x)), 'titular sem sociedade: avisa');
+mm = Q.qlMontarMinuta('procuracao', { principal: { nome: 'Só Nome' }, advogados: [], firma: {}, form: {} });
+check(mm.faltando.some((x) => /Só Nome: sexo/.test(x)) && mm.faltando.indexOf('escolha ao menos um advogado') >= 0 && mm.faltando.indexOf('data') >= 0 && mm.faltando.indexOf('cidade da assinatura') >= 0, 'cliente sem ficha e formulário vazio: lista tudo o que falta');
+check(Q.qlDinheiro('70.000,00') === 70000 && Q.qlDinheiro('1500') === 1500 && Q.qlDinheiro('1.500.000') === 1500000 && Q.qlDinheiro('12,5') === 12.5, 'valores em reais: com vírgula, com ponto de milhar e simples');
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

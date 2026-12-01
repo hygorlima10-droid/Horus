@@ -112,6 +112,8 @@ export function validarDados(modelo, d) {
     if (!['boleto', 'pix', 'cartao'].includes(d.pagamento)) return 'Escolha a forma de pagamento (boleto, Pix ou cartão).';
     if (d.pagamento === 'pix' && !txt(d.chavePix, 120)) return 'Informe a chave Pix.';
     if (!txt(d.foro, 80)) return 'Informe o foro.';
+    const cg = d.canais && d.canais.geral; if (!cg || !txt(cg.telefone, 40) || !txt(cg.email, 120)) return 'Informe o WhatsApp e o e-mail do escritório (canais oficiais).';
+    if (!Array.isArray(d.canais.advogados) || d.canais.advogados.length > 8 || d.canais.advogados.some((x) => !x || !txt(x.nome, 60) || !txt(x.whatsapp, 30) || !txt(x.tratamento, 10))) return 'Confira o WhatsApp dos advogados nos canais oficiais.';
     return null;
   }
   return 'Modelo desconhecido.';
