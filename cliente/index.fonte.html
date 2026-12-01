@@ -34334,7 +34334,7 @@ function pdfCriar(meta){
    Cada cálculo é salvo na coleção `calculos`, ligado ao processo e ao cliente, e pode ser refeito "até hoje" com um toque.
    Cenários: cumprimento de sentença, execução de título extrajudicial, ação monitória, honorários sucumbenciais e projeção de juros futuros.
    ============================================================ */
-var auS = { itens: [], ok: false, carregando: false, erro: '', series: null, serieEm: '', serieErro: '', carregandoSeries: false, calc: null, view: 'lista', evol: false, sujo: false, msg: '' };
+var auS = { itens: [], ok: false, carregando: false, erro: '', series: null, serieEm: '', serieErro: '', carregandoSeries: false, calc: null, view: 'lista', evol: false, sujo: false, msg: '', vinc: '', buscaCli: '' };
 var AU_CENARIOS = [
   ['cumprimento', 'Cumprimento de sentença', 'Vale para sentença e acórdão: você informa os termos iniciais fixados na decisão. Multa e honorários do art. 523 opcionais.'],
   ['execucao', 'Execução de título extrajudicial', 'Juros e multa do contrato; honorários do art. 827 do CPC.'],
@@ -34342,7 +34342,6 @@ var AU_CENARIOS = [
   ['honorarios', 'Honorários sucumbenciais (avulso)', 'Só os honorários: valor da causa atualizado, condenação, valor informado ou valor fixo.'],
   ['juros', 'Juros futuros', 'Quanto vai dar daqui a um prazo (termo de acordo longo, novação de dívida): calculadora simples de juros, simples ou compostos.']
 ];
-var AU_PERFIS = [['lei14905', 'Lei 14.905/2024 (padrão)'], ['selic', 'Selic até 29/08/2024 e Lei 14.905 depois'], ['personalizado', 'Personalizado']];
 function auCss(){
   if (qs('auCss')) return;
   var st = document.createElement('style'); st.id = 'auCss';
@@ -34350,14 +34349,14 @@ function auCss(){
     '.au-cen{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:11px 14px;margin:0 0 8px;font:inherit;color:var(--ink);cursor:pointer}.au-cen b{display:block;font-size:var(--t3)}.au-cen small{color:var(--ink-soft);font-size:var(--t2)}.au-cen:hover{border-color:var(--accent)}' +
     '.au-sec{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:0 0 10px}.au-sec>h3{margin:0 0 8px;font-size:var(--t1);letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}' +
     '.au-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.au-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.au-f label{display:block;font-size:var(--t1);font-weight:700;color:var(--ink-soft);margin:6px 0 2px}' +
-    '.au-f input,.au-f select{width:100%;box-sizing:border-box;min-height:38px;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font:inherit;background:var(--bg,#fff);color:var(--ink)}' +
+    '.au-f input,.au-f select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:38px;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font:inherit;background:var(--bg,#fff);color:var(--ink)}' +
     '.au-lin{display:grid;grid-template-columns:minmax(120px,1.1fr) minmax(90px,1fr) minmax(0,1.4fr) 34px;gap:6px;align-items:center;margin:5px 0}.au-lin input{width:100%;box-sizing:border-box;min-height:36px;border:1px solid var(--border);border-radius:9px;padding:5px 8px;font:inherit;background:var(--bg,#fff);color:var(--ink)}' +
     '.au-x{min-height:34px;border:0;background:transparent;color:var(--urgente);font-size:18px;cursor:pointer}.au-seg{display:inline-flex;background:var(--surface-2,#eceae4);border-radius:99px;padding:3px;margin:2px 0 6px}.au-seg button{border:0;background:transparent;border-radius:99px;padding:5px 13px;font:inherit;font-weight:800;font-size:var(--t2);cursor:pointer;color:var(--ink)}.au-seg button.on{background:var(--ink);color:var(--bg,#fff)}' +
     '.au-ac{border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin:6px 0}.au-ac>label{display:flex;align-items:center;gap:8px;font-weight:700}.au-ac>label input{width:auto;min-height:0}.au-nota{font-size:var(--t2);color:var(--ink-soft);margin:4px 0}' +
     '.au-res{background:#12172A;color:#fff;border-radius:16px;padding:13px 15px;margin:10px 0}.au-res .t{font-size:var(--t1);opacity:.7;text-transform:uppercase;letter-spacing:.05em}.au-res .v{font-size:28px;font-weight:800;margin:2px 0 8px}.au-res .l{display:flex;justify-content:space-between;gap:10px;font-size:var(--t2);padding:2px 0;opacity:.92}.au-res .l.n{color:#FFB4B4}.au-res .l.s{font-weight:800;opacity:1;border-top:1px solid rgba(255,255,255,.25);margin-top:3px;padding-top:5px}' +
     '.au-av{background:rgba(201,133,0,.14);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:var(--t2)}.au-tb{width:100%;border-collapse:collapse;font-size:var(--t2)}.au-tb th{text-align:right;font-size:var(--t1);color:var(--ink-soft);padding:4px 5px;border-bottom:1px solid var(--border)}.au-tb th:first-child,.au-tb td:first-child{text-align:left}.au-tb td{text-align:right;padding:5px;border-bottom:1px solid var(--surface-2,#eee);font-variant-numeric:tabular-nums}.au-tb tr.pj td{color:var(--ink-soft);font-style:italic}' +
     '.au-it{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:0 0 8px}.au-it b{display:block}.au-it small{color:var(--ink-soft);font-size:var(--t2)}.au-it .v{font-weight:800;white-space:nowrap}' +
-    '.au-acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}@media (max-width:640px){.au-g3{grid-template-columns:repeat(2,minmax(0,1fr))}.au-lin{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.au-lin .d{grid-column:1/3;order:4}}';
+    '.au-acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.au-f input[type=date],.au-lin input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left;display:block}.au-f select+input,.au-f input+select{margin-top:6px}.au-f>*,.au-g>*,.au-g3>*{min-width:0}.au-lin>*{min-width:0}@media (max-width:640px){.au-g3{grid-template-columns:repeat(2,minmax(0,1fr))}.au-lin{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.au-lin .d{grid-column:1/3;order:4}}@media (max-width:520px){.au-g,.au-g3{grid-template-columns:minmax(0,1fr)}}';
   document.head.appendChild(st);
 }
 function auFmtCnj(n){ var d = String(n || '').replace(/\D/g, ''); return d.length === 20 ? d.slice(0, 7) + '-' + d.slice(7, 9) + '.' + d.slice(9, 13) + '.' + d.slice(13, 14) + '.' + d.slice(14, 16) + '.' + d.slice(16) : String(n || ''); }
@@ -34387,10 +34386,62 @@ function auCarregarLista(forcar){
 function auDoProcesso(num){ var d = String(num || '').replace(/\D/g, ''); return d ? auS.itens.filter(function(x){ return String(x.processo || '').replace(/\D/g, '') === d; }) : []; }
 function auDoCliente(cid){ return cid ? auS.itens.filter(function(x){ return x.clienteId === cid; }) : []; }
 
+
+/* ---------- processo e cliente: vínculo pelo número ou pelo nome ---------- */
+function auNorm(t){ return String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function auClientesAtivos(){ return (typeof clientes !== 'undefined' ? clientes : []).filter(function(x){ return !x.arquivado; }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }); }
+function auTodosProcessos(){ try{ var mp = prMapa(); return mp.ordem.map(function(n){ return mp.m[n]; }); }catch(e){ return []; } }
+function auProcsDoCliente(cid){ return cid ? auTodosProcessos().filter(function(r){ return prClienteIds(r).indexOf(cid) >= 0; }) : []; }
+/* acha processos do cadastro pelo número (com ou sem pontos) ou por um pedaço do nome das partes/do cliente */
+function auAcharProc(txt){
+  var t = String(txt || '').trim(); if (!t) return [];
+  var dig = t.replace(/\D/g, ''), todos = auTodosProcessos();
+  if (dig.length >= 15){ var n = prNum(t); return todos.filter(function(r){ return r.num === n; }); }
+  var q = auNorm(t); if (q.length < 3) return [];
+  return todos.filter(function(r){ return auNorm([r.numero, prPartes(r), prClienteIds(r).map(auCliNome).join(' ')].join(' ')).indexOf(q) >= 0; });
+}
+function auPreencherPorProcesso(c, saindo){
+  var t = String(c.processo || '').trim();
+  if (!t){ auS.vinc = ''; return false; }
+  if (!saindo && t.replace(/\D/g, '').length < 15) return false;   /* digitando um nome: só liga ao sair do campo, para não trocar o texto no meio da digitação */
+  var ach = auAcharProc(t);
+  if (ach.length === 1){
+    var r = ach[0], ids = prClienteIds(r), mudou = c.processo !== r.numero;
+    c.processo = r.numero;
+    if (ids.length === 1){ c.clienteId = ids[0]; auS.vinc = 'Processo do cadastro, ligado a ' + auCliNome(ids[0]) + '.'; }
+    else if (ids.length > 1){ if (ids.indexOf(c.clienteId) < 0) c.clienteId = ''; auS.vinc = 'Este processo tem ' + ids.length + ' clientes: escolha o cliente deste cálculo.'; }
+    else auS.vinc = 'Processo do cadastro, ainda sem cliente ligado.';
+    return true;
+  }
+  if (ach.length > 1){ auS.vinc = ach.length + ' processos combinam com “' + t + '”: escolha um da lista ou digite o número completo.'; return saindo; }
+  auS.vinc = saindo ? 'Não achei esse processo no cadastro; o cálculo fica ligado só pelo número digitado.' : '';
+  return false;
+}
+function auPreencherPorCliente(c){
+  if (!c.clienteId){ auS.vinc = ''; return; }
+  var ps = auProcsDoCliente(c.clienteId), atual = String(c.processo || '').trim();
+  if (atual && ps.some(function(r){ return r.numero === atual || prNum(r.numero) === prNum(atual); })){ auS.vinc = ''; return; }
+  if (!atual && ps.length === 1){ c.processo = ps[0].numero; auS.vinc = 'Processo do cliente preenchido: ' + ps[0].numero + '.'; }
+  else if (!atual && ps.length > 1) auS.vinc = auCliNome(c.clienteId) + ' tem ' + ps.length + ' processos: escolha no campo Processo.';
+  else if (!ps.length) auS.vinc = auCliNome(c.clienteId) + ' ainda não tem processo cadastrado.';
+  else auS.vinc = '';
+}
+function auProcCliHtml(c, titulo, comLista){
+  var cli = auClientesAtivos(), q = auNorm(auS.buscaCli), sel = c.clienteId;
+  var achados = q ? cli.filter(function(x){ return x.id === sel || auNorm(x.nome).indexOf(q) >= 0; }) : cli;
+  var procs = (c.clienteId && auProcsDoCliente(c.clienteId).length ? auProcsDoCliente(c.clienteId) : auTodosProcessos());
+  var dl = comLista ? '<datalist id="auProcs">' + procs.map(function(r){ return '<option value="' + escapeHtml(r.numero) + '" label="' + escapeHtml(prTitulo(r)) + '"></option>'; }).join('') + '</datalist>' : '';
+  return '<div class="au-sec"><h3>' + titulo + '</h3><div class="au-g">' +
+    '<div class="au-f"><label>Processo (número ou nome da parte)</label><input type="text"' + (comLista ? ' list="auProcs"' : '') + ' data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número ou nome" autocomplete="off">' + dl + '</div>' +
+    '<div class="au-f"><label>Cliente (digite o nome para buscar)</label><input type="search" data-au="_buscaCli" data-t="s" value="' + escapeHtml(auS.buscaCli) + '" placeholder="Buscar cliente pelo nome" autocomplete="off">' +
+    '<select data-au="clienteId" data-t="s"><option value="">—</option>' + achados.map(function(x){ return '<option value="' + escapeHtml(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + escapeHtml(x.nome) + '</option>'; }).join('') + '</select></div></div>' +
+    (auS.vinc ? '<div class="au-nota" id="auVinc">' + escapeHtml(auS.vinc) + '</div>' : '') + '</div>';
+}
+
 /* ---------- o cálculo em edição ---------- */
 function auNovoCalc(cenario, pre){
   pre = pre || {}; var hoje = todayISO();
-  var c = { id: '', cenario: cenario, clienteId: pre.clienteId || '', processo: pre.processo || '', dataFinal: hoje, perfil: 'lei14905', indice: 'ipca', jurosPers: { tipo: 'taxalegal', taxa: '1' }, troca: null,
+  var c = { id: '', cenario: cenario, clienteId: pre.clienteId || '', processo: pre.processo || '', dataFinal: hoje, perfil: 'selic', indice: 'ipca', jurosPers: { tipo: 'taxalegal', taxa: '1' }, troca: null,
     termoCorrecao: { modo: 'cada', data: '' }, termoJuros: { modo: 'cada', data: '' }, projetar: false, modoParcelas: 'sucessivas', gerador: { data: '', valor: '', qtd: '3', periodo: 'mes', ate: false },
     principais: [], custas: [], abatimentos: [],
     acessorios: { multa523: { ativo: true, pct: '10' }, hon523: { ativo: true, pct: '10' }, multaContratual: { ativo: false, modo: 'pct', pct: '2', base: 'principal', valor: '', data: '' }, honSuc: { ativo: false, modo: 'pct', base: 'causa', pct: '10', valorBase: '', dataBase: '', transito: '', valor: '' } } };
@@ -34491,25 +34542,28 @@ function auPrincipaisHtml(c){
   return h + auLinhas('principais', 'Adicionar parcela');
 }
 function auTermosHtml(c){
-  var tc = c.termoCorrecao, tj = c.termoJuros, j = c.jurosPers;
+  var tc = c.termoCorrecao, tj = c.termoJuros;
   return '<div class="au-g">' + auSel('Correção desde', 'termoCorrecao.modo', tc.modo, [['cada', 'a data de cada valor'], ['unica', 'uma data única (da decisão)']]) + (tc.modo === 'unica' ? auCampo('Data', 'termoCorrecao.data', tc.data, { tipo: 'date' }) : '<div></div>') + '</div>' +
     '<div class="au-g">' + auSel('Juros desde', 'termoJuros.modo', tj.modo, [['cada', 'a data de cada valor'], ['unica', 'uma data única (citação, sentença…)']]) + (tj.modo === 'unica' ? auCampo('Data', 'termoJuros.data', tj.data, { tipo: 'date' }) : '<div></div>') + '</div>' +
-    (c.perfil === 'personalizado' ? '<div class="au-g">' + auSel('Juros', 'jurosPers.tipo', j.tipo, [['taxalegal', 'Taxa legal (Selic − IPCA)'], ['legais', 'Juros legais (0,5% e 1% a.m.)'], ['fixo', 'Taxa fixa ao mês'], ['nenhum', 'Sem juros']]) + (j.tipo === 'fixo' ? auCampo('Taxa (% ao mês)', 'jurosPers.taxa', j.taxa, { num: 1 }) : '<div></div>') + '</div>' : '') +
     '<div class="au-g">' + auCampo('Trocar de índice em (opcional)', 'troca.data', c.troca && c.troca.data, { tipo: 'date' }) + auSel('Passa a valer', 'troca.indice', c.troca && c.troca.indice || '', [['', '—']].concat(AU_INDICES.filter(function(x){ return x[0] !== 'nenhum'; }))) + '</div>';
 }
+function auJurosPersHtml(c){
+  if (c.perfil !== 'personalizado') return '';
+  var j = c.jurosPers || { tipo: 'taxalegal' };
+  return '<div class="au-g">' + auSel('Juros', 'jurosPers.tipo', j.tipo, [['taxalegal', 'Taxa legal (Selic − IPCA)'], ['legais', 'Juros legais (0,5% e 1% a.m.)'], ['fixo', 'Taxa fixa ao mês'], ['nenhum', 'Sem juros']]) + (j.tipo === 'fixo' ? auCampo('Taxa (% ao mês)', 'jurosPers.taxa', j.taxa, { num: 1 }) : '<div></div>') + '</div>';
+}
 function auNotaPerfil(c){
-  if (c.perfil === 'selic') return 'Até 29/08/2024: Selic acumulada como índice único (sem juros à parte); depois: o índice escolhido e a taxa legal.';
-  if (c.perfil === 'personalizado') return 'Você escolhe o índice e os juros de todo o período.';
-  return 'Taxa legal (Selic − IPCA, art. 406 do CC) desde 30/08/2024; antes, juros legais de 0,5% a.m. (até 10/01/2003) e 1% a.m. depois. Juros simples, pró-rata dia.';
+  if (c.perfil === 'personalizado') return 'Você escolhe o índice e os juros de todo o período (juros de contrato ou da decisão).';
+  if (c.perfil === 'lei14905') return 'Cálculo salvo com a regra antiga (juros legais de 1% a.m. até 29/08/2024). Para seguir a regra automática por data, use o botão abaixo.';
+  return 'Regra automática, pela data de cada valor: até 29/08/2024, Selic acumulada (correção e juros); a partir de 30/08/2024, o índice escolhido e a taxa legal (Selic − IPCA, art. 406 do CC, Lei 14.905/2024). Juros simples, pró-rata dia.';
 }
 function auCalcHtml(){
   if (auS.calc && auS.calc.cenario === 'juros') return auJurosTela();
   var c = auS.calc, h = '<div class="au-h"><b>' + escapeHtml(auNomeCenario(c.cenario)) + '</b><button type="button" class="btn btn-ghost" data-au-a="lista">Voltar</button></div>' + auSerieAviso();
-  var cli = (typeof clientes !== 'undefined' ? clientes : []).filter(function(x){ return !x.arquivado; }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
-  var procs = []; try{ procs = Object.keys(prMapa().m); }catch(e){}
-  h += '<div class="au-sec"><h3>Processo e cliente</h3><div class="au-g">' + '<div class="au-f"><label>Processo</label><input type="text" list="auProcs" data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número do processo" autocomplete="off"><datalist id="auProcs">' + procs.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist></div>' +
-    auSel('Cliente', 'clienteId', c.clienteId, [['', '—']].concat(cli.map(function(x){ return [x.id, x.nome]; }))) + '</div></div>';
-  h += '<div class="au-sec"><h3>Datas e índices</h3><div class="au-g3">' + auCampo('Atualizar até', 'dataFinal', c.dataFinal, { tipo: 'date' }) + auSel('Regra de juros', 'perfil', c.perfil, AU_PERFIS) + auSel('Índice de correção', 'indice', c.indice, AU_INDICES) + '</div><div class="au-acts" style="margin:2px 0"><button type="button" class="btn btn-ghost" data-au-a="hoje">Usar hoje</button></div><div class="au-nota">' + auNotaPerfil(c) + '</div><label class="au-nota" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;min-height:0" data-au="projetar" data-t="b"' + (c.projetar ? ' checked' : '') + '> Projetar até uma data futura: completar os meses sem índice publicado com o último conhecido (sai marcado como projetado)</label>' +
+  h += auProcCliHtml(c, 'Processo e cliente', true);
+  h += '<div class="au-sec"><h3>Datas e índices</h3><div class="au-g">' + auCampo('Atualizar até', 'dataFinal', c.dataFinal, { tipo: 'date' }) + auSel('Índice de correção', 'indice', c.indice, AU_INDICES) + '</div><div class="au-acts" style="margin:2px 0"><button type="button" class="btn btn-ghost" data-au-a="hoje">Usar hoje</button>' + (c.perfil === 'lei14905' ? '<button type="button" class="btn btn-ghost" data-au-a="regra-auto">Usar a regra automática</button>' : '') + '</div><div class="au-nota">' + auNotaPerfil(c) + '</div>' +
+    '<label class="au-nota" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;min-height:0" data-au="perfilPers" data-t="b"' + (c.perfil === 'personalizado' ? ' checked' : '') + '> Juros diferentes do legal (contrato ou decisão): escolher os juros de todo o período</label>' + auJurosPersHtml(c) +
+    '<label class="au-nota" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;min-height:0" data-au="projetar" data-t="b"' + (c.projetar ? ' checked' : '') + '> Projetar até uma data futura: completar os meses sem índice publicado com o último conhecido (sai marcado como projetado)</label>' +
     '<details class="au-ac"' + (c.termoCorrecao.modo === 'unica' || c.termoJuros.modo === 'unica' || c.troca ? ' open' : '') + '><summary><b>Termos iniciais conforme a decisão (sentença ou acórdão)</b></summary>' + auTermosHtml(c) + '</details></div>';
   if (c.cenario !== 'honorarios') h += '<div class="au-sec"><h3>Valores principais</h3>' + auPrincipaisHtml(c) + '</div>';
   h += '<div class="au-sec"><h3>Valores acessórios</h3>' + auAcessoriosHtml(c) + '</div>';
@@ -34567,7 +34621,7 @@ function auJurosTela(){
     '<div class="au-g">' + (J.calc === 'prazo' ? '<div class="au-f"><label>Prazo</label><input type="text" value="calculado" disabled></div>' : auCampo('Prazo', 'juros.prazo', J.prazo, { num: 1 })) + auSel('Unidade do prazo', 'juros.tipPrazo', J.tipPrazo, pz) + '</div></div>';
   h += '<div id="auRes">' + auJurosRes() + '</div>';
   h += '<div class="au-sec"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto;min-height:0" data-au="juros.cronograma" data-t="b"' + (J.cronograma ? ' checked' : '') + '> Incluir o cronograma mês a mês (na tela e no PDF)</label></div>';
-  h += '<div class="au-sec"><h3>Processo e cliente (opcional)</h3><div class="au-g"><div class="au-f"><label>Processo</label><input type="text" data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número do processo" autocomplete="off"></div>' + auSel('Cliente', 'clienteId', c.clienteId, [['', '—']].concat((typeof clientes !== 'undefined' ? clientes : []).filter(function(x){ return !x.arquivado; }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }).map(function(x){ return [x.id, x.nome]; }))) + '</div></div>';
+  h += auProcCliHtml(c, 'Processo e cliente (opcional)', true);
   h += '<div class="au-acts"><button type="button" class="btn btn-primary" data-au-a="pdf">Gerar PDF</button><button type="button" class="btn btn-ghost" data-au-a="salvar">Salvar</button></div><div class="au-nota" id="auMsg">' + escapeHtml(auS.msg) + '</div>';
   return h;
 }
@@ -34601,7 +34655,18 @@ function auEntrada(el, saindo){
   if (lista){ var i = Number(el.getAttribute('data-i')), k = el.getAttribute('data-c'); if (c[lista] && c[lista][i]) c[lista][i][k] = el.value; auS.sujo = true; auSoResultado(); return; }
   if (!cam) return;
   var t = el.getAttribute('data-t'), v = t === 'b' ? el.checked : el.value;
+  if (cam === '_buscaCli'){   /* busca de cliente pelo nome: filtra a lista; se só um combina, já liga */
+    auS.buscaCli = v; var q = auNorm(v), ach = q.length >= 2 ? auClientesAtivos().filter(function(x){ return auNorm(x.nome).indexOf(q) >= 0; }) : [];
+    if (ach.length === 1){ c.clienteId = ach[0].id; auS.sujo = true; auPreencherPorCliente(c); }
+    else if (q && !ach.length) auS.vinc = 'Nenhum cliente com “' + v.trim() + '”.';
+    else if (ach.length > 1) auS.vinc = ach.length + ' clientes combinam: escolha na lista ou digite mais do nome.';
+    else auS.vinc = '';
+    auRender(); return;
+  }
+  if (cam === 'perfilPers'){ c.perfil = v ? 'personalizado' : 'selic'; auS.sujo = true; auRender(); return; }
   auSetCaminho(c, cam, v); auS.sujo = true;
+  if (cam === 'processo'){ var ligou = auPreencherPorProcesso(c, saindo); if (ligou || saindo) auRender(); return; }
+  if (cam === 'clienteId'){ auS.buscaCli = ''; auPreencherPorCliente(c); auRender(); return; }
   if (cam === 'troca.data' || cam === 'troca.indice'){ if (!c.troca) c.troca = {}; }
   if (t === 'b' || el.tagName === 'SELECT' || AU_ESTRUTURAIS[cam] || (saindo && cam === 'dataFinal')) auRender(); else auSoResultado();
 }
@@ -34609,12 +34674,13 @@ function auAcao(a, b){
   var c = auS.calc;
   if (a === 'novo'){ auS.view = 'novo'; auRender(); }
   else if (a === 'lista'){ auS.view = 'lista'; auS.calc = null; auS.msg = ''; auRender(); }
-  else if (a === 'cenario'){ var pre = auS.pre || {}; auS.pre = null; auS.calc = auNovoCalc(b.getAttribute('data-v'), pre); auS.view = 'calc'; auS.evol = false; auS.sujo = false; auS.msg = ''; auCarregarSeries(); auRender(); }
+  else if (a === 'cenario'){ var pre = auS.pre || {}; auS.pre = null; auS.calc = auNovoCalc(b.getAttribute('data-v'), pre); auS.vinc = ''; auS.buscaCli = ''; auS.view = 'calc'; auS.evol = false; auS.sujo = false; auS.msg = ''; auCarregarSeries(); auRender(); }
   else if (a === 'abrir' || a === 'refazer'){ var x = auS.itens.filter(function(i){ return i.id === b.getAttribute('data-id'); })[0]; if (x) auAbrirCalc(x, a === 'refazer'); }
   else if (a === 'apagar'){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo'; return; } var id = b.getAttribute('data-id'); auApi('/api/db/calculos/' + encodeURIComponent(id), 'DELETE').then(function(){ auS.itens = auS.itens.filter(function(i){ return i.id !== id; }); auAtualizar(); toast('Cálculo apagado.'); }).catch(function(e){ toast(e.message || 'Não consegui apagar.'); }); }
   else if (a === 'reindices'){ auS.serieErro = ''; auS.series = null; auCarregarSeries(true); auRender(); }
   else if (!c) return;
   else if (a === 'hoje'){ c.dataFinal = todayISO(); auS.sujo = true; auRender(); }
+  else if (a === 'regra-auto'){ c.perfil = 'selic'; auS.sujo = true; auRender(); }
   else if (a === 'set'){ auSetCaminho(c, b.getAttribute('data-p'), b.getAttribute('data-v')); auS.sujo = true; auRender(); }
   else if (a === 'add'){ var l = b.getAttribute('data-l'); (c[l] = c[l] || []).push({ data: '', valor: '', desc: '' }); auS.sujo = true; auRender(); }
   else if (a === 'del'){ var ll = b.getAttribute('data-l'); c[ll].splice(Number(b.getAttribute('data-i')), 1); auS.sujo = true; auRender(); }
@@ -34638,7 +34704,7 @@ function auAcao(a, b){
 }
 function auAbrirCalc(x, hoje){
   var base = auNovoCalc(x.cenario || 'cumprimento'); auS.calc = Object.assign(base, JSON.parse(JSON.stringify(x))); delete auS.calc.resumo; auS.calc.pensao = Object.assign(base.pensao, auS.calc.pensao || {}); auS.calc.juros = Object.assign(base.juros, auS.calc.juros || {}); if (hoje){ auS.calc.dataFinal = todayISO(); auS.sujo = true; } else auS.sujo = false;
-  auS.view = 'calc'; auS.evol = false; auS.msg = ''; try{ if (activeTab !== 'atualizacao') setActiveTab('atualizacao'); }catch(e){} auCarregarSeries(); auRender();
+  auS.view = 'calc'; auS.evol = false; auS.msg = ''; auS.vinc = ''; auS.buscaCli = ''; try{ if (activeTab !== 'atualizacao') setActiveTab('atualizacao'); }catch(e){} auCarregarSeries(); auRender();
   if (hoje) toast('Cálculo refeito até hoje. Salve para guardar a nova versão.');
 }
 /* atalho das fichas: abre o "Novo cálculo" já ligado ao cliente e/ou ao processo */
@@ -34712,7 +34778,7 @@ function auPdfBytes(c, r, ev){
   var D = auPdfDoc(), d = D.d, M = D.M, L = D.L, W = D.W, st = D.st;
   var cab = auNomeCenario(c.cenario) + (c.processo ? ' · Proc. ' + c.processo : '') + (auCliNome(c.clienteId) ? ' · ' + auCliNome(c.clienteId) : '') + ' · cálculo em ' + fmtData(todayISO());
   D.cabecalhoDoc('DEMONSTRATIVO DE DÉBITO ATUALIZADO', cab);
-  var perfilTxt = c.perfil === 'selic' ? 'Selic acumulada até 29/08/2024 (sem juros à parte); depois, taxa legal (Lei 14.905/2024) · ' : (c.perfil === 'personalizado' ? ({ taxalegal: 'Taxa legal (Selic − IPCA)', legais: 'Juros legais (0,5% e 1% a.m.)', fixo: 'Taxa fixa de ' + (c.jurosPers.taxa || 0) + '% a.m.', nenhum: 'Sem juros' }[c.jurosPers.tipo] || '') + ' · ' : 'Juros legais (0,5% até 10/01/2003 e 1% a partir de 11/01/2003) e taxa legal a partir de 30/08/2024 (Lei 14.905/2024) · ');
+  var perfilTxt = c.perfil === 'personalizado' ? (({ taxalegal: 'Taxa legal (Selic − IPCA)', legais: 'Juros legais (0,5% e 1% a.m.)', fixo: 'Taxa fixa de ' + (c.jurosPers.taxa || 0) + '% a.m.', nenhum: 'Sem juros' })[c.jurosPers.tipo] || '') + ' · ' : (c.perfil === 'lei14905' ? 'Juros legais (0,5% até 10/01/2003 e 1% a partir de 11/01/2003) e taxa legal a partir de 30/08/2024 (Lei 14.905/2024) · ' : 'Regra pela data de cada valor: Selic acumulada até 29/08/2024 (sem juros à parte) e, a partir de 30/08/2024, taxa legal (Lei 14.905/2024) · ');
   var idxNome = (AU_INDICES.filter(function(x){ return x[0] === c.indice; })[0] || ['', c.indice])[1], datas = r.principais.map(function(p){ return p.data; }).sort();
   var termoJ = c.termoJuros.modo === 'unica' && c.termoJuros.data ? 'a partir de ' + fmtData(c.termoJuros.data) : 'a partir da data de cada valor', termoC = c.termoCorrecao.modo === 'unica' && c.termoCorrecao.data ? 'desde ' + fmtData(c.termoCorrecao.data) : 'desde a data de cada valor';
   D.quadros([{ titulo: 'Moeda', linhas: ['Valores em Real (R$), de 01/07/1994 a ' + fmtData(c.dataFinal)] },
