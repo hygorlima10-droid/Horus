@@ -2,7 +2,7 @@
 // só precisa carregá-lo, esperar <body data-pronto="1"> e gerar o PDF. As fontes (Segoe UI) e as imagens entram como data URI (ativos), nada é buscado fora.
 import { paginaUnica, dicionarioHifen, scriptUnica } from './base.js';
 import { modelos } from './modelos.js';
-import { htmlPaginado } from './paginado.js';
+import { htmlPaginado, decoracao, PAG } from './paginado.js';
 import { blocosContrato } from './contrato.js';
 
 export const MODELOS = ['declaracao', 'procuracao', 'vistas', 'contrato'];
@@ -25,5 +25,6 @@ export function montarHtml(modelo, dadosBrutos, ativos, hifenizar, rodape) {   /
   const d = prepararDados(modelo, dadosBrutos);
   if (modelo === 'contrato') return htmlPaginado(blocosContrato(d, { assinaturaSrc: d.assinaturaImagem || '' }), A, rodape || '');
   const corpo = modelos[modelo](d);
-  return paginaUnica(corpo, A, scriptUnica(dicionarioHifen(corpo, hifenizar)), rodape || '');
+  const deco = decoracao('{{K}}', '{{N}}', A, rodape || '', modelo === 'declaracao' ? 'Declaração' : 'Procuração');   // papel timbrado da 2ª página em diante, se o texto não couber numa só
+  return paginaUnica(corpo, A, scriptUnica(dicionarioHifen(corpo, hifenizar), deco, PAG.alturaUtil), rodape || '');
 }

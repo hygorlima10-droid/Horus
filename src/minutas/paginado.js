@@ -59,7 +59,7 @@ export const CSS_C = `
 // ---------- papel timbrado por tipo de página (medidas lidas de header1/2 e footer1/2 do contrato) ----------
 
 // ---------- papel timbrado por tipo de página (medidas lidas de header1/2 e footer1/2 do contrato) ----------
-export function decoracao(k, N, A, rodape) {
+export function decoracao(k, N, A, rodape, titulo = 'Contrato de Honorários') {
   const a = A;
   if (k === 1) {
     const cw = P(330835), ch = P(9879965), r = cw * 1.00197;
@@ -71,7 +71,7 @@ ${barraRodape(A, rodape, { estilo: `position:absolute;left:${PAG.esq + P(-400049
   const bw = P(354330), bh = P(9555198), br = 21.8;
   return `<img style="position:absolute;left:${PAG.esq + P(5120640)}pt;top:${T(709) + P(-294833)}pt;width:${P(1084194)}pt;height:${P(779765)}pt" src="${a('image2.png')}">
 <svg style="position:absolute;left:${PAG.esq + P(-1349578)}pt;top:${T(709) + P(-340359)}pt;overflow:visible" width="${bw}pt" height="${bh}pt" viewBox="0 0 ${bw} ${bh}"><path fill="none" stroke="#CB863F" stroke-width="1" d="M 0,0 A ${bw},${br} 0 0 1 ${bw},${br} L ${bw},${bh - br} A ${bw},${br} 0 0 1 0,${bh}"/></svg>
-<div style="position:absolute;left:${PAG.esq + P(-1303793)}pt;top:${T(709) + P(-354799)}pt;width:${P(1431235)}pt;height:${P(325755)}pt;box-sizing:border-box;border:1pt solid #CB863F;border-radius:4.27pt;background:#fff;display:flex;align-items:center;justify-content:center;font-size:8pt;font-variant:small-caps">Contrato de Honorários</div>
+<div style="position:absolute;left:${PAG.esq + P(-1303793)}pt;top:${T(709) + P(-354799)}pt;width:${P(1431235)}pt;height:${P(325755)}pt;box-sizing:border-box;border:1pt solid #CB863F;border-radius:4.27pt;background:#fff;display:flex;align-items:center;justify-content:center;font-size:8pt;font-variant:small-caps">${titulo}</div>
 ${barraRodape(A, rodape, { estilo: `position:absolute;left:${PAG.esq + P(-1000124)}pt;top:${T(709) + 0 + 806.8 - 35.45 - 0}pt;width:${P(6887210)}pt;height:${P(323850)}pt` })}
 <div style="position:absolute;left:${PAG.esq + P(5641658)}pt;top:805pt;width:${P(1061864)}pt;height:${P(334645)}pt;border-radius:13.2pt;background:#CB863F"></div>
 <div style="position:absolute;left:${PAG.esq + P(5641658)}pt;top:805pt;width:${595.32 - (PAG.esq + P(5641658))}pt;height:${P(334645)}pt;display:flex;align-items:center;justify-content:center;font-size:8pt"><b>${k}</b>&nbsp;–&nbsp;${N}</div>`;

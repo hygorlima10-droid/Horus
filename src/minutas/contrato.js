@@ -1,6 +1,7 @@
 // Contrato de honorários advocatícios (molde padronizado). Gera os blocos HTML com os estilos do escritório.
 import { C } from './paginado.js';
 import { esc, nomeSL, dataExtenso } from './base.js';
+import { partesTexto, assinantes } from './partes.js';
 import { extensoNumero, extensoMoeda, brl, dmy } from './extenso.js';
 
 const fem = (p) => p.sexo === 'F';
@@ -25,9 +26,7 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
 
   // ---- qualificação das partes ----
   const qual = (p) => nomeSL(p.nome) + R(`, ${p.nacionalidade}, ${p.estadoCivil}, ${p.profissao}, portador${o(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${o(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
-  const contratantes = d.contratantes.length === 1
-    ? qual(d.contratantes[0]) + R(`, residente e domiciliad${o(d.contratantes[0], 'o', 'a')} na ${d.endereco}.`)
-    : d.contratantes.map(qual).join(R(' e ')) + R(`, ${todasF ? 'ambas residentes e domiciliadas' : 'ambos residentes e domiciliados'} na ${d.endereco}.`);
+  const contratantes = partesTexto(d.contratantes, d.endereco, { nome: nomeSL, txt: R });   // pessoa física ou jurídica (src/minutas/partes.js)
   const contratado = nomeSL(soc.nome) + R(`, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º ${soc.cnpj}, com sede na ${soc.sede}, representada por seu titular `) + nomeSL(tit.nome) +
     R(`, ${tit.nacionalidade}, ${tit.estadoCivil}, advogad${o(tit, 'o', 'a')} inscrit${o(tit, 'o', 'a')} na OAB/${tit.oab.uf} n.º ${tit.oab.numero}, com endereço profissional na ${tit.escritorio}.`);
 
@@ -112,7 +111,7 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
     C.par(R('E, por estarem justos e contratados, assinam o presente instrumento. Este contrato constitui título executivo extrajudicial, independentemente da assinatura de duas testemunhas, conforme dispõe o art. 24, da Lei nº 8.906/94 (Estatuto da Advocacia).')),
     C.par(R(`${d.local}, ${dataExtenso(new Date(d.data))}.`), { align: 'right' }),
     C.vazio(), assinaturaSrc ? C.vazioImg(assinaturaSrc) : C.vazio(), C.vazio(),
-    C.assinatura({ nome: tit.nome, oab: `OAB/${tit.oab.uf} n.º ${tit.oab.numero}`, partes: d.contratantes.map((p) => ({ nome: p.nome, rotulo: 'Contratante' })) }),
+    C.assinatura({ nome: tit.nome, oab: `OAB/${tit.oab.uf} n.º ${tit.oab.numero}`, partes: assinantes(d.contratantes).map((a) => ({ nome: a.nome, rotulo: a.sub ? `${a.sub}, Contratante` : 'Contratante' })) }),
   ].join('');
 
   return cab + out.join('') + fecho;

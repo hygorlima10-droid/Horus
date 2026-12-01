@@ -31,7 +31,8 @@ export const B = {
   check: (h) => `<p class="par chk"><svg viewBox="0 0 10 10" width="9" height="9"><path d="M.6 5.6C1.3 5.2 2 6.4 2.9 9 4.3 5.1 6.6 2.4 9.4.8" fill="none" stroke="#CB863F" stroke-width="1.15" stroke-linecap="round"/></svg>${h}</p>`, // F Lista de Check
   vazio: ({ antes = 0, depois = 0 } = {}) => `<p class="vaz" style="margin-top:${antes}pt;margin-bottom:${depois}pt"></p>`,
   // tabela de assinatura (célula 1: filete + rótulo; célula 2: local e data)
-  assinatura: (rotulos, local, data) => rotulos.map((r, k) => `<div class="sigt" style="${k ? 'margin-top:6pt' : ''}"><div class="c1"><p>${esc(r)}</p></div><div class="c2">${k ? '' : `<p>${esc(local)}, ${esc(data)}<span class="pt">.</span></p>`}</div></div>`).join(''),
+  // rótulos: texto ou { nome, sub } (sub = cargo e empresa, em letra menor embaixo do nome: representantes de pessoa jurídica)
+  assinatura: (rotulos, local, data) => rotulos.map((r, k) => `<div class="sigt" style="${k ? 'margin-top:6pt' : ''}"><div class="c1"><p>${typeof r === 'string' ? esc(r) : esc(r.nome) + (r.sub ? `<br><span style="font-weight:400;font-size:8.5pt;letter-spacing:0">${esc(r.sub)}</span>` : '')}</p></div><div class="c2">${k ? '' : `<p>${esc(local)}, ${esc(data)}<span class="pt">.</span></p>`}</div></div>`).join(''),
 };
 
 /* a barra do rodapé (cinza claro, ponta esquerda arredondada, texto à esquerda): medidas e cores lidas da imagem original do rodapé; Segoe UI a 7,04 pt dá a mesma largura de texto */
@@ -43,6 +44,31 @@ export function barraRodape(A, rodape, { classe = '', estilo = '' } = {}) {
   return rodape
     ? `<div class="${classe ? classe + ' ' : ''}rodape"${estilo ? ` style="${estilo}"` : ''}><span>${escHtml(rodape)}</span></div>`
     : `<img${classe ? ` class="${classe}"` : ''}${estilo ? ` style="${estilo}"` : ''} src="${A('image3.png')}">`;
+}
+/* roda no navegador: modelos de uma página que não cabem (ex.: pessoa jurídica com vários representantes) continuam numa 2ª página (e 3ª…), com o papel timbrado das páginas seguintes.
+   Parágrafos soltos são os átomos; o título de seção fica com o que vem depois; as linhas de assinatura (e a data, que está na 1ª linha) vão juntas. */
+export function paginarSeExceder({ H, deco }) {
+  const pag1 = document.querySelector('.pag'), c1 = pag1 && pag1.querySelector('.corpo'); if (!c1) return;
+  const px = H / 0.75, paginas = [pag1];
+  let corpo = c1;
+  for (let guarda = 0; guarda < 4; guarda++) {
+    const bl = [...corpo.children]; if (bl.length < 2) break;
+    const lim = corpo.getBoundingClientRect().top + px;
+    let i = bl.findIndex((el) => el.getBoundingClientRect().bottom > lim + 0.5); if (i <= 0) break;
+    while (i > 0 && bl[i - 1].classList.contains('tit')) i--;                       // título de seção não fica sozinho no fim da página
+    if (bl[i].classList.contains('sigt') || (i > 0 && bl[i - 1].classList.contains('sigt'))) while (i > 0 && bl[i - 1].classList.contains('sigt')) i--;   // assinaturas juntas
+    if (i <= 0) break;
+    const nova = document.createElement('div'); nova.className = 'pag'; nova.innerHTML = '<div class="corpo"></div>';
+    const proximo = nova.querySelector('.corpo'); for (const el of bl.slice(i)) proximo.appendChild(el);
+    paginas[paginas.length - 1].after(nova); paginas.push(nova); corpo = proximo;
+  }
+  if (paginas.length < 2) return;
+  const N = paginas.length;
+  document.documentElement.style.height = 'auto'; document.body.style.height = 'auto'; document.body.style.overflow = 'visible';
+  paginas.forEach((p, k) => {
+    p.style.position = 'relative'; p.style.pageBreakAfter = 'always'; p.style.breakAfter = 'page';
+    if (k > 0) p.insertAdjacentHTML('afterbegin', deco.split('{{K}}').join(String(k + 1)).split('{{N}}').join(String(N)));
+  });
 }
 /* roda no navegador: se o texto do rodapé não couber na barra, reduz a letra aos poucos (até 4,5 pt) */
 export function ajustarRodape() {
@@ -174,4 +200,4 @@ export function posProcessarNoNavegador({ dic, zona, maxSeg }) {
 // o script que roda na página: espera as fontes, pós-processa e avisa que está pronto
 /* o empacotador do Worker (esbuild) injeta __name(...) nas funções; na página ele não existe, então os scripts embutidos definem um neutro */
 export const NOME_NEUTRO = 'var __name=function(t){return t};';
-export const scriptUnica = (dic) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});(${ajustarRodape.toString()})();document.body.setAttribute('data-pronto','1');})();`;
+export const scriptUnica = (dic, deco, H) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});(${paginarSeExceder.toString()})(${JSON.stringify({ H, deco })});(${ajustarRodape.toString()})();document.body.setAttribute('data-pronto','1');})();`;

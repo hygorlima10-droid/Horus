@@ -83,7 +83,12 @@ function limpar(x, prof = 0) {
   if (typeof x === 'object') { const o = {}; for (const k of Object.keys(x).slice(0, 40)) o[k] = limpar(x[k], prof + 1); return o; }
   return undefined;
 }
-const pessoaOk = (p, rot) => (p && typeof p === 'object' && txt(p.nome, 120) && txt(p.nacionalidade, 40) && txt(p.estadoCivil, 40) && txt(p.profissao, 80) && SEXO(p.sexo) && txt(p.rg, 40) && txt(p.cpf, 20)) ? null : `Faltam dados de ${rot} (nome, nacionalidade, estado civil, profissão, sexo, RG e CPF).`;
+const ehPJ = (p) => !!p && p.tipo === 'pj';
+const temPF = (ps) => (Array.isArray(ps) ? ps : [ps]).some((p) => !ehPJ(p));   // o endereço de residência só é exigido quando há pessoa física
+const repOk = (r) => !!r && typeof r === 'object' && txt(r.nome, 120) && txt(r.cargo, 60) && txt(r.nacionalidade, 40) && txt(r.estadoCivil, 40) && txt(r.profissao, 80) && SEXO(r.sexo) && txt(r.rg, 40) && txt(r.cpf, 20) && (!r.endereco || txt(r.endereco, 300));
+const pjOk = (p, rot) => (txt(p.nome, 160) && txt(p.cnpj, 20) && txt(p.sede, 300) && SEXO(p.sexo) && Array.isArray(p.representantes) && p.representantes.length >= 1 && p.representantes.length <= 4 && p.representantes.every(repOk)) ? null
+  : `Faltam dados de ${rot} (razão social, CNPJ, sede e ao menos um representante completo, com cargo, nacionalidade, estado civil, profissão, sexo, RG e CPF).`;
+const pessoaOk = (p, rot) => ehPJ(p) ? pjOk(p, rot) : (p && typeof p === 'object' && txt(p.nome, 120) && txt(p.nacionalidade, 40) && txt(p.estadoCivil, 40) && txt(p.profissao, 80) && SEXO(p.sexo) && txt(p.rg, 40) && txt(p.cpf, 20)) ? null : `Faltam dados de ${rot} (nome, nacionalidade, estado civil, profissão, sexo, RG e CPF).`;
 const advOk = (a, rot) => (a && typeof a === 'object' && txt(a.nome, 120) && txt(a.nacionalidade, 40) && txt(a.estadoCivil, 40) && SEXO(a.sexo) && a.oab && txt(a.oab.uf, 2) && txt(a.oab.numero, 12) && txt(a.escritorio, 300)) ? null
   : `Faltam dados d${rot} (nome, nacionalidade, estado civil, sexo, OAB e endereço profissional).`;
 export function validarDados(modelo, d) {
@@ -91,10 +96,10 @@ export function validarDados(modelo, d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || '') || isNaN(Date.parse(d.data + 'T12:00:00Z'))) return 'Informe a data da minuta (AAAA-MM-DD).';
   if (!txt(d.local, 80)) return 'Informe a cidade da assinatura.';
   const lista = (v, max) => Array.isArray(v) && v.length >= 1 && v.length <= max;
-  if (modelo === 'declaracao') { if (!txt(d.endereco, 300)) return 'Informe o endereço do declarante.'; return pessoaOk(d.declarante, 'o declarante'); }
+  if (modelo === 'declaracao') { if (temPF(d.declarante) && !txt(d.endereco, 300)) return 'Informe o endereço do declarante.'; return pessoaOk(d.declarante, 'o declarante'); }
   if (modelo === 'procuracao' || modelo === 'vistas') {
-    if (!txt(d.endereco, 300)) return 'Informe o endereço do outorgante.';
     if (!lista(d.outorgantes, 4)) return 'Informe de um a quatro outorgantes.';
+    if (temPF(d.outorgantes) && !txt(d.endereco, 300)) return 'Informe o endereço do outorgante.';
     for (const p of d.outorgantes) { const e = pessoaOk(p, `${p && p.nome ? p.nome : 'um outorgante'}`); if (e) return e; }
     if (!lista(d.outorgados, 6)) return 'Escolha de um a seis advogados outorgados.';
     for (const a of d.outorgados) { const e = advOk(a, `o advogado ${a && a.nome ? a.nome : ''}`.trim()); if (e) return e; if (a.sociedade && !(txt(a.sociedade.nome, 160) && txt(a.sociedade.cnpj, 20) && txt(a.sociedade.sede, 300))) return `Faltam dados da sociedade de ${a.nome} (nome, CNPJ e sede).`; }
@@ -102,8 +107,8 @@ export function validarDados(modelo, d) {
     return null;
   }
   if (modelo === 'contrato') {
-    if (!txt(d.endereco, 300)) return 'Informe o endereço do contratante.';
     if (!lista(d.contratantes, 4)) return 'Informe de um a quatro contratantes.';
+    if (temPF(d.contratantes) && !txt(d.endereco, 300)) return 'Informe o endereço do contratante.';
     for (const p of d.contratantes) { const e = pessoaOk(p, `${p && p.nome ? p.nome : 'um contratante'}`); if (e) return e; }
     const c = d.contratado; if (!c || !c.titular || !c.sociedade) return 'O contrato precisa de um advogado titular com sociedade de advogados.';
     const ea = advOk(c.titular, 'o advogado titular'); if (ea) return ea;

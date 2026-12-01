@@ -72,10 +72,46 @@ r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: dados
     erros.length = 0; await pg.setContent(h); await pg.waitForSelector('body[data-pronto="1"]', { timeout: 20000 });
     const m = await pg.evaluate(() => [...document.querySelectorAll('.rodape')].map((r) => { const t = r.firstElementChild; return { n: r.textContent.length, cabe: t.scrollWidth <= r.clientWidth, fs: parseFloat(getComputedStyle(t).fontSize) * 0.75 }; }));
     check(erros.length === 0 && m.length >= 1 && m.every((x) => x.cabe && x.n > 20), nome + ': o rodapé cabe na barra em ' + m.length + ' página(s) (letra ' + m.map((x) => x.fs.toFixed(1)).join('/') + ' pt)');
-    if (nome === 'texto longo') check(m.every((x) => x.fs < 7.04), 'texto longo: a letra diminui para caber');
+    if (nome === 'texto longo') check(m[0].fs < 7.04, 'texto longo: a letra da 1ª página diminui para caber ' + JSON.stringify(m));
   }
   await br.close(); }
 await dono('DELETE', '/api/db/escritorio/firma');
+
+console.log('\n— pessoa jurídica (representantes que assinam em conjunto)');
+const rep = (cargo, nome, sx, cpf, rg) => ({ cargo, nome, nacionalidade: sx === 'M' ? 'brasileiro' : 'brasileira', estadoCivil: sx === 'M' ? 'casado' : 'casada', profissao: sx === 'M' ? 'produtor rural' : 'empresária', sexo: sx, rg, cpf });
+const pj = { tipo: 'pj', nome: 'Cooperativa Mista dos Produtores de Leite de Exemplo - COOPEX', cnpj: '00.000.000/0001-91', sede: 'Avenida Exemplo, n.º 500, Centro, Cidade-GO, CEP: 00.000-000', sexo: 'F', conjunta: true, representantes: [rep('Presidente', 'João Carlos da Silva', 'M', '111.111.111-11', '1234567 SSP/GO'), rep('Vice-Presidente', 'Maria das Dores da Silva', 'F', '222.222.222-22', '7654321 DGPC/GO')] };
+const semEnd = (d) => { const x = { ...d }; delete x.endereco; return x; };
+const dpj = {
+  declaracao: { ...semEnd(dados.declaracao), declarante: pj },
+  procuracao: { ...semEnd(dados.procuracao), outorgantes: [pj] },
+  vistas: { ...semEnd(dados.vistas), outorgantes: [pj] },
+  contrato: { ...semEnd(dados.contrato), contratantes: [pj] },
+};
+const hpj = {};
+for (const m of Object.keys(dpj)) { r = await dono('POST', '/api/minutas/html', { modelo: m, dados: dpj[m] }); hpj[m] = r.t; check(r.s === 200 && /neste ato representada, em conjunto, por/.test(r.t) && /Presidente/.test(r.t) && /Vice-Presidente/.test(r.t), m + ': a pessoa jurídica sai "neste ato representada, em conjunto, por" Presidente e Vice-Presidente (sem endereço de residência)' + (r.s !== 200 ? ' — ' + (r.j && r.j.error && r.j.error.message) : '')); }
+check(/por seu Presidente/.test(hpj.contrato) && /e por sua Vice-Presidente/.test(hpj.contrato), 'o cargo concorda com o sexo do representante (seu Presidente, sua Vice-Presidente)');
+check(/Presidente da Cooperativa Mista/.test(hpj.contrato) && /Contratante/.test(hpj.contrato), 'contrato: embaixo de cada assinatura vão o cargo, a empresa e "Contratante"');
+check(/Vice-Presidente da Cooperativa Mista/.test(hpj.procuracao), 'procuração: uma linha de assinatura por representante, com o cargo');
+r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dpj.contrato, contratantes: [{ ...pj, conjunta: false, representantes: [pj.representantes[0]] }] } }); check(r.s === 200 && !/em conjunto/.test(r.t) && /neste ato representada por/.test(r.t), 'um só representante: "neste ato representada por…", sem "em conjunto"');
+r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: { ...dados.procuracao, outorgantes: [pj, dados.procuracao.outorgantes[0]] } }); check(r.s === 200 && /residente e domiciliad[oa] na/.test(r.t) && /neste ato representada/.test(r.t), 'pessoa jurídica e pessoa física juntas: cada uma com a sua frase');
+r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dpj.contrato, contratantes: [{ ...pj, representantes: [] }] } }); check(r.s === 400 && /representante/.test(r.j.error.message), 'pessoa jurídica sem representante: 400');
+r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dpj.contrato, contratantes: [{ ...pj, representantes: [{ ...pj.representantes[0], cargo: '' }] }] } }); check(r.s === 400 && /cargo/.test(r.j.error.message), 'representante sem cargo: 400');
+r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dpj.contrato, contratantes: [{ ...pj, cnpj: '' }] } }); check(r.s === 400 && /CNPJ/.test(r.j.error.message), 'pessoa jurídica sem CNPJ: 400');
+r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dados.contrato, endereco: undefined } }); check(r.s === 400 && /endereço/.test(r.j.error.message), 'com pessoa física o endereço de residência continua obrigatório');
+{ const br = await chromium.launch(); const pg = await br.newPage(); const erros = []; pg.on('pageerror', (e) => erros.push(e.message));
+  for (const m of Object.keys(hpj)) {
+    erros.length = 0; await pg.setContent(hpj[m]); let ok = true; try { await pg.waitForSelector('body[data-pronto="1"]', { timeout: 20000 }); } catch (e) { ok = false; }
+    const tem = await pg.evaluate(() => ({ pags: document.querySelectorAll('.pg, .pag').length, sigs: document.querySelectorAll('.sigt, .sig .ass3, .ass').length }));
+    check(ok && erros.length === 0 && tem.pags >= 1, m + ' com pessoa jurídica: a página fica pronta sem erros (' + tem.pags + ' página(s))' + (erros.length ? ' — ' + erros[0] : ''));
+  }
+  // a procuração de pessoa jurídica com mais texto não cabe numa página: continua na 2ª, com as assinaturas juntas
+  const longa = { ...dpj.procuracao, endereco: dados.procuracao.endereco, outorgantes: [pj, dados.procuracao.outorgantes[0]], especial: 'Poderes especiais. '.repeat(12) };
+  r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: longa });
+  check(r.s === 200, 'procuração longa: o servidor aceita (' + r.s + ')'); erros.length = 0; await pg.setContent(r.t); let pronto2 = true; try { await pg.waitForSelector('body[data-pronto="1"]', { timeout: 20000 }); } catch (e) { pronto2 = false; }
+  if (!pronto2) check(false, 'procuração longa: a página não ficou pronta — ' + erros.join(' | '));
+  const q = pronto2 ? await pg.evaluate(() => { const ps = [...document.querySelectorAll('.pag')]; return { n: ps.length, sigsPorPagina: ps.map((p) => p.querySelectorAll('.sigt').length), rotulo: ps.length > 1 ? ps[1].textContent.includes('Procuração') : false, foraDaPagina: ps.some((p) => { const lim = p.getBoundingClientRect().top + 771 / 0.75; return [...p.querySelectorAll('.corpo > *')].some((e) => e.getBoundingClientRect().bottom > lim + 1); }) }; }) : {};
+  if (pronto2) check(q.n === 2 && q.sigsPorPagina[0] === 0 && q.sigsPorPagina[1] === 3 && !q.foraDaPagina && q.rotulo, 'procuração longa: continua na 2ª página com as 3 linhas de assinatura juntas e nada passa do rodapé ' + JSON.stringify(q));
+  await br.close(); }
 
 console.log('\n— validação');
 r = await dono('POST', '/api/minutas/html', { modelo: 'inexistente', dados: dados.declaracao }); check(r.s === 400 && /Modelo/.test(r.j.error.message), 'modelo desconhecido: 400');

@@ -1,16 +1,13 @@
 // Modelos (portado de docs/poc-minutas/modelos.mjs): cada um recebe os dados do atendimento/cliente e devolve o miolo (HTML) com os estilos do escritório.
 import { B, nome, nomeSL, esc, b, i, l, dataExtenso } from './base.js';
+import { partesTexto, assinantes, ehPJ, qualPJ } from './partes.js';
 
 const fem = (p) => p.sexo === 'F';
 const art = (p, m, f) => (fem(p) ? f : m);
 const qualifica = (p) => `${nome(p.nome)}${l(`, ${p.nacionalidade}, ${p.estadoCivil}, ${p.profissao}, portador${art(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`)}`;
 
 // Outorgantes (1 ou mais): "ambos/ambas residentes…" quando houver mais de um
-function outorgantesTexto(ps, endereco) {
-  if (ps.length === 1) return qualifica(ps[0]) + l(`, residente e domiciliad${art(ps[0], 'o', 'a')} na ${endereco}.`);
-  const todas = ps.every(fem);
-  return ps.map(qualifica).join(l(' e ')) + l(`, ${todas ? 'ambas residentes e domiciliadas' : 'ambos residentes e domiciliados'} na ${endereco}.`);
-}
+function outorgantesTexto(ps, endereco) { return partesTexto(ps, endereco, { nome, txt: l }); }   // pessoa física ou jurídica (src/minutas/partes.js)
 
 export function outorgado(a) { // advogado + sociedade (dados vêm do cadastro do advogado)
   return nome(a.nome) + esc(`, ${a.nacionalidade}, ${a.estadoCivil}, advogado${a.sexo === 'F' ? 'a' : ''}${a.oabTxt}, com escritório profissional situado na ${a.escritorio}, sócio proprietário ${a.sociedadeTxt} `) + nome(a.sociedade) + esc(`, pessoa jurídica de direito privado, CNPJ ${a.cnpj}, ${a.sedeTxt} ${a.sede}${a.fim}`);
@@ -31,8 +28,20 @@ function poderesVistas(ps, autos) {
   return `${esc(`${t.art} ${t.substantivo} ${t.plural ? 'nomeiam e constituem' : 'nomeia e constitui'} como seus procuradores os advogados acima qualificados, conferindo-lhes poderes específicos e limitados, `)}<b>${esc(`exclusivamente para o fim de obter vistas dos autos n.º ${autos}`)}</b>${esc(`, em qualquer instância ou tribunal, inclusive para solicitar cópias e certidões, físicos ou eletrônicos. Fica expressamente vedado aos procuradores ora constituídos praticar quaisquer outros atos processuais, inclusive os que impliquem manifestação de vontade, reconhecimento, ciência, requerimentos, juntada de documentos ou comparecimento voluntário ${t.artMin} ${t.substantivo} nos autos, seja judicial ou extrajudicialmente, não se admitindo qualquer interpretação extensiva ou analógica deste mandato.`)}`;
 }
 
+/* Declaração de hipossuficiência de pessoa jurídica: a declarante é a empresa, por seus representantes (texto sugerido; o advogado revisa antes de usar) */
+function declaracaoPJ(d) {
+  const p = d.declarante, a = art(p, 'o', 'a'), reps = p.representantes || [];
+  const ass = reps.map((r) => `<p class="ass" style="height:${1.3301 * 11}pt;margin-top:${1.3301 * 11}pt"><i></i></p><p class="ass">${esc(r.nome)}</p><p class="ass" style="font-weight:400;font-size:9pt;letter-spacing:0">${esc(`${r.cargo} da ${p.nome}`)}</p>`).join('');
+  return B.titulo('DECLARAÇÃO DE HIPOSSUFICIÊNCIA', { tam: 11, antes: 12 }) +
+    B.secao('Declarante', 11) + B.par(qualPJ(p, { nome, txt: esc }) + esc('.')) +
+    B.secao('Declaração', 11) +
+    B.txt(`<b>DECLARA</b>${esc(`, para todos os fins de direito e sob as penas da lei, que ${a === 'a' ? 'a declarante' : 'o declarante'} não possui condições de arcar com as despesas inerentes ao presente processo sem comprometer a continuidade das suas atividades, necessitando, portanto, da Gratuidade da Justiça, nos termos do Art. 98 e seguintes, do Código de Processo Civil. Requer, ainda, que o benefício abranja a todos os atos do processo.`)}`) +
+    B.vazio() + `<p class="hy L" style="text-align:right">${esc(d.local)}, ${esc(dataExtenso(d.data))}.</p>` + B.vazio() + ass;
+}
+
 export const modelos = {
   declaracao(d) {
+    if (ehPJ(d.declarante)) return declaracaoPJ(d);
     const o = art(d.declarante, 'o', 'a');
     return B.titulo('DECLARAÇÃO DE HIPOSSUFICIÊNCIA', { tam: 11, antes: 12 }) +
       B.secao('Declarante', 11) +
@@ -53,22 +62,18 @@ export const modelos = {
       B.secao('Poderes') + B.par(esc(`${ref[0]} os Outorgados seus procuradores, conferindo-lhes poderes plenos e gerais:`)) +
       d.poderes.map((t) => B.check(t)).join('') +
       (d.especial ? B.par(esc(d.especial), { antes: 12 }) : '') + B.vazio({ antes: 12, depois: 12 }) +
-      B.assinatura(d.rotuloAssinatura ? [d.rotuloAssinatura] : d.outorgantes.map((p) => p.nome), d.local, dataExtenso(d.data));
+      B.assinatura(d.rotuloAssinatura ? [d.rotuloAssinatura] : assinantes(d.outorgantes), d.local, dataExtenso(d.data));
   },
 
   // Procuração para vistas dos autos: poderes específicos e limitados
   vistas(d) {
     const tr = tratamento(d.outorgantes);
-    const qual = (p) => nomeSL(p.nome) + esc(`, ${p.nacionalidade}, ${p.estadoCivil}, ${p.profissao}, portador${art(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
-    const todasF = d.outorgantes.every(fem);
-    const outorgante = d.outorgantes.length === 1
-      ? qual(d.outorgantes[0]) + esc(`, residente e domiciliad${art(d.outorgantes[0], 'o', 'a')} na ${d.endereco}.`)
-      : d.outorgantes.map(qual).join(esc(' e ')) + esc(`, ${todasF ? 'ambas residentes e domiciliadas' : 'ambos residentes e domiciliados'} na ${d.endereco}.`);
+    const outorgante = partesTexto(d.outorgantes, d.endereco, { nome: nomeSL, txt: esc });
     return B.titulo('PROCURAÇÃO') +
       B.secao(d.rotuloSingular ? 'Outorgante' : tr.substantivo) + B.par(outorgante) +
       B.secao('Outorgados') + listaOutorgados(d) +
       B.secao('Poderes') + B.par(d.poderesHtml ?? poderesVistas(d.outorgantes, d.autos)) +
       B.vazio({ antes: 12, depois: 12 }) + B.vazio({ antes: 12, depois: 12 }) +
-      B.assinatura(d.rotuloAssinatura ? [d.rotuloAssinatura] : d.outorgantes.map((p) => p.nome), d.local, dataExtenso(d.data));
+      B.assinatura(d.rotuloAssinatura ? [d.rotuloAssinatura] : assinantes(d.outorgantes), d.local, dataExtenso(d.data));
   },
 };
