@@ -10,6 +10,7 @@
    Renderizador: o binding BROWSER (quickAction) quando existir; senão a API REST com os segredos CF_ACCOUNT_ID e CF_API_TOKEN (permissão Browser Run – Edit). */
 import hyphenPt from 'hyphen/pt/index.js';
 import { montarHtml, MODELOS, ATIVOS, ATIVOS_FONTES, ATIVOS_IMAGENS } from './minutas/montar.js';
+import { textoRodape } from './minutas/rodape.js';
 
 const hifenizar = (w) => hyphenPt.hyphenateSync(w, { hyphenChar: '­', minWordLength: 5 });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -126,6 +127,12 @@ async function lerAssinatura(env, chave) {
   return d && typeof d.assinatura === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.assinatura) && d.assinatura.length < 400000 ? d.assinatura : '';
 }
 
+/* os dados do escritório (rodapé do papel timbrado) vêm do cadastro gravado no servidor, nunca do pedido */
+async function lerFirma(env) {
+  const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('escritorio', 'firma').first();
+  try { return r ? JSON.parse(r.dados) : null; } catch (e) { return null; }
+}
+
 async function montar(env, modelo, dadosEntrada) {
   if (!MODELOS.includes(modelo)) return { erro: erro(400, 'bad_request', 'Modelo desconhecido.') };
   const d = limpar(dadosEntrada);
@@ -138,7 +145,8 @@ async function montar(env, modelo, dadosEntrada) {
   delete d.poderesHtml; delete d.rotuloAssinatura; delete d.rotuloSingular; delete d.legado;
   const at = await carregarAtivos(env);
   if (at.faltam) return { erro: erro(409, 'conflict', 'Faltam arquivos para montar a minuta: ' + at.faltam.join(', ') + '. O proprietário envia as fontes em Configurações › Advogados e escritório.') };
-  try { return { html: montarHtml(modelo, d, at.a, hifenizar) }; }
+  const firma = await lerFirma(env);
+  try { return { html: montarHtml(modelo, d, at.a, hifenizar, textoRodape(firma)) }; }
   catch (x) { console.error('minuta', x); return { erro: erro(400, 'bad_request', 'Não consegui montar a minuta com estes dados.') }; }
 }
 

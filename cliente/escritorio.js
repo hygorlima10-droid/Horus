@@ -23,7 +23,7 @@ function esqLista(){
 }
 function esqDesenhar(){
   var f = esqS.firma, fe = f ? qlEnderecoLinha(f.end || {}) : '';
-  var h = '<div class="pb-painel"><div class="pb-sec-t">Escritório</div>' + (f && (f.nome || fe) ? '<div class="esq-card"><div><b>' + escapeHtml(f.nome || 'Escritório') + '</b><small>' + escapeHtml(fe || 'sem endereço') + '</small><small>' + escapeHtml([f.telefone, f.email, f.site].filter(Boolean).join(' · ')) + '</small></div></div>' : '<div class="saldo-data">Ainda sem dados do escritório (endereço do rodapé, telefone, e-mail, site e a cidade usada na assinatura).</div>') +
+  var h = '<div class="pb-painel"><div class="pb-sec-t">Escritório</div>' + (f && (f.nome || fe) ? '<div class="esq-card"><div><b>' + escapeHtml(f.nome || 'Escritório') + '</b><small>' + escapeHtml(fe || 'sem endereço') + '</small><small>' + escapeHtml([f.telefone, f.email, f.site].filter(Boolean).join(' · ')) + '</small><small>Rodapé das minutas: ' + escapeHtml(qlRodapeTexto(f) || 'imagem original') + '</small></div></div>' : '<div class="saldo-data">Ainda sem dados do escritório (endereço do rodapé, telefone, e-mail, site e a cidade usada na assinatura).</div>') +
     '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="firma">' + (f ? 'Editar o escritório' : 'Cadastrar o escritório') + '</button></div></div>' +
     '<div class="pb-painel"><div class="pb-sec-t">Advogados</div>' + esqLista().map(function(x){
       var fal = qlAdvFaltando(x.adv, esqS.firma), a = x.adv, oab = a.oab && a.oab.numero ? 'OAB/' + a.oab.uf + ' ' + qlOabPontos(a.oab.numero) : '';
@@ -80,8 +80,16 @@ function esqAbrirFirma(){
     '<div class="pb-dois">' + esqCampo('esqf_mail', 'E-mail', '<input type="email" id="esqf_mail" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.email || '') + '">') + '</div>' +
     esqCampo('esqf_site', 'Site', '<input type="text" id="esqf_site" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.site || '') + '">') +
     esqCampo('esqf_local', 'Cidade da assinatura', '<input type="text" id="esqf_local" maxlength="60" autocomplete="off" value="' + escapeHtml(f.local || '') + '" placeholder="Ex.: Morrinhos"><div class="saldo-data">Aparece antes da data nas procurações e declarações (“Morrinhos, 1 de dezembro de 2026”).</div>') +
+    esqCampo('esqf_rodape', 'Texto do rodapé (opcional)', '<textarea id="esqf_rodape" rows="2" maxlength="300" placeholder="Deixe em branco para montar com o endereço, telefone, e-mail e site acima">' + escapeHtml(f.rodape || '') + '</textarea><div class="saldo-data">Como fica no rodapé das minutas:</div><div class="esq-rodape" id="esqf_rodape_prev"></div>') +
     '<div class="form-error" id="esqf_erro"></div><div class="f-rod-in"><button type="button" class="btn btn-ghost" data-esq="cancelar">Cancelar</button><button type="button" class="btn btn-primary" data-esq="salvar">Salvar</button></div>';
-  ov.classList.add('show');
+  ov.classList.add('show'); esqPreviaRodape();
+}
+/* prévia do rodapé com o que está digitado agora */
+function esqPreviaRodape(){
+  var el = qs('esqf_rodape_prev'); if (!el || !esqS.form || esqS.form.tipo !== 'firma') return;
+  var V = function(i){ var e = qs(i); return e ? e.value : ''; };
+  var t = qlRodapeTexto({ rodape: V('esqf_rodape'), telefone: V('esqf_tel'), email: V('esqf_mail'), site: V('esqf_site'), end: esqLerEnd('esqfe') });
+  el.textContent = t || 'Sem dados: as minutas usam a imagem original do rodapé.';
 }
 function esqAbrirAdv(id, novo){
   var l = esqLista().filter(function(x){ return x.id === id; })[0], a = (l && l.adv) || { oab: {} }; if (novo) a = { oab: {} };
@@ -148,7 +156,7 @@ function esqSalvar(){
   var err = qs('esqf_erro'), f = esqS.form, V = function(i){ var e = qs(i); return e ? e.value : ''; }, doc, id;
   if (f.tipo === 'firma'){
     if (qlDigitos(V('esqfe_cep')).length && qlDigitos(V('esqfe_cep')).length !== 8){ err.textContent = 'O CEP deve ter 8 números.'; return; }
-    doc = qlFirmaLimpar({ nome: V('esqf_nome'), telefone: V('esqf_tel'), whatsapp: V('esqf_zapg'), email: V('esqf_mail'), site: V('esqf_site'), local: V('esqf_local'), end: esqLerEnd('esqfe') }); id = 'firma';
+    doc = qlFirmaLimpar({ nome: V('esqf_nome'), telefone: V('esqf_tel'), whatsapp: V('esqf_zapg'), email: V('esqf_mail'), site: V('esqf_site'), local: V('esqf_local'), rodape: V('esqf_rodape'), end: esqLerEnd('esqfe') }); id = 'firma';
   } else {
     var nome = V('esqf_nome').trim(), num = qlOabNum(V('esqf_oabn')), uf = V('esqf_oabuf') || ((esqS.form.id.match(/-([A-Z]{2})$/) || [])[1] || '');
     if (!nome){ err.textContent = 'Informe o nome do advogado.'; return; }
@@ -178,6 +186,7 @@ function esqAbrir(){
     f.addEventListener('input', function(e){
       var t = e.target; if (!t || !t.id) return;
       var er = qs('esqf_erro'); if (er) er.textContent = '';
+      if (/^esqf/.test(t.id)) esqPreviaRodape();
       if (/_cep$/.test(t.id)){ t.value = qlCepMascara(t.value); if (qlDigitos(t.value).length === 8 && typeof cfqBuscarCep === 'function') cfqBuscarCep(t.value, t.id.replace(/_cep$/, '')); }
       if (t.id === 'esqf_socc') t.value = qlCnpjMascara(t.value);
       if (t.id === 'esqf_oabn') t.value = qlOabPontos(t.value);
@@ -203,7 +212,7 @@ function esqClique(ev){
 (function(){
   var st = document.createElement('style');
   st.textContent = '.esq-card{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:10px 12px;margin:6px 0}.esq-card>div{display:flex;flex-direction:column;gap:2px;min-width:0}.esq-card small{font-size:var(--t2);color:var(--ink-soft)}' +
-    '.esq-falta{color:#8a5a00!important}.esq-ok{color:#1F8A4C!important}.esq-ass{height:34px;width:auto;max-width:140px;object-fit:contain;align-self:flex-start;margin-bottom:2px}.esq-prev{background:#fff;border:1px dashed var(--border);border-radius:12px;padding:10px;text-align:center}.esq-prev img{max-width:100%;max-height:90px}';
+    '.esq-rodape{background:#F2F2F1;color:#5E5C5C;border-radius:12px 0 0 12px;padding:8px 12px;font-size:var(--t1);line-height:1.4;word-break:break-word}.esq-falta{color:#8a5a00!important}.esq-ok{color:#1F8A4C!important}.esq-ass{height:34px;width:auto;max-width:140px;object-fit:contain;align-self:flex-start;margin-bottom:2px}.esq-prev{background:#fff;border:1px dashed var(--border);border-radius:12px;padding:10px;text-align:center}.esq-prev img{max-width:100%;max-height:90px}';
   document.head.appendChild(st);
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { esqAbrir: esqAbrir, esqTratarImagem: esqTratarImagem, esqLista: esqLista, qlAdvParaMinuta: qlAdvParaMinuta, qlAdvFaltando: qlAdvFaltando });
 })();

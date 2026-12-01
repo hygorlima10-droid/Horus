@@ -34,6 +34,24 @@ export const B = {
   assinatura: (rotulos, local, data) => rotulos.map((r, k) => `<div class="sigt" style="${k ? 'margin-top:6pt' : ''}"><div class="c1"><p>${esc(r)}</p></div><div class="c2">${k ? '' : `<p>${esc(local)}, ${esc(data)}<span class="pt">.</span></p>`}</div></div>`).join(''),
 };
 
+/* a barra do rodapé (cinza claro, ponta esquerda arredondada, texto à esquerda): medidas e cores lidas da imagem original do rodapé; Segoe UI a 7,04 pt dá a mesma largura de texto */
+export const RODAPE_CSS = `.rodape{background:#F2F2F1;border-radius:12.75pt 0 0 12.75pt;color:#4C4A4A;display:flex;align-items:center;padding-left:17.6pt;overflow:hidden;box-sizing:border-box}
+.rodape span{font-family:"Segoe UI";font-size:7.04pt;white-space:pre;display:inline-block;line-height:1}`;
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/* a barra do rodapé: com texto do cadastro do escritório desenha a barra e o texto; sem texto usa a imagem original (que já traz um endereço escrito) */
+export function barraRodape(A, rodape, { classe = '', estilo = '' } = {}) {
+  return rodape
+    ? `<div class="${classe ? classe + ' ' : ''}rodape"${estilo ? ` style="${estilo}"` : ''}><span>${escHtml(rodape)}</span></div>`
+    : `<img${classe ? ` class="${classe}"` : ''}${estilo ? ` style="${estilo}"` : ''} src="${A('image3.png')}">`;
+}
+/* roda no navegador: se o texto do rodapé não couber na barra, reduz a letra aos poucos (até 4,5 pt) */
+export function ajustarRodape() {
+  document.querySelectorAll('.rodape').forEach((r) => {
+    const t = r.firstElementChild; if (!t) return;
+    let px = parseFloat(getComputedStyle(t).fontSize); const lim = r.clientWidth - parseFloat(getComputedStyle(r).paddingLeft) - 12; let n = 0;
+    while (t.scrollWidth > lim && px > 6 && n++ < 80) { px -= 0.1; t.style.fontSize = px + 'px'; }
+  });
+}
 export const CSS = `
 @page{size:595.32pt 841.92pt;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -64,6 +82,7 @@ p{line-height:1.3301}
 .fio{position:absolute;left:${T(1928) + P(-405296)}pt;top:${T(709) + P(-4942)}pt;width:${P(421419)}pt;height:1pt;overflow:visible}
 .col{position:absolute;left:${T(1928) + P(-716280)}pt;top:${T(709) + P(14605)}pt}
 .barra{position:absolute;left:${T(1928) + P(-270344)}pt;width:${P(6887210)}pt;height:${P(323850)}pt;bottom:11.75pt}
+${RODAPE_CSS}
 .fio2{position:absolute;left:${T(1928) + P(-427990)}pt;width:${P(2381885)}pt;height:1pt;bottom:27.3pt;overflow:visible}
 `;
 
@@ -76,7 +95,7 @@ export const FONTES_CSS = (A) => `
 @font-face{font-family:"Segoe UI Semibold";src:url("${A('seguisbi.ttf')}");font-weight:400;font-style:italic}`;
 
 // ---------- 1 página (declaração, procurações) ----------
-export function paginaUnica(corpo, A, script) {
+export function paginaUnica(corpo, A, script, rodape) {
   const cw = P(321310), ch = P(9870440), r = cw * 1.00197;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${FONTES_CSS(A)}
 ${CSS}</style></head><body><div class="pag">
@@ -84,7 +103,7 @@ ${CSS}</style></head><body><div class="pag">
 <svg class="fio"><line x1="0" y1="0" x2="${P(421419)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
 <svg class="col" width="${cw}pt" height="${ch}pt" viewBox="0 0 ${cw} ${ch}" style="overflow:visible"><path fill="none" stroke="#CB863F" stroke-width=".5" d="M ${cw},0 A ${cw},${r} 0 0 0 0,${r} L 0,${ch - r} A ${cw},${r} 0 0 0 ${cw},${ch}"/></svg>
 <svg class="fio2"><line x1="0" y1="0" x2="${P(2381885)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
-<img class="barra" src="${A('image3.png')}"><!-- a linha fica ATRÁS da barra, como no Word -->
+${barraRodape(A, rodape, { classe: 'barra' })}<!-- a linha fica ATRÁS da barra, como no Word -->
 <div class="corpo">${corpo}</div></div><script>${script}</script></body></html>`;
 }
 
@@ -155,4 +174,4 @@ export function posProcessarNoNavegador({ dic, zona, maxSeg }) {
 // o script que roda na página: espera as fontes, pós-processa e avisa que está pronto
 /* o empacotador do Worker (esbuild) injeta __name(...) nas funções; na página ele não existe, então os scripts embutidos definem um neutro */
 export const NOME_NEUTRO = 'var __name=function(t){return t};';
-export const scriptUnica = (dic) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});document.body.setAttribute('data-pronto','1');})();`;
+export const scriptUnica = (dic) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});(${ajustarRodape.toString()})();document.body.setAttribute('data-pronto','1');})();`;

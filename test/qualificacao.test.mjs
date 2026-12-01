@@ -1,9 +1,10 @@
 // Qualificação do cliente para as minutas (cliente/qualificacao.js): CPF, máscaras, concordância de gênero, endereço em uma linha e o que falta.  Sem servidor:  node test/rodar.mjs qualificacao
 import { readFileSync } from 'node:fs';
 import { validarDados } from '../src/minutas.js';
+import { textoRodape } from '../src/minutas/rodape.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8');
-const Q = new Function(src + ';return { qlCpfValido, qlCpfMascara, qlCepMascara, qlEstadoCivilTexto, qlNacionalidadePadrao, qlEnderecoLinha, qlRgTexto, qlFaltando, qlParaMinuta, qlLimpar, QL_ESTADOS, qlCnpjValido, qlCnpjMascara, qlOabPontos, qlAdvDocId, qlAdvFaltando, qlAdvParaMinuta, qlAdvLimpar, qlFirmaLimpar, qlMontarMinuta, qlDinheiro, QL_MODELOS };')();
+const Q = new Function(src + ';return { qlCpfValido, qlCpfMascara, qlCepMascara, qlEstadoCivilTexto, qlNacionalidadePadrao, qlEnderecoLinha, qlRgTexto, qlFaltando, qlParaMinuta, qlLimpar, QL_ESTADOS, qlCnpjValido, qlCnpjMascara, qlOabPontos, qlAdvDocId, qlAdvFaltando, qlAdvParaMinuta, qlAdvLimpar, qlFirmaLimpar, qlMontarMinuta, qlDinheiro, QL_MODELOS, qlRodapeTexto };')();
 const ex = JSON.parse(readFileSync(new URL('../docs/poc-minutas/exemplos/procuracao-casal.json', import.meta.url), 'utf8'));
 
 console.log('\n— CPF e máscaras');
@@ -78,4 +79,14 @@ mm = Q.qlMontarMinuta('contrato', { ...base, titular: advC, form: fc }); check(m
 mm = Q.qlMontarMinuta('procuracao', { principal: { nome: 'Só Nome' }, advogados: [], firma: {}, form: {} });
 check(mm.faltando.some((x) => /Só Nome: sexo/.test(x)) && mm.faltando.indexOf('escolha ao menos um advogado') >= 0 && mm.faltando.indexOf('data') >= 0 && mm.faltando.indexOf('cidade da assinatura') >= 0, 'cliente sem ficha e formulário vazio: lista tudo o que falta');
 check(Q.qlDinheiro('70.000,00') === 70000 && Q.qlDinheiro('1500') === 1500 && Q.qlDinheiro('1.500.000') === 1500000 && Q.qlDinheiro('12,5') === 12.5, 'valores em reais: com vírgula, com ponto de milhar e simples');
+
+console.log('\n— rodapé do papel timbrado (cadastro do escritório)');
+const fr = { end: { logradouro: 'Av. Doutor Gumercindo Otero', complemento: 'Qd. I, Lt. 119', bairro: 'Centro', cidade: 'Morrinhos', uf: 'go', cep: '75650079' }, telefone: '(64) 3513-1414', email: 'contato@exemplo.com.br', site: 'https://exemplo.com.br/' };
+check(textoRodape(fr) === 'Av. Doutor Gumercindo Otero, Qd. I, Lt. 119, Centro, Morrinhos/GO, CEP: 75.650-079  |  (64) 3513-1414  |  contato@exemplo.com.br  |  exemplo.com.br', 'o texto do rodapé: endereço (cidade/UF, CEP), telefone, e-mail e site sem https://');
+check(textoRodape({ ...fr, end: { ...fr.end, numero: '100' } }).startsWith('Av. Doutor Gumercindo Otero, n.º 100, Qd. I, Lt. 119, Centro'), 'com número: n.º 100 depois da rua');
+check(textoRodape({ telefone: '(64) 3513-1414' }) === '(64) 3513-1414' && textoRodape({}) === '' && textoRodape(null) === '', 'só os itens preenchidos entram; sem nada, vazio (as minutas usam a imagem original)');
+check(textoRodape({ ...fr, rodape: '  Texto   livre do rodapé ' }) === 'Texto livre do rodapé', 'o texto escrito à mão vale no lugar do automático');
+for (const x of [fr, { ...fr, end: { ...fr.end, numero: 's/n', cep: '123' } }, { email: 'a@b.c' }, { end: { cidade: 'X' } }, { ...fr, rodape: 'Livre' }, {}]) if (Q.qlRodapeTexto(x) !== textoRodape(x)) check(false, 'a regra do navegador difere da do servidor para ' + JSON.stringify(x));
+check(Q.qlRodapeTexto(fr) === textoRodape(fr), 'a regra do navegador (prévia) e a do servidor dão o mesmo texto');
+check(Q.qlFirmaLimpar({ rodape: ' Livre  ' }).rodape === 'Livre', 'o texto livre é guardado normalizado');
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

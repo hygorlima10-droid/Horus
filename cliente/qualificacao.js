@@ -107,7 +107,7 @@ function qlAdvLimpar(a){
 }
 function qlFirmaLimpar(f){
   f = f || {}; var e = qlLimpar(f.end || {});
-  return { tipo: 'firma', nome: qlTitulo(f.nome), telefone: qlTitulo(f.telefone), whatsapp: qlTitulo(f.whatsapp), email: qlTitulo(f.email), site: qlTitulo(f.site), local: qlTitulo(f.local), end: { cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf } };
+  return { tipo: 'firma', nome: qlTitulo(f.nome), telefone: qlTitulo(f.telefone), whatsapp: qlTitulo(f.whatsapp), email: qlTitulo(f.email), site: qlTitulo(f.site), local: qlTitulo(f.local), rodape: qlTitulo(f.rodape).slice(0, 300), end: { cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf } };
 }
 
 /* ---------- montar os dados de uma minuta (o que a tela "Gerar minuta" envia a /api/minutas/pdf) ---------- */
@@ -162,4 +162,22 @@ function qlMontarMinuta(modelo, ent){
   var cont = (ent.advogados && ent.advogados.length ? ent.advogados : (ent.titular ? [ent.titular] : [])).filter(function(a){ return qlTitulo(a.whatsapp); });
   d.canais = { geral: { telefone: wz, email: em }, advogados: cont.map(function(a){ return { tratamento: qlSexo(a) === 'F' ? 'Dra.' : 'Dr.', nome: qlPrimeiroNome(a.nome), whatsapp: qlTitulo(a.whatsapp) }; }) };
   return { dados: d, faltando: faltando };
+}
+
+/* ---------- rodapé do papel timbrado (a mesma regra de src/minutas/rodape.js; um teste confere que dão o mesmo texto) ---------- */
+function qlRodapeEndereco(end){
+  end = end || {}; var p = [];
+  if (qlTitulo(end.logradouro)) p.push(qlTitulo(end.logradouro));
+  if (qlTitulo(end.numero)) p.push(/^s\/?n/i.test(qlTitulo(end.numero)) ? 's/n.º' : 'n.º ' + qlTitulo(end.numero));
+  if (qlTitulo(end.complemento)) p.push(qlTitulo(end.complemento));
+  if (qlTitulo(end.bairro)) p.push(qlTitulo(end.bairro));
+  var cid = qlTitulo(end.cidade), uf = qlTitulo(end.uf).toUpperCase();
+  if (cid) p.push(cid + (uf ? '/' + uf : '')); else if (uf) p.push(uf);
+  if (qlDigitos(end.cep).length === 8) p.push('CEP: ' + qlCepMascara(end.cep));
+  return p.join(', ');
+}
+function qlRodapeTexto(f){
+  f = f || {}; var livre = qlTitulo(f.rodape);
+  var itens = [qlRodapeEndereco(f.end), qlTitulo(f.telefone), qlTitulo(f.email), qlTitulo(f.site).replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
+  return (livre || itens.join('  |  ')).slice(0, 300);
 }

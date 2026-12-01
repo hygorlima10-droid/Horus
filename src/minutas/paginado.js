@@ -1,6 +1,6 @@
 // Documentos de várias páginas (contrato) no Worker (portado de docs/poc-minutas/motor-paginado.mjs): paginação própria ao estilo do Word + cabeçalhos/rodapés por página.
 // O fluxo é medido uma vez NO NAVEGADOR; cada página mostra uma janela do fluxo (clone deslocado), com o papel timbrado da sua posição.
-import { esc, nomeSL, P, T, FONTES_CSS, NOME_NEUTRO } from './base.js';
+import { esc, nomeSL, P, T, FONTES_CSS, NOME_NEUTRO, RODAPE_CSS, barraRodape, ajustarRodape } from './base.js';
 
 export const PAG = { w: 595.32, h: 841.92, esq: T(1928), larg: T(11906 - 1928 * 2), topo: T(1701), base: T(1418) };
 PAG.alturaUtil = PAG.h - PAG.topo - PAG.base; // 685,97 pt
@@ -59,20 +59,20 @@ export const CSS_C = `
 // ---------- papel timbrado por tipo de página (medidas lidas de header1/2 e footer1/2 do contrato) ----------
 
 // ---------- papel timbrado por tipo de página (medidas lidas de header1/2 e footer1/2 do contrato) ----------
-export function decoracao(k, N, A) {
+export function decoracao(k, N, A, rodape) {
   const a = A;
   if (k === 1) {
     const cw = P(330835), ch = P(9879965), r = cw * 1.00197;
     return `<img style="position:absolute;left:${(PAG.w - P(1470392)) / 2}pt;top:${T(709) + P(-310736)}pt;width:${P(1470392)}pt;height:${P(1057524)}pt" src="${a('image2.png')}">
 <svg style="position:absolute;left:${PAG.esq + P(-396239)}pt;top:${T(709) + P(8254)}pt;overflow:visible" width="${P(2381885)}pt" height="1pt"><line x1="0" y1="0" x2="${P(2381885)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
 <svg style="position:absolute;left:${PAG.esq + P(-721041)}pt;top:${T(709) + P(9842)}pt;overflow:visible" width="${cw}pt" height="${ch}pt" viewBox="0 0 ${cw} ${ch}"><path fill="none" stroke="#CB863F" stroke-width=".5" d="M ${cw},0 A ${cw},${r} 0 0 0 0,${r} L 0,${ch - r} A ${cw},${r} 0 0 0 ${cw},${ch}"/></svg>
-<img style="position:absolute;left:${PAG.esq + P(-400049)}pt;top:${T(709) + P(9727486)}pt;width:${P(6887210)}pt;height:${P(323850)}pt" src="${a('image3.png')}">`;
+${barraRodape(A, rodape, { estilo: `position:absolute;left:${PAG.esq + P(-400049)}pt;top:${T(709) + P(9727486)}pt;width:${P(6887210)}pt;height:${P(323850)}pt` })}`;
   }
   const bw = P(354330), bh = P(9555198), br = 21.8;
   return `<img style="position:absolute;left:${PAG.esq + P(5120640)}pt;top:${T(709) + P(-294833)}pt;width:${P(1084194)}pt;height:${P(779765)}pt" src="${a('image2.png')}">
 <svg style="position:absolute;left:${PAG.esq + P(-1349578)}pt;top:${T(709) + P(-340359)}pt;overflow:visible" width="${bw}pt" height="${bh}pt" viewBox="0 0 ${bw} ${bh}"><path fill="none" stroke="#CB863F" stroke-width="1" d="M 0,0 A ${bw},${br} 0 0 1 ${bw},${br} L ${bw},${bh - br} A ${bw},${br} 0 0 1 0,${bh}"/></svg>
 <div style="position:absolute;left:${PAG.esq + P(-1303793)}pt;top:${T(709) + P(-354799)}pt;width:${P(1431235)}pt;height:${P(325755)}pt;box-sizing:border-box;border:1pt solid #CB863F;border-radius:4.27pt;background:#fff;display:flex;align-items:center;justify-content:center;font-size:8pt;font-variant:small-caps">Contrato de Honorários</div>
-<img style="position:absolute;left:${PAG.esq + P(-1000124)}pt;top:${T(709) + 0 + 806.8 - 35.45 - 0}pt;width:${P(6887210)}pt;height:${P(323850)}pt;margin-top:0" src="${a('image3.png')}">
+${barraRodape(A, rodape, { estilo: `position:absolute;left:${PAG.esq + P(-1000124)}pt;top:${T(709) + 0 + 806.8 - 35.45 - 0}pt;width:${P(6887210)}pt;height:${P(323850)}pt` })}
 <div style="position:absolute;left:${PAG.esq + P(5641658)}pt;top:805pt;width:${P(1061864)}pt;height:${P(334645)}pt;border-radius:13.2pt;background:#CB863F"></div>
 <div style="position:absolute;left:${PAG.esq + P(5641658)}pt;top:805pt;width:${595.32 - (PAG.esq + P(5641658))}pt;height:${P(334645)}pt;display:flex;align-items:center;justify-content:center;font-size:8pt"><b>${k}</b>&nbsp;–&nbsp;${N}</div>`;
 }
@@ -151,11 +151,12 @@ export async function paginarEMontarNoNavegador({ H, deco1, decoN }) {
   });
   document.querySelector('#medida').remove();
   await document.fonts.ready;
+  ajustarRodape();
   document.body.setAttribute('data-pronto', '1');
 }
 
-export function htmlPaginado(blocos, A) {
-  const script = `${NOME_NEUTRO}\n${paginarNoNavegador.toString()}\n(${paginarEMontarNoNavegador.toString()})(${JSON.stringify({ H: PAG.alturaUtil, deco1: decoracao(1, 0, A), decoN: decoracao('{{K}}', '{{N}}', A) })});`;
+export function htmlPaginado(blocos, A, rodape) {
+  const script = `${NOME_NEUTRO}\n${paginarNoNavegador.toString()}\n${ajustarRodape.toString()}\n(${paginarEMontarNoNavegador.toString()})(${JSON.stringify({ H: PAG.alturaUtil, deco1: decoracao(1, 0, A, rodape), decoN: decoracao('{{K}}', '{{N}}', A, rodape) })});`;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${FONTES_CSS(A)}
 @page{size:${PAG.w}pt ${PAG.h}pt;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -164,6 +165,7 @@ body{font-family:"Segoe UI";font-size:12pt;color:#000;font-kerning:normal}
 .vs{font-size:82%}.l{letter-spacing:.7pt}
 #medida{position:absolute;left:-9999pt;top:0;width:${PAG.larg}pt}
 #medida .fl{position:static}
+${RODAPE_CSS}
 ${CSS_C}
 </style></head><body><div id="medida"><div class="fl" id="fluxo">${blocos}</div></div><div id="paginas"></div><script>${script}</script></body></html>`;
 }

@@ -55,6 +55,28 @@ console.log('\n— o script embutido roda num navegador de verdade (o mesmo pass
   }
   await br.close(); }
 
+console.log('\n— rodapé montado com o cadastro do escritório');
+await dono('DELETE', '/api/db/escritorio/firma');
+r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: dados.procuracao });
+check(/<img class="barra"/.test(r.t) && !/class="barra rodape"/.test(r.t), 'sem dados do escritório: o papel timbrado usa a imagem original do rodapé');
+await dono('PUT', '/api/db/escritorio/firma', { tipo: 'firma', nome: 'Escritório Teste', telefone: '(64) 3513-1414', email: 'contato@teste.com.br', site: 'https://teste.com.br/', end: { logradouro: 'Rua do Teste', numero: '77', bairro: 'Centro', cidade: 'Cidade', uf: 'GO', cep: '12.345-678' } });
+const rod = {};
+for (const m of ['procuracao', 'contrato']) { r = await dono('POST', '/api/minutas/html', { modelo: m, dados: dados[m] }); rod[m] = r.t; check(r.s === 200 && r.t.includes('Rua do Teste, n.º 77, Centro, Cidade/GO, CEP: 12.345-678  |  (64) 3513-1414  |  contato@teste.com.br  |  teste.com.br'), m + ': o rodapé sai com o texto do cadastro'); }
+check(/class="barra rodape"/.test(rod.procuracao) && !/<img class="barra"/.test(rod.procuracao), 'procuração: a barra é desenhada (não a imagem)');
+await dono('PUT', '/api/db/escritorio/firma', { tipo: 'firma', rodape: 'Rodapé livre <b>escrito</b> à mão', end: {} });
+r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: dados.procuracao }); check(r.t.includes('Rodapé livre &lt;b&gt;escrito&lt;/b&gt; à mão'), 'o texto livre vale no lugar do automático e é escapado (sem marcação)');
+{ const br = await chromium.launch(); const pg = await br.newPage(); const erros = [];
+  pg.on('pageerror', (e) => erros.push(e.message));
+  const longo = rod.procuracao.replace('Rua do Teste, n.º 77', 'Rua do Teste com um nome de rua extremamente longo para forçar o ajuste automático do tamanho da letra, n.º 77');
+  for (const [nome, h] of [['procuração', rod.procuracao], ['contrato', rod.contrato], ['texto longo', longo]]) {
+    erros.length = 0; await pg.setContent(h); await pg.waitForSelector('body[data-pronto="1"]', { timeout: 20000 });
+    const m = await pg.evaluate(() => [...document.querySelectorAll('.rodape')].map((r) => { const t = r.firstElementChild; return { n: r.textContent.length, cabe: t.scrollWidth <= r.clientWidth, fs: parseFloat(getComputedStyle(t).fontSize) * 0.75 }; }));
+    check(erros.length === 0 && m.length >= 1 && m.every((x) => x.cabe && x.n > 20), nome + ': o rodapé cabe na barra em ' + m.length + ' página(s) (letra ' + m.map((x) => x.fs.toFixed(1)).join('/') + ' pt)');
+    if (nome === 'texto longo') check(m.every((x) => x.fs < 7.04), 'texto longo: a letra diminui para caber');
+  }
+  await br.close(); }
+await dono('DELETE', '/api/db/escritorio/firma');
+
 console.log('\n— validação');
 r = await dono('POST', '/api/minutas/html', { modelo: 'inexistente', dados: dados.declaracao }); check(r.s === 400 && /Modelo/.test(r.j.error.message), 'modelo desconhecido: 400');
 r = await dono('POST', '/api/minutas/html', { modelo: 'declaracao', dados: { ...dados.declaracao, data: '01/12/2026' } }); check(r.s === 400 && /data/i.test(r.j.error.message), 'data fora do formato: 400');
