@@ -2,6 +2,12 @@
 
 Objetivo: o Horus gerar o PDF **igual ao do Word**, sem o Word. Gabarito: os PDFs exportados do Word a partir dos modelos do escritório.
 
+## Contrato de honorários (7 páginas) — resultado
+- `motor-paginado.mjs`: paginação própria ao estilo do Word (órfãs e viúvas de 2 linhas, título com "manter com o próximo", espaço antes suprimido no topo da página, tabelas inteiras na página) e papel timbrado por página (1ª página, páginas internas com etiqueta "Contrato de Honorários", curva e "k – N" no rodapé). Cada página é uma janela do mesmo fluxo; o número de páginas sai do próprio fluxo.
+- `contrato.mjs` + `extenso.mjs`: molde padronizado (numeração automática das cláusulas 1, 2.1…, remissões e Quadro Resumo derivados dos mesmos dados, valores e parcelas por extenso, opção de pagamento escolhida no formulário — boleto, cartão ou PIX —, concordância de gênero/número para um ou mais contratantes, canais de comunicação vindos do cadastro dos advogados, assinatura do advogado em imagem).
+- Teste contra o PDF do Word (texto do contrato antigo, dados reais só localmente): **7 páginas contra 7**; página 1 e página 7 praticamente idênticas (desvio ≤ 1 pt, inclusive curva, logo, etiqueta, rodapé, barra laranja, Quadro Resumo e bloco de assinatura); **171 de 228 linhas (75%) com a mesma quebra**; as demais diferem por 1 palavra curta (regra de compressão de espaços do Word, ver abaixo). As páginas 2 a 6 mantêm a mesma estrutura, mas o ponto onde uma página termina varia em 1 a 3 linhas.
+- Assinatura: a imagem do modelo precisa de tratamento (o Word recorta 29% da base e aplica brilho/contraste, e a foto tem cantos escuros). O Horus deve guardar a assinatura já tratada (recorte + níveis, fundo branco ou transparente) no upload.
+
 ## Arquivos
 - `motor.mjs` — estilos do modelo ("F Endereçamento", "F Título", "F Parágrafo", "F Cláusula Contrato", "F Lista de Check", tabela de assinatura), papel timbrado da 1ª página, hifenização e quebra de linha ao estilo do Word; imprime o PDF no Chromium.
 - `modelos.mjs` — declaração de hipossuficiência, procuração (poderes gerais) e procuração para vistas, com concordância de gênero/número (casal no plural, "A/O/As/Os Outorgante(s)"), data do sistema e texto padronizado dos outorgados.
@@ -18,6 +24,9 @@ Objetivo: o Horus gerar o PDF **igual ao do Word**, sem o Word. Gabarito: os PDF
 | Procuração para vistas | **290/290** | **33/33** | 1,2 pt |
 
 Posição vertical e horizontal de títulos, filetes, numeração, lista de check, tabela de assinatura, curva lateral e rodapé: dentro de 1 pt.
+
+## Regra de compressão do Word (medida nos 3 PDFs)
+O Word comprime os espaços de uma linha justificada em até ~0,87 pt (de 3,29 pt a 12 pt) para caber a palavra seguinte, mas **só aceita isso quando a última palavra da linha é longa** (eletrônicas, dados, exclusivos…). Palavras curtas (o, a, da, ao, e, GO,) só entram com compressão ≤ 0,33 pt. O motor usa um limite único (−0,8 pt por espaço); modelar a regra completa exigiria um quebrador de linhas próprio.
 
 ## Divergências conhecidas (quebra de linha no meio do parágrafo; o desenho é idêntico)
 O Word recusa, em duas linhas, uma palavra curta que caberia comprimindo os espaços ("e" no fim da 2ª linha da procuração; "GO," em "Morrinhos-GO," na declaração). Não achei regra que explique as duas junto com as linhas que o Word aceita comprimir; o motor usa um limite único de compressão (calibrado nos 3 PDFs). Consequência: em parágrafos longos pode haver uma linha quebrada diferente do Word; o texto, a fonte, as margens e o desenho são os mesmos. O editor permitirá forçar a quebra numa linha, se necessário.
