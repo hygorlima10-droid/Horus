@@ -16,6 +16,7 @@ var CF_LINHAS = [
   { id: 'pecas', ic: 'calendar-clock', t: 'Peças e tipos de prazo', s: 'a lista de peças do sistema e os tipos de prazo que você cadastra (ex.: memoriais)', go: function(){ if (typeof pbAbrirPecas === 'function') pbAbrirPecas(); } },
   { id: 'dias', ic: 'calendar-days', t: 'Dias sem expediente', s: 'feriado municipal, ponto facultativo, suspensão de prazos', go: function(){ dxAbrir(); } },
   { id: 'planilha', ic: 'table', t: 'Planilha de tarefas', s: 'Controle de Petições: duas vias com a Agenda', go: function(){ plAbrir(); } },
+  { id: 'advogados', ic: 'briefcase-business', t: 'Advogados e escritório', s: 'qualificação, OAB, WhatsApp e assinatura de cada advogado; endereço e dados do escritório (procurações e contratos)', go: function(){ if (typeof esqAbrir === 'function') esqAbrir(); } },
   { id: 'usuarios', ic: 'users', t: 'Usuários', s: 'convidar pessoas, permissões e aparelhos', go: function(){ usAbrir(); } },
   { id: 'seguranca', ic: 'lock', t: 'Segurança', s: 'sessões abertas, trocar a senha, avisos de acesso', go: function(){ sgSegAbrir(); } },
   { id: 'lixeira', ic: 'trash-2', t: 'Lixeira', s: 'restaurar o que foi excluído (30 dias)', go: function(){ sgLixAbrir(); } },

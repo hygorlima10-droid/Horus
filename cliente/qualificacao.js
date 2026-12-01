@@ -64,3 +64,48 @@ function qlLimpar(q){
   o.bairro = qlTitulo(q.bairro); o.cidade = qlTitulo(q.cidade); o.uf = QL_UFS.indexOf(qlTitulo(q.uf).toUpperCase()) >= 0 ? qlTitulo(q.uf).toUpperCase() : '';
   return o;
 }
+
+/* ---------- advogados e escritório (coleção `escritorio`: documento "firma" e um "adv-<número>-<UF>" por advogado) ---------- */
+function qlOabNum(n){ return qlDigitos(n).replace(/^0+/, ''); }
+function qlOabPontos(n){ var d = qlOabNum(n); return d.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }   /* 60456 → 60.456 (como nas minutas) */
+function qlAdvDocId(numero, uf){ return 'adv-' + qlOabNum(numero) + '-' + String(uf || '').toUpperCase().slice(0, 2); }
+function qlCnpjValido(s){
+  var d = qlDigitos(s); if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  for (var t = 12; t < 14; t++){ var soma = 0, peso = t - 7; for (var i = 0; i < t; i++){ soma += Number(d[i]) * peso--; if (peso < 2) peso = 9; } var dv = soma % 11 < 2 ? 0 : 11 - soma % 11; if (dv !== Number(d[t])) return false; }
+  return true;
+}
+function qlCnpjMascara(s){ var d = qlDigitos(s).slice(0, 14); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2'); }
+/* o perfil do advogado: o endereço profissional vem do escritório quando não for próprio */
+function qlAdvEndereco(adv, firma){ var e = qlEnderecoLinha((adv && adv.end) || {}); return (adv && adv.usaEnderecoDoEscritorio === false && e) ? e : qlEnderecoLinha((firma && firma.end) || {}) || e; }
+function qlAdvFaltando(adv, firma){
+  adv = adv || {}; var f = [];
+  if (!qlTitulo(adv.nome)) f.push('nome');
+  if (!qlSexo(adv)) f.push('sexo');
+  if (!qlTitulo(adv.nacionalidade)) f.push('nacionalidade');
+  if (!qlEstadoCivilTexto(adv)) f.push('estado civil');
+  if (!qlOabNum(adv.oab && adv.oab.numero) || !String((adv.oab && adv.oab.uf) || '').trim()) f.push('OAB');
+  if (!qlAdvEndereco(adv, firma)) f.push('endereço profissional');
+  if (adv.sociedade && (qlTitulo(adv.sociedade.nome) || qlDigitos(adv.sociedade.cnpj)) && !qlCnpjValido(adv.sociedade.cnpj)) f.push('CNPJ da sociedade');
+  if (!adv.assinatura) f.push('assinatura');
+  return f;
+}
+/* no formato do motor de minutas (docs/poc-minutas/exemplos: "outorgados"): a assinatura vai à parte (imagem) */
+function qlAdvParaMinuta(adv, firma){
+  adv = adv || {}; var soc = adv.sociedade || {}, end = qlAdvEndereco(adv, firma);
+  var o = { nome: qlTitulo(adv.nome), nacionalidade: qlTitulo(adv.nacionalidade), estadoCivil: qlEstadoCivilTexto(adv), sexo: qlSexo(adv), oab: { uf: String((adv.oab && adv.oab.uf) || '').toUpperCase(), numero: qlOabPontos(adv.oab && adv.oab.numero) }, escritorio: end };
+  if (qlTitulo(soc.nome)) o.sociedade = { nome: qlTitulo(soc.nome), cnpj: qlCnpjMascara(soc.cnpj), sede: qlEnderecoLinha(soc.end || {}) || end };
+  return { advogado: o, assinatura: adv.assinatura || '', whatsapp: qlTitulo(adv.whatsapp), faltando: qlAdvFaltando(adv, firma) };
+}
+/* limpa o que veio do formulário do advogado */
+function qlAdvLimpar(a){
+  a = a || {}; var q = qlLimpar({ sexo: a.sexo, nacionalidade: a.nacionalidade, estadoCivil: a.estadoCivil }), soc = a.sociedade || {};
+  var o = { tipo: 'advogado', nome: qlTitulo(a.nome), sexo: q.sexo, nacionalidade: q.nacionalidade, estadoCivil: q.estadoCivil, oab: { numero: qlOabNum(a.oab && a.oab.numero), uf: String((a.oab && a.oab.uf) || '').toUpperCase().slice(0, 2) },
+    whatsapp: qlTitulo(a.whatsapp), email: qlTitulo(a.email), usaEnderecoDoEscritorio: a.usaEnderecoDoEscritorio !== false, end: qlLimpar(a.end || {}), assinatura: typeof a.assinatura === 'string' && a.assinatura.indexOf('data:image/png;base64,') === 0 ? a.assinatura : '' };
+  var end = qlLimpar(a.end || {}); o.end = { cep: end.cep, logradouro: end.logradouro, numero: end.numero, complemento: end.complemento, bairro: end.bairro, cidade: end.cidade, uf: end.uf };
+  if (qlTitulo(soc.nome) || qlDigitos(soc.cnpj)){ var se = qlLimpar(soc.end || {}); o.sociedade = { nome: qlTitulo(soc.nome), cnpj: qlDigitos(soc.cnpj) ? qlCnpjMascara(soc.cnpj) : '', end: { cep: se.cep, logradouro: se.logradouro, numero: se.numero, complemento: se.complemento, bairro: se.bairro, cidade: se.cidade, uf: se.uf } }; }
+  return o;
+}
+function qlFirmaLimpar(f){
+  f = f || {}; var e = qlLimpar(f.end || {});
+  return { tipo: 'firma', nome: qlTitulo(f.nome), telefone: qlTitulo(f.telefone), email: qlTitulo(f.email), site: qlTitulo(f.site), local: qlTitulo(f.local), end: { cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf } };
+}

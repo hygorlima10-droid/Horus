@@ -97,15 +97,16 @@ function cfqPerfilHtml(c){
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { cfqPreencher: cfqPreencher, cfqLer: cfqLer, cfqValidar: cfqValidar, cfqPerfilHtml: cfqPerfilHtml, qlParaMinuta: qlParaMinuta, qlFaltando: qlFaltando });
 })();
 /* CEP → rua, bairro, cidade e UF (ViaCEP, aberto). Só completa o que estiver vazio e, se a consulta falhar, o cadastro segue manual. */
-var cfqUltimoCep = '';
-function cfqBuscarCep(cep){
-  var d = qlDigitos(cep); if (d.length !== 8 || d === cfqUltimoCep || typeof fetch !== 'function') return; cfqUltimoCep = d;
-  var msg = qs('cfq_cep_msg'); if (msg) msg.textContent = 'Buscando o endereço…';
+var cfqUltimoCep = {};
+function cfqBuscarCep(cep, pre){
+  pre = pre || 'cfq';
+  var d = qlDigitos(cep); if (d.length !== 8 || d === cfqUltimoCep[pre] || typeof fetch !== 'function') return; cfqUltimoCep[pre] = d;
+  var msg = qs(pre + '_cep_msg'); if (msg) msg.textContent = 'Buscando o endereço…';
   var ctl = typeof AbortController === 'function' ? new AbortController() : null, to = setTimeout(function(){ try{ if (ctl) ctl.abort(); }catch(e){} }, 6000);
   fetch('https://viacep.com.br/ws/' + d + '/json/', ctl ? { signal: ctl.signal } : {}).then(function(r){ return r.json(); }).then(function(j){
     clearTimeout(to); if (!j || j.erro){ if (msg) msg.textContent = 'CEP não encontrado: preencha o endereço à mão.'; return; }
-    if (!cfqV('cfq_log') && j.logradouro) cfqSet('cfq_log', j.logradouro); if (!cfqV('cfq_bai') && j.bairro) cfqSet('cfq_bai', j.bairro);
-    if (!cfqV('cfq_cid') && j.localidade) cfqSet('cfq_cid', j.localidade); if (!cfqV('cfq_uf') && j.uf) cfqSet('cfq_uf', j.uf);
-    if (msg) msg.textContent = 'Endereço preenchido pelo CEP: confira o número e o complemento.'; cfqAtualizarPrevia();
+    var pr = function(k, v){ var e = qs(pre + '_' + k); if (e && !e.value && v) e.value = v; };
+    pr('log', j.logradouro); pr('bai', j.bairro); pr('cid', j.localidade); pr('uf', j.uf);
+    if (msg) msg.textContent = 'Endereço preenchido pelo CEP: confira o número e o complemento.'; if (pre === 'cfq') cfqAtualizarPrevia();
   }).catch(function(){ clearTimeout(to); if (msg) msg.textContent = 'Sem consulta de CEP agora: preencha o endereço à mão.'; });
 }
