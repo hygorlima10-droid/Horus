@@ -4,7 +4,7 @@
    Cada cálculo é salvo na coleção `calculos`, ligado ao processo e ao cliente, e pode ser refeito "até hoje" com um toque.
    Cenários: cumprimento de sentença, execução de título extrajudicial, ação monitória, honorários sucumbenciais e projeção de juros futuros.
    ============================================================ */
-var auS = { itens: [], ok: false, carregando: false, erro: '', series: null, serieEm: '', serieErro: '', carregandoSeries: false, calc: null, view: 'lista', evol: false, sujo: false, msg: '', vinc: '', buscaCli: '' };
+var auS = { itens: [], ok: false, carregando: false, erro: '', series: null, serieEm: '', serieErro: '', carregandoSeries: false, calc: null, view: 'lista', evol: false, sujo: false, msg: '', vinc: '', buscaCli: '', q: '', filtro: 'todos', visao: 'recentes', limite: 8, abertos: {}, menu: '' };
 var AU_CENARIOS = [
   ['cumprimento', 'Cumprimento de sentença', 'Vale para sentença e acórdão: você informa os termos iniciais fixados na decisão. Multa e honorários do art. 523 opcionais.'],
   ['execucao', 'Execução de título extrajudicial', 'Juros e multa do contrato; honorários do art. 827 do CPC.'],
@@ -26,7 +26,7 @@ function auCss(){
     '.au-res{background:#12172A;color:#fff;border-radius:16px;padding:13px 15px;margin:10px 0}.au-res .t{font-size:var(--t1);opacity:.7;text-transform:uppercase;letter-spacing:.05em}.au-res .v{font-size:28px;font-weight:800;margin:2px 0 8px}.au-res .l{display:flex;justify-content:space-between;gap:10px;font-size:var(--t2);padding:2px 0;opacity:.92}.au-res .l.n{color:#FFB4B4}.au-res .l.s{font-weight:800;opacity:1;border-top:1px solid rgba(255,255,255,.25);margin-top:3px;padding-top:5px}' +
     '.au-av{background:rgba(201,133,0,.14);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:var(--t2)}.au-tb{width:100%;border-collapse:collapse;font-size:var(--t2)}.au-tb th{text-align:right;font-size:var(--t1);color:var(--ink-soft);padding:4px 5px;border-bottom:1px solid var(--border)}.au-tb th:first-child,.au-tb td:first-child{text-align:left}.au-tb td{text-align:right;padding:5px;border-bottom:1px solid var(--surface-2,#eee);font-variant-numeric:tabular-nums}.au-tb tr.pj td{color:var(--ink-soft);font-style:italic}' +
     '.au-it{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:0 0 8px}.au-it b{display:block}.au-it small{color:var(--ink-soft);font-size:var(--t2)}.au-it .v{font-weight:800;white-space:nowrap}' +
-    '.au-acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.au-f input[type=date],.au-lin input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left;display:block}.au-f select+input,.au-f input+select{margin-top:6px}.au-f>*,.au-g>*,.au-g3>*{min-width:0}.au-lin>*{min-width:0}@media (max-width:640px){.au-g3{grid-template-columns:repeat(2,minmax(0,1fr))}.au-lin{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.au-lin .d{grid-column:1/3;order:4}}@media (max-width:520px){.au-g,.au-g3{grid-template-columns:minmax(0,1fr)}}';
+    '.au-acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.au-bar{margin:0 0 8px}.au-bar input{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--bg,#fff);color:var(--ink)}.au-fil{display:flex;flex-wrap:wrap;margin:0 0 8px}.au-cont{margin:2px 2px 6px}.au-it2{display:block;padding:9px 12px}.au-it-l{min-width:0}.au-it-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.au-it-t b{min-width:0;overflow-wrap:anywhere}.au-it2 small{display:block;margin-top:1px}.au-sm{min-height:34px;padding:5px 12px;font-size:var(--t2)}.au-bd{display:inline-block;font-size:var(--t1);font-weight:800;border-radius:99px;padding:1px 8px;margin-left:2px;background:rgba(201,133,0,.16);color:#8a5a00}.au-bd.ok{background:rgba(23,137,90,.14);color:#0f6b46}.au-mn{margin:4px 0 0;padding-top:6px;border-top:1px dashed var(--border)}.au-gr{margin:0 0 8px}.au-gh{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer;margin:0 0 6px}.au-gn{font-weight:800;flex:1;min-width:0;overflow-wrap:anywhere}.au-gc{font-size:var(--t2);color:var(--ink-soft)}.au-gs{color:var(--ink-soft)}.au-gr .au-it{margin-left:10px}.au-f input[type=date],.au-lin input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left;display:block}.au-f select+input,.au-f input+select{margin-top:6px}.au-f>*,.au-g>*,.au-g3>*{min-width:0}.au-lin>*{min-width:0}@media (max-width:640px){.au-g3{grid-template-columns:repeat(2,minmax(0,1fr))}.au-lin{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.au-lin .d{grid-column:1/3;order:4}}@media (max-width:520px){.au-g,.au-g3{grid-template-columns:minmax(0,1fr)}}';
   document.head.appendChild(st);
 }
 function auFmtCnj(n){ var d = String(n || '').replace(/\D/g, ''); return d.length === 20 ? d.slice(0, 7) + '-' + d.slice(7, 9) + '.' + d.slice(9, 13) + '.' + d.slice(13, 14) + '.' + d.slice(14, 16) + '.' + d.slice(16) : String(n || ''); }
@@ -150,18 +150,70 @@ function auCliNome(id){ try{ var x = id ? clienteById(id) : null; return x ? x.n
 /* ---------- aba: lista e novo cálculo ---------- */
 function auTabAbrir(){ auCss(); auCarregarSeries(); auCarregarLista(); if (auS.view !== 'calc' && auS.view !== 'novo') auS.view = 'lista'; auRender(); }
 function auAtualizar(){ try{ if (activeTab === 'atualizacao') auRender(); }catch(e){} try{ auRefazerSecoes(); }catch(e){} }
+var AU_PAG = 8;
+/* dias desde a data final do cálculo até hoje (null: cálculo sem data final, como os juros futuros) */
+function auDefasagem(x){
+  if (x.cenario === 'juros') return null;
+  var df = (x.resumo && x.resumo.dataFinal) || x.dataFinal; if (!df) return null;
+  return Math.round((Date.parse(todayISO() + 'T12:00:00Z') - Date.parse(String(df).slice(0, 10) + 'T12:00:00Z')) / 86400000);
+}
+/* a busca vale para o nome do cliente, o número do processo (com ou sem pontos e traços), o título e o tipo de cálculo; todas as palavras digitadas precisam aparecer */
+function auCombina(x, q){
+  if (!q) return true;
+  var texto = auNorm([auCliNome(x.clienteId), x.titulo, x.processo, x.resumo && x.resumo.rotulo, auNomeCenario(x.cenario)].join(' ')), dig = String(x.processo || '').replace(/\D/g, '');
+  return auNorm(q).split(' ').every(function(t){ var d = t.replace(/\D/g, ''); if (d.length >= 3 && /^[\d.\-\/]+$/.test(t)) return dig.indexOf(d) >= 0; return texto.indexOf(t) >= 0; });
+}
+function auContagens(){
+  var n = { todos: 0, defasados: 0, arquivados: 0 };
+  auS.itens.forEach(function(x){ if (x.arquivado){ n.arquivados++; return; } n.todos++; var d = auDefasagem(x); if (d != null && d > 0) n.defasados++; });
+  return n;
+}
+function auFiltrados(){
+  var l = auS.itens.filter(function(x){
+    if (auS.filtro === 'arquivados') return !!x.arquivado;
+    if (x.arquivado) return false;
+    if (auS.filtro === 'defasados'){ var d = auDefasagem(x); return d != null && d > 0; }
+    return true;
+  });
+  return auS.q ? l.filter(function(x){ return auCombina(x, auS.q); }) : l;
+}
 function auItemHtml(x){
-  var r = x.resumo || {};
-  return '<div class="au-it"><div style="min-width:0"><b>' + escapeHtml(x.titulo || 'Cálculo') + '</b><small>' + escapeHtml(auCliNome(x.clienteId) || '') + (x.processo ? ' · proc. ' + escapeHtml(x.processo) : '') + ' · ' + (r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal))) + '</small>' +
-    '<div class="au-acts" style="margin:6px 0 0"><button type="button" class="btn btn-ghost" data-au-a="abrir" data-id="' + escapeHtml(x.id) + '">Abrir</button><button type="button" class="btn btn-primary" data-au-a="refazer" data-id="' + escapeHtml(x.id) + '">Refazer até hoje</button><button type="button" class="btn btn-ghost" data-au-a="apagar" data-id="' + escapeHtml(x.id) + '" aria-label="Apagar">Apagar</button></div></div>' +
-    '<span class="v">' + auRs(r.total) + '</span></div>';
+  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), nome = auCliNome(x.clienteId) || (x.processo ? '' : x.titulo) || 'Sem cliente';
+  var sel = d == null ? '' : (d <= 0 ? '<span class="au-bd ok">em dia</span>' : '<span class="au-bd">' + (d === 1 ? 'há 1 dia' : 'há ' + d + ' dias') + '</span>');
+  var sub = [x.processo ? escapeHtml(x.processo) : '', escapeHtml(auNomeCenario(x.cenario)), r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal))].filter(Boolean).join(' · ');
+  return '<div class="au-it au-it2"><div class="au-it-l"><div class="au-it-t"><b>' + escapeHtml(nome) + '</b><span class="v">' + auRs(r.total) + '</span></div><small>' + sub + ' ' + sel + '</small>' +
+    '<div class="au-acts" style="margin:6px 0 0"><button type="button" class="btn btn-primary au-sm" data-au-a="refazer" data-id="' + id + '">Refazer até hoje</button><button type="button" class="btn btn-ghost au-sm" data-au-a="abrir" data-id="' + id + '">Abrir</button><button type="button" class="btn btn-ghost au-sm" data-au-a="menu" data-id="' + id + '" aria-label="Mais opções" title="Mais opções">⋯</button></div>' +
+    (auS.menu === x.id ? '<div class="au-acts au-mn"><button type="button" class="btn btn-ghost au-sm" data-au-a="arquivar" data-id="' + id + '">' + (x.arquivado ? 'Tirar dos arquivados' : 'Arquivar') + '</button><button type="button" class="btn btn-ghost au-sm" data-au-a="apagar" data-id="' + id + '">Apagar</button></div>' : '') + '</div></div>';
+}
+function auGruposHtml(l){
+  var m = {}, ordem = [];
+  l.forEach(function(x){ var k = x.clienteId || ''; if (!m[k]){ m[k] = []; ordem.push(k); } m[k].push(x); });
+  ordem.sort(function(a, b){ return (auCliNome(a) || 'zzz').localeCompare(auCliNome(b) || 'zzz', 'pt-BR'); });
+  var vis = ordem.slice(0, auS.limite), h = vis.map(function(k){
+    var itens = m[k], aberto = !!auS.abertos[k], def = itens.filter(function(x){ var d = auDefasagem(x); return d != null && d > 0; }).length;
+    return '<div class="au-gr"><button type="button" class="au-gh" data-au-a="grupo" data-k="' + escapeHtml(k) + '" aria-expanded="' + aberto + '"><span class="au-gn">' + escapeHtml(auCliNome(k) || 'Sem cliente') + '</span><span class="au-gc">' + itens.length + (itens.length === 1 ? ' cálculo' : ' cálculos') + (def ? ' · ' + def + ' desatualizado' + (def === 1 ? '' : 's') : '') + '</span><span class="au-gs">' + (aberto ? '▾' : '▸') + '</span></button>' + (aberto ? itens.map(auItemHtml).join('') : '') + '</div>';
+  }).join('');
+  return { h: h, mais: ordem.length - vis.length, unidade: 'clientes' };
+}
+function auCorpoLista(){
+  var l = auFiltrados(), tot = l.length, h = '';
+  if (!tot) return '<div class="financeiro-vazio">' + (auS.q ? 'Nenhum cálculo com “' + escapeHtml(auS.q) + '”.' : (auS.filtro === 'arquivados' ? 'Nenhum cálculo arquivado.' : (auS.filtro === 'defasados' ? 'Todos os cálculos estão em dia.' : 'Nenhum cálculo.'))) + '</div>';
+  var agrupar = auS.visao === 'cliente' && !auS.q, mais, unid = 'cálculos';
+  if (agrupar){ var g = auGruposHtml(l); h = g.h; mais = g.mais; unid = g.unidade; }
+  else { var vis = l.slice(0, auS.limite); h = vis.map(auItemHtml).join(''); mais = tot - vis.length; }
+  var cab = '<div class="au-nota au-cont">' + (auS.q || auS.filtro !== 'todos' ? tot + (tot === 1 ? ' cálculo encontrado' : ' cálculos encontrados') : tot + (tot === 1 ? ' cálculo' : ' cálculos')) + '</div>';
+  return cab + h + (mais > 0 ? '<div class="au-acts" style="justify-content:center"><button type="button" class="btn btn-ghost" data-au-a="mais">Mostrar mais (' + mais + ' ' + (mais === 1 && unid === 'cálculos' ? 'cálculo' : (mais === 1 ? 'cliente' : unid)) + ')</button></div>' : '');
 }
 function auListaHtml(){
   var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">＋ Novo cálculo</button></div>' + auSerieAviso();
   if (auS.erro) h += '<div class="au-av">' + escapeHtml(auS.erro) + '</div>';
   if (!auS.ok) return h + '<div class="financeiro-vazio">Carregando…</div>';
   if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>: os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.</div>';
-  return h + auS.itens.map(auItemHtml).join('');
+  var n = auContagens(), fl = function(k, rot, c){ return '<button type="button" class="' + (auS.filtro === k ? 'on' : '') + '" data-au-a="filtro" data-v="' + k + '">' + rot + ' (' + c + ')</button>'; };
+  h += '<div class="au-bar"><input type="search" id="auBusca" value="' + escapeHtml(auS.q) + '" placeholder="Buscar por cliente ou nº do processo" autocomplete="off" aria-label="Buscar cálculos por cliente ou número do processo"></div>' +
+    '<div class="au-seg au-fil">' + fl('todos', 'Todos', n.todos) + fl('defasados', 'Desatualizados', n.defasados) + (n.arquivados ? fl('arquivados', 'Arquivados', n.arquivados) : '') + '</div>' +
+    '<div class="au-seg au-fil"><button type="button" class="' + (auS.visao === 'recentes' ? 'on' : '') + '" data-au-a="visao" data-v="recentes">Mais recentes</button><button type="button" class="' + (auS.visao === 'cliente' ? 'on' : '') + '" data-au-a="visao" data-v="cliente">Por cliente</button></div>';
+  return h + '<div id="auListaCorpo">' + auCorpoLista() + '</div>';
 }
 function auSerieAviso(){
   if (auS.serieErro) return '<div class="au-av">' + escapeHtml(auS.serieErro) + ' <button type="button" class="btn btn-ghost" data-au-a="reindices">Tentar de novo</button></div>';
@@ -293,6 +345,7 @@ function auRender(){
   w.innerHTML = '<div class="au-wrap">' + h + '</div>';
   if (foco){ var el = w.querySelector('[data-au="' + foco + '"]'); if (el && el.focus && el.type !== 'date') { try{ el.focus(); var n = el.value.length; if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(n, n); }catch(e){} } }
 }
+function auCorpoNoLugar(){ var c = qs('auListaCorpo'); if (c) c.innerHTML = auCorpoLista(); }
 function auSoResultado(){ var a = qs('auRes'), b = qs('auEvol'); if (a) a.innerHTML = auResHtml(); if (b) b.innerHTML = auS.evol ? auEvolHtml() : ''; }
 
 /* ---------- juros futuros: a calculadora simples ---------- */
@@ -362,6 +415,16 @@ function auAcao(a, b){
   else if (a === 'cenario'){ var pre = auS.pre || {}; auS.pre = null; auS.calc = auNovoCalc(b.getAttribute('data-v'), pre); auS.vinc = ''; auS.buscaCli = ''; auS.view = 'calc'; auS.evol = false; auS.sujo = false; auS.msg = ''; auCarregarSeries(); auRender(); }
   else if (a === 'abrir' || a === 'refazer'){ var x = auS.itens.filter(function(i){ return i.id === b.getAttribute('data-id'); })[0]; if (x) auAbrirCalc(x, a === 'refazer'); }
   else if (a === 'apagar'){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo'; return; } var id = b.getAttribute('data-id'); auApi('/api/db/calculos/' + encodeURIComponent(id), 'DELETE').then(function(){ auS.itens = auS.itens.filter(function(i){ return i.id !== id; }); auAtualizar(); toast('Cálculo apagado.'); }).catch(function(e){ toast(e.message || 'Não consegui apagar.'); }); }
+  else if (a === 'filtro'){ auS.filtro = b.getAttribute('data-v'); auS.limite = AU_PAG; auS.menu = ''; auRender(); }
+  else if (a === 'visao'){ auS.visao = b.getAttribute('data-v'); auS.limite = AU_PAG; auS.menu = ''; auRender(); }
+  else if (a === 'mais'){ auS.limite += AU_PAG; auCorpoNoLugar(); }
+  else if (a === 'grupo'){ var gk = b.getAttribute('data-k'); auS.abertos[gk] = !auS.abertos[gk]; auCorpoNoLugar(); }
+  else if (a === 'menu'){ var mid = b.getAttribute('data-id'); auS.menu = auS.menu === mid ? '' : mid; auCorpoNoLugar(); }
+  else if (a === 'arquivar'){
+    var ax = auS.itens.filter(function(i){ return i.id === b.getAttribute('data-id'); })[0]; if (!ax) return;
+    var corpoA = JSON.parse(JSON.stringify(ax)); delete corpoA.id; corpoA.arquivado = !ax.arquivado;
+    auApi('/api/db/calculos/' + encodeURIComponent(ax.id), 'PUT', corpoA).then(function(){ ax.arquivado = corpoA.arquivado; auS.menu = ''; if (auS.filtro === 'arquivados' && !auS.itens.some(function(i){ return i.arquivado; })) auS.filtro = 'todos'; auAtualizar(); toast(ax.arquivado ? 'Cálculo arquivado.' : 'Cálculo de volta à lista.'); }).catch(function(e){ toast(e.message || 'Não consegui arquivar.'); });
+  }
   else if (a === 'reindices'){ auS.serieErro = ''; auS.series = null; auCarregarSeries(true); auRender(); }
   else if (!c) return;
   else if (a === 'hoje'){ c.dataFinal = todayISO(); auS.sujo = true; auRender(); }
@@ -577,7 +640,7 @@ function auAposFichaProcesso(){
       else { var x = auS.itens.filter(function(i){ return i.id === s.getAttribute('data-id'); })[0]; if (x){ try{ fecharPerfil(); }catch(er){} try{ qs('overlayPr').classList.remove('show'); }catch(er){} auAbrirCalc(x, a === 'refazer'); } }
     }
   });
-  document.addEventListener('input', function(e){ var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l')) && el.type !== 'checkbox' && el.tagName !== 'SELECT') auEntrada(el, false); });
+  document.addEventListener('input', function(e){ var bu = e.target; if (bu && bu.id === 'auBusca' && qs('auWrap') && qs('auWrap').contains(bu)){ auS.q = bu.value.trim(); auS.limite = AU_PAG; auS.menu = ''; auCorpoNoLugar(); return; } var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l')) && el.type !== 'checkbox' && el.tagName !== 'SELECT') auEntrada(el, false); });
   document.addEventListener('change', function(e){ var el = e.target; if (el && el.closest && qs('auWrap') && qs('auWrap').contains(el) && (el.getAttribute('data-au') || el.getAttribute('data-au-l'))) auEntrada(el, true); });
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { auS: function(){ return auS; }, auCalcular: auCalcular, auEvolucao: auEvolucao, auNovoCalc: auNovoCalc, auPdfBytes: auPdfBytes, auResultado: auResultado });
 })();

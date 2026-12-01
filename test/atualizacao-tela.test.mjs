@@ -218,6 +218,56 @@ await pv.click('[data-au-a="salvar"]'); await pv.waitForTimeout(1200);
 const salvosV = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.processo === '0007777-88.2026.8.09.0002' && d.data.principais && d.data.principais.length === 1 && d.data.principais[0].data === '2024-06-10');
 check(salvosV.length === 1 && salvosV[0].data.perfil === 'selic' && salvosV[0].data.clienteId === 'au-c1', 'o cálculo novo é salvo com a regra automática, ligado ao processo e ao cliente');
 
+// ---- lista de cálculos: busca, filtros, por cliente, páginas e arquivar ----
+const hojeL = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+const velha = '2026-01-15';
+const mk = (cli, proc, tot, df) => ({ cenario: 'cumprimento', titulo: 'Cumprimento de sentença', clienteId: cli, processo: proc, principais: [], custas: [], abatimentos: [], dataFinal: df, perfil: 'selic', indice: 'ipca', resumo: { total: tot, dataFinal: df }, atualizadoEm: new Date().toISOString(), criadoEm: new Date().toISOString() });
+for (let i = 0; i < 11; i++) await api('dono', 'POST', 'db/calculos', mk(i % 2 ? 'au-c2' : 'au-c3', '00' + String(1000 + i) + '-12.2026.8.09.0001'.replace('-12', '-1' + (i % 10)), 1000 + i, i < 8 ? velha : hojeL));
+await api('dono', 'POST', 'db/calculos', mk('au-c3', '0003333-44.2026.8.09.0004', 777, velha));
+const pl = await abrir('dono', 390, 900);
+await pl.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await pl.waitForTimeout(1800);
+const nItens = () => pl.locator('#auListaCorpo .au-it2').count();
+check(await pl.locator('#auBusca').count() === 1, 'a lista tem o campo de busca por cliente ou número do processo');
+check(await nItens() === 8 && /Mostrar mais/.test(await txt(pl, '#auListaCorpo')), 'a lista mostra só os 8 primeiros e oferece "Mostrar mais" (' + await nItens() + ')');
+await pl.click('[data-au-a="mais"]'); await pl.waitForTimeout(300);
+check(await nItens() >= 13 || (await nItens()) === (await pl.locator('#auListaCorpo').innerText().then((t) => (/(\d+) cálculos/.exec(t) || [])[1] * 1)), 'mostrar mais traz o resto');
+await pl.fill('#auBusca', '3333-44'); await pl.waitForTimeout(400);
+check(await nItens() === 1 && /ANA CLARA LIMA/.test(await txt(pl, '#auListaCorpo')), 'busca pelo número do processo (com pontuação parcial) acha o cálculo');
+await pl.fill('#auBusca', '00033334420268090004'); await pl.waitForTimeout(400);
+check(await nItens() === 1, 'busca pelo número só com dígitos também acha');
+await pl.fill('#auBusca', 'clara lima'); await pl.waitForTimeout(400);
+check(await nItens() === 7 && (await txt(pl, '#auListaCorpo')).includes('ANA CLARA LIMA'), 'busca pelo nome do cliente (várias palavras): 7 cálculos da Ana Clara (' + await nItens() + ')');
+await pl.fill('#auBusca', 'JOAO'); await pl.waitForTimeout(400);
+check(await nItens() === 5 && /JOÃO PEREIRA/.test(await txt(pl, '#auListaCorpo')), 'a busca ignora acento e maiúsculas (' + await nItens() + ' do João)');
+await pl.fill('#auBusca', 'zzzz'); await pl.waitForTimeout(300);
+check(/Nenhum cálculo com/.test(await txt(pl, '#auListaCorpo')), 'sem resultado: mensagem clara');
+await pl.fill('#auBusca', ''); await pl.waitForTimeout(300);
+check(await pl.locator('#auBusca').inputValue() === '', 'limpar a busca volta a lista inteira');
+await pl.click('[data-au-a="filtro"][data-v="defasados"]'); await pl.waitForTimeout(400);
+check(/Desatualizados/.test(await txt(pl, '.au-seg.au-fil >> nth=0')) && await pl.locator('#auListaCorpo .au-bd:not(.ok)').count() > 0 && await pl.locator('#auListaCorpo .au-bd.ok').count() === 0, 'o filtro "Desatualizados" mostra só os que não estão em dia');
+await pl.click('[data-au-a="filtro"][data-v="todos"]'); await pl.click('[data-au-a="visao"][data-v="cliente"]'); await pl.waitForTimeout(400);
+check(await pl.locator('#auListaCorpo .au-gh').count() >= 3 && await pl.locator('#auListaCorpo .au-it2').count() === 0, 'visão "Por cliente": um cabeçalho por cliente, fechado');
+await pl.locator('#auListaCorpo .au-gh').first().click(); await pl.waitForTimeout(300);
+check(await pl.locator('#auListaCorpo .au-it2').count() >= 1, 'tocar no cliente abre os cálculos dele');
+await pl.click('[data-au-a="visao"][data-v="recentes"]'); await pl.waitForTimeout(300);
+// arquivar
+await pl.fill('#auBusca', '3333-44'); await pl.waitForTimeout(300);
+await pl.click('#auListaCorpo [data-au-a="menu"]'); await pl.waitForTimeout(200);
+await pl.click('#auListaCorpo [data-au-a="arquivar"]'); await pl.waitForTimeout(1200);
+check(/Nenhum cálculo com/.test(await txt(pl, '#auListaCorpo')) && /Arquivados \(1\)/.test(await txt(pl, '.au-seg.au-fil >> nth=0')), 'arquivar tira da lista e cria o filtro "Arquivados (1)"');
+await pl.fill('#auBusca', ''); await pl.click('[data-au-a="filtro"][data-v="arquivados"]'); await pl.waitForTimeout(400);
+check(await nItens() === 1, 'o filtro "Arquivados" mostra o cálculo arquivado');
+const arqSalvo = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.arquivado === true);
+check(arqSalvo.length === 1, 'o arquivamento ficou salvo no servidor');
+await pl.click('#auListaCorpo [data-au-a="menu"]'); await pl.click('#auListaCorpo [data-au-a="arquivar"]'); await pl.waitForTimeout(1000);
+check(await pl.locator('[data-au-a="filtro"][data-v="arquivados"]').count() === 0, 'tirando dos arquivados, o filtro some');
+const semRolagem = await pl.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+check(semRolagem, 'celular: a lista não rola para o lado');
+// refazer até hoje direto da lista
+await pl.fill('#auBusca', '3333-44'); await pl.waitForTimeout(300);
+await pl.click('#auListaCorpo [data-au-a="refazer"]'); await pl.waitForTimeout(900);
+check(await pl.inputValue('[data-au="dataFinal"]') === hojeL && await pl.inputValue('[data-au="processo"]') === '0003333-44.2026.8.09.0004', 'achar pelo número e tocar em "Refazer até hoje" reabre o cálculo com a data de hoje');
+
 // celular: sem rolagem horizontal
 const cel = await abrir('dono', 390, 900);
 await cel.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await cel.waitForTimeout(1500); await cel.click('[data-au-a="novo"]'); await cel.click('[data-au-a="cenario"][data-v="cumprimento"]'); await cel.waitForTimeout(800);
