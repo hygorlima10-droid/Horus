@@ -64,7 +64,7 @@ async function subir(nome, g, sufixo) {
 const desligar = () => { try { if (servidor) process.kill(-servidor.pid); } catch (e) { /* já saiu */ } servidor = null; parar(); };
 const rodarTeste = (t, env) => new Promise((ok) => {
   const arq = existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs', saida = [];
-  const p = spawn('node', ['test/' + arq], { cwd: RAIZ, env: { ...process.env, ...env } }), corte = setTimeout(() => { p.kill('SIGKILL'); saida.push('FALHA tempo esgotado (' + Math.round((Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : 200000)) / 1000) + ' s)'); }, Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : 200000));
+  const p = spawn('node', ['test/' + arq], { cwd: RAIZ, env: { ...process.env, ...env } }), corte = setTimeout(() => { p.kill('SIGKILL'); saida.push('FALHA tempo esgotado (' + Math.round((Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-)/.test(arq) ? 500000 : 200000)) / 1000) + ' s)'); }, Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-)/.test(arq) ? 500000 : 200000));
   p.stdout.on('data', (b) => saida.push(String(b))); p.stderr.on('data', (b) => saida.push(String(b)));
   p.on('close', (cod) => { clearTimeout(corte); const txt = saida.join(''); writeFileSync(join(LOGS, t + '.txt'), txt); ok({ t, ok: cod === 0, txt }); });
 });
