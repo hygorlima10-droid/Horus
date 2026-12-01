@@ -23,7 +23,14 @@ const semCookie = await fetch(B + '/api/indices-atualizacao');
 check(semCookie.status === 401 || semCookie.status === 403, 'sem login os índices não abrem (' + semCookie.status + ')');
 const ind = await api('dono', 'GET', 'indices-atualizacao?atualizar=1');
 check(ind.s === 200 && ind.j.series.ipca['2026-10'] !== undefined && ind.j.series.taxalegal['2026-11'] !== undefined, 'o servidor busca e entrega os índices oficiais');
+await api('dono', 'PUT', 'db/clientes/au-c2', { nome: 'JOÃO PEREIRA', pagador: 'cliente', criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), notas: [], cobrancas: [], promessas: [] });
 await api('dono', 'PUT', 'db/clientes/au-c1', { nome: 'MARIA SOUZA', pagador: 'cliente', criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), notas: [], cobrancas: [], promessas: [] });
+
+await api('dono', 'POST', 'db/processos', { numero: '0007777-88.2026.8.09.0002', partes: 'Maria Souza x Banco Y', orgao: 'TJGO · 2ª Vara Cível', clienteIds: ['au-c1'], honorarios: 'sem', arquivado: false, origem: 'manual' });
+await api('dono', 'PUT', 'db/clientes/au-c3', { nome: 'ANA CLARA LIMA', pagador: 'cliente', criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), notas: [], cobrancas: [], promessas: [] });
+await api('dono', 'POST', 'db/processos', { numero: '0003333-44.2026.8.09.0004', partes: 'Ana Clara Lima x Plano Z', orgao: 'TJGO · 4ª Vara Cível', clienteIds: ['au-c3'], honorarios: 'sem', arquivado: false, origem: 'manual' });
+await api('dono', 'POST', 'db/processos', { numero: '0005555-11.2026.8.09.0003', partes: 'Casal Pereira x Seguradora', orgao: 'TJGO · 3ª Vara Cível', clienteIds: ['au-c2'], honorarios: 'sem', arquivado: false, origem: 'manual' });
+await api('dono', 'POST', 'db/processos', { numero: '0005556-22.2026.8.09.0003', partes: 'Pereira x Construtora', orgao: 'TJGO · 3ª Vara Cível', clienteIds: ['au-c2'], honorarios: 'sem', arquivado: false, origem: 'manual' });
 
 const br = await chromium.launch(); const erros = [];
 async function abrir(q, w, h) {
@@ -99,7 +106,7 @@ else check(/DEMONSTRATIVO DE DÉBITO ATUALIZADO/.test(pdfTxt) && /Demonstrativo 
 await p.click('[data-au-a="lista"]'); await p.waitForTimeout(500);
 check(/Maria Souza/i.test(await txt(p, '#auWrap')) && /Refazer até hoje/.test(await txt(p, '#auWrap')), 'o cálculo salvo aparece na lista');
 await p.click('[data-au-a="refazer"]'); await p.waitForTimeout(800);
-const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+const hoje = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });   /* a data do próprio navegador, como o app usa */
 check(await p.inputValue('[data-au="dataFinal"]') === hoje, '"Refazer até hoje" reabre o cálculo com a data de hoje');
 // ficha do cliente: bloco com os cálculos e o atalho "Atualizar valor"
 await p.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await p.waitForTimeout(1200);
@@ -120,7 +127,7 @@ await p.fill('[data-au="pensao.pct"]', '30'); await p.fill('[data-au="pensao.dat
 const pens = await p.locator('[data-au-l="principais"][data-c="valor"]').evaluateAll((l) => l.map((x) => x.value));
 check(pens.length === 36 && pens[0] === '396' && /423[,.]6/.test(pens[1]) && /486[,.]3/.test(pens[35]), 'pensão alimentícia: 36 parcelas geradas com o salário mínimo oficial de cada mês (' + pens.slice(0, 2).join(' · ') + ' … ' + pens[35] + ')');
 check(/Pensão alimentícia · 30% do salário mínimo \(R\$ 1\.320,00\)/.test(await p.inputValue('[data-au-l="principais"][data-i="0"][data-c="desc"]')), 'cada linha mostra o salário mínimo usado');
-res = await txt(p, '#auRes'); check(/23\.608,32/.test(res) && /19\.673,60/.test(res), 'resultado da pensão: A = 19.673,60 e total R$ 23.608,32');
+res = await txt(p, '#auRes'); check(/23\.542,79/.test(res) && /19\.618,99/.test(res), 'resultado da pensão (regra automática por data): A = 19.618,99 e total R$ 23.542,79');
 await p.check('[data-au="pensao.decimo13"]'); await p.click('[data-au-a="gerar-pensao"]'); await p.waitForTimeout(600);
 check(await p.locator('[data-au-l="principais"][data-c="valor"]').count() === 39, 'com o 13º: 3 parcelas extras (dezembros de 2023, 2024 e 2025)');
 await p.fill('[data-au="dataFinal"]', '2026-12-31'); await p.waitForTimeout(400);
@@ -129,7 +136,7 @@ await p.fill('[data-au="dataFinal"]', '2026-11-30'); await p.uncheck('[data-au="
 const [dlp] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('[data-au-a="pdf"]')]);
 const arqp = join(mkdtempSync(join(tmpdir(), 'au-')), 'p.pdf'); await dlp.saveAs(arqp);
 let tp = ''; try { tp = execFileSync('pdftotext', ['-layout', arqp, '-'], { encoding: 'utf8' }); } catch (e) { tp = null; }
-if (tp !== null) check(/pensão alimentícia/.test(tp) && /Sal\. mínimo/.test(tp) && /1\.320,00/.test(tp) && /Total \(A\)/.test(tp) && /23\.608,32/.test(tp), 'o PDF da pensão tem a coluna do salário mínimo e o total');
+if (tp !== null) check(/pensão alimentícia/.test(tp) && /Sal\. mínimo/.test(tp) && /1\.320,00/.test(tp) && /Total \(A\)/.test(tp) && /23\.542,79/.test(tp), 'o PDF da pensão tem a coluna do salário mínimo e o total');
 // juros futuros: a calculadora simples
 await p.click('[data-au-a="lista"]'); await p.click('[data-au-a="novo"]'); await p.click('[data-au-a="cenario"][data-v="juros"]'); await p.waitForTimeout(600);
 await p.fill('[data-au="juros.presente"]', '50.000,00'); await p.fill('[data-au="juros.taxa"]', '1'); await p.fill('[data-au="juros.prazo"]', '60'); await p.waitForTimeout(400);
@@ -172,11 +179,53 @@ check(mine.s === 200 || mine.s === 201, 'advogada cria o próprio cálculo');
 check(((await api('ana', 'GET', 'db/calculos')).j.docs || []).length === 1 && ((await api('bruno', 'GET', 'db/calculos')).j.docs || []).length === 0, 'cada advogado vê só os seus; o proprietário vê todos (' + ((await api('dono', 'GET', 'db/calculos')).j.docs || []).length + ')');
 const pc = await abrir('caio', 1280, 900);
 check(await pc.locator('#drawer [data-tab="atualizacao"]').count() === 1, 'o estagiário também tem a aba');
+
+// ---- regra de juros automática (sem campo de escolha) e vínculo processo/cliente pelo número ou pelo nome ----
+const pv = await abrir('dono', 1280, 900);
+await pv.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await pv.waitForTimeout(1200);
+await pv.click('[data-au-a="novo"]'); await pv.click('[data-au-a="cenario"][data-v="cumprimento"]'); await pv.waitForTimeout(800);
+let tv = await txt(pv, '#auWrap');
+check(!/Regra de juros/.test(tv) && await pv.locator('select[data-au="perfil"]').count() === 0, 'não há mais o campo "Regra de juros"');
+check(/Regra automática, pela data de cada valor/.test(tv) && /Selic acumulada/.test(tv), 'a tela explica a regra automática (Selic até 29/08/2024; taxa legal depois)');
+check(await pv.locator('[data-au="perfilPers"]').count() === 1 && !(await pv.locator('[data-au="perfilPers"]').isChecked()), 'juros de contrato ficam como opção à parte (desmarcada)');
+await pv.check('[data-au="perfilPers"]'); await pv.waitForTimeout(300);
+check(await pv.locator('select[data-au="jurosPers.tipo"]').count() === 1, 'marcando a opção, aparecem os juros do contrato');
+await pv.uncheck('[data-au="perfilPers"]'); await pv.waitForTimeout(300);
+// número digitado (só dígitos) -> processo do cadastro + cliente
+await pv.fill('[data-au="processo"]', '00077778820268090002'); await pv.waitForTimeout(500);
+check(await pv.inputValue('[data-au="processo"]') === '0007777-88.2026.8.09.0002' && await pv.inputValue('[data-au="clienteId"]') === 'au-c1', 'digitando o número, o sistema acha o processo e liga o cliente (' + await pv.inputValue('[data-au="clienteId"]') + ')');
+check(/ligado a MARIA SOUZA/.test(await txt(pv, '#auWrap')), 'avisa de quem é o processo');
+// cliente pelo nome -> processo do cliente (só um)
+await pv.click('[data-au-a="lista"]'); await pv.click('[data-au-a="novo"]'); await pv.click('[data-au-a="cenario"][data-v="cumprimento"]'); await pv.waitForTimeout(600);
+await pv.fill('[data-au="_buscaCli"]', 'clara'); await pv.waitForTimeout(500);
+check(await pv.inputValue('[data-au="clienteId"]') === 'au-c3' && await pv.inputValue('[data-au="processo"]') === '0003333-44.2026.8.09.0004', 'buscando o cliente pelo nome, liga o cliente e preenche o único processo dele');
+// cliente com dois processos -> pede para escolher
+await pv.click('[data-au-a="lista"]'); await pv.click('[data-au-a="novo"]'); await pv.click('[data-au-a="cenario"][data-v="cumprimento"]'); await pv.waitForTimeout(600);
+await pv.selectOption('[data-au="clienteId"]', 'au-c2'); await pv.waitForTimeout(400);
+check(await pv.inputValue('[data-au="processo"]') === '' && /tem 2 processos/.test(await txt(pv, '#auWrap')), 'cliente com dois processos: pede para escolher em vez de adivinhar');
+check(await pv.locator('#auProcs option').count() === 2, 'a lista de processos mostra só os do cliente (2)');
+// nome da parte no campo do processo (ao sair do campo)
+await pv.click('[data-au-a="lista"]'); await pv.click('[data-au-a="novo"]'); await pv.click('[data-au-a="cenario"][data-v="cumprimento"]'); await pv.waitForTimeout(600);
+await pv.fill('[data-au="processo"]', 'banco y'); await pv.locator('[data-au="processo"]').blur(); await pv.waitForTimeout(500);
+check(await pv.inputValue('[data-au="processo"]') === '0007777-88.2026.8.09.0002' && await pv.inputValue('[data-au="clienteId"]') === 'au-c1', 'digitando o nome da parte, acha o processo e o cliente');
+// número que não existe
+await pv.fill('[data-au="processo"]', '0009999-00.2026.8.09.0009'); await pv.locator('[data-au="processo"]').blur(); await pv.waitForTimeout(400);
+check(/Não achei esse processo no cadastro/.test(await txt(pv, '#auWrap')) && await pv.inputValue('[data-au="processo"]') === '0009999-00.2026.8.09.0009', 'número fora do cadastro: avisa e mantém o que foi digitado');
+// o cálculo novo é salvo com a regra automática
+await pv.fill('[data-au="processo"]', '0007777-88.2026.8.09.0002'); await pv.locator('[data-au="processo"]').blur(); await pv.waitForTimeout(400);
+await pv.fill('[data-au="dataFinal"]', '2026-11-30'); await pv.click('[data-au-a="add"][data-l="principais"]'); await pv.fill('[data-au-l="principais"][data-i="0"][data-c="data"]', '2024-06-10'); await pv.fill('[data-au-l="principais"][data-i="0"][data-c="valor"]', '1000'); await pv.waitForTimeout(500);
+await pv.click('[data-au-a="salvar"]'); await pv.waitForTimeout(1200);
+const salvosV = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.processo === '0007777-88.2026.8.09.0002' && d.data.principais && d.data.principais.length === 1 && d.data.principais[0].data === '2024-06-10');
+check(salvosV.length === 1 && salvosV[0].data.perfil === 'selic' && salvosV[0].data.clienteId === 'au-c1', 'o cálculo novo é salvo com a regra automática, ligado ao processo e ao cliente');
+
 // celular: sem rolagem horizontal
 const cel = await abrir('dono', 390, 900);
 await cel.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await cel.waitForTimeout(1500); await cel.click('[data-au-a="novo"]'); await cel.click('[data-au-a="cenario"][data-v="cumprimento"]'); await cel.waitForTimeout(800);
 await cel.click('[data-au-a="add"][data-l="principais"]'); await cel.click('[data-au-a="add"][data-l="abatimentos"]'); await cel.check('[data-au="acessorios.honSuc.ativo"]'); await cel.waitForTimeout(500);
 const geo = await cel.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, fora: [...document.querySelectorAll('#auWrap input,#auWrap select,#auWrap button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > document.documentElement.clientWidth + 1 || r.left < -1); }).length }));
+const sobre = await cel.evaluate(() => { const el = [...document.querySelectorAll('#auWrap input:not([type=checkbox]),#auWrap select')].filter((e) => e.offsetParent && (!e.checkVisibility || e.checkVisibility()) && e.getBoundingClientRect().width > 0); const l = el.map((e) => e.getBoundingClientRect()); let n = 0; const pares = []; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) { n++; pares.push([el[i].getAttribute('data-au') || el[i].getAttribute('data-c'), el[j].getAttribute('data-au') || el[j].getAttribute('data-c')]); } } return { n, total: l.length, pares }; });
+if (sobre.n) console.log('sobreposição:', JSON.stringify(sobre.pares));
+check(sobre.n === 0, 'celular: nenhum campo fica em cima de outro (' + sobre.total + ' campos conferidos)');
 check(geo.sw <= geo.cw + 1 && geo.fora === 0, 'celular: sem rolagem lateral e nada fora da tela (' + geo.sw + ' x ' + geo.cw + ', ' + geo.fora + ' fora)');
 if (process.env.FOTOS) { await cel.screenshot({ path: process.env.FOTOS + '/atualizacao-cel.png', fullPage: true }); await p.setViewportSize({ width: 1280, height: 1500 }); await p.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await p.waitForTimeout(800); await p.screenshot({ path: process.env.FOTOS + '/atualizacao-pc.png' }); }
 check(!erros.length, 'sem erros de script na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));

@@ -34426,16 +34426,31 @@ function auPreencherPorCliente(c){
   else if (!ps.length) auS.vinc = auCliNome(c.clienteId) + ' ainda não tem processo cadastrado.';
   else auS.vinc = '';
 }
-function auProcCliHtml(c, titulo, comLista){
-  var cli = auClientesAtivos(), q = auNorm(auS.buscaCli), sel = c.clienteId;
+function auOpcoesCli(c){
+  var q = auNorm(auS.buscaCli), sel = c.clienteId, cli = auClientesAtivos();
   var achados = q ? cli.filter(function(x){ return x.id === sel || auNorm(x.nome).indexOf(q) >= 0; }) : cli;
-  var procs = (c.clienteId && auProcsDoCliente(c.clienteId).length ? auProcsDoCliente(c.clienteId) : auTodosProcessos());
-  var dl = comLista ? '<datalist id="auProcs">' + procs.map(function(r){ return '<option value="' + escapeHtml(r.numero) + '" label="' + escapeHtml(prTitulo(r)) + '"></option>'; }).join('') + '</datalist>' : '';
+  return '<option value="">—</option>' + achados.map(function(x){ return '<option value="' + escapeHtml(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + escapeHtml(x.nome) + '</option>'; }).join('');
+}
+function auOpcoesProcs(c){
+  var doCli = c.clienteId ? auProcsDoCliente(c.clienteId) : [], procs = doCli.length ? doCli : auTodosProcessos();
+  return procs.map(function(r){ return '<option value="' + escapeHtml(r.numero) + '" label="' + escapeHtml(prTitulo(r)) + '"></option>'; }).join('');
+}
+function auProcCliHtml(c, titulo){
   return '<div class="au-sec"><h3>' + titulo + '</h3><div class="au-g">' +
-    '<div class="au-f"><label>Processo (número ou nome da parte)</label><input type="text"' + (comLista ? ' list="auProcs"' : '') + ' data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número ou nome" autocomplete="off">' + dl + '</div>' +
+    '<div class="au-f"><label>Processo (número ou nome da parte)</label><input type="text" list="auProcs" data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número ou nome" autocomplete="off"><datalist id="auProcs">' + auOpcoesProcs(c) + '</datalist></div>' +
     '<div class="au-f"><label>Cliente (digite o nome para buscar)</label><input type="search" data-au="_buscaCli" data-t="s" value="' + escapeHtml(auS.buscaCli) + '" placeholder="Buscar cliente pelo nome" autocomplete="off">' +
-    '<select data-au="clienteId" data-t="s"><option value="">—</option>' + achados.map(function(x){ return '<option value="' + escapeHtml(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + escapeHtml(x.nome) + '</option>'; }).join('') + '</select></div></div>' +
+    '<select data-au="clienteId" data-t="s">' + auOpcoesCli(c) + '</select></div></div>' +
     (auS.vinc ? '<div class="au-nota" id="auVinc">' + escapeHtml(auS.vinc) + '</div>' : '') + '</div>';
+}
+/* atualiza só os campos do vínculo, sem redesenhar a tela (redesenhar no meio da digitação/saída de campo derruba o foco) */
+function auVincNoLugar(){
+  var w = qs('auWrap'), c = auS.calc; if (!w || !c) return;
+  var pi = w.querySelector('[data-au="processo"]'), si = w.querySelector('select[data-au="clienteId"]'), dl = w.querySelector('#auProcs'), nota = w.querySelector('#auVinc');
+  if (pi && pi.value !== c.processo) pi.value = c.processo;
+  if (si){ si.innerHTML = auOpcoesCli(c); si.value = c.clienteId || ''; }
+  if (dl) dl.innerHTML = auOpcoesProcs(c);
+  if (auS.vinc){ if (!nota && pi){ var sec = pi.closest('.au-sec'); if (sec){ nota = document.createElement('div'); nota.className = 'au-nota'; nota.id = 'auVinc'; sec.appendChild(nota); } } if (nota) nota.textContent = auS.vinc; }
+  else if (nota) nota.remove();
 }
 
 /* ---------- o cálculo em edição ---------- */
@@ -34560,7 +34575,7 @@ function auNotaPerfil(c){
 function auCalcHtml(){
   if (auS.calc && auS.calc.cenario === 'juros') return auJurosTela();
   var c = auS.calc, h = '<div class="au-h"><b>' + escapeHtml(auNomeCenario(c.cenario)) + '</b><button type="button" class="btn btn-ghost" data-au-a="lista">Voltar</button></div>' + auSerieAviso();
-  h += auProcCliHtml(c, 'Processo e cliente', true);
+  h += auProcCliHtml(c, 'Processo e cliente');
   h += '<div class="au-sec"><h3>Datas e índices</h3><div class="au-g">' + auCampo('Atualizar até', 'dataFinal', c.dataFinal, { tipo: 'date' }) + auSel('Índice de correção', 'indice', c.indice, AU_INDICES) + '</div><div class="au-acts" style="margin:2px 0"><button type="button" class="btn btn-ghost" data-au-a="hoje">Usar hoje</button>' + (c.perfil === 'lei14905' ? '<button type="button" class="btn btn-ghost" data-au-a="regra-auto">Usar a regra automática</button>' : '') + '</div><div class="au-nota">' + auNotaPerfil(c) + '</div>' +
     '<label class="au-nota" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;min-height:0" data-au="perfilPers" data-t="b"' + (c.perfil === 'personalizado' ? ' checked' : '') + '> Juros diferentes do legal (contrato ou decisão): escolher os juros de todo o período</label>' + auJurosPersHtml(c) +
     '<label class="au-nota" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;min-height:0" data-au="projetar" data-t="b"' + (c.projetar ? ' checked' : '') + '> Projetar até uma data futura: completar os meses sem índice publicado com o último conhecido (sai marcado como projetado)</label>' +
@@ -34621,7 +34636,7 @@ function auJurosTela(){
     '<div class="au-g">' + (J.calc === 'prazo' ? '<div class="au-f"><label>Prazo</label><input type="text" value="calculado" disabled></div>' : auCampo('Prazo', 'juros.prazo', J.prazo, { num: 1 })) + auSel('Unidade do prazo', 'juros.tipPrazo', J.tipPrazo, pz) + '</div></div>';
   h += '<div id="auRes">' + auJurosRes() + '</div>';
   h += '<div class="au-sec"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" style="width:auto;min-height:0" data-au="juros.cronograma" data-t="b"' + (J.cronograma ? ' checked' : '') + '> Incluir o cronograma mês a mês (na tela e no PDF)</label></div>';
-  h += auProcCliHtml(c, 'Processo e cliente (opcional)', true);
+  h += auProcCliHtml(c, 'Processo e cliente (opcional)');
   h += '<div class="au-acts"><button type="button" class="btn btn-primary" data-au-a="pdf">Gerar PDF</button><button type="button" class="btn btn-ghost" data-au-a="salvar">Salvar</button></div><div class="au-nota" id="auMsg">' + escapeHtml(auS.msg) + '</div>';
   return h;
 }
@@ -34661,12 +34676,12 @@ function auEntrada(el, saindo){
     else if (q && !ach.length) auS.vinc = 'Nenhum cliente com “' + v.trim() + '”.';
     else if (ach.length > 1) auS.vinc = ach.length + ' clientes combinam: escolha na lista ou digite mais do nome.';
     else auS.vinc = '';
-    auRender(); return;
+    auVincNoLugar(); auSoResultado(); return;
   }
   if (cam === 'perfilPers'){ c.perfil = v ? 'personalizado' : 'selic'; auS.sujo = true; auRender(); return; }
   auSetCaminho(c, cam, v); auS.sujo = true;
-  if (cam === 'processo'){ var ligou = auPreencherPorProcesso(c, saindo); if (ligou || saindo) auRender(); return; }
-  if (cam === 'clienteId'){ auS.buscaCli = ''; auPreencherPorCliente(c); auRender(); return; }
+  if (cam === 'processo'){ auPreencherPorProcesso(c, saindo); auVincNoLugar(); auSoResultado(); return; }
+  if (cam === 'clienteId'){ auS.buscaCli = ''; var bi = qs('auWrap') && qs('auWrap').querySelector('[data-au="_buscaCli"]'); if (bi) bi.value = ''; auPreencherPorCliente(c); auVincNoLugar(); auSoResultado(); return; }
   if (cam === 'troca.data' || cam === 'troca.indice'){ if (!c.troca) c.troca = {}; }
   if (t === 'b' || el.tagName === 'SELECT' || AU_ESTRUTURAIS[cam] || (saindo && cam === 'dataFinal')) auRender(); else auSoResultado();
 }
