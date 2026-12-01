@@ -24,7 +24,7 @@ function pbCriarDelegada(id){
   var chipsP = pess.map(function(x){ return '<button type="button" class="pbdg-p" data-pbdg="resp" data-k="' + escapeHtml(x.k) + '">' + dgAv(x.k) + '<span>' + escapeHtml(String(x.nome).split(/\s+/)[0]) + (x.tipo === 'est' ? ' · est.' : '') + '</span></button>'; }).join('');
   var fld = function(rot, html, f){ return '<div class="field"><label class="field-label" for="pbdg_' + f + '">' + rot + '</label>' + html + '</div>'; };
   var h = '<div class="pr-hon-cab"><b>' + escapeHtml(cli || 'Processo') + '</b><span>' + (num ? 'Proc. ' + escapeHtml(num) + ' · ' : '') + 'via publicação de ' + escapeHtml(fmtData(p.data)) + '</span></div>' +
-    fSec('Tarefa', fld('Tarefa *', '<textarea id="pbdg_titulo" rows="2" maxlength="200" placeholder="O que precisa ser feito">' + escapeHtml('Providência' + (p.tipo ? ' — ' + p.tipo : '')) + '</textarea>', 'titulo') +
+    fSec('Tarefa', fld('Tarefa *', '<textarea id="pbdg_titulo" rows="2" maxlength="200" placeholder="O que precisa ser feito">' + escapeHtml('Providência' + (p.tipo ? ' — ' + p.tipo : '')) + '</textarea>', 'titulo') + dgpHtml('pbdg', { pub: p, processo: num }) +
       '<div class="field"><label class="field-label">Quem faz</label><div class="pbdg-ch" id="pbdg_pess">' + chipsP + '</div></div>' +
       '<div class="field"><label class="field-label">Prazo fatal (opcional)</label><div class="pbdg-ch" id="pbdg_prazos">' +
         '<button type="button" class="pbdg-c" data-pbdg="prazo" data-d="' + pbdgDiaMais(0) + '">Hoje</button><button type="button" class="pbdg-c" data-pbdg="prazo" data-d="' + pbdgDiaMais(1) + '">Amanhã</button><button type="button" class="pbdg-c" data-pbdg="prazo" data-d="' + pbdgDiaMais(3) + '">Em 3 dias</button><button type="button" class="pbdg-c" data-pbdg="prazo" data-d="data">Escolher data…</button></div>' +
@@ -62,6 +62,7 @@ function pbdgLancar(){
   var campo = qs('pbdg_fatal'), fatal = campo.style.display !== 'none' ? campo.value : pbdgS.prazo;
   var v = pbVinculo(p.processo), num = p.numero || p.processo, dc = dgClienteDoProcesso(num), me = dgMe();
   var d = { titulo: titulo, cliente: pbNomeParte(p, v) || dc.nome, clienteId: dc.id, processo: num, resp: pbdgS.resp || me, delegadoPor: me, prioridade: pbdgS.prio || 'Média', status: 'afazer', trabalhar: qs('pbdg_trabalhar').value || '', fatal: fatal || '', obs: qs('pbdg_obs').value.trim(), pubId: p.id, criadoPor: esS.eu ? esS.eu.id : '', criadoEm: new Date().toISOString() };
+  Object.assign(d, dgpLigacao('pbdg', titulo));   /* escolheu um prazo que já está na Agenda: a tarefa fica ligada a ele */
   var bt = qs('pbdg_lancar'); bt.disabled = true;
   dgGravar(d).then(function(){
     dgS.docs.push(d); dgCacheEst = {}; try{ dgAtualizarSelo(); }catch(e){}
