@@ -8,6 +8,7 @@ const r0 = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body:
 const api = (m, p, b) => fetch(B + p, { method: m, headers: { cookie: ck, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => ({})) }));
 const FONTES = ['segoeui.ttf', 'segoeuib.ttf', 'segoeuii.ttf', 'seguisbi.ttf', 'segoeuibi.ttf'];
 const limpar = async () => {
+  for (const d of (await api('GET', '/api/db/minutas')).j.docs || []) await api('DELETE', '/api/db/minutas/' + d.id);   // as minutas geradas ficam guardadas
   for (const f of FONTES) await api('DELETE', '/api/minutas/ativos/' + f);
   for (const d of (await api('GET', '/api/db/escritorio')).j.docs || []) await api('DELETE', '/api/db/escritorio/' + d.id);
   for (const d of (await api('GET', '/api/db/clientes')).j.docs || []) if (/^TESTE-MN /.test(d.data.nome)) await api('DELETE', '/api/db/clientes/' + d.id);

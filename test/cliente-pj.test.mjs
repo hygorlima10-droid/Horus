@@ -8,7 +8,7 @@ const r0 = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body:
 const api = (m, p, b) => fetch(B + p, { method: m, headers: { cookie: ck, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => ({})) }));
 const FONTES = ['segoeui.ttf', 'segoeuib.ttf', 'segoeuii.ttf', 'seguisbi.ttf', 'segoeuibi.ttf'];
 const meus = async () => ((await api('GET', '/api/db/clientes')).j.docs || []).filter(d => /^TESTE-PJ /.test(d.data.nome));
-const limpar = async () => { for (const c of await meus()) await api('DELETE', '/api/db/clientes/' + c.id); for (const f of FONTES) await api('DELETE', '/api/minutas/ativos/' + f); for (const d of (await api('GET', '/api/db/escritorio')).j.docs || []) await api('DELETE', '/api/db/escritorio/' + d.id); };
+const limpar = async () => { for (const d of (await api('GET', '/api/db/minutas')).j.docs || []) await api('DELETE', '/api/db/minutas/' + d.id); for (const c of await meus()) await api('DELETE', '/api/db/clientes/' + c.id); for (const f of FONTES) await api('DELETE', '/api/minutas/ativos/' + f); for (const d of (await api('GET', '/api/db/escritorio')).j.docs || []) await api('DELETE', '/api/db/escritorio/' + d.id); };
 await limpar();
 const ttf = (k) => { const u = Buffer.alloc(4000 + k); u.set([0, 1, 0, 0]); return u; };
 let k = 0; for (const f of FONTES) await fetch(B + '/api/minutas/ativos/' + f, { method: 'PUT', headers: { cookie: ck, 'content-type': 'application/octet-stream' }, body: ttf(k++) });

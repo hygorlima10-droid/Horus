@@ -234,7 +234,7 @@ function atRecDesenhar(){
 function atDetalheHtml(){
   var d = atS.det; if (!d) return '<div class="financeiro-vazio">' + escapeHtml(atS.erro || 'Atendimento não encontrado.') + '</div>';
   var cli = d.clienteId ? clienteById(d.clienteId) : null, caso = d.casoId ? (casos || []).filter(function(c){ return c.id === d.casoId; })[0] : null;
-  var h = '<div class="at-cab"><b>' + escapeHtml(d.titulo) + '</b> ' + atStatusChip(d) + '<div class="saldo-data">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + '</div><div class="at-chips">' + (cli ? '<button type="button" class="at-chip" data-at="ir-cli" data-id="' + escapeHtml(cli.id) + '">' + ico('user-round', 13) + ' ' + escapeHtml(cli.nome) + '</button>' : '<button type="button" class="at-chip at-aviso-chip" data-at="vincular" data-id="' + escapeHtml(d.id) + '">Sem cliente: vincular</button>') + (caso ? '<button type="button" class="at-chip" data-at="ir-ini" data-id="' + escapeHtml(caso.id) + '">' + ico('file-text', 13) + ' ' + escapeHtml(caso.nomeAcao || caso.cliente || 'Inicial') + '</button>' : '') + '</div></div>';
+  var h = '<div class="at-cab"><b>' + escapeHtml(d.titulo) + '</b> ' + atStatusChip(d) + '<div class="saldo-data">' + escapeHtml(fmtData(d.data)) + ' · ' + atDurTxt(d.dur) + '</div><div class="at-chips">' + (cli ? '<button type="button" class="at-chip" data-at="ir-cli" data-id="' + escapeHtml(cli.id) + '">' + ico('user-round', 13) + ' ' + escapeHtml(cli.nome) + '</button>' : '<button type="button" class="at-chip at-aviso-chip" data-at="vincular" data-id="' + escapeHtml(d.id) + '">Sem cliente: vincular</button>') + (caso ? '<button type="button" class="at-chip" data-at="ir-ini" data-id="' + escapeHtml(caso.id) + '">' + ico('file-text', 13) + ' ' + escapeHtml(caso.nomeAcao || caso.cliente || 'Inicial') + '</button>' : '') + (typeof mnPode === 'function' && mnPode() ? '<button type="button" class="at-chip" data-at="minuta">' + ico('file-signature', 13) + ' Gerar minuta</button>' : '') + '</div></div>';
   if (atS.erro) h += '<div class="at-erro">' + escapeHtml(atS.erro) + '</div>';
   var temAudio = (d.trechos || []).some(function(t){ return t.temAudio; });
   if (temAudio) h += '<div class="at-player"><button type="button" class="btn btn-ghost at-play" data-at="play" id="atPlay" aria-label="Tocar ou pausar">▶︎</button><input type="range" id="atSeek" min="0" max="' + Math.max(1, Math.round(d.dur)) + '" value="0" step="1" aria-label="Posição do áudio"><span class="at-hora" id="atHora">00:00 / ' + atTempo(d.dur) + '</span></div><audio id="atAudio" preload="none"></audio>';
@@ -308,6 +308,7 @@ function atDadosHtml(d){
     '<div class="f-sec"><div class="f-sec-t">Ligações</div><div class="at-lig">' +
     (d.clienteId ? '<button type="button" class="btn btn-ghost" data-at="ir-cli" data-id="' + escapeHtml(d.clienteId) + '">Abrir a ficha do cliente</button><button type="button" class="btn btn-ghost" data-at="linha" data-id="' + escapeHtml(d.clienteId) + '">Ver a linha do tempo do cliente</button>' : '<button type="button" class="btn btn-ghost" data-at="vincular" data-id="' + escapeHtml(d.id) + '">Vincular a um cliente</button>') +
     (d.casoId ? '<button type="button" class="btn btn-ghost" data-at="ir-ini" data-id="' + escapeHtml(d.casoId) + '">Abrir a Inicial</button>' : '<button type="button" class="btn btn-ghost" data-at="criar-ini" data-id="' + escapeHtml(d.id) + '">Criar Inicial a partir deste atendimento</button>') +
+    (typeof mnPode === 'function' && mnPode() ? '<button type="button" class="btn btn-ghost" data-at="minuta">Gerar minuta (procuração, contrato…)</button>' : '') +
     '</div><div class="saldo-data">"Criar Inicial" abre o cadastro já com o cliente e o assunto; ao salvar, o atendimento fica ligado a ela. A transcrição não é copiada para a petição.</div></div>' +
     '<div class="f-sec"><div class="f-sec-t">Áudio e transcrição</div><div class="saldo-data">' + d.nTrechos + (d.nTrechos === 1 ? ' trecho' : ' trechos') + ' · ' + atTam(d.tam) + ' · transcrição: ' + d.nTranscritos + ' de ' + d.nTrechos + '</div>' +
     '<div class="lc-acts">' + (d.nComAudio ? '<button type="button" class="btn btn-ghost" data-at="transcrever-de-novo">Transcrever de novo</button>' : '') +
@@ -681,6 +682,10 @@ document.addEventListener('click', function(e){
   var b = e.target.closest ? e.target.closest('#overlayAt [data-at]') : null; if (!b || b.disabled) return;
   var a = b.getAttribute('data-at'), id = b.getAttribute('data-id') || '';
   if (a === 'ir-cli') atIrCliente(id);
+  else if (a === 'minuta'){   /* leva à aba Minutas, com o cliente, o processo da Inicial ligada e este atendimento já na ficha da minuta */
+    var dm = atS.det || {}, cm = dm.casoId ? (casos || []).filter(function(x){ return x.id === dm.casoId; })[0] : null;
+    mnNova({ cid: dm.clienteId || '', atendimentoId: dm.id || '', processo: (cm && cm.numeroProcesso) || '' });
+  }
   else if (a === 'ir-ini') atIrInicial(id);
   else if (a === 'linha'){ atVoltarDaFicha(); try{ lcAbrir(id); }catch(er){} }
   else if (a === 'criar-ini') atCriarInicialDe(id);

@@ -278,5 +278,10 @@ if (sobre.n) console.log('sobreposição:', JSON.stringify(sobre.pares));
 check(sobre.n === 0, 'celular: nenhum campo fica em cima de outro (' + sobre.total + ' campos conferidos)');
 check(geo.sw <= geo.cw + 1 && geo.fora === 0, 'celular: sem rolagem lateral e nada fora da tela (' + geo.sw + ' x ' + geo.cw + ', ' + geo.fora + ' fora)');
 if (process.env.FOTOS) { await cel.screenshot({ path: process.env.FOTOS + '/atualizacao-cel.png', fullPage: true }); await p.setViewportSize({ width: 1280, height: 1500 }); await p.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await p.waitForTimeout(800); await p.screenshot({ path: process.env.FOTOS + '/atualizacao-pc.png' }); }
+{ // desktop: o conteúdo ocupa a largura da aba (como as outras abas), sem ficar numa coluna estreita no meio
+  await p.setViewportSize({ width: 1280, height: 900 }); await p.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await p.waitForTimeout(800);
+  const lg = await p.evaluate(() => { const w = document.getElementById('auWrap').getBoundingClientRect(), c = document.querySelector('#auWrap .au-wrap').getBoundingClientRect(), outra = document.querySelector('#bodyAtendimentos .ob-wrap'); return { aba: Math.round(w.width), conteudo: Math.round(c.width) }; });
+  check(lg.aba >= 800 && lg.conteudo >= lg.aba - 2, 'desktop: o conteúdo da Atualização ocupa a largura da aba (' + lg.conteudo + ' de ' + lg.aba + ' px), como as outras abas');
+}
 check(!erros.length, 'sem erros de script na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); bcb.close(); process.exit(falhas ? 1 : 0);
