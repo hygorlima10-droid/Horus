@@ -8,7 +8,7 @@
      POST /api/minutas/pdf               { modelo, dados } → application/pdf
      POST /api/minutas/html              (só o proprietário) o HTML montado, para conferência
    Renderizador: o binding BROWSER (quickAction) quando existir; senão a API REST com os segredos CF_ACCOUNT_ID e CF_API_TOKEN (permissão Browser Run – Edit). */
-import hyphenPt from 'hyphen/pt';
+import hyphenPt from 'hyphen/pt/index.js';
 import { montarHtml, MODELOS, ATIVOS, ATIVOS_FONTES, ATIVOS_IMAGENS } from './minutas/montar.js';
 
 const hifenizar = (w) => hyphenPt.hyphenateSync(w, { hyphenChar: '­', minWordLength: 5 });
