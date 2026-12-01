@@ -29,6 +29,9 @@ async function varrer(ctx, nome, celular) {
     const ult = await page.evaluate(() => { const e = [...document.querySelectorAll('.md-abas')].find((x) => x.getClientRects().length); const b = e.querySelector('button:last-child'); b.click(); return b.textContent; }); await page.waitForTimeout(700);
     const vis = await barras(); check(vis[0].ativaVisivel, nome + ': ao escolher a última sub-aba (' + ult.trim() + '), a barra rola sozinha e ela fica à vista');
   }
+  /* os ícones da barra de baixo são os mesmos do menu lateral (biblioteca nova, ic-lc-*) */
+  const par = await page.evaluate(() => [...document.querySelectorAll('#btbar [data-tab]')].map((b) => { const t = b.getAttribute('data-tab'), ic = (b.querySelector('use') || {}).getAttribute ? b.querySelector('use').getAttribute('href') : '', d = document.querySelector('#drawer .dr-it[data-tab="' + t + '"]' + (t === 'financeiro' ? '[data-fin="geral"]' : '')), id = d && d.querySelector('use') ? d.querySelector('use').getAttribute('href') : ''; return { t, ic, id }; }));
+  check(par.length === 7 && par.every((x) => /^#ic-lc-/.test(x.ic) && x.ic === x.id), nome + ': os ícones da barra inferior são os mesmos do menu lateral' + (par.every((x) => x.ic === x.id) ? '' : ' → ' + JSON.stringify(par.filter((x) => x.ic !== x.id))));
   check(erros.length === 0, nome + ': sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));
   await page.close();
 }

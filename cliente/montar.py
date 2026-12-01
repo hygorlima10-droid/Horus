@@ -342,7 +342,7 @@ rep('  .ini-atencao{grid-area:atencao;}', '  .ini-atencao{grid-area:atencao;}\n 
 # nomes: Petições -> Iniciais
 for a, b in [
   ('data-tab="peticoes" title="Petições"><svg><use href="#ic-file"/></svg><span class="lab">Petições</span>', 'data-tab="peticoes" title="Iniciais"><svg><use href="#ic-lc-file-pen-line"/></svg><span class="lab">Iniciais</span>'),
-  ('data-tab="peticoes"><svg><use href="#ic-file"/></svg><span>Petições</span>', 'data-tab="peticoes"><svg><use href="#ic-file"/></svg><span>Iniciais</span>'),
+  ('data-tab="peticoes"><svg><use href="#ic-file"/></svg><span>Petições</span>', 'data-tab="peticoes"><svg><use href="#ic-lc-file-pen-line"/></svg><span>Iniciais</span>'),
   ('<option value="caso">Petições</option>', '<option value="caso">Iniciais</option>'),
   ('placeholder="Buscar em petições, acordos, alvarás e clientes…"', 'placeholder="Buscar em iniciais, acordos, alvarás e clientes…"'),
   ("peticoes:'Petições', acordos:'Acordos'", "peticoes:'Iniciais', acordos:'Acordos'"),
@@ -527,7 +527,7 @@ rep("  function aplicarFinTab(){\n    setSegValue('segFinTab', finTab);", "  fun
 s = re.sub(r"localStorage\.setItem\('controlePeticoes\.finTab\.v1', finTab\); \}catch\(e\)\{\}(?! mfLembrar\(\);)", "localStorage.setItem('controlePeticoes.finTab.v1', finTab); }catch(e){} mfLembrar();", s)
 rep("  h += '</div>';\n  el.innerHTML = h;\n  mfObra(el, r, cfg);\n}\n(function(){\n  var wrap = qs('obraWrap');", "  h += '</div>';\n  el.innerHTML = h;\n}\n(function(){\n  var wrap = qs('obraWrap');")   # a Construção é separada em sub-abas por cliente/modulo-financeiro.js, que embrulha renderObra depois do obra7
 rep("function renderAnalises(){\n  var el = qs('anWrap');\n  if (!el) return;", "function renderAnalises(){\n  mfBarraAnalises();\n  var el = qs('anWrap');\n  if (!el) return;")
-rep('<button type="button" class="bt-it" data-tab="financeiro" data-fin="geral"><svg><use href="#ic-pie"/></svg><span>Finanças</span></button>', '<button type="button" class="bt-it" data-tab="financeiro"><svg><use href="#ic-pie"/></svg><span>Finanças</span></button>')
+rep('<button type="button" class="bt-it" data-tab="financeiro" data-fin="geral"><svg><use href="#ic-lc-chart-pie"/></svg><span>Finanças</span></button>', '<button type="button" class="bt-it" data-tab="financeiro"><svg><use href="#ic-lc-chart-pie"/></svg><span>Finanças</span></button>')
 rep('      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês">', '      <button type="button" class="dr-it" data-tab="financeiro" data-fin="resumo" title="Visão geral das finanças"><svg><use href="#ic-lc-chart-no-axes-combined"/></svg><span class="lab">Visão geral</span></button>\n      <button type="button" class="dr-it" data-tab="financeiro" data-fin="geral" title="Divisão do mês">')
 rep("  var FIN_NOMES = { geral:'Finanças', pj:'Hygor (PJ)', pf:'Minha PF', patrimonio:'Patrimônio' };", "  var FIN_NOMES = { resumo:'Finanças', geral:'Divisão do mês', pj:'Hygor (PJ)', pf:'Minha PF', patrimonio:'Patrimônio' };")
 
@@ -565,8 +565,8 @@ rep("    try{ esBarra(); }catch(e){}\n    if (tab === 'inicio'){ renderResumoGer
 repm('id="rcInicio"', '      <div class="ini-atencao">\n', '      <div class="ini-atencao">\n  <div id="rcInicio"></div>\n')
 # ---------- Fase 5, etapa 5.7: o app por papel (ganchos; cliente/papel.js tem a lógica) ----------
 rep('<div class="dr-grp">Financeiro</div>', '<div class="dr-grp" id="drGrpFin">Financeiro</div>')
-rep('    <button type="button" class="bt-it" data-tab="alvaras"><svg><use href="#ic-stamp"/></svg><span>Alvarás</span></button>\n',
-    '    <button type="button" class="bt-it" data-tab="alvaras"><svg><use href="#ic-stamp"/></svg><span>Alvarás</span></button>\n    <button type="button" class="bt-it bt-so" data-tab="agenda"><svg><use href="#ic-agenda"/></svg><span>Agenda</span></button>\n')
+rep('    <button type="button" class="bt-it" data-tab="alvaras"><svg><use href="#ic-lc-stamp"/></svg><span>Alvarás</span></button>\n',
+    '    <button type="button" class="bt-it" data-tab="alvaras"><svg><use href="#ic-lc-stamp"/></svg><span>Alvarás</span></button>\n    <button type="button" class="bt-it bt-so" data-tab="agenda"><svg><use href="#ic-lc-calendar-clock"/></svg><span>Agenda</span></button>\n')
 rep("  function setActiveTab(tab){\n    if (!TITULOS_TELA[tab]) tab = 'inicio';\n", "  function setActiveTab(tab){\n    if (!TITULOS_TELA[tab]) tab = 'inicio';\n    try{ tab = ppAbaValida(tab); }catch(e){}\n")
 rep("    itens.sort(function(a,b){\n      if (a.ordem !== b.ordem) return a.ordem - b.ordem;\n      if (a.ordem === 1) return String(a.dataOrdenacao).localeCompare(String(b.dataOrdenacao));",
     "    try{ itens = itens.filter(ppItemAtencaoOk); }catch(e){}\n    itens.sort(function(a,b){\n      if (a.ordem !== b.ordem) return a.ordem - b.ordem;\n      if (a.ordem === 1) return String(a.dataOrdenacao).localeCompare(String(b.dataOrdenacao));")
@@ -649,7 +649,7 @@ print('montado')
 # ---------- Fase 5, etapa 5.4: advogados responsáveis e escopo "Meus | Escritório" (ganchos; cliente/responsaveis.js tem a lógica) ----------
 
 # ---------- Familiar: a barra de baixo do celular ganha "Construção" (só aparece para o familiar com o módulo; ver cliente/papel.js) ----------
-rep('<button type="button" class="bt-it" id="btMais">', '<button type="button" class="bt-it bt-fam" data-tab="obra"><svg><use href="#ic-house"/></svg><span>Construção</span></button>\n    <button type="button" class="bt-it" id="btMais">')
+rep('<button type="button" class="bt-it" id="btMais">', '<button type="button" class="bt-it bt-fam" data-tab="obra"><svg><use href="#ic-lc-hammer"/></svg><span>Construção</span></button>\n    <button type="button" class="bt-it" id="btMais">')
 open(R + 'cliente/index.fonte.html', 'w', encoding='utf-8').write(s)
 
 # ---------- gera public/index.html (o que vai para o ar) a partir do arquivo legível: sem comentários nem espaços ----------
