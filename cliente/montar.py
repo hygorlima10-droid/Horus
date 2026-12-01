@@ -220,6 +220,13 @@ if '/*DX-INICIO*/' in s:
 else:
     assert s.count('/*DA-FIM*/\n') == 1
     s = s.replace('/*DA-FIM*/\n', '/*DA-FIM*/\n' + bloco_dx)
+cq_js = open(R + 'cliente/qualificacao.js', encoding='utf-8').read() + '\n' + open(R + 'cliente/cliente-ficha.js', encoding='utf-8').read()   # ficha ampliada do cliente (qualificação para minutas)
+bloco_cq = '/*CQ-INICIO*/\n' + cq_js + '\n/*CQ-FIM*/\n'
+if '/*CQ-INICIO*/' in s:
+    s = re.sub(r'/\*CQ-INICIO\*/.*?/\*CQ-FIM\*/\n', lambda m: bloco_cq, s, flags=re.S)
+else:
+    assert s.count('/*DX-FIM*/\n') == 1
+    s = s.replace('/*DX-FIM*/\n', '/*DX-FIM*/\n' + bloco_cq)
 sd_js = open(R + 'cliente/saude.js', encoding='utf-8').read()   # Configurações › Saúde dos dados (14 checagens, só leitura)
 bloco_sd = '/*SD-INICIO*/\n' + sd_js + '\n/*SD-FIM*/\n'
 if '/*SD-INICIO*/' in s:
