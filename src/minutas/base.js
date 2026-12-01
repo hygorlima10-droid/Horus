@@ -1,0 +1,158 @@
+// Motor de minutas no Worker (portado de docs/poc-minutas/motor.mjs): estilos "F …" do modelo do escritório -> HTML A4 autossuficiente.
+// Sem APIs do Node: fontes e imagens entram como data URI (ativos); a hifenização é calculada aqui e o resto (hifenização, última linha, paginação) roda NO NAVEGADOR que imprime (Browser Run),
+// por um script embutido no próprio HTML, que marca <body data-pronto="1"> quando termina.
+export const P = (emu) => emu / 12700; // EMU -> pt
+export const T = (tw) => tw / 20;      // twips -> pt
+export const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+export const dataExtenso = (x) => `${x.getDate()} de ${MESES[x.getMonth()]} de ${x.getFullYear()}`;
+
+// ---------- texto ----------
+// Word quebra linha depois de hífen antes de número; o Chrome não -> espaço de largura zero
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/-(?=\d)/g, '-​');
+// versaletes como o Word: maiúscula digitada em corpo cheio; minúscula vira maiúscula a 82%
+export const versaletes = (s) => esc(s).replace(/\p{L}/gu, (c) => (c === c.toUpperCase() ? c : `<span class="vs">${c.toUpperCase()}</span>`));
+export const nome = (s) => `<b class="l">${versaletes(s)}</b>`;      // nome em negrito + versaletes + espaçamento 0,7 pt
+export const nomeSL = (s) => `<b>${versaletes(s)}</b>`;                // nome em negrito + versaletes, sem espaçamento entre letras
+export const b = (s) => `<b>${esc(s)}</b>`;
+export const i = (s) => `<i>${esc(s)}</i>`;
+export const l = (s) => `<span class="l">${esc(s)}</span>`;           // trecho com espaçamento entre letras de 0,7 pt
+
+// ---------- blocos (estilos do modelo) ----------
+export const B = {
+  // F Endereçamento: centralizado, negrito, 10,5 pt, espaçamento 0,7 pt, entrelinha 1,5
+  titulo: (t, { tam = 10.5, antes = 0 } = {}) => `<p class="end" style="font-size:${tam}pt;margin-top:${antes}pt;position:relative;top:${tam < 11 ? 1.2 : 0}pt;padding-bottom:${0.5 * 1.3301 * tam}pt">${esc(t)}</p>`,
+  // F Título: laranja, negrito, filete acima
+  secao: (t, tam = 12) => `<p class="tit" style="font-size:${tam}pt">${esc(t)}</p>`,
+  // F Parágrafo (noProof: sem hifenização). L = todo o parágrafo com espaçamento entre letras
+  par: (h, { L = false, antes = 0, tam = 11 } = {}) => `<p class="par${L ? ' L' : ''}" style="font-size:${tam}pt;margin-top:${antes}pt">${h}</p>`,
+  // parágrafo comum (sem noProof): hifeniza
+  txt: (h, { L = true, tam = 11 } = {}) => `<p class="hy${L ? ' L' : ''}" style="font-size:${tam}pt">${h}</p>`,
+  clausula: (n, h) => `<p class="par cl"><b class="n">${n}.</b>${h}</p>`,                       // F Cláusula Contrato: "1." laranja
+  check: (h) => `<p class="par chk"><svg viewBox="0 0 10 10" width="9" height="9"><path d="M.6 5.6C1.3 5.2 2 6.4 2.9 9 4.3 5.1 6.6 2.4 9.4.8" fill="none" stroke="#CB863F" stroke-width="1.15" stroke-linecap="round"/></svg>${h}</p>`, // F Lista de Check
+  vazio: ({ antes = 0, depois = 0 } = {}) => `<p class="vaz" style="margin-top:${antes}pt;margin-bottom:${depois}pt"></p>`,
+  // tabela de assinatura (célula 1: filete + rótulo; célula 2: local e data)
+  assinatura: (rotulos, local, data) => rotulos.map((r, k) => `<div class="sigt" style="${k ? 'margin-top:6pt' : ''}"><div class="c1"><p>${esc(r)}</p></div><div class="c2">${k ? '' : `<p>${esc(local)}, ${esc(data)}<span class="pt">.</span></p>`}</div></div>`).join(''),
+};
+
+export const CSS = `
+@page{size:595.32pt 841.92pt;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:595.32pt;height:841.92pt;background:#fff}
+body{position:relative;font-family:"Segoe UI";font-size:11pt;color:#000;overflow:hidden;font-kerning:normal}
+.pag{position:absolute;left:0;top:0;width:595.32pt;height:841.92pt;overflow:hidden}
+.corpo{position:absolute;left:${T(1928)}pt;top:${T(1701)}pt;width:${T(11906 - 1928 * 2)}pt;hyphens:manual}
+p{line-height:1.3301}
+.vs{font-size:82%}
+.l{letter-spacing:.7pt}
+.end{text-align:center;font-weight:700;letter-spacing:.7pt}
+.tit{border-top:.5pt solid #CB863F;padding-top:10pt;margin-top:${T(240)}pt;margin-bottom:${T(120)}pt;color:#CB863F;font-weight:700}
+.par{text-align:justify;margin-bottom:${T(240)}pt;word-spacing:-0.8pt}
+.par.L{letter-spacing:.7pt;word-spacing:-1.0pt}
+.hy.L{letter-spacing:.7pt;word-spacing:-1.0pt}
+.hy{text-align:justify;word-spacing:-1.0pt}
+.vaz{height:${1.3301 * 11}pt}
+.cl{position:relative;padding-left:18pt}.cl .n{position:absolute;left:0;color:#CB863F;letter-spacing:0}
+.chk{position:relative;padding-left:${T(342)}pt;font-size:10pt;margin-bottom:0}.chk svg{position:absolute;left:-.9pt;top:3.2pt}
+.sigt{display:flex;gap:${T(198)}pt;padding:${T(198)}pt;width:${T(11906 - 1928 * 2)}pt;margin-top:0}
+.sigt .c1{width:${T(3921)}pt;padding:0 5.4pt}.sigt .c2{width:${T(3535)}pt;padding:0 5.4pt}
+.sigt .c1 p{text-align:center;font-weight:700;font-size:10.5pt;border-top:.5pt solid #595959;padding-top:10pt}
+.sigt .c2 p{text-align:center;font-size:10pt}.sigt .pt{font-size:12pt}
+.ass{position:relative;text-align:center;font-weight:700;letter-spacing:.7pt}
+.ass i{position:absolute;left:50%;margin-left:${-P(3013710) / 2}pt;top:8.5pt;width:${P(3013710)}pt;border-top:.5pt solid #000}
+/* papel timbrado da 1ª página (geometria lida de header2.xml e footer2.xml) */
+.logo{position:absolute;left:${T(1928)}pt;top:${T(709) + P(-214850)}pt;width:${P(1084194)}pt;height:${P(779765)}pt}
+.fio{position:absolute;left:${T(1928) + P(-405296)}pt;top:${T(709) + P(-4942)}pt;width:${P(421419)}pt;height:1pt;overflow:visible}
+.col{position:absolute;left:${T(1928) + P(-716280)}pt;top:${T(709) + P(14605)}pt}
+.barra{position:absolute;left:${T(1928) + P(-270344)}pt;width:${P(6887210)}pt;height:${P(323850)}pt;bottom:11.75pt}
+.fio2{position:absolute;left:${T(1928) + P(-427990)}pt;width:${P(2381885)}pt;height:1pt;bottom:27.3pt;overflow:visible}
+`;
+
+// ---------- fontes ----------
+export const FONTES_CSS = (A) => `
+@font-face{font-family:"Segoe UI";src:url("${A('segoeui.ttf')}");font-weight:400}
+@font-face{font-family:"Segoe UI";src:url("${A('segoeuib.ttf')}");font-weight:700}
+@font-face{font-family:"Segoe UI";src:url("${A('segoeuii.ttf')}");font-weight:400;font-style:italic}
+@font-face{font-family:"Segoe UI";src:url("${A('segoeuibi.ttf')}");font-weight:700;font-style:italic}
+@font-face{font-family:"Segoe UI Semibold";src:url("${A('seguisbi.ttf')}");font-weight:400;font-style:italic}`;
+
+// ---------- 1 página (declaração, procurações) ----------
+export function paginaUnica(corpo, A, script) {
+  const cw = P(321310), ch = P(9870440), r = cw * 1.00197;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${FONTES_CSS(A)}
+${CSS}</style></head><body><div class="pag">
+<img class="logo" src="${A('image2.png')}">
+<svg class="fio"><line x1="0" y1="0" x2="${P(421419)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
+<svg class="col" width="${cw}pt" height="${ch}pt" viewBox="0 0 ${cw} ${ch}" style="overflow:visible"><path fill="none" stroke="#CB863F" stroke-width=".5" d="M ${cw},0 A ${cw},${r} 0 0 0 0,${r} L 0,${ch - r} A ${cw},${r} 0 0 0 ${cw},${ch}"/></svg>
+<svg class="fio2"><line x1="0" y1="0" x2="${P(2381885)}" y2="0" stroke="#CB863F" stroke-width=".5"/></svg>
+<img class="barra" src="${A('image3.png')}"><!-- a linha fica ATRÁS da barra, como no Word -->
+<div class="corpo">${corpo}</div></div><script>${script}</script></body></html>`;
+}
+
+// palavras dos parágrafos que hifenizam (.hy): o dicionário vai para o navegador
+export function dicionarioHifen(html, hifenizar) {
+  const palavras = new Set();
+  for (const m of html.matchAll(/<p class="hy[^"]*"[^>]*>([\s\S]*?)<\/p>/g)) for (const w of m[1].replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').split(/\s+/)) if (w) palavras.add(w);
+  const dic = {};
+  for (const w of palavras) { const h = hifenizar(w); if (h !== w) dic[w] = h; }
+  return dic;
+}
+
+// ---------- passo no navegador: hifenização estilo Word (só .hy), última linha sem compressão de espaços (.hy e .par) ----------
+export function posProcessarNoNavegador({ dic, zona, maxSeg }) {
+  // última linha: o negativo de word-spacing só serve para a quebra; a linha final volta ao natural
+  const ultimaLinha = (p) => {
+    const tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); const r = document.createRange();
+    let topo = null, ini = null;
+    const nos = []; while (tw.nextNode()) nos.push(tw.currentNode);
+    for (const n of nos) for (let k = 0; k < n.length; k++) {
+      r.setStart(n, k); r.setEnd(n, k + 1); const q = r.getClientRects()[0]; if (!q || n.data[k] === '​') continue;
+      if (topo === null || Math.abs(q.top - topo) > 3) { topo = q.top; ini = [n, k]; }
+    }
+    if (!ini) return;
+    const [n, k] = ini; const rg = document.createRange(); rg.setStart(n, k); rg.setEnd(p, p.childNodes.length);
+    const sp = document.createElement('span'); sp.style.wordSpacing = '0pt'; sp.appendChild(rg.extractContents()); rg.insertNode(sp);
+  };
+  for (const p of document.querySelectorAll('.hy')) {
+    const alvo = []; const tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); while (tw.nextNode()) alvo.push(tw.currentNode);
+    for (const n of alvo) {
+      const partes = n.textContent.match(/\S+\s*|\s+/g) || []; const f = document.createDocumentFragment();
+      for (const t of partes) { const sp = document.createElement('span'); sp.className = 'w'; sp.textContent = t; f.appendChild(sp); }
+      n.replaceWith(f);
+    }
+    const ws = () => [...p.querySelectorAll('.w')];
+    const medir = () => { const dir = p.getBoundingClientRect().right; const linhas = []; let topo = null;
+      for (const w of ws()) { const r = w.getBoundingClientRect(); if (topo === null || Math.abs(r.top - topo) > 3) { linhas.push([]); topo = r.top; } linhas[linhas.length - 1].push(w); }
+      return { dir, linhas }; };
+    p.style.textAlign = 'left';
+    let mudou = true, voltas = 0;
+    while (mudou && voltas++ < 60) {
+      mudou = false; const { dir, linhas } = medir(); let seguidos = 0;
+      for (let li = 0; li < linhas.length - 1; li++) {
+        const ult = linhas[li][linhas[li].length - 1]; const prox = linhas[li + 1][0];
+        if (/­$|-\s*$/.test(ult.textContent.replace(/​/g, ''))) { seguidos++; continue; }
+        const rr = document.createRange(); rr.selectNodeContents(ult); const sobra = (dir - rr.getBoundingClientRect().right) * 0.75;
+        const pal = prox.textContent.trim(); const h = dic[pal];
+        if (sobra > zona && h && seguidos < maxSeg) {
+          const ped = h.split('­'); let melhor = null;
+          for (let k = ped.length - 1; k >= 1; k--) {
+            const pre = ped.slice(0, k).join('');
+            if (pre.length < 2 || ped.slice(k).join('').replace(/[^\p{L}]/gu, '').length < 3) continue;
+            const tmp = document.createElement('span'); const cs = getComputedStyle(prox);
+            tmp.style.cssText = 'position:absolute;white-space:nowrap;visibility:hidden'; tmp.style.font = cs.font; tmp.style.letterSpacing = cs.letterSpacing; tmp.textContent = pre + '-'; p.appendChild(tmp);
+            const wpre = tmp.getBoundingClientRect().width * 0.75; tmp.remove();
+            if (wpre + 3 <= sobra) { melhor = k; break; }
+          }
+          if (melhor) { prox.textContent = ped.slice(0, melhor).join('') + '­' + ped.slice(melhor).join('') + prox.textContent.slice(pal.length); mudou = true; seguidos++; break; }
+        } else seguidos = 0;
+      }
+    }
+    p.style.textAlign = '';
+    const { linhas } = medir(); for (const w of linhas[linhas.length - 1]) w.style.wordSpacing = '0pt';
+  }
+  for (const p of document.querySelectorAll('.par')) ultimaLinha(p);
+}
+
+// o script que roda na página: espera as fontes, pós-processa e avisa que está pronto
+/* o empacotador do Worker (esbuild) injeta __name(...) nas funções; na página ele não existe, então os scripts embutidos definem um neutro */
+export const NOME_NEUTRO = 'var __name=function(t){return t};';
+export const scriptUnica = (dic) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});document.body.setAttribute('data-pronto','1');})();`;

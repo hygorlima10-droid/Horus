@@ -1,0 +1,181 @@
+/* Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF.
+   O Worker monta o HTML autossuficiente (src/minutas/*: texto, papel timbrado, fontes e imagens embutidas) e o Cloudflare Browser Run o imprime; a paginação e a hifenização
+   rodam no próprio navegador do Browser Run (script embutido), então o PDF não depende do aparelho de quem pediu.
+   Rotas (todas exigem sessão; só o proprietário e os advogados usam):
+     GET  /api/minutas/ativos            situação das fontes e do renderizador
+     PUT  /api/minutas/ativos/<arquivo>  (só o proprietário) guarda uma fonte Segoe UI no R2 (as fontes são da Microsoft: não vão para o repositório)
+     DELETE /api/minutas/ativos/<arquivo> (só o proprietário)
+     POST /api/minutas/pdf               { modelo, dados } → application/pdf
+     POST /api/minutas/html              (só o proprietário) o HTML montado, para conferência
+   Renderizador: o binding BROWSER (quickAction) quando existir; senão a API REST com os segredos CF_ACCOUNT_ID e CF_API_TOKEN (permissão Browser Run – Edit). */
+import hyphenPt from 'hyphen/pt';
+import { montarHtml, MODELOS, ATIVOS, ATIVOS_FONTES, ATIVOS_IMAGENS } from './minutas/montar.js';
+
+const hifenizar = (w) => hyphenPt.hyphenateSync(w, { hyphenChar: '­', minWordLength: 5 });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const erro = (status, code, message) => json({ error: { code, message } }, status);
+const MAX_CORPO = 300 * 1024, MAX_FONTE = 2 * 1024 * 1024;
+const MIME = { ttf: 'font/ttf', png: 'image/png' };
+
+/* os poderes da procuração são do sistema (o texto tem formatação própria): quem pede só acrescenta o campo "especial" */
+export const PODERES_PADRAO = ['<i>ad judicia et extra</i>, para representação em todas as Instâncias e Tribunais;', 'negociar e transigir;', 'firmar compromissos e acordos;', 'receber e dar quitação;', 'requerer carga, vista, arquivamento, desarquivamento ou desentranhamento de documentos;', 'praticar atos administrativos e perante inquéritos de qualquer natureza;', 'substabelecer, com ou sem reserva de poderes.'];
+
+const b64 = (bytes) => { let s = '', n = 0; const CH = 0x8000; for (; n < bytes.length; n += CH) s += String.fromCharCode.apply(null, bytes.subarray(n, n + CH)); return btoa(s); };
+const magica = (nome, u8) => (nome.endsWith('.png') ? (u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4e && u8[3] === 0x47) : ((u8[0] === 0 && u8[1] === 1 && u8[2] === 0 && u8[3] === 0) || (u8[0] === 0x74 && u8[1] === 0x72 && u8[2] === 0x75 && u8[3] === 0x65) || (u8[0] === 0x4f && u8[1] === 0x54 && u8[2] === 0x54 && u8[3] === 0x4f)));
+const chaveR2 = (nome) => 'minutas/' + nome;
+
+/* cada acesso carrega no máximo uma vez por instância (fontes pesam uns 3,4 MB): a cópia em memória some junto com a instância */
+let cacheAtivos = null, cacheEm = 0;
+async function carregarAtivos(env) {
+  if (cacheAtivos && Date.now() - cacheEm < 5 * 60 * 1000) return cacheAtivos;
+  const a = {}, faltam = [];
+  for (const f of ATIVOS_FONTES) {
+    const o = env.ARQUIVOS ? await env.ARQUIVOS.get(chaveR2(f)) : null;
+    if (!o) { faltam.push(f); continue; }
+    a[f] = `data:${MIME.ttf};base64,` + b64(new Uint8Array(await o.arrayBuffer()));
+  }
+  for (const f of ATIVOS_IMAGENS) {
+    const r = await env.ASSETS.fetch(new Request('https://x/minutas/' + f));
+    if (!r.ok) { faltam.push(f); continue; }
+    a[f] = `data:${MIME.png};base64,` + b64(new Uint8Array(await r.arrayBuffer()));
+  }
+  if (faltam.length) return { faltam };
+  cacheAtivos = { a }; cacheEm = Date.now(); return cacheAtivos;
+}
+const limparCache = () => { cacheAtivos = null; };
+
+/* ---------- renderizador ---------- */
+const PDF_TESTE = '%PDF-1.4\n% minuta de teste\n';
+export function qualRenderizador(env) {
+  if (env.MINUTAS_RENDERIZADOR_TESTE === '1') return 'teste';
+  if (env.BROWSER && typeof env.BROWSER.quickAction === 'function') return 'binding';
+  if (env.CF_ACCOUNT_ID && env.CF_API_TOKEN) return 'rest';
+  return 'nenhum';
+}
+function corpoRender(html) {
+  return { html, pdfOptions: { preferCSSPageSize: true, printBackground: true }, gotoOptions: { waitUntil: 'load', timeout: 30000 }, waitForSelector: { selector: 'body[data-pronto="1"]', timeout: 30000 } };
+}
+async function renderizar(env, html) {
+  const modo = qualRenderizador(env);
+  if (modo === 'teste') return new Response(PDF_TESTE, { status: 200, headers: { 'content-type': 'application/pdf' } });
+  if (modo === 'binding') return env.BROWSER.quickAction('pdf', corpoRender(html));
+  if (modo === 'rest') {
+    for (let t = 1; t <= 3; t++) {   // a API limita a taxa (429 com Retry-After): espera e repete
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/browser-run/pdf`, { method: 'POST', headers: { authorization: 'Bearer ' + env.CF_API_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(corpoRender(html)) });
+      if (r.status !== 429 || t === 3) return r;
+      await new Promise((ok) => setTimeout(ok, ((Number(r.headers.get('retry-after')) || 10) + 1) * 1000));
+    }
+  }
+  return null;
+}
+
+/* ---------- validação e limpeza dos dados ---------- */
+const txt = (s, max = 300) => typeof s === 'string' && s.trim().length > 0 && s.length <= max;
+const SEXO = (s) => s === 'M' || s === 'F';
+/* nenhum texto vindo do pedido entra no HTML com marcação: < e > saem de todos os campos */
+function limpar(x, prof = 0) {
+  if (prof > 8) return undefined;
+  if (typeof x === 'string') return x.replace(/[<>]/g, '').slice(0, 2000);
+  if (typeof x === 'number') return Number.isFinite(x) ? x : undefined;
+  if (typeof x === 'boolean' || x == null) return x;
+  if (Array.isArray(x)) return x.slice(0, 20).map((v) => limpar(v, prof + 1));
+  if (typeof x === 'object') { const o = {}; for (const k of Object.keys(x).slice(0, 40)) o[k] = limpar(x[k], prof + 1); return o; }
+  return undefined;
+}
+const pessoaOk = (p, rot) => (p && typeof p === 'object' && txt(p.nome, 120) && txt(p.nacionalidade, 40) && txt(p.estadoCivil, 40) && txt(p.profissao, 80) && SEXO(p.sexo) && txt(p.rg, 40) && txt(p.cpf, 20)) ? null : `Faltam dados de ${rot} (nome, nacionalidade, estado civil, profissão, sexo, RG e CPF).`;
+const advOk = (a, rot) => (a && typeof a === 'object' && txt(a.nome, 120) && txt(a.nacionalidade, 40) && txt(a.estadoCivil, 40) && SEXO(a.sexo) && a.oab && txt(a.oab.uf, 2) && txt(a.oab.numero, 12) && txt(a.escritorio, 300)) ? null
+  : `Faltam dados d${rot} (nome, nacionalidade, estado civil, sexo, OAB e endereço profissional).`;
+export function validarDados(modelo, d) {
+  if (!d || typeof d !== 'object') return 'Dados da minuta ausentes.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || '') || isNaN(Date.parse(d.data + 'T12:00:00Z'))) return 'Informe a data da minuta (AAAA-MM-DD).';
+  if (!txt(d.local, 80)) return 'Informe a cidade da assinatura.';
+  const lista = (v, max) => Array.isArray(v) && v.length >= 1 && v.length <= max;
+  if (modelo === 'declaracao') { if (!txt(d.endereco, 300)) return 'Informe o endereço do declarante.'; return pessoaOk(d.declarante, 'o declarante'); }
+  if (modelo === 'procuracao' || modelo === 'vistas') {
+    if (!txt(d.endereco, 300)) return 'Informe o endereço do outorgante.';
+    if (!lista(d.outorgantes, 4)) return 'Informe de um a quatro outorgantes.';
+    for (const p of d.outorgantes) { const e = pessoaOk(p, `${p && p.nome ? p.nome : 'um outorgante'}`); if (e) return e; }
+    if (!lista(d.outorgados, 6)) return 'Escolha de um a seis advogados outorgados.';
+    for (const a of d.outorgados) { const e = advOk(a, `o advogado ${a && a.nome ? a.nome : ''}`.trim()); if (e) return e; if (a.sociedade && !(txt(a.sociedade.nome, 160) && txt(a.sociedade.cnpj, 20) && txt(a.sociedade.sede, 300))) return `Faltam dados da sociedade de ${a.nome} (nome, CNPJ e sede).`; }
+    if (modelo === 'vistas' && !txt(d.autos, 60)) return 'Informe o número dos autos.';
+    return null;
+  }
+  if (modelo === 'contrato') {
+    if (!txt(d.endereco, 300)) return 'Informe o endereço do contratante.';
+    if (!lista(d.contratantes, 4)) return 'Informe de um a quatro contratantes.';
+    for (const p of d.contratantes) { const e = pessoaOk(p, `${p && p.nome ? p.nome : 'um contratante'}`); if (e) return e; }
+    const c = d.contratado; if (!c || !c.titular || !c.sociedade) return 'O contrato precisa de um advogado titular com sociedade de advogados.';
+    const ea = advOk(c.titular, 'o advogado titular'); if (ea) return ea;
+    if (!(txt(c.sociedade.nome, 160) && txt(c.sociedade.cnpj, 20) && txt(c.sociedade.sede, 300))) return 'Faltam dados da sociedade do advogado titular (nome, CNPJ e sede).';
+    if (!txt(d.acao, 200) || !txt(d.objetoResumo, 300)) return 'Informe a ação e o resumo do objeto.';
+    const h = d.honorarios; if (!h || !(Number(h.total) > 0) || !Number.isInteger(h.parcelas) || h.parcelas < 1 || h.parcelas > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(h.primeiroVencimento || '')) return 'Informe os honorários (valor, parcelas e primeiro vencimento).';
+    if (!['boleto', 'pix', 'cartao'].includes(d.pagamento)) return 'Escolha a forma de pagamento (boleto, Pix ou cartão).';
+    if (d.pagamento === 'pix' && !txt(d.chavePix, 120)) return 'Informe a chave Pix.';
+    if (!txt(d.foro, 80)) return 'Informe o foro.';
+    return null;
+  }
+  return 'Modelo desconhecido.';
+}
+
+async function lerAssinatura(env, chave) {
+  const id = 'adv-' + String(chave || '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 20);
+  const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('escritorio', id).first();
+  let d = null; try { d = r ? JSON.parse(r.dados) : null; } catch (e) { d = null; }
+  return d && typeof d.assinatura === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.assinatura) && d.assinatura.length < 400000 ? d.assinatura : '';
+}
+
+async function montar(env, modelo, dadosEntrada) {
+  if (!MODELOS.includes(modelo)) return { erro: erro(400, 'bad_request', 'Modelo desconhecido.') };
+  const d = limpar(dadosEntrada);
+  const e = validarDados(modelo, d); if (e) return { erro: erro(400, 'bad_request', e) };
+  if (modelo === 'procuracao') { d.poderes = PODERES_PADRAO.slice(); if (typeof d.especial !== 'string') d.especial = ''; }
+  else delete d.poderes;
+  delete d.assinaturaImagem;   // a imagem da assinatura nunca vem do pedido: só do perfil do advogado gravado no servidor
+  if (modelo === 'contrato' && d.assinaturaDe) { const s = await lerAssinatura(env, d.assinaturaDe); if (s) d.assinaturaImagem = s; }
+  delete d.assinaturaDe;
+  delete d.poderesHtml; delete d.rotuloAssinatura; delete d.rotuloSingular; delete d.legado;
+  const at = await carregarAtivos(env);
+  if (at.faltam) return { erro: erro(409, 'conflict', 'Faltam arquivos para montar a minuta: ' + at.faltam.join(', ') + '. O proprietário envia as fontes em Configurações › Advogados e escritório.') };
+  try { return { html: montarHtml(modelo, d, at.a, hifenizar) }; }
+  catch (x) { console.error('minuta', x); return { erro: erro(400, 'bad_request', 'Não consegui montar a minuta com estes dados.') }; }
+}
+
+export async function minutasRotas(request, env, partes, auth) {
+  const papel = auth && auth.usuario ? auth.usuario.papel : 'proprietario', dono = papel === 'proprietario';
+  if (!dono && papel !== 'advogado') return erro(403, 'forbidden', 'Só o proprietário e os advogados geram minutas.');
+  const sub = partes[1], met = request.method;
+  if (sub === 'ativos') {
+    const nome = partes[2];
+    if (!nome) {
+      if (met !== 'GET') return erro(405, 'method', 'Método não permitido.');
+      const lista = [];
+      for (const f of ATIVOS_FONTES) { const h = env.ARQUIVOS ? await env.ARQUIVOS.head(chaveR2(f)) : null; lista.push({ nome: f, tipo: 'fonte', ok: !!h, tamanho: h ? h.size : 0 }); }
+      for (const f of ATIVOS_IMAGENS) { const r = await env.ASSETS.fetch(new Request('https://x/minutas/' + f)); lista.push({ nome: f, tipo: 'imagem', ok: r.ok, tamanho: 0 }); }
+      return json({ ativos: lista, renderizador: qualRenderizador(env), pronto: lista.every((x) => x.ok) && qualRenderizador(env) !== 'nenhum' });
+    }
+    if (!ATIVOS_FONTES.includes(nome)) return erro(404, 'not_found', 'Arquivo desconhecido.');
+    if (!dono) return erro(403, 'forbidden', 'Só o proprietário envia as fontes.');
+    if (!env.ARQUIVOS) return erro(501, 'not_implemented', 'O armazenamento de arquivos não está ligado.');
+    if (met === 'DELETE') { await env.ARQUIVOS.delete(chaveR2(nome)); limparCache(); return json({ ok: true }); }
+    if (met !== 'PUT') return erro(405, 'method', 'Método não permitido.');
+    if (Number(request.headers.get('content-length') || 0) > MAX_FONTE + 1024) return erro(413, 'quota_exceeded', 'Arquivo grande demais (limite de 2 MB).');
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.length < 1000 || bytes.length > MAX_FONTE) return erro(400, 'bad_request', 'Arquivo de fonte inválido (tamanho).');
+    if (!magica(nome, bytes)) return erro(400, 'bad_request', 'Este arquivo não é uma fonte TrueType (.ttf).');
+    await env.ARQUIVOS.put(chaveR2(nome), bytes, { httpMetadata: { contentType: MIME.ttf } }); limparCache();
+    return json({ ok: true, nome, tamanho: bytes.length });
+  }
+  if ((sub === 'pdf' || sub === 'html') && met === 'POST') {
+    if (sub === 'html' && !dono) return erro(403, 'forbidden', 'Só o proprietário.');
+    if (Number(request.headers.get('content-length') || 0) > MAX_CORPO) return erro(413, 'quota_exceeded', 'Dados grandes demais.');
+    let corpo = null; try { corpo = await request.json(); } catch (e) { return erro(400, 'bad_request', 'JSON inválido.'); }
+    const m = await montar(env, corpo && corpo.modelo, corpo && corpo.dados); if (m.erro) return m.erro;
+    if (sub === 'html') return new Response(m.html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    if (qualRenderizador(env) === 'nenhum') return erro(501, 'not_implemented', 'O gerador de PDF ainda não está ligado: o proprietário configura o Browser Run (veja Configurações › Advogados e escritório).');
+    let r; try { r = await renderizar(env, m.html); } catch (x) { console.error('renderizar', x); return erro(502, 'bad_gateway', 'O gerador de PDF não respondeu. Tente de novo em instantes.'); }
+    if (!r || !r.ok) { const det = r ? (await r.text()).slice(0, 300) : ''; console.error('browser-run', r && r.status, det); return erro(r && r.status === 429 ? 429 : 502, 'bad_gateway', r && r.status === 429 ? 'O gerador de PDF está ocupado. Tente de novo em alguns segundos.' : 'O gerador de PDF recusou o pedido.'); }
+    const nomeArq = String((corpo.dados && corpo.dados.nomeArquivo) || corpo.modelo).replace(/[^0-9A-Za-zÀ-ÿ _.-]/g, '').trim().slice(0, 80) || 'minuta';
+    return new Response(r.body, { status: 200, headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(nomeArq)}.pdf`, 'cache-control': 'no-store' } });
+  }
+  return erro(404, 'not_found', 'Não encontrado.');
+}
