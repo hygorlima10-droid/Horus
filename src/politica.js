@@ -74,7 +74,7 @@ export function podeVer(colecao, d, auth, esc) {
   const u = usu(auth);
   if (colecao === 'config') return false;                       // config só pelas rotas de documento liberado (ver checarDocConfig)
   if (colecao === 'escritorio') return u.papel === 'advogado';    // dados do escritório e dos advogados (inclui a imagem da assinatura): o proprietário e os advogados leem; só o proprietário muda
-  if (colecao === 'minutas') return u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo))));   // minutas geradas: do advogado que gerou ou do processo dele (o estagiário não vê)
+  if (colecao === 'minutas') return u.papel === 'estagiario' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // minutas geradas: o estagiário (que faz a maior parte) vê todas, como vê todos os processos; o advogado vê as que gerou ou as do processo dele
   if (colecao === 'diasSemExpediente') return true;                // o calendário do escritório (feriado municipal, ponto facultativo…): todos leem, só o proprietário muda
   if (colecao === 'repasses') return u.papel === 'advogado' && envolvidoNoRepasse(d, u);   // quem paga ou quem recebe (o proprietário vê todos)
   if (colecao === 'recebimentos') return u.papel === 'advogado' && recebimentoVisivel(d, u, esc);   // o recebimento é de quem recebeu; o marcador "pagador recebeu do cliente" é de todos do processo
@@ -200,7 +200,7 @@ export async function autorizarGravacao(env, colecao, id, antes, depois, auth, e
   if (colecao === 'config') return checarDocConfig(id, auth);
   if (colecao === 'diasSemExpediente') return NEGADO('Só o proprietário cadastra dias sem expediente.');
   if (colecao === 'escritorio') return NEGADO('Só o proprietário muda os dados do escritório e dos advogados.');
-  if (colecao === 'minutas' && u.papel !== 'advogado') return NEGADO('Só o proprietário e os advogados geram minutas.');
+  if (colecao === 'minutas' && u.papel !== 'advogado' && u.papel !== 'estagiario') return NEGADO('Só a equipe do escritório gera minutas.');
   if (colecao === 'repasses') { const r = checarRepasse(antes, depois, u); if (r) return r; if (!antes) depois.criadoPorId = u.id; return null; }
   esc = esc || (u.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null);
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, depois, u, esc);
@@ -230,7 +230,7 @@ export async function autorizarExclusao(env, colecao, id, antes, auth, esc) {
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, null, u, esc);   // desfazer o próprio recebimento (ou o marcador do processo)
   if (antes && !podeVer(colecao, { ...antes, id: antes.id || id }, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.');
   if (colecao === 'delegadas') return null;   // a tabela de tarefas delegadas é de toda a equipe (a Lixeira guarda 30 dias)
-  if (colecao === 'minutas') return u.papel === 'advogado' && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem gerou a minuta (ou o proprietário) a apaga.');   // o advogado apaga as próprias minutas sem depender da permissão de excluir
+  if (colecao === 'minutas') return (u.papel === 'advogado' || u.papel === 'estagiario') && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem gerou a minuta (ou o proprietário) a apaga.');   // advogado e estagiário apagam as próprias minutas sem depender da permissão de excluir
   if (!podeExcluir(auth)) return NEGADO('Você não tem permissão para excluir registros.');
   if (colecao === 'agenda' && antes && !agendaDaPessoa(antes, u, esc)) return NEGADO('Só quem criou, quem é responsável ou quem está no processo pode excluir esta tarefa.');
   return null;

@@ -15,8 +15,10 @@ const ttfFalsa = (k) => { const u = new Uint8Array(4000 + k); u.set([0, 1, 0, 0]
 for (const f of FONTES) await dono('DELETE', '/api/minutas/ativos/' + f);
 
 console.log('\n— quem pode usar');
-let r = await caio('GET', '/api/minutas/ativos'); check(r.s === 403, 'o estagiário não usa (403)');
-r = await caio('POST', '/api/minutas/pdf', { modelo: 'declaracao', dados: {} }); check(r.s === 403, 'o estagiário não gera (403)');
+let r = await caio('GET', '/api/minutas/ativos'); check(r.s === 200, 'o estagiário (que faz a maior parte das minutas) vê a situação do gerador');
+r = await caio('POST', '/api/minutas/pdf', { modelo: 'declaracao', dados: {} }); check(r.s === 400, 'o estagiário pode gerar: sem dados a rota responde 400 (e não 403)');
+r = await caio('PUT', '/api/minutas/ativos/segoeui.ttf', ttfFalsa(1)); check(r.s === 403, 'mas só o proprietário envia as fontes (403)');
+r = await caio('POST', '/api/minutas/html', { modelo: 'declaracao', dados: {} }); check(r.s === 403, 'e a rota de conferência do HTML (com as fontes dentro) é só do proprietário');
 r = await ana('GET', '/api/minutas/ativos'); check(r.s === 200, 'a advogada vê a situação');
 r = await ana('PUT', '/api/minutas/ativos/segoeui.ttf', ttfFalsa(1)); check(r.s === 403, 'a advogada não envia fontes (403)');
 r = await ana('POST', '/api/minutas/html', { modelo: 'declaracao', dados: {} }); check(r.s === 403, 'a rota de conferência do HTML é só do proprietário');
@@ -129,6 +131,16 @@ const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 await dono('PUT', '/api/db/escritorio/adv-11111-GO', { tipo: 'advogado', nome: 'Ana', assinatura: png });
 r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dados.contrato, assinaturaDe: '11111-GO' } }); check(r.s === 200 && r.t.includes('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), 'a assinatura do perfil do advogado é embutida no contrato (lida do servidor, não do pedido)');
 r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...dados.contrato, assinaturaImagem: 'data:image/png;base64,FALSA' } }); check(r.s === 200 && !r.t.includes('FALSA'), 'uma imagem enviada direto no pedido é ignorada');
+{ // perfis para a tela: todos da equipe leem, mas SEM a imagem da assinatura (o servidor a embute sozinho)
+  await dono('PUT', '/api/db/escritorio/firma', { tipo: 'firma', nome: 'Escritório Teste', local: 'Morrinhos' });
+  for (const [quem, f] of [['estagiário', caio], ['advogada', ana], ['proprietário', dono]]) {
+    r = await f('GET', '/api/minutas/perfis');
+    check(r.s === 200 && r.j.firma && r.j.firma.local === 'Morrinhos' && r.j.perfis['adv-11111-GO'] && r.j.perfis['adv-11111-GO'].nome === 'Ana' && r.j.perfis['adv-11111-GO'].assinatura === 'sim' && !/data:image/.test(r.t), quem + ': recebe os perfis dos advogados e do escritório, com "assinatura: sim" e sem a imagem');
+  }
+  r = await caio('GET', '/api/db/escritorio'); check(r.s === 200 && r.j.docs.length === 0, 'e o estagiário continua sem abrir a coleção do escritório (onde está a imagem)');
+  r = await caio('POST', '/api/minutas/pdf', { modelo: 'contrato', dados: { ...dados.contrato, assinaturaDe: '11111-GO' } }); check(r.s === 200, 'o estagiário gera o contrato (a assinatura é embutida pelo servidor, que a lê do perfil)');
+  await dono('DELETE', '/api/db/escritorio/firma');
+}
 await dono('DELETE', '/api/db/escritorio/adv-11111-GO');
 
 console.log('\n— PDF');

@@ -6,15 +6,14 @@
    cliente, o processo e o atendimento já preenchidos. Sem cliente (ou com cliente novo), a ficha começa escolhendo o cliente ou cadastrando um agora. Só proprietário e advogados usam. */
 var mnS = { cid: '', modelo: 'procuracao', outros: [], assinam: {}, advs: [], titular: '', canais: [], f: {}, firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: '', ctx: {}, doc: null, padrao: true };
 
-function mnPode(){ var p = typeof ppPapel === 'function' ? ppPapel() : 'proprietario'; return p === 'proprietario' || p === 'advogado'; }
+function mnPode(){ var p = typeof ppPapel === 'function' ? ppPapel() : 'proprietario'; return p === 'proprietario' || p === 'advogado' || p === 'estagiario'; }   /* toda a equipe (o familiar não) */
 function mnBotaoPerfil(){ return mnPode() ? '<button type="button" class="btn btn-ghost" data-pf="minuta">Gerar minuta</button>' : ''; }
 function mnHoje(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function mnCliente(){ return mnS.cid ? clienteById(mnS.cid) : null; }
 
 function mnCarregar(){
-  return Promise.all([pbApi('/api/db/escritorio'), pbApi('/api/minutas/ativos').catch(function(){ return null; })]).then(function(r){
-    var m = {}; (r[0].docs || []).forEach(function(d){ m[d.id] = d.data || {}; });
-    mnS.firma = m.firma || null; mnS.perfis = {}; Object.keys(m).forEach(function(k){ if (/^adv-/.test(k)) mnS.perfis[k] = m[k]; });
+  return Promise.all([pbApi('/api/minutas/perfis'), pbApi('/api/minutas/ativos').catch(function(){ return null; })]).then(function(r){   /* perfis: sem a imagem da assinatura, para todos da equipe */
+    mnS.firma = r[0].firma || null; mnS.perfis = r[0].perfis || {};
     mnS.ativos = r[1]; mnS.ok = true;
     if (mnS.padrao){   /* padrões (minuta nova): advogados completos marcados; WhatsApp de quem tem; titular se só um tiver sociedade */
       var ps = mnPerfisLista();
@@ -130,7 +129,7 @@ function mnIn(k, rot, o){ o = o || {}; var id = o.id || 'mn_' + k; return mnCamp
 function mnDesenhar(){
   var c = mnCliente();
   if (!c){   /* primeiro passo: quem é o cliente */
-    qs('overlayMnC').innerHTML = mnContextoHtml() + '<div class="f-sec"><div class="f-sec-t">Para quem é a minuta?</div><input type="text" id="mn_cbusca" placeholder="Digite o nome do cliente…" autocomplete="off" value="' + escapeHtml(mnS.cbusca || '') + '"><div id="mn_clista" class="cli-sug">' + mnClientesHtml() + '</div>' +
+    qs('overlayMnC').innerHTML = mnContextoHtml() + '<div class="f-sec"><div class="f-sec-t">Para quem é a minuta?</div><input type="text" id="mn_cbusca" placeholder="Digite o nome do cliente…" autocomplete="off" value="' + escapeHtml(mnS.cbusca || '') + '"><div id="mn_clista" class="cli-sug mn-lista">' + mnClientesHtml() + '</div>' +
       '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-mna="novocli">＋ Cadastrar novo cliente</button></div><div class="saldo-data">Cliente novo: informe o nome e a qualificação (CPF, RG, estado civil, endereço…); ao salvar, a minuta continua daqui.</div></div>' +
       '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="fechar">Fechar</button></div>'; var i0 = qs('mn_cbusca'); if (i0) i0.focus(); return;
   }
@@ -219,7 +218,7 @@ function mnClique(ev){
   var b = ev.target.closest ? ev.target.closest('[data-mna]') : null; if (!b || b.tagName === 'INPUT') return;
   var a = b.getAttribute('data-mna'), v = b.getAttribute('data-v') || '';
   if (a === 'modelo'){ mnS.modelo = v; mnS.erro = ''; if (v === 'declaracao') mnS.outros = []; mnDesenhar(); }
-  else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
+  else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
   else if (a === 'tirar'){ mnS.outros = mnS.outros.filter(function(x){ return x !== v; }); mnDesenhar(); }
   else if (a === 'ficha'){ mnEditarCliente({ id: v }); }
@@ -235,8 +234,9 @@ function mnClique(ev){
 }
 (function(){
   var st = document.createElement('style');
-  st.textContent = '.mn-modelos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mn-mod{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line,#d6d9e0);border-radius:12px;background:transparent;color:inherit;padding:10px 12px;font:inherit;cursor:pointer;min-height:64px}.mn-mod small{font-size:var(--t1);color:var(--ink-soft)}.mn-mod.on{background:#fdf1d8;border-color:#e3b25a;color:#6b4500}.mn-mod.on small{color:inherit;opacity:.85}' +
+  st.textContent = '#overlayMn .f-rod-in{gap:8px}#overlayMn .f-rod-in .btn{min-width:0;padding-left:8px;padding-right:8px;white-space:nowrap}@media(max-width:420px){#overlayMn .f-rod-in .btn{font-size:var(--t2)}}#overlayMn #mn_cbusca,#overlayMn #mn_busca{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px}.mn-lista.cli-sug{margin:8px 0 0;border:1px solid var(--border);border-radius:12px;max-height:240px;overflow-y:auto;overscroll-behavior:contain}.mn-lista .cli-sug-item{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;box-sizing:border-box;min-height:50px;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:9px 12px}.mn-lista .cli-sug-item:last-child{border-bottom:0}.mn-lista .cli-sug-item b{font-size:var(--t4);line-height:1.25;overflow-wrap:anywhere}.mn-lista .cli-sug-item span{white-space:normal;font-size:var(--t2);color:var(--ink-soft);line-height:1.3}.mn-lista .saldo-data{padding:10px 12px!important}' +
+    '.mn-modelos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mn-mod{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line,#d6d9e0);border-radius:12px;background:transparent;color:inherit;padding:10px 12px;font:inherit;cursor:pointer;min-height:64px}.mn-mod small{font-size:var(--t1);color:var(--ink-soft)}.mn-mod.on{background:#fdf1d8;border-color:#e3b25a;color:#6b4500}.mn-mod.on small{color:inherit;opacity:.85}' +
     '.mn-falta{background:#fff7e6;border:1px solid #f0d9a8;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:var(--t2);color:#6b4500}.mn-falta ul{margin:4px 0 0 18px;padding:0}.mn-ok{color:#1F8A4C;font-weight:700;margin:10px 0;font-size:var(--t2)}';
   document.head.appendChild(st);
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { mnAbrir: mnAbrir, mnNova: mnNova, mnS: function(){ return mnS; }, abrirPerfilCliente: abrirPerfilCliente });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { mnAbrir: mnAbrir, mnNova: mnNova, mnDesenhar: mnDesenhar, mnS: function(){ return mnS; }, abrirPerfilCliente: abrirPerfilCliente });
 })();
