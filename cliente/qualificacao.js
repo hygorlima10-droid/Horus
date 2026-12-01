@@ -40,6 +40,7 @@ function qlEnderecoLinha(q){
 function qlRgTexto(q){ q = q || {}; var n = qlTitulo(q.rg), o = qlTitulo(q.rgOrgao).toUpperCase().replace(/\s*\/\s*/, '/'); return n ? (o ? n + ' ' + o : n) : ''; }
 /* o que falta para a procuração/contrato sair completa */
 function qlFaltando(c){
+  if (qlEhPJ(c)) return qlPJFaltando(c);
   var q = (c && c.qual) || {}, f = [];
   if (!qlSexo(q)) f.push('sexo');
   if (!qlTitulo(q.nacionalidade)) f.push('nacionalidade');
@@ -51,7 +52,8 @@ function qlFaltando(c){
   return f;
 }
 /* o formato que o motor de minutas espera (docs/poc-minutas): { nome, nacionalidade, estadoCivil, profissao, sexo, rg, cpf } e o endereço em uma linha */
-function qlParaMinuta(c){
+function qlParaMinuta(c, idx){   // idx: quais representantes assinam (só para pessoa jurídica)
+  if (qlEhPJ(c)) return qlPJParaMinuta(c, idx);
   var q = (c && c.qual) || {};
   return { pessoa: { nome: qlTitulo(c && c.nome), nacionalidade: qlTitulo(q.nacionalidade), estadoCivil: qlEstadoCivilTexto(q), profissao: qlTitulo(q.profissao), sexo: qlSexo(q), rg: qlRgTexto(q), cpf: qlCpfMascara(q.cpf) }, endereco: qlEnderecoLinha(q), faltando: qlFaltando(c) };
 }
@@ -126,9 +128,14 @@ function qlMontarMinuta(modelo, ent){
   var lista = [ent.principal].concat(ent.outros || []).filter(Boolean), mod = QL_MODELOS.filter(function(x){ return x.id === modelo; })[0];
   if (!mod) return { dados: null, faltando: ['modelo'] };
   lista = lista.slice(0, mod.max);
-  lista.forEach(function(cl){ var r = qlParaMinuta(cl); pessoas.push(r.pessoa); if (r.faltando.length) faltando.push(qlTitulo(cl.nome) + ': ' + r.faltando.join(', ')); });
-  var endereco = qlTitulo(f.endereco) || (lista[0] ? qlEnderecoLinha((lista[0].qual) || {}) : '');
-  if (!endereco) faltando.push('endereço do cliente');
+  lista.forEach(function(cl){
+    var idx = (ent.assinam || {})[cl.id], r = qlParaMinuta(cl, idx); pessoas.push(r.pessoa);
+    if (qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
+    else if (r.faltando.length) faltando.push(qlTitulo(cl.nome) + ': ' + r.faltando.join(', '));
+  });
+  var primeiraPF = lista.filter(function(cl){ return !qlEhPJ(cl); })[0];   // o endereço de residência só vale para pessoa física (a pessoa jurídica tem a sede)
+  var endereco = qlTitulo(f.endereco) || (primeiraPF ? qlEnderecoLinha(primeiraPF.qual || {}) : '');
+  if (primeiraPF && !endereco) faltando.push('endereço do cliente');
   var local = qlTitulo(f.local) || qlTitulo(firma.local); if (!local) faltando.push('cidade da assinatura');
   var data = f.data; if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) faltando.push('data');
   var d = { data: data, local: local, endereco: endereco };
@@ -180,4 +187,47 @@ function qlRodapeTexto(f){
   f = f || {}; var livre = qlTitulo(f.rodape);
   var itens = [qlRodapeEndereco(f.end), qlTitulo(f.telefone), qlTitulo(f.email), qlTitulo(f.site).replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
   return (livre || itens.join('  |  ')).slice(0, 300);
+}
+
+/* ---------- pessoa jurídica: CNPJ, sede, tratamento (A/O) e um ou mais representantes legais (cliente.pj) ----------
+   cliente.tipoPessoa = 'pj'; cliente.pj = { cnpj, end: {…sede}, genero: 'F'|'M', assinatura: 'conjunta'|'isolada', representantes: [{ cargo, nome, sexo, nacionalidade, estadoCivil, profissao, cpf, rg, rgOrgao, endereco? }] }
+   O nome do cliente é a razão social. "Em conjunto" = os representantes escolhidos assinam todos juntos (ex.: presidente e vice-presidente); "isolada" = qualquer um, e a minuta usa só o primeiro, a menos que se escolha outro. */
+var QL_CARGOS = ['Presidente', 'Vice-Presidente', 'Diretor', 'Diretor-Presidente', 'Sócio-Administrador', 'Administrador', 'Gerente', 'Procurador', 'Representante legal'];
+function qlEhPJ(c){ return !!c && c.tipoPessoa === 'pj'; }
+function qlRepFaltando(r){
+  r = r || {}; var f = [];
+  if (!qlTitulo(r.cargo)) f.push('cargo'); if (!qlTitulo(r.nome)) f.push('nome'); if (!qlSexo(r)) f.push('sexo');
+  if (!qlTitulo(r.nacionalidade)) f.push('nacionalidade'); if (!qlEstadoCivilTexto(r)) f.push('estado civil'); if (!qlTitulo(r.profissao)) f.push('profissão');
+  if (!qlCpfValido(r.cpf)) f.push('CPF'); if (!qlTitulo(r.rg)) f.push('RG');
+  return f;
+}
+/* idx: só confere os representantes escolhidos (sem idx, todos) */
+function qlPJFaltando(c, idx){
+  var p = (c && c.pj) || {}, f = [], e = p.end || {}, reps = p.representantes || [];
+  if (!qlCnpjValido(p.cnpj)) f.push('CNPJ');
+  if (!qlTitulo(e.logradouro) || !qlTitulo(e.cidade) || qlDigitos(e.cep).length !== 8) f.push('sede completa');
+  if (!reps.length) f.push('representante legal');
+  reps.forEach(function(r, i){ if (Array.isArray(idx) && idx.indexOf(i) < 0) return; var x = qlRepFaltando(r); if (x.length) f.push('representante ' + (i + 1) + (qlTitulo(r.nome) ? ' (' + qlPrimeiroNome(r.nome) + ')' : '') + ': ' + x.join(', ')); });
+  return f;
+}
+function qlPJParaMinuta(c, idx){
+  var p = (c && c.pj) || {}, reps = p.representantes || [];
+  var sel = Array.isArray(idx) ? idx : (p.assinatura === 'isolada' ? [0] : reps.map(function(r, i){ return i; }));
+  var rs = sel.filter(function(i){ return reps[i]; }).map(function(i){ return reps[i]; });
+  var pessoa = { tipo: 'pj', nome: qlTitulo(c && c.nome), cnpj: qlCnpjMascara(p.cnpj), sede: qlEnderecoLinha(p.end || {}), sexo: p.genero === 'M' ? 'M' : 'F', conjunta: p.assinatura !== 'isolada' && rs.length > 1,
+    representantes: rs.map(function(r){
+      var o = { cargo: qlTitulo(r.cargo), nome: qlTitulo(r.nome), nacionalidade: qlTitulo(r.nacionalidade), estadoCivil: qlEstadoCivilTexto(r), profissao: qlTitulo(r.profissao), sexo: qlSexo(r), rg: qlRgTexto(r), cpf: qlCpfMascara(r.cpf) };
+      if (qlTitulo(r.endereco)) o.endereco = qlTitulo(r.endereco); return o;
+    }) };
+  return { pessoa: pessoa, endereco: pessoa.sede, faltando: qlPJFaltando(c, Array.isArray(idx) ? idx : null) };
+}
+function qlRepLimpar(r){
+  r = r || {}; var q = qlLimpar({ sexo: r.sexo, nacionalidade: r.nacionalidade, estadoCivil: r.estadoCivil, profissao: r.profissao, cpf: r.cpf, rg: r.rg, rgOrgao: r.rgOrgao });
+  return { cargo: qlTitulo(r.cargo), nome: qlTitulo(r.nome), sexo: q.sexo, nacionalidade: q.nacionalidade, estadoCivil: q.estadoCivil, profissao: q.profissao, cpf: q.cpf, rg: q.rg, rgOrgao: q.rgOrgao, endereco: qlTitulo(r.endereco).slice(0, 300) };
+}
+function qlPJLimpar(p){
+  p = p || {}; var e = qlLimpar(p.end || {});
+  return { cnpj: qlDigitos(p.cnpj).length ? qlCnpjMascara(p.cnpj) : '', genero: p.genero === 'M' ? 'M' : 'F', assinatura: p.assinatura === 'isolada' ? 'isolada' : 'conjunta',
+    end: { cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf },
+    representantes: (p.representantes || []).map(qlRepLimpar).filter(function(r){ return r.nome || r.cargo || r.cpf || r.rg; }).slice(0, 8) };
 }

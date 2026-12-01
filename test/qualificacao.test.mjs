@@ -4,7 +4,7 @@ import { validarDados } from '../src/minutas.js';
 import { textoRodape } from '../src/minutas/rodape.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8');
-const Q = new Function(src + ';return { qlCpfValido, qlCpfMascara, qlCepMascara, qlEstadoCivilTexto, qlNacionalidadePadrao, qlEnderecoLinha, qlRgTexto, qlFaltando, qlParaMinuta, qlLimpar, QL_ESTADOS, qlCnpjValido, qlCnpjMascara, qlOabPontos, qlAdvDocId, qlAdvFaltando, qlAdvParaMinuta, qlAdvLimpar, qlFirmaLimpar, qlMontarMinuta, qlDinheiro, QL_MODELOS, qlRodapeTexto };')();
+const Q = new Function(src + ';return { qlCpfValido, qlCpfMascara, qlCepMascara, qlEstadoCivilTexto, qlNacionalidadePadrao, qlEnderecoLinha, qlRgTexto, qlFaltando, qlParaMinuta, qlLimpar, QL_ESTADOS, qlCnpjValido, qlCnpjMascara, qlOabPontos, qlAdvDocId, qlAdvFaltando, qlAdvParaMinuta, qlAdvLimpar, qlFirmaLimpar, qlMontarMinuta, qlDinheiro, QL_MODELOS, qlRodapeTexto, qlPJLimpar };')();
 const ex = JSON.parse(readFileSync(new URL('../docs/poc-minutas/exemplos/procuracao-casal.json', import.meta.url), 'utf8'));
 
 console.log('\n— CPF e máscaras');
@@ -89,4 +89,28 @@ check(textoRodape({ ...fr, rodape: '  Texto   livre do rodapé ' }) === 'Texto l
 for (const x of [fr, { ...fr, end: { ...fr.end, numero: 's/n', cep: '123' } }, { email: 'a@b.c' }, { end: { cidade: 'X' } }, { ...fr, rodape: 'Livre' }, {}]) if (Q.qlRodapeTexto(x) !== textoRodape(x)) check(false, 'a regra do navegador difere da do servidor para ' + JSON.stringify(x));
 check(Q.qlRodapeTexto(fr) === textoRodape(fr), 'a regra do navegador (prévia) e a do servidor dão o mesmo texto');
 check(Q.qlFirmaLimpar({ rodape: ' Livre  ' }).rodape === 'Livre', 'o texto livre é guardado normalizado');
+
+console.log('\n— cliente pessoa jurídica (representantes, assinatura em conjunto)');
+const repA = { cargo: 'Presidente', nome: 'João Carlos da Silva', sexo: 'M', nacionalidade: 'brasileiro', estadoCivil: 'casado', profissao: 'produtor rural', cpf: '529.982.247-25', rg: '1234567', rgOrgao: 'SSP/GO' };
+const repB = { cargo: 'Vice-Presidente', nome: 'Maria das Dores da Silva', sexo: 'F', nacionalidade: 'brasileira', estadoCivil: 'casado', profissao: 'empresária', cpf: '123.456.789-09', rg: '7654321', rgOrgao: 'DGPC/GO' };
+const coop = { id: 'c1', nome: 'Cooperativa Mista dos Produtores de Leite de Exemplo - COOPEX', tipoPessoa: 'pj', pj: { cnpj: '00.000.000/0001-91', genero: 'F', assinatura: 'conjunta', end: { logradouro: 'Avenida Exemplo', numero: '500', bairro: 'Centro', cidade: 'Cidade', uf: 'GO', cep: '00.000-000' }, representantes: [repA, repB] } };
+check(Q.qlFaltando(coop).length === 0, 'PJ completa (CNPJ, sede e dois representantes completos): nada falta');
+check(Q.qlFaltando({ nome: 'X', tipoPessoa: 'pj', pj: {} }).join(' | ') === 'CNPJ | sede completa | representante legal', 'PJ vazia: CNPJ, sede e representante');
+check(Q.qlFaltando({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, cargo: '', cpf: '111.111.111-11' }] } }).join(' | ') === 'representante 2 (Maria): cargo, CPF', 'representante incompleto: aponta qual e o quê');
+const pm = Q.qlParaMinuta(coop).pessoa;
+check(pm.tipo === 'pj' && pm.sexo === 'F' && pm.conjunta === true && pm.representantes.length === 2 && pm.representantes[1].estadoCivil === 'casada' && pm.representantes[0].rg === '1234567 SSP/GO' && pm.sede.startsWith('Avenida Exemplo, n.º 500') && pm.cnpj === '00.000.000/0001-91', 'PJ no formato do motor de minutas (sede em uma linha, estado civil flexionado, RG com órgão, em conjunto)');
+check(Q.qlParaMinuta(coop, [0]).pessoa.representantes.length === 1 && Q.qlParaMinuta(coop, [0]).pessoa.conjunta === false, 'escolhendo só um representante: não é "em conjunto"');
+check(Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, assinatura: 'isolada' } }).pessoa.representantes.length === 1, 'assinatura isolada: sem escolha, usa o primeiro');
+check(Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, genero: 'M' } }).pessoa.sexo === 'M', 'tratamento "O" (sindicato, banco): sexo M para concordar o texto');
+check(Q.qlParaMinuta(coop, [1]).faltando.length === 0 && Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, rg: '' }] } }, [0]).faltando.length === 0 && Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, rg: '' }] } }, [0, 1]).faltando.length === 1, 'só os representantes escolhidos precisam estar completos');
+const lp = Q.qlPJLimpar({ cnpj: '00000000000191', genero: 'x', assinatura: 'y', end: { cep: '75650079', uf: 'go' }, representantes: [{ cargo: ' Presidente ', nome: ' João  Silva ', sexo: 'M', cpf: '52998224725' }, {}] });
+check(lp.cnpj === '00.000.000/0001-91' && lp.genero === 'F' && lp.assinatura === 'conjunta' && lp.end.cep === '75.650-079' && lp.end.uf === 'GO' && lp.representantes.length === 1 && lp.representantes[0].nome === 'João Silva' && lp.representantes[0].cpf === '529.982.247-25', 'ao salvar: normaliza e descarta representante vazio');
+let mp = Q.qlMontarMinuta('contrato', { principal: coop, outros: [], advogados: [advA, advC], titular: advA, firma: firma2, form: fc });
+check(mp.faltando.length === 0 && mp.dados.contratantes[0].tipo === 'pj' && mp.dados.contratantes[0].representantes.length === 2 && validarDados('contrato', mp.dados) === null, 'contrato com PJ: monta sem pedir endereço de residência e o servidor aceita');
+mp = Q.qlMontarMinuta('contrato', { principal: coop, outros: [], advogados: [advA], titular: advA, firma: firma2, form: fc, assinam: { c1: [] } });
+check(mp.faltando.some((x) => /escolha quem assina pela empresa/.test(x)), 'nenhum representante marcado: pede para escolher');
+mp = Q.qlMontarMinuta('procuracao', { principal: coop, outros: [cliM], advogados: [advA], firma: firma2, form: base.form });
+check(mp.faltando.length === 0 && mp.dados.outorgantes.length === 2 && mp.dados.outorgantes[0].tipo === 'pj' && mp.dados.outorgantes[1].nome === 'João Carlos da Silva' && /Fazenda Exemplo/.test(mp.dados.endereco) && validarDados('procuracao', mp.dados) === null, 'procuração com PJ e uma pessoa física: o endereço de residência é o da pessoa física');
+mp = Q.qlMontarMinuta('declaracao', { principal: coop, advogados: [], firma: firma2, form: base.form });
+check(mp.faltando.length === 0 && mp.dados.declarante.tipo === 'pj' && validarDados('declaracao', mp.dados) === null, 'declaração de PJ: monta e o servidor aceita');
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

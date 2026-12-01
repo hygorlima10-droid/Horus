@@ -1,7 +1,7 @@
 /* Gerar minuta (perfil do cliente › botão "Gerar minuta"): procuração, procuração para vistas, declaração de hipossuficiência e contrato de honorários em PDF.
    A tela junta o que já está cadastrado (ficha do cliente, perfil dos advogados e dados do escritório; ver cliente/qualificacao.js, qlMontarMinuta) e pede só o que muda a cada minuta
    (cidade e data, autos, ação, honorários…). O PDF é gerado no servidor (POST /api/minutas/pdf, ver src/minutas.js) e abre numa folha com "Abrir" e "Baixar". Só o proprietário e os advogados veem o botão. */
-var mnS = { cid: '', modelo: 'procuracao', outros: [], advs: [], titular: '', canais: [], f: {}, firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '' };
+var mnS = { cid: '', modelo: 'procuracao', outros: [], assinam: {}, advs: [], titular: '', canais: [], f: {}, firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '' };
 
 function mnPode(){ var p = typeof ppPapel === 'function' ? ppPapel() : 'proprietario'; return p === 'proprietario' || p === 'advogado'; }
 function mnBotaoPerfil(){ return mnPode() ? '<button type="button" class="btn btn-ghost" data-pf="minuta">Gerar minuta</button>' : ''; }
@@ -27,8 +27,8 @@ function mnProcessosDoCliente(){ try{ return auProcsDoCliente(mnS.cid).map(funct
 
 function mnAbrir(cid){
   var c = clienteById(cid); if (!c) return;
-  var q = c.qual || {};
-  mnS = { cid: cid, modelo: 'procuracao', outros: [], advs: [], titular: '', canais: [], f: { data: mnHoje(), endereco: qlEnderecoLinha(q), pagamento: 'boleto', parcelas: '1' }, firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '' };
+  var q = c.qual || {};   // (pessoa jurídica: sem qual; o endereço do formulário só aparece quando há pessoa física)
+  mnS = { cid: cid, modelo: 'procuracao', outros: [], assinam: {}, advs: [], titular: '', canais: [], f: { data: mnHoje(), endereco: qlEnderecoLinha(q), pagamento: 'boleto', parcelas: '1' }, firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '' };
   var ov = sgMontar('overlayMn', 'Gerar minuta'); ov.querySelector('h2').textContent = 'Gerar minuta';
   if (!ov.getAttribute('data-mn')){
     ov.setAttribute('data-mn', '1');
@@ -44,6 +44,7 @@ function mnAbrir(cid){
       if (a === 'adv'){ var i = mnS.advs.indexOf(t.value); if (t.checked && i < 0) mnS.advs.push(t.value); if (!t.checked && i >= 0) mnS.advs.splice(i, 1); mnPendencias(); }
       else if (a === 'canal'){ var j = mnS.canais.indexOf(t.value); if (t.checked && j < 0) mnS.canais.push(t.value); if (!t.checked && j >= 0) mnS.canais.splice(j, 1); mnPendencias(); }
       else if (a === 'titular'){ mnS.titular = t.value; mnPendencias(); }
+      else if (a === 'rep'){ var cid = t.getAttribute('data-cid'), cl = clienteById(cid), sel = mnAssinam(cl), n = parseInt(t.value, 10), pos = sel.indexOf(n); if (t.checked && pos < 0) sel.push(n); if (!t.checked && pos >= 0) sel.splice(pos, 1); sel.sort(function(x, y){ return x - y; }); mnS.assinam[cid] = sel; mnPendencias(); }
       else if (t.getAttribute('data-mnf') === 'pagamento'){ mnS.f.pagamento = t.value; mnDesenhar(); }
       else if (t.getAttribute('data-mnf') === 'acao' && !mnS.f.objetoResumo && t.value.trim()){ mnS.f.objetoResumo = 'propositura e acompanhamento de ' + t.value.trim(); var o = qs('mn_objeto'); if (o) o.value = mnS.f.objetoResumo; mnPendencias(); }
     });
@@ -54,8 +55,17 @@ function mnAbrir(cid){
 function mnEntrada(){
   var c = mnCliente(), perfis = mnS.perfis, sel = function(ids){ return ids.map(function(id){ return perfis[id]; }).filter(Boolean); };
   var advs = mnS.modelo === 'contrato' ? sel(mnS.canais) : sel(mnS.advs);
-  return { principal: c, outros: mnS.outros.map(clienteById).filter(Boolean), advogados: advs, titular: perfis[mnS.titular] || null, firma: mnS.firma || {}, form: mnS.f };
+  var pessoas = [c].concat(mnS.outros.map(clienteById)).filter(Boolean), assinam = {};
+  pessoas.forEach(function(p){ if (qlEhPJ(p)) assinam[p.id] = mnAssinam(p); });
+  return { principal: c, outros: mnS.outros.map(clienteById).filter(Boolean), advogados: advs, titular: perfis[mnS.titular] || null, firma: mnS.firma || {}, form: mnS.f, assinam: assinam };
 }
+/* representantes da pessoa jurídica que assinam esta minuta (padrão: todos se assinam em conjunto; só o primeiro se cada um assina sozinho) */
+function mnAssinam(c){
+  if (mnS.assinam[c.id]) return mnS.assinam[c.id];
+  var p = c.pj || {}, n = (p.representantes || []).length;
+  return p.assinatura === 'isolada' ? (n ? [0] : []) : (p.representantes || []).map(function(r, i){ return i; });
+}
+function mnTemPF(){ return [mnCliente()].concat(mnS.outros.map(clienteById)).filter(Boolean).some(function(p){ return !qlEhPJ(p); }); }
 function mnPendencias(){
   var el = qs('mn_pend'), bt = qs('mn_gerar'); if (!el) return [];
   var r = qlMontarMinuta(mnS.modelo, mnEntrada()), fal = r.faltando.slice();
@@ -98,7 +108,7 @@ function mnDesenhar(){
   }
   /* dados da minuta */
   h += '<div class="f-sec"><div class="f-sec-t">Dados da minuta</div><div class="pb-dois">' + mnIn('local', 'Cidade', { max: 60 }) + mnIn('data', 'Data', { tipo: 'date' }) + '</div>' +
-    (mod.id !== 'declaracao' && mod.id !== 'contrato' ? '' : '') + mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' });
+    (mnTemPF() ? mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) : '<div class="saldo-data">A pessoa jurídica usa o endereço da sede, do cadastro.</div>');
   if (mod.id === 'procuracao') h += mnCampo('mn_especial', 'Poderes especiais (opcional)', '<textarea id="mn_especial" rows="3" data-mnf="especial" maxlength="800" placeholder="Ex.: poderes para desistir, firmar compromisso…">' + escapeHtml(mnS.f.especial || '') + '</textarea>');
   if (mod.id === 'vistas'){ var pr = mnProcessosDoCliente(); h += mnIn('autos', 'Número dos autos', { max: 60, list: 'mn_autos', ph: '0000000-00.0000.0.00.0000', extra: '<datalist id="mn_autos">' + pr.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' }); }
   if (mod.id === 'contrato'){
@@ -114,9 +124,11 @@ function mnDesenhar(){
 }
 function mnSemPerfis(){ return '<div class="saldo-data">Nenhum advogado cadastrado ainda. O proprietário cadastra em Configurações › Advogados e escritório.</div>'; }
 function mnPessoaHtml(c, principal){
-  var f = qlFaltando(c);
-  return '<div class="esq-card"><div><b>' + escapeHtml(c.nome) + '</b><small class="' + (f.length ? 'esq-falta' : 'esq-ok') + '">' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'ficha completa') + '</small></div>' +
-    '<div style="display:flex;gap:6px;flex-shrink:0">' + (f.length ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ficha" data-v="' + escapeHtml(c.id) + '">Completar</button>' : '') + (principal ? '' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mna="tirar" data-v="' + escapeHtml(c.id) + '">Tirar</button>') + '</div></div>';
+  var pj = qlEhPJ(c), sel = pj ? mnAssinam(c) : [], f = pj ? qlPJFaltando(c, sel) : qlFaltando(c);
+  var reps = pj ? ((c.pj && c.pj.representantes) || []) : [];
+  return '<div class="esq-card" style="flex-wrap:wrap"><div><b>' + escapeHtml(c.nome) + '</b>' + (pj ? '<small class="saldo-data">pessoa jurídica' + (c.pj && c.pj.cnpj ? ' · ' + escapeHtml(c.pj.cnpj) : '') + '</small>' : '') + '<small class="' + (f.length ? 'esq-falta' : 'esq-ok') + '">' + (f.length ? 'falta: ' + escapeHtml(f.join('; ')) : 'ficha completa') + '</small></div>' +
+    '<div style="display:flex;gap:6px;flex-shrink:0">' + (f.length ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ficha" data-v="' + escapeHtml(c.id) + '">Completar</button>' : '') + (principal ? '' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mna="tirar" data-v="' + escapeHtml(c.id) + '">Tirar</button>') + '</div>' +
+    (pj ? '<div style="flex-basis:100%"><div class="saldo-data" style="margin:6px 0 2px">Quem assina pela empresa' + ((c.pj && c.pj.assinatura === 'isolada') ? ' (basta um)' : ' (em conjunto)') + ':</div>' + (reps.length ? reps.map(function(r, i){ return '<label class="ad-it" style="border:0;padding:4px 0"><input type="checkbox" data-mna="rep" data-cid="' + escapeHtml(c.id) + '" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(r.nome || 'Representante ' + (i + 1)) + '</b> <small class="saldo-data">' + escapeHtml(r.cargo || '') + '</small></span></label>'; }).join('') : '<div class="saldo-data">Nenhum representante cadastrado.</div>') + '</div>' : '') + '</div>';
 }
 function mnResultadoHtml(){
   var r = mnS.resultado;
