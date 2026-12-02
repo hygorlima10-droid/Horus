@@ -4694,6 +4694,7 @@ setTimeout(fechar,20000);})();
     try{ if (typeof dgTFixasAtencao === 'function') dgTFixasAtencao().forEach(function(it){ itens.push({ origem:'tfixa', ordem:1, dataOrdenacao: it.data, atrasado: it.atrasada, it: it }); }); }catch(e){ console.error('tarefas fixas', e); }
     try{ if (typeof ptAtencao === 'function'){ ptAtencao().forEach(function(p){ itens.push({ origem:'pet', ordem:0, dataOrdenacao:0, p: p }); }); var ua = ptUsoAlerta(); if (ua) itens.push({ origem:'petuso', ordem:0, dataOrdenacao:0, u: ua }); } }catch(e){ console.error('petições', e); }
     try{ if (typeof atAtencao === 'function') atAtencao().forEach(function(a){ itens.push({ origem:'atend', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('atendimentos', e); }
+    try{ if (typeof cfAtencao === 'function') cfAtencao().forEach(function(a){ itens.push({ origem:'conf', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('conferencia', e); }
     try{ itens = itens.filter(ppItemAtencaoOk); }catch(e){}
     itens.sort(function(a,b){
       if (a.ordem !== b.ordem) return a.ordem - b.ordem;
@@ -4959,6 +4960,7 @@ setTimeout(fechar,20000);})();
       if (x.origem === 'petuso') return ptUsoChip(x.u);
       if (x.origem === 'pet') return ptCentralChip(x.p);
       if (x.origem === 'atend') return atCentralChip(x.a);
+      if (x.origem === 'conf') return cfCentralChip(x.a);
       if (x.origem === 'petuso') return ptUsoChip(x.u);
       if (x.origem === 'fixa') return dgFixaChip(x.it, x.atrasado);
       if (x.origem === 'obra') return ob7LinhaAviso(x.a);
@@ -33679,7 +33681,7 @@ function mnCarregarDocs(){
   if (mnT.carregando || !mnPode()) return Promise.resolve();
   mnT.carregando = true;
   return pbApi('/api/db/minutas').then(function(r){ mnT.docs = (r.docs || []).map(function(d){ return Object.assign({ id: d.id }, d.data || {}); }); mnT.erro = ''; })
-    .catch(function(e){ mnT.erro = e.message; }).then(function(){ mnT.carregando = false; mnT.ok = true; mnTabAtualizar(); mnRefazerSecoes(); });
+    .catch(function(e){ mnT.erro = e.message; }).then(function(){ mnT.carregando = false; mnT.ok = true; mnTabAtualizar(); mnRefazerSecoes(); try{ renderPainelAtencao(); }catch(e){} });
 }
 function mnCarregarSeFalta(){ if (!mnT.ok && !mnT.carregando) mnCarregarDocs(); }
 /* chamada pela ficha quando guarda uma minuta */
@@ -33754,7 +33756,7 @@ function mnTabRender(){
   if (!mnPode()){ w.innerHTML = '<div class="pb-aviso">As minutas são da equipe do escritório.</div>'; return; }
   var cont = function(m){ return mnT.docs.filter(function(d){ return m === 'todos' || d.modelo === m; }).length; };
   var foco = document.activeElement && document.activeElement.id === 'mnBusca';
-  w.innerHTML = '<div class="mnt-wrap"><div class="mnt-h"><div><b>Minutas</b><span>' + mnT.docs.length + (mnT.docs.length === 1 ? ' minuta' : ' minutas') + '</span></div><button type="button" class="btn btn-primary" data-mnt="nova" data-cli="" data-proc="">＋ Nova minuta</button></div>' +
+  w.innerHTML = '<div class="mnt-wrap"><div class="mnt-h"><div><b>Minutas</b><span>' + mnT.docs.length + (mnT.docs.length === 1 ? ' minuta' : ' minutas') + '</span></div><div class="mnt-hb">' + (function(){ var n = 0; try{ var c = cfConferir(); n = c.semCadastro.length + c.divergentes.length; }catch(e){} return n ? '<button type="button" class="btn btn-ghost mnt-conf" data-mnt-conf="1">Conferir contratos (' + n + ')</button>' : ''; })() + '<button type="button" class="btn btn-primary" data-mnt="nova" data-cli="" data-proc="">＋ Nova minuta</button></div></div>' +
     '<div class="mnt-barra"><input type="text" id="mnBusca" placeholder="Buscar por cliente, processo, ação ou modelo" autocomplete="off" value="' + escapeHtml(mnT.q) + '"></div>' +
     '<div class="mnt-chips">' + [['todos', 'Todas']].concat(QL_MODELOS.map(function(m){ return [m.id, m.t]; })).map(function(f){ return '<button type="button" class="mnt-chip' + (mnT.filtro === f[0] ? ' on' : '') + '" data-mnt="filtro" data-v="' + f[0] + '">' + escapeHtml(f[1]) + ' (' + cont(f[0]) + ')</button>'; }).join('') + '</div>' +
     '<div id="mnCorpo">' + mnCorpoLista() + '</div></div>';
@@ -33800,6 +33802,7 @@ function mnTabCss(){
     '.mnt-barra input{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.mnt-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
     '.mnt-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.mnt-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}' +
     '.mnt-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}.mnt-card{border:1px solid var(--border);border-left:5px solid var(--mnt-cor,#999);border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}' +
+    '.mnt-hb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mnt-conf{border-color:#e3b25a;color:#6b4500;background:#fff7e6}' +
     '.mnt-fin{font-size:var(--t2);font-weight:700;margin:2px 0}.mnt-fin.ok{color:#1F8A4C}.mnt-fin.sem{color:#8a5a00}' +
     '.mnt-t{display:flex;gap:8px;align-items:center}.mnt-p{font-weight:600}.mnt-s{font-size:var(--t2);color:var(--ink-soft);overflow-wrap:anywhere}.mnt-b{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.mnt-rasc{font-size:var(--t1);font-weight:700;background:#fdf1d8;color:#8a5a00;border-radius:8px;padding:1px 7px}' +
     '.mnt-vazio{display:flex;flex-direction:column;gap:4px;border:1px dashed var(--border);border-radius:12px;padding:18px;color:var(--ink-soft)}.mnt-vazio b{color:var(--ink)}';
@@ -33819,6 +33822,68 @@ function mnTabCss(){
   if (typeof prDesenhar === 'function'){ var o = prDesenhar; prDesenhar = function(){ var r = o.apply(this, arguments); mnAposFichaProcesso(); return r; }; }
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { mnT: function(){ return mnT; }, mnTabAbrir: mnTabAbrir, mnCarregarDocs: mnCarregarDocs });
 })();
+
+/* ---------- Fase G: conferência dos contratos de honorários ----------
+   (1) contrato gerado sem honorários cadastrados; (2) contrato e honorários cadastrados com valores diferentes; (3) Iniciais com honorário fixo criadas depois que o escritório começou a usar as Minutas e
+   que não têm contrato no sistema (só para conferir: não entra no aviso da Central, porque contratos feitos fora do app são normais). */
+function cfConferir(){
+  var r = { semCadastro: [], divergentes: [], semContrato: [] };
+  if (!mnPode() || !mnT.ok) return r;
+  var contratos = mnT.docs.filter(function(d){ return d.modelo === 'contrato'; }), ligados = {};
+  contratos.forEach(function(d){
+    var caso = mnCasoDaMinuta(d.id, d.casoId);
+    if (!caso){ r.semCadastro.push(d); return; }
+    ligados[caso.id] = 1;
+    var n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1, tot = mnCasoTotal(caso), meu = qlDinheiro((d.f || {}).total), np = parseInt((d.f || {}).parcelas, 10) || 1;
+    if (meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n)) r.divergentes.push({ d: d, caso: caso, meu: meu, np: np, tot: tot, n: n });
+  });
+  var corte = mnT.docs.map(function(d){ return String(d.criadoEm || ''); }).filter(Boolean).sort()[0] || '';
+  if (corte) casos.forEach(function(c){
+    if (c.doProcesso || c.arquivado || c.concluido || ligados[c.id]) return;
+    var m = c.modalidadeHonorario || 'fixo'; if ((m !== 'fixo' && m !== 'fixo_exito') || !(Number(c.valorHonorarios) > 0)) return;
+    if (String(c.criadoEm || '') < corte) return;
+    r.semContrato.push(c);
+  });
+  return r;
+}
+function cfAtencao(){
+  if (!mnPode()) return [];
+  if (!mnT.ok){ try{ mnCarregarSeFalta(); }catch(e){} return []; }
+  var r = cfConferir(); if (!r.semCadastro.length && !r.divergentes.length) return [];
+  return [{ sem: r.semCadastro.length, dif: r.divergentes.length }];
+}
+function cfCentralChip(x){
+  var p = []; if (x.sem) p.push(x.sem + (x.sem === 1 ? ' contrato sem honorários cadastrados' : ' contratos sem honorários cadastrados')); if (x.dif) p.push(x.dif + (x.dif === 1 ? ' com valores diferentes dos honorários' : ' com valores diferentes dos honorários'));
+  return '<div class="stall-chip cf-central" data-mnt-conf="1">' + upData(todayISO(), '') + '<div class="up-top"><span>Conferência dos contratos de honorários <span class="est est-breve">Minutas</span></span></div><div class="up-when">' + escapeHtml(p.join(' · ')) + ' · toque para conferir</div></div>';
+}
+function cfLinhaHtml(titulo, sub, botoes){ return '<div class="esq-card" style="flex-wrap:wrap"><div style="min-width:0"><b>' + titulo + '</b><small>' + sub + '</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0">' + botoes + '</div></div>'; }
+function cfSheetHtml(){
+  var r = cfConferir(), e = escapeHtml, h = '';
+  var nome = function(d){ return e([d.clienteNome].concat(d.outrosNomes || []).filter(Boolean).join(' e ') || 'sem cliente'); };
+  var bloco = function(tit, expl, n, itens){ return '<div class="f-sec"><div class="f-sec-t">' + tit + ' (' + n + ')</div><div class="saldo-data" style="margin-bottom:8px">' + expl + '</div>' + (n ? itens : '<div class="mn-ok">Tudo certo aqui.</div>') + '</div>'; };
+  h += bloco('Contratos sem honorários cadastrados', 'O contrato foi gerado, mas os honorários não estão na ficha do cliente: não entram no “a receber”.', r.semCadastro.length, r.semCadastro.map(function(d){ var t = qlDinheiro((d.f || {}).total); return cfLinhaHtml(nome(d), e((d.f && d.f.acao) || 'Contrato de honorários') + (t > 0 ? ' · ' + fmtMoeda(t) : ''), '<button type="button" class="btn btn-primary pb-b" data-cf="cadastrar" data-id="' + e(d.id) + '">Cadastrar honorários</button><button type="button" class="btn btn-ghost pb-b" data-cf="abrir" data-id="' + e(d.id) + '">Abrir minuta</button>'); }).join(''));
+  h += bloco('Contratos com valores diferentes dos honorários', 'O valor ou o número de parcelas do contrato não bate com os honorários cadastrados. Abra a minuta e escolha qual vale.', r.divergentes.length, r.divergentes.map(function(x){ return cfLinhaHtml(nome(x.d), e((x.d.f && x.d.f.acao) || 'Contrato') + '<br>Contrato: ' + fmtMoeda(x.meu) + ' em ' + x.np + ' · Cadastrado: ' + fmtMoeda(x.tot) + ' em ' + x.n, '<button type="button" class="btn btn-primary pb-b" data-cf="abrir" data-id="' + e(x.d.id) + '">Resolver na minuta</button>'); }).join(''));
+  h += bloco('Iniciais com honorário fixo sem contrato no sistema', 'Só para conferir (não entra no aviso da Central): Iniciais criadas depois que as Minutas começaram a ser usadas e que não têm contrato gerado aqui.', r.semContrato.length, r.semContrato.map(function(c){ return cfLinhaHtml(e(c.cliente || 'Sem nome'), e(c.nomeAcao || 'Inicial') + ' · ' + fmtMoeda(c.valorHonorarios), '<button type="button" class="btn btn-ghost pb-b" data-cf="contrato" data-id="' + e(c.id) + '">Gerar contrato</button><button type="button" class="btn btn-ghost pb-b" data-cf="inicial" data-id="' + e(c.id) + '">Abrir Inicial</button>'); }).join(''));
+  return h + '<div class="f-rod-in"><button type="button" class="btn btn-primary" data-sg="fechar">Fechar</button></div>';
+}
+function cfAbrir(){
+  if (!mnPode()) return;
+  var ov = sgMontar('overlayMnConf', 'Conferência dos contratos'), corpo = qs('overlayMnConfC');
+  if (!ov.getAttribute('data-cf')){
+    ov.setAttribute('data-cf', '1');
+    ov.addEventListener('click', function(ev){
+      var b = ev.target.closest ? ev.target.closest('[data-cf]') : null; if (!b) return;
+      var a = b.getAttribute('data-cf'), id = b.getAttribute('data-id'); ov.classList.remove('show');
+      if (a === 'cadastrar') mnAbrirDoc(id, true);
+      else if (a === 'abrir') mnAbrirDoc(id, false);
+      else if (a === 'contrato') mnNova({ casoId: id, modelo: 'contrato' });
+      else if (a === 'inicial'){ try{ if (activeTab !== 'peticoes') setActiveTab('peticoes'); }catch(e){} abrirEdicao(id); }
+    });
+  }
+  if (corpo) corpo.innerHTML = cfSheetHtml();
+  ov.classList.add('show');
+}
+document.addEventListener('click', function(ev){ var b = ev.target.closest ? ev.target.closest('[data-mnt-conf]') : null; if (b){ ev.preventDefault(); cfAbrir(); } });
 
 /*CQ-FIM*/
 /*SD-INICIO*/
