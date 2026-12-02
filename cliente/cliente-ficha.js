@@ -142,3 +142,75 @@ function cfqBuscarCep(cep, pre){
     if (msg) msg.textContent = 'Endereço preenchido pelo CEP: confira o número e o complemento.'; if (pre === 'cfq') cfqAtualizarPrevia();
   });
 }
+
+/* ---------- central de honorários na ficha do cliente (passo 2) e "criar a Inicial deste contrato" (passo 3) ---------- */
+function hnStatusUn(u, hoje){
+  var rest = restanteUn(u);
+  if (rest <= 0.004) return ['pok', '✓ pago'];
+  if (u.parciais && u.parciais.length) return ['pam', 'parcial · falta ' + fmtMoeda(rest)];
+  if (u.data && u.data < hoje) return ['pre', 'em atraso ' + diasEntreISO(u.data, hoje) + (diasEntreISO(u.data, hoje) === 1 ? ' dia' : ' dias')];
+  return ['pcz', 'a vencer'];
+}
+function hnCardHtml(d, du, dr, hoje){
+  var doc = d.doc, contrato = d.tipo === 'caso' && doc.doProcesso && doc.contrato, avulso = d.tipo === 'caso' && doc.doProcesso && !doc.contrato;
+  var tit = d.tipo === 'caso' ? (doc.nomeAcao || tituloDoc(d)) : (d.tipo === 'acordo' ? 'Termo de acordo' : 'Alvará'), rotulo = contrato ? 'Contrato' : (avulso ? 'Honorários do processo' : TIPO_DOC_LABEL[d.tipo]);
+  var mn = d.tipo === 'caso' ? (function(){ try{ return mnContratoDoCaso(doc.id); }catch(e){ return null; } })() : null, e = escapeHtml;
+  var atraso = dr.atrasado > 0.004, quitado = dr.receber <= 0.004 && dr.contratado > 0.004, pct = dr.contratado > 0.004 ? Math.min(100, Math.round(dr.recebido / dr.contratado * 100)) : 0;
+  var estado = quitado ? '<span class="cq-pill ok">✓ tudo recebido</span>' : (atraso ? '<span class="cq-pill hn-atr">em atraso ' + fmtMoeda(dr.atrasado) + '</span>' : '<span class="cq-pill falta">a receber ' + fmtMoeda(dr.receber) + '</span>');
+  var ord = du.slice().sort(function(a, b){ return String(a.data || '9999').localeCompare(String(b.data || '9999')) || (a.numero || 0) - (b.numero || 0); });
+  var linhas = ord.slice(0, 8).map(function(u){ var st = hnStatusUn(u, hoje); return '<div class="hn-pa"><span>' + e(u.label || 'Pagamento') + (u.data ? ' · ' + e(fmtData(u.data)) : '') + '<b>' + fmtMoeda(u.valor) + '</b></span><span class="cq-pill ' + (st[0] === 'pre' ? 'hn-atr' : (st[0] === 'pok' ? 'ok' : (st[0] === 'pam' ? 'falta' : 'hn-cz'))) + '">' + e(st[1]) + '</span></div>'; }).join('') + (ord.length > 8 ? '<div class="s" style="color:var(--ink-soft)">e mais ' + (ord.length - 8) + ' parcela(s): abra para ver todas.</div>' : '');
+  return '<div class="hn-card' + (quitado ? ' q' : (atraso ? ' a' : '')) + '"><div class="hn-t"><b>' + e(tit) + '</b><span class="badge">' + e(rotulo) + '</span></div>' +
+    '<div class="s">' + fmtMoeda(dr.contratado) + (ord.length > 1 ? ' · ' + ord.length + ' parcelas' : '') + (doc.numeroProcesso ? ' · Proc. ' + e(doc.numeroProcesso) : '') + (mn ? ' · contrato ' + (mn.geradoEm ? 'gerado em ' + e(fmtData(String(mn.geradoEm).slice(0, 10))) : 'em rascunho') : '') + '</div>' +
+    '<div class="hn-barra"><i style="width:' + pct + '%"></i></div><div class="hn-res">' + estado + '<span class="s">recebido ' + fmtMoeda(dr.recebido) + '</span></div>' + linhas +
+    '<div class="hn-b">' + (dr.receber > 0.004 ? '<button type="button" class="btn btn-primary hn-bt" data-pf="docbaixa" data-v="' + d.tipo + '|' + e(doc.id) + '">Registrar pagamento</button>' : '') +
+    (mn ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="mn-abrir" data-v="' + e(mn.id) + '">Contrato (PDF)</button>' : '') +
+    '<button type="button" class="btn btn-ghost hn-bt" data-pf="doc" data-v="' + tipoNav(d.tipo) + '|' + e(doc.id) + '">' + ((contrato || avulso) ? 'Editar honorários' : 'Abrir') + '</button>' +
+    (contrato ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="hon-inicial" data-v="' + e(doc.id) + '">Criar a Inicial</button>' : '') + '</div></div>';
+}
+function hnSecaoHtml(c, docs, us, hoje){
+  var itens = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(x){ return x.du.length; });
+  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button></div>' +
+    (itens.length ? itens.map(function(x){ return hnCardHtml(x.d, x.du, resumoDeUnidades(x.du), hoje); }).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum honorário cadastrado para este cliente ainda. Ao gerar o contrato em Minutas, o app pergunta se quer cadastrar os honorários aqui.</div>');
+  return { n: itens.length, html: corpo };
+}
+/* o contrato cadastrado (registro só de honorários) vira Inicial: o mesmo registro passa a aparecer na aba Iniciais, com os mesmos valores e pagamentos */
+function honCriarInicial(id){
+  var c = casos.filter(function(x){ return x.id === id; })[0]; if (!c) return;
+  try{ fecharPerfil(); }catch(e){}
+  window.__promoverContrato = id; abrirEdicao(id);
+  qs('modalTitle').textContent = 'Nova inicial (do contrato)';
+  try{ toast('Complete os dados da petição. Os honorários e pagamentos do contrato continuam os mesmos.'); }catch(e){}
+}
+function honContratosSemInicial(ids){
+  return casos.filter(function(c){ return c.doProcesso && c.contrato && !c.arquivado && (c.clienteIds || []).some(function(i){ return ids.indexOf(i) >= 0; }); });
+}
+/* Nova inicial: se o cliente já tem contrato cadastrado sem Inicial, oferece usar o contrato (não digita os honorários duas vezes) */
+function honUsarContratoAtualizar(){
+  var ov = qs('overlay'), box = qs('honUsarBox'); if (!ov) return;
+  var alvo = qs('segModalidade') && qs('segModalidade').closest ? qs('segModalidade').closest('.f-sec') : null; if (!alvo) return;
+  if (!box){ box = document.createElement('div'); box.id = 'honUsarBox'; box.className = 'f-sec'; alvo.parentNode.insertBefore(box, alvo); }
+  var ids = (typeof pickState !== 'undefined' && pickState.caso && pickState.caso.ids) ? pickState.caso.ids : [], lista = (editingId || prModoHon || !ids.length) ? [] : honContratosSemInicial(ids);
+  if (!lista.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = '';
+  box.innerHTML = '<div class="f-sec-t">Este cliente já tem contrato de honorários cadastrado</div><div class="saldo-data" style="margin-bottom:8px">Para não digitar os honorários de novo, use o contrato: ele vira esta Inicial, com os mesmos valores e pagamentos.</div>' + lista.map(function(c){
+    var tot = c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0) : (Number(c.valorHonorarios) || 0), n = c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.length : 1;
+    return '<div class="esq-card"><div><b>' + escapeHtml(c.nomeAcao || 'Contrato') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + '</small></div><button type="button" class="btn btn-ghost pb-b" data-hon-usar="' + escapeHtml(c.id) + '">Usar este contrato</button></div>';
+  }).join('');
+}
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.hn-card{background:var(--surface);border:1.5px solid var(--border);border-left:5px solid #2a78d6;border-radius:14px;padding:10px 12px;margin:0 0 10px}.hn-card.q{border-left-color:#1F8A4C}.hn-card.a{border-left-color:#d93b3b}.hn-t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.hn-t b{font-size:var(--t4);line-height:1.3;overflow-wrap:anywhere}' +
+    '.hn-barra{height:7px;border-radius:99px;background:var(--surface-2,#e6e9f0);margin:8px 0 6px;overflow:hidden}.hn-barra i{display:block;height:100%;background:#1F8A4C}.hn-res{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}' +
+    '.hn-pa{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding:6px 0;font-size:var(--t3)}.hn-pa>span:first-child{display:flex;flex-direction:column;gap:1px}.hn-pa b{font-weight:700}' +
+    '.cq-pill.hn-atr{background:#fde8e8;color:#b42318}.cq-pill.hn-cz{background:#eceef3;color:#59627a}.hn-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.hn-bt{flex:1 1 auto;min-width:120px;justify-content:center}';
+  document.head.appendChild(st);
+  var ov = qs('overlay'); if (!ov) return;
+  var atualizar = function(){ try{ honUsarContratoAtualizar(); }catch(e){} };
+  ov.addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('[data-hon-usar]') : null;
+    if (b){ var id = b.getAttribute('data-hon-usar'); fecharModal(); honCriarInicial(id); return; }
+    setTimeout(atualizar, 60);
+  });
+  ov.addEventListener('input', function(){ setTimeout(atualizar, 80); }); ov.addEventListener('change', function(){ setTimeout(atualizar, 80); });
+  if (window.MutationObserver) new MutationObserver(function(){ if (ov.classList.contains('show')) setTimeout(atualizar, 120); }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+})();

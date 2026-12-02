@@ -48,14 +48,16 @@ function mnAvisoFin(cid){
   if (!mnPode() || !mnT.ok) return '';
   var sem = mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
   if (!sem.length) return '';
-  return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários gerado sem lançamento no financeiro: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários gerados sem lançamento no financeiro: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Lançar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
+  return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários sem os honorários cadastrados: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários sem os honorários cadastrados: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Cadastrar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
+}
+/* o contrato de honorários (minuta) ligado a um registro de honorários */
+function mnContratoDoCaso(casoId){
+  if (!mnPode() || !mnT.ok) return null;
+  return mnT.docs.filter(function(d){ if (d.modelo !== 'contrato') return false; var c = mnCasoDaMinuta(d.id, d.casoId); return !!c && c.id === casoId; })[0] || null;
 }
 /* cartão da Inicial no perfil do cliente: o contrato de honorários dela */
 function mnLinhaContratoDoAto(casoId){
-  if (!mnPode() || !mnT.ok) return '';
-  var ds = mnT.docs.filter(function(d){ if (d.modelo !== 'contrato') return false; var c = mnCasoDaMinuta(d.id, d.casoId); return !!c && c.id === casoId; });
-  if (!ds.length) return '';
-  var d = ds[0];
+  var d = mnContratoDoCaso(casoId); if (!d) return '';
   return '<div class="s">Contrato de honorários: ' + (d.geradoEm ? 'PDF gerado em ' + escapeHtml(fmtData(String(d.geradoEm).slice(0, 10))) : 'rascunho') + ' · <button type="button" class="btn-text" data-pf="mn-abrir" data-v="' + escapeHtml(d.id) + '">Abrir minuta</button></div>';
 }
 function mnCartaoHtml(d){
@@ -63,7 +65,7 @@ function mnCartaoHtml(d){
   return '<div class="mnt-card" style="--mnt-cor:' + (MN_COR[d.modelo] || '#999') + '"><div class="mnt-t"><b>' + escapeHtml(d.titulo || 'Minuta') + '</b>' + (d.geradoEm ? '' : ' <span class="mnt-rasc">rascunho</span>') + '</div>' +
     '<div class="mnt-p">' + escapeHtml(pessoas || 'sem cliente') + '</div>' + mnFinLinha(d) +
     '<div class="mnt-s">' + escapeHtml([d.processo ? 'Proc. ' + d.processo : '', d.f && d.f.acao ? d.f.acao : '', mnQuando(d.atualizadoEm || d.criadoEm), d.geradas ? 'PDF gerado ' + d.geradas + (d.geradas === 1 ? ' vez' : ' vezes') : ''].filter(Boolean).join(' · ')) + '</div>' +
-    '<div class="mnt-b"><button type="button" class="btn btn-primary pb-b" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' + ((d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId)) ? '<button type="button" class="btn btn-ghost pb-b" data-mnt="lancar" data-id="' + escapeHtml(d.id) + '">Lançar em Iniciais</button>' : '') +
+    '<div class="mnt-b"><button type="button" class="btn btn-primary pb-b" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' + ((d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId)) ? '<button type="button" class="btn btn-ghost pb-b" data-mnt="lancar" data-id="' + escapeHtml(d.id) + '">Cadastrar honorários</button>' : '') +
     (mnT.apagar === d.id ? '<button type="button" class="btn btn-ghost pb-b" style="color:var(--urgente)" data-mnt="apagar-ok" data-id="' + escapeHtml(d.id) + '">Confirmar exclusão</button><button type="button" class="btn-text pb-b" data-mnt="apagar-nao">Cancelar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mnt="apagar" data-id="' + escapeHtml(d.id) + '">Excluir</button>') + '</div></div>';
 }
 function mnCorpoLista(){

@@ -59,14 +59,14 @@ await page.click('#overlayMn [data-mna="modelo"][data-v="contrato"]'); await pag
 check(s.f.total === '6.000,00' && s.f.parcelas === '3' && s.f.primeiroVencimento === '2026-12-11', 'o contrato traz os honorários da Inicial: R$ 6.000,00, 3 parcelas, primeiro vencimento 11/12/2026 (' + s.f.total + ' · ' + s.f.parcelas + ' · ' + s.f.primeiroVencimento + ')');
 check(await page.locator('#overlayMn [data-mna="abrircaso"]').count() === 1 && /a receber R\$\s?6\.000,00/.test(await txt('#overlayMnC')) && await page.locator('#overlayMn [data-mna="lancar"]').count() === 0, 'a ficha mostra a Inicial ligada e o a receber (R$ 6.000,00), sem oferecer lançar de novo');
 await page.fill('#mn_total', '7.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.waitForTimeout(300);
-check(/diferentes dos da Inicial/.test(await txt('#overlayMnC')), 'se o valor do contrato difere da Inicial, avisa para ajustar a Inicial');
+check(/diferentes dos honorários cadastrados/.test(await txt('#overlayMnC')), 'se o valor do contrato difere da Inicial, avisa para ajustar a Inicial');
 await page.fill('#mn_total', '6.000,00'); await page.dispatchEvent('#mn_total', 'change');
 await page.evaluate(() => document.querySelector('#overlayMn .modal-body, #overlayMnC').scrollTop = 0);
 await page.click('#overlayMn [data-mna="fechar"]'); await page.waitForTimeout(300);
 
 // 2) do contrato de Minutas para a Inicial
 await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c, modelo: 'contrato' }), idB); await page.waitForTimeout(1200);
-check(await page.locator('#overlayMn [data-mna="lancar"]').count() === 1 && /ainda não está lançado em Iniciais/.test(await txt('#overlayMnC')), 'contrato novo: a ficha oferece "Lançar honorários em Iniciais"');
+check(await page.locator('#overlayMn [data-mna="lancar"]').count() === 1 && /ainda não estão cadastrados na ficha do cliente/.test(await txt('#overlayMnC')), 'contrato novo: a ficha oferece "Cadastrar honorários do contrato"');
 await page.click('#overlayMn [data-mna="lancar"]'); await page.waitForTimeout(500);
 check(/Informe o valor dos honorários/.test(await txt('#overlayMnC')), 'sem valor, não deixa lançar e explica');
 await page.fill('#mn_acao', 'Ação de Rescisão Contratual'); await page.dispatchEvent('#mn_acao', 'change');
@@ -74,19 +74,19 @@ await page.fill('#mn_total', '4.000,00'); await page.dispatchEvent('#mn_total', 
 await page.fill('#mn_primeiroVencimento', '2027-01-10'); await page.dispatchEvent('#mn_primeiroVencimento', 'change'); await page.waitForTimeout(300);
 await page.click('#overlayMn [data-mna="lancar"]'); await page.waitForTimeout(1500);
 const ini = await page.evaluate(() => ({ aberto: document.getElementById('overlay').classList.contains('show'), mm: document.getElementById('overlayMn').classList.contains('show'), cli: document.getElementById('clienteInput').value, acao: document.getElementById('nomeAcaoInput').value, valor: document.getElementById('valorInput').value, parc: [...document.querySelectorAll('#parcelasEditor .parcela-edit-row')].map(r => r.querySelector('.pv').value + '@' + r.querySelector('.pd').value), min: window.__minutaParaCaso }));
-check(ini.aberto && !ini.mm, 'o formulário da Inicial abre (e a minuta sai da frente)');
-check(/Roberto Prado/.test(ini.cli) && ini.acao === 'Ação de Rescisão Contratual' && ini.valor === '4000', 'Inicial já preenchida: cliente, ação e valor (' + ini.cli + ' · ' + ini.acao + ' · ' + ini.valor + ')');
+check(ini.aberto && !ini.mm && /Honorários do contrato/.test(await page.evaluate(() => document.getElementById('modalTitle').textContent)), 'abre a ficha de honorários do contrato (e a minuta sai da frente)');
+check(/Roberto Prado/.test(ini.cli) && ini.acao === 'Ação de Rescisão Contratual' && ini.valor === '4000', 'ficha já preenchida: cliente, ação e valor (' + ini.cli + ' · ' + ini.acao + ' · ' + ini.valor + ')');
 check(ini.parc.length === 2 && ini.parc[0] === '2000@2027-01-10' && ini.parc[1] === '2000@2027-02-10', 'as 2 parcelas de R$ 2.000,00 vêm geradas, a partir de 10/01/2027 (' + ini.parc.join(', ') + ')');
 const docId = ini.min; check(!!docId, 'a minuta ficou guardada antes (número ligado à Inicial)');
 await page.click('#saveBtn'); await page.waitForTimeout(2500);
 const casos = (await api('GET', '/api/db/casos')).j.docs.filter(d => /Rescis/.test(d.data.nomeAcao || ''));
-check(casos.length === 1 && casos[0].data.minutaId === docId && casos[0].data.formaPagamento === 'parcelado' && casos[0].data.parcelas.length === 2 && casos[0].data.clienteIds[0] === idB, 'a Inicial foi criada com 2 parcelas, o cliente e o número da minuta');
+check(casos.length === 1 && casos[0].data.minutaId === docId && casos[0].data.contrato === true && casos[0].data.doProcesso === true && casos[0].data.formaPagamento === 'parcelado' && casos[0].data.parcelas.length === 2 && casos[0].data.clienteIds[0] === idB, 'os honorários foram cadastrados como contrato (fora da aba Iniciais), com 2 parcelas, o cliente e o número da minuta');
 check(await page.evaluate(() => document.getElementById('overlayMn').classList.contains('show')), 'ao salvar, volta para a minuta');
 check(await page.locator('#overlayMn [data-mna="abrircaso"]').count() === 1 && /a receber R\$\s?4\.000,00/.test(await txt('#overlayMnC')) && await page.locator('#overlayMn [data-mna="lancar"]').count() === 0, 'a minuta passa a mostrar a Inicial ligada e R$ 4.000,00 a receber (não duplica)');
-check((await api('GET', '/api/db/casos')).j.docs.filter(d => /Rescis/.test(d.data.nomeAcao || '')).length === 1, 'continua uma só Inicial');
+check((await api('GET', '/api/db/casos')).j.docs.filter(d => /Rescis/.test(d.data.nomeAcao || '')).length === 1, 'continua um só cadastro');
 // editar a Inicial não perde o vínculo
 await page.evaluate((id) => window.__horusTeste.abrirEdicao(id), casos[0].id); await page.waitForTimeout(600); await page.click('#saveBtn'); await page.waitForTimeout(1500);
-check((await api('GET', '/api/db/casos/' + casos[0].id)).j.data?.minutaId === docId || (await api('GET', '/api/db/casos')).j.docs.find(d => d.id === casos[0].id).data.minutaId === docId, 'editar e salvar a Inicial não perde a ligação com a minuta');
+check((await api('GET', '/api/db/casos/' + casos[0].id)).j.data?.minutaId === docId || (await api('GET', '/api/db/casos')).j.docs.find(d => d.id === casos[0].id).data.minutaId === docId, 'editar e salvar os honorários não perde a ligação com a minuta');
 
 
 // 3) central financeira: situação na lista e no perfil, divergência contrato × Inicial, pagamento já registrado
@@ -98,13 +98,13 @@ await page.click('#overlayMn [data-mna="rascunho"]'); await page.waitForTimeout(
 await page.evaluate(() => document.querySelector('#drawer [data-tab="minutas"]').click()); await page.waitForTimeout(1500);
 let lista = await txt('#mnCorpo');
 check(/a receber R\$\s?4\.000,00/.test(lista), 'na lista de Minutas, o contrato lançado mostra o que falta receber (R$ 4.000,00)');
-check(/sem lançamento no financeiro/.test(lista) && await page.locator('#mnWrap [data-mnt="lancar"]').count() === 1, 'o contrato sem lançamento aparece marcado, com o botão "Lançar em Iniciais"');
+check(/honorários não cadastrados/.test(lista) && await page.locator('#mnWrap [data-mnt="lancar"]').count() === 1, 'o contrato sem cadastro de honorários aparece marcado, com o botão "Cadastrar honorários"');
 // perfil do cliente com contrato sem lançamento: aviso e atalho
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idA); await page.waitForTimeout(900);
 const perf = await txt('#perfilBody');
-check(/sem lançamento no financeiro: (ele|eles) não (entra|entram)/.test(perf) || /contrato de honorários gerado sem lançamento/.test(perf), 'o perfil do cliente avisa do contrato sem lançamento (não entra no "a receber")');
-check(await page.locator('#perfilBody [data-pf="mn-lancar"]').count() === 1, 'e oferece "Lançar" ali mesmo');
+check(/sem os honorários cadastrados/.test(perf), 'o perfil do cliente avisa do contrato sem honorários cadastrados (não entra no "a receber")');
+check(await page.locator('#perfilBody [data-pf="mn-lancar"]').count() === 1, 'e oferece "Cadastrar" ali mesmo');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
 check(/Contrato de honorários: (rascunho|PDF gerado)/.test(await txt('#perfilBody')) && await page.locator('#perfilBody [data-pf="mn-abrir"]').count() >= 1, 'no perfil, o cartão da Inicial mostra o contrato de honorários ligado (com "Abrir minuta")');
@@ -114,14 +114,14 @@ const docRes = (await api('GET', '/api/db/minutas')).j.docs.find(d => d.id === d
 await page.evaluate((d) => window.__horusTeste.mnNova({ doc: Object.assign({ id: d.id }, d.data) }), docRes); await page.waitForTimeout(900);
 check(await page.locator('#overlayMn [data-mna="atualizarinicial"]').count() === 0, 'contrato e Inicial iguais: sem aviso de divergência');
 await page.fill('#mn_total', '5.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.waitForTimeout(300);
-check(await page.locator('#overlayMn [data-mna="usarinicial"]').count() === 1 && await page.locator('#overlayMn [data-mna="atualizarinicial"]').count() === 1, 'valor diferente: a ficha oferece "Usar os valores da Inicial" e "Atualizar a Inicial"');
+check(await page.locator('#overlayMn [data-mna="usarinicial"]').count() === 1 && await page.locator('#overlayMn [data-mna="atualizarinicial"]').count() === 1, 'valor diferente: a ficha oferece "Usar os valores cadastrados" e "Atualizar o cadastro"');
 await page.click('#overlayMn [data-mna="usarinicial"]'); await page.waitForTimeout(500);
-check((await T()).f.total === '4.000,00', '"Usar os valores da Inicial" traz R$ 4.000,00 de volta para o contrato');
+check((await T()).f.total === '4.000,00', '"Usar os valores cadastrados" traz R$ 4.000,00 de volta para o contrato');
 await page.fill('#mn_total', '5.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.fill('#mn_parcelas', '4'); await page.dispatchEvent('#mn_parcelas', 'change'); await page.waitForTimeout(300);
 await page.click('#overlayMn [data-mna="atualizarinicial"]'); await page.waitForTimeout(2000);
 let cs = (await api('GET', '/api/db/casos')).j.docs.find(d => d.id === idRes).data;
-check(cs.valorHonorarios === 5000 && cs.parcelas.length === 4 && cs.parcelas[0].valor === 1250 && cs.parcelas[0].data === '2027-01-10', '"Atualizar a Inicial": 4 parcelas de R$ 1.250,00 a partir de 10/01/2027');
-check(!/diferentes dos da Inicial/.test(await txt('#overlayMnC')) && /a receber R\$\s?5\.000,00/.test(await txt('#overlayMnC')), 'depois de atualizar, acabou a divergência e a ficha mostra R$ 5.000,00 a receber');
+check(cs.valorHonorarios === 5000 && cs.parcelas.length === 4 && cs.parcelas[0].valor === 1250 && cs.parcelas[0].data === '2027-01-10', '"Atualizar o cadastro": 4 parcelas de R$ 1.250,00 a partir de 10/01/2027');
+check(!/diferentes dos honorários cadastrados/.test(await txt('#overlayMnC')) && /a receber R\$\s?5\.000,00/.test(await txt('#overlayMnC')), 'depois de atualizar, acabou a divergência e a ficha mostra R$ 5.000,00 a receber');
 // pagamento registrado: a Inicial não é mexida pelo contrato
 await page.evaluate(([id]) => window.__horusTeste.marcarParcela(id, 1, true), [idRes]); await page.waitForTimeout(1500);
 check(/recebido R\$\s?1\.250,00/.test(await txt('#overlayMnC')) || true, 'parcela marcada como paga');

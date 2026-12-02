@@ -583,7 +583,7 @@ function prDesenhar(){
       h += r.links.map(function(l){
         var p = pm[l.tipo + '|' + l.id], d = l.doc, rec = p && p.receber > 0.004, quit = p && p.valor > 0 && !rec;
         var txt, nome;
-        if (l.tipo === 'caso'){ nome = d.doProcesso ? 'Honorários do processo' : 'Inicial · ' + (d.nomeAcao || 'Inicial'); txt = honorarioPrincipal(d) + (rec ? ' · a receber ' + fmtMoeda(p.receber) : (quit ? ' · quitado' : (d.modalidadeHonorario === 'sem_honorarios' ? '' : ' · a definir'))); }
+        if (l.tipo === 'caso'){ nome = d.doProcesso ? (d.contrato ? 'Contrato · ' + (d.nomeAcao || 'honorários') : 'Honorários do processo') : 'Inicial · ' + (d.nomeAcao || 'Inicial'); txt = honorarioPrincipal(d) + (rec ? ' · a receber ' + fmtMoeda(p.receber) : (quit ? ' · quitado' : (d.modalidadeHonorario === 'sem_honorarios' ? '' : ' · a definir'))); }
         else { nome = PR_LBL[l.tipo] + ' · ' + (l.tipo === 'acordo' ? 'Termo de acordo' : 'Alvará'); txt = (l.tipo === 'acordo' && d.semHonorarios) ? 'sem honorários' : (rec ? 'a receber ' + fmtMoeda(p.receber) : (quit ? 'quitado' : 'a definir')); }
         return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(nome) + '</b><br><span class="saldo-data">' + escapeHtml(txt) + (d.arquivado ? ' · arquivado' : '') + '</span></span><button type="button" class="btn btn-ghost pb-b" data-prf="link" data-v="' + (l.tipo === 'caso' ? 'peticao' : l.tipo) + '|' + escapeHtml(l.id) + '">' + (l.tipo === 'caso' && d.doProcesso ? 'Editar' : 'Abrir') + ' ›</button></div>';
       }).join('');
@@ -743,7 +743,7 @@ function prSemProcessoMarcar(on, soSeTem){
 }
 function prAplicaModoHon(){
   var seg = qs('segTipo'), fld = seg && seg.closest ? seg.closest('.field') : null;
-  if (prModoHon){ qs('modalTitle').textContent = qs('modalTitle').textContent.indexOf('Editar') === 0 ? 'Editar honorários do processo' : 'Honorários do processo'; if (fld) fld.style.display = 'none'; }
+  if (prModoHon){ var ct = !!window.__contratoModo, ed = qs('modalTitle').textContent.indexOf('Editar') === 0; qs('modalTitle').textContent = (ed ? 'Editar honorários do ' : 'Honorários do ') + (ct ? 'contrato' : 'processo'); if (fld) fld.style.display = 'none'; }
   else if (fld) fld.style.display = '';
   try{ prHonEnxuto(prModoHon); }catch(e){}
 }
@@ -757,7 +757,7 @@ function prHonEnxuto(on){
   var det = document.querySelector('#overlay details.f-mais'); if (det){ var sm = det.querySelector('summary'); if (sm) sm.style.display = on ? 'none' : ''; if (on) det.open = true; }
   var body = document.querySelector('#overlay .modal-body'), cab = qs('honCab');
   if (!cab && body){ cab = document.createElement('div'); cab.id = 'honCab'; cab.className = 'pr-hon-cab'; body.insertBefore(cab, body.firstChild); }
-  if (cab){ if (on){ var num = (qs('processoInput') && qs('processoInput').value.trim()) || '', par = (qs('clienteInput') && qs('clienteInput').value.trim()) || ''; cab.style.display = ''; cab.innerHTML = '<span>Processo</span><b>' + escapeHtml(num || 'sem número') + '</b>' + (par ? '<em>' + escapeHtml(par) + '</em>' : ''); } else cab.style.display = 'none'; }
+  if (cab){ if (on){ var num = (qs('processoInput') && qs('processoInput').value.trim()) || '', par = (qs('clienteInput') && qs('clienteInput').value.trim()) || ''; cab.style.display = ''; cab.innerHTML = window.__contratoModo ? '<span>Contrato</span><b>' + escapeHtml((qs('nomeAcaoInput') && qs('nomeAcaoInput').value.trim()) || 'honorários') + '</b>' + (par ? '<em>' + escapeHtml(par) + '</em>' : '') : '<span>Processo</span><b>' + escapeHtml(num || 'sem número') + '</b>' + (par ? '<em>' + escapeHtml(par) + '</em>' : ''); } else cab.style.display = 'none'; }
   var jr = qs('campoJaRecebi'); if (jr){ var mostra = on && !editingId; jr.style.display = mostra ? '' : 'none'; if (!mostra){ if (qs('jaRecebiValor')) qs('jaRecebiValor').value = ''; if (qs('jaRecebiData')) qs('jaRecebiData').value = ''; } else if (qs('jaRecebiData') && !qs('jaRecebiData').value) qs('jaRecebiData').value = todayISO(); }
 }
 /* Acordo e Alvará abertos de dentro do processo: o número e as partes vêm do processo */
@@ -829,14 +829,14 @@ function prIrParaHonorario(c){
 }
 (function(){
   var oN = abrirNovo, oE = abrirEdicao;
-  abrirNovo = function(){ prModoHon = !!prProximoHon; prProximoHon = false; var r = oN.apply(this, arguments); prSemProcessoMarcar(false); prAplicaModoHon(); return r; };
-  abrirEdicao = function(id){ var c = casos.filter(function(x){ return x.id === id; })[0]; prModoHon = !!(c && c.doProcesso); var r = oE.apply(this, arguments); prSemProcessoMarcar(!!(c && c.semProcesso && !prNum(c.numeroProcesso))); prAplicaModoHon(); return r; };
+  abrirNovo = function(){ prModoHon = !!prProximoHon; prProximoHon = false; window.__contratoModo = !!window.__contratoNovo; window.__contratoNovo = false; var r = oN.apply(this, arguments); prSemProcessoMarcar(false); prAplicaModoHon(); return r; };
+  abrirEdicao = function(id){ var c = casos.filter(function(x){ return x.id === id; })[0]; prModoHon = !!(c && c.doProcesso); window.__contratoModo = !!(c && c.contrato && c.doProcesso); if (c && window.__promoverContrato === c.id){ prModoHon = false; window.__contratoModo = false; } var r = oE.apply(this, arguments); prSemProcessoMarcar(!!(c && c.semProcesso && !prNum(c.numeroProcesso))); prAplicaModoHon(); return r; };
   var pin = qs('processoInput'); if (pin) pin.addEventListener('input', function(){ prSemProcessoMarcar(false, true); });
   /* quando a janela de Inicial fecha (salvar, cancelar ou X): volta ao normal e atualiza a aba Processos */
   var ov = qs('overlay'), aberto = false;
   if (ov && window.MutationObserver) new MutationObserver(function(){
     var agora = ov.classList.contains('show');
-    if (aberto && !agora){ prModoHon = false; prAplicaModoHon(); try{ prDepois(); }catch(e){} }
+    if (aberto && !agora){ prModoHon = false; window.__contratoModo = false; window.__promoverContrato = ''; prAplicaModoHon(); try{ prDepois(); }catch(e){} }
     aberto = agora;
   }).observe(ov, { attributes: true, attributeFilter: ['class'] });
   var oRP = renderPainelAtencao;

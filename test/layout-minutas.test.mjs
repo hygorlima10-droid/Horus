@@ -90,6 +90,13 @@ for (const [vn, w, h, cel] of VIEWS) {
   await fecharTudo(); await page.evaluate(() => window.__horusTeste.mnNova({ doc: Object.assign({ id: 'lm-6' }, window.__lm6) })).catch(() => { });
   const d6 = (await api('GET', '/api/db/minutas')).j.docs.find(d => d.id === 'lm-6'); await page.evaluate((d) => window.__horusTeste.mnNova({ doc: Object.assign({ id: d.id }, d.data) }), d6); await page.waitForTimeout(1000);
   await aud('ficha do contrato ligado à Inicial, com valores diferentes (botões Usar / Atualizar)', '#overlayMn .modal', 'ficha-contrato-ligado');
+  // a pergunta ao gerar o PDF de um contrato sem honorários cadastrados
+  await fecharTudo(); await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c, modelo: 'contrato' }), idCoop); await page.waitForTimeout(900);
+  await page.fill('#mn_acao', 'Ação Anulatória de Leilão'); await page.dispatchEvent('#mn_acao', 'change'); await page.fill('#mn_total', '70.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.fill('#mn_parcelas', '7'); await page.dispatchEvent('#mn_parcelas', 'change'); await page.fill('#mn_primeiroVencimento', '2027-01-10'); await page.dispatchEvent('#mn_primeiroVencimento', 'change');
+  await page.locator('#overlayMn input[data-mna="canal"]').first().check().catch(() => { }); await page.locator('#overlayMn input[data-mna="titular"]').first().check().catch(() => { }); await page.waitForTimeout(300);
+  await page.evaluate(() => { const b = document.getElementById('mn_gerar'); if (b) { b.disabled = false; b.click(); } }); await page.waitForTimeout(500);
+  if (await page.locator('#mnDlg').count()) await aud('pergunta ao gerar o contrato: cadastrar os honorários?', '#mnDlg .mn-dlgbox', 'pergunta-honorarios'); else check(false, vn + ': a pergunta não abriu');
+  await fecharTudo(); await page.evaluate(() => { const d = document.getElementById('mnDlg'); if (d) d.remove(); });
   await fecharTudo(); await irAba('minutas'); await aud('lista de Minutas com a situação financeira dos contratos', '#bodyMinutas', 'aba-financeira');
   await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idCoop); await page.waitForTimeout(800); await page.click('#perfilBody details[data-sec^="minutas-"] summary').catch(() => { }); await aud('perfil com o aviso de contrato sem lançamento', '#overlayClientePerfil .modal', 'perfil-aviso');
   await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idMaria); await page.waitForTimeout(800); await aud('perfil: cartão da Inicial com o contrato ligado', '#overlayClientePerfil .modal', 'perfil-contrato');

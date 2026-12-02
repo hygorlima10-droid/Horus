@@ -7662,13 +7662,14 @@ setTimeout(fechar,20000);})();
     var lidoRep = repLer('Caso');
     if (lidoRep.erro){ qs('formError').textContent = lidoRep.erro; return; }
     dados.repasse = lidoRep.repasse;
-    if (!casoAnterior && window.__minutaParaCaso) dados.minutaId = window.__minutaParaCaso;   /* nasceu de um contrato de honorários gerado em Minutas */
+    if (!casoAnterior && window.__minutaParaCaso){ dados.minutaId = window.__minutaParaCaso; dados.contrato = true; }   /* nasceu de um contrato de honorários gerado em Minutas */
     if (casoAnterior){
       if (casoAnterior.criadoEm) dados.criadoEm = casoAnterior.criadoEm;
       if (casoAnterior.alertaExitoOculto) dados.alertaExitoOculto = casoAnterior.alertaExitoOculto;
       if (casoAnterior.renegociacoes) dados.renegociacoes = casoAnterior.renegociacoes;
       if (casoAnterior.exito) dados.exito = casoAnterior.exito;
       if (casoAnterior.minutaId) dados.minutaId = casoAnterior.minutaId;
+      if (casoAnterior.contrato) dados.contrato = true;
       if (casoAnterior.arquivado){ dados.arquivado = true; dados.arquivadoEm = casoAnterior.arquivadoEm || null; }
     }
 
@@ -7731,6 +7732,8 @@ setTimeout(fechar,20000);})();
     var casoAntAt = editingId ? casos.filter(function(x){ return x.id === editingId; })[0] : null;
     if (casoAntAt && casoAntAt.atipica) dados.atipica = true;
     if ((casoAntAt && casoAntAt.doProcesso) || prModoHon) dados.doProcesso = true;   /* honorários cadastrados pela ficha do processo */
+    if (!numeroProcesso && qs('semProcessoInput') && qs('semProcessoInput').checked) dados.semProcesso = true;   /* sai da lista de Iniciais a vincular */
+    if (casoAntAt && casoAntAt.doProcesso && window.__promoverContrato === casoAntAt.id && !prModoHon){ dados.doProcesso = false; window.__promoverContrato = ''; }   /* o contrato virou Inicial (petição): passa a aparecer na aba Iniciais, com os mesmos honorários e pagamentos */
     if (!numeroProcesso && qs('semProcessoInput') && qs('semProcessoInput').checked) dados.semProcesso = true;   /* sai da lista de Iniciais a vincular */
     var promessa = editingId ? persistAtualiza(editingId, dados) : persistNovo(dados);
     promessa.then(function(){
@@ -11812,8 +11815,13 @@ setTimeout(fechar,20000);})();
     h += (function(){ try{ return mnAvisoFin(c.id); }catch(e){ return ''; } })();
     h += '<div class="parcela-sum">' + (ult ? 'Última cobrança ' + textoDiasAtras(ult.data) + ' (' + fmtData(ult.data) + ').' : 'Nenhuma cobrança registrada pelo app.') + '</div>';
 
+    // honorários: o centro de controle (contratos, Iniciais, acordos e alvarás com valor), antes dos atos
+    if (perfilAbertos.honorarios === undefined) perfilAbertos.honorarios = true;
+    var hon = (function(){ try{ return hnSecaoHtml(c, docs, us, hoje); }catch(e){ console.error('honorarios', e); return { n: 0, html: '' }; } })();
+    h += secPerfil('honorarios', 'Honorários', hon.n, hon.html);
+
     // atos
-    var atos = docs.map(function(d){
+    var atos = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).map(function(d){
       var du = us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; });
       var dr = resumoDeUnidades(du);
       var outros = idsValidos(d.doc.clienteIds).filter(function(i){ return i !== c.id; }).map(nomeCliente);
@@ -11888,6 +11896,8 @@ setTimeout(fechar,20000);})();
     if (acao === 'linha'){ lcAbrir(c.id); return; }
     if (acao === 'editar'){ abrirClienteEdit({ id:c.id }); return; }
     if (acao === 'minuta'){ try{ mnAbrir(c.id); }catch(e){ console.error('minuta', e); } return; }
+    if (acao === 'hon-novo'){ try{ mnNova({ cid: c.id, modelo: 'contrato' }); }catch(e){ console.error('contrato', e); } return; }
+    if (acao === 'hon-inicial'){ try{ honCriarInicial(v); }catch(e){ console.error('inicial', e); } return; }
     if (acao === 'mn-abrir' || acao === 'mn-lancar'){ try{ mnAbrirDoc(v, acao === 'mn-lancar'); }catch(e){ console.error('minuta', e); } return; }
     if (acao === 'cobrar'){ cobrarCliente(c.id); return; }
     if (acao === 'baixa' || acao === 'docbaixa'){
@@ -20737,7 +20747,7 @@ function prDesenhar(){
       h += r.links.map(function(l){
         var p = pm[l.tipo + '|' + l.id], d = l.doc, rec = p && p.receber > 0.004, quit = p && p.valor > 0 && !rec;
         var txt, nome;
-        if (l.tipo === 'caso'){ nome = d.doProcesso ? 'Honorários do processo' : 'Inicial · ' + (d.nomeAcao || 'Inicial'); txt = honorarioPrincipal(d) + (rec ? ' · a receber ' + fmtMoeda(p.receber) : (quit ? ' · quitado' : (d.modalidadeHonorario === 'sem_honorarios' ? '' : ' · a definir'))); }
+        if (l.tipo === 'caso'){ nome = d.doProcesso ? (d.contrato ? 'Contrato · ' + (d.nomeAcao || 'honorários') : 'Honorários do processo') : 'Inicial · ' + (d.nomeAcao || 'Inicial'); txt = honorarioPrincipal(d) + (rec ? ' · a receber ' + fmtMoeda(p.receber) : (quit ? ' · quitado' : (d.modalidadeHonorario === 'sem_honorarios' ? '' : ' · a definir'))); }
         else { nome = PR_LBL[l.tipo] + ' · ' + (l.tipo === 'acordo' ? 'Termo de acordo' : 'Alvará'); txt = (l.tipo === 'acordo' && d.semHonorarios) ? 'sem honorários' : (rec ? 'a receber ' + fmtMoeda(p.receber) : (quit ? 'quitado' : 'a definir')); }
         return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(nome) + '</b><br><span class="saldo-data">' + escapeHtml(txt) + (d.arquivado ? ' · arquivado' : '') + '</span></span><button type="button" class="btn btn-ghost pb-b" data-prf="link" data-v="' + (l.tipo === 'caso' ? 'peticao' : l.tipo) + '|' + escapeHtml(l.id) + '">' + (l.tipo === 'caso' && d.doProcesso ? 'Editar' : 'Abrir') + ' ›</button></div>';
       }).join('');
@@ -20897,7 +20907,7 @@ function prSemProcessoMarcar(on, soSeTem){
 }
 function prAplicaModoHon(){
   var seg = qs('segTipo'), fld = seg && seg.closest ? seg.closest('.field') : null;
-  if (prModoHon){ qs('modalTitle').textContent = qs('modalTitle').textContent.indexOf('Editar') === 0 ? 'Editar honorários do processo' : 'Honorários do processo'; if (fld) fld.style.display = 'none'; }
+  if (prModoHon){ var ct = !!window.__contratoModo, ed = qs('modalTitle').textContent.indexOf('Editar') === 0; qs('modalTitle').textContent = (ed ? 'Editar honorários do ' : 'Honorários do ') + (ct ? 'contrato' : 'processo'); if (fld) fld.style.display = 'none'; }
   else if (fld) fld.style.display = '';
   try{ prHonEnxuto(prModoHon); }catch(e){}
 }
@@ -20911,7 +20921,7 @@ function prHonEnxuto(on){
   var det = document.querySelector('#overlay details.f-mais'); if (det){ var sm = det.querySelector('summary'); if (sm) sm.style.display = on ? 'none' : ''; if (on) det.open = true; }
   var body = document.querySelector('#overlay .modal-body'), cab = qs('honCab');
   if (!cab && body){ cab = document.createElement('div'); cab.id = 'honCab'; cab.className = 'pr-hon-cab'; body.insertBefore(cab, body.firstChild); }
-  if (cab){ if (on){ var num = (qs('processoInput') && qs('processoInput').value.trim()) || '', par = (qs('clienteInput') && qs('clienteInput').value.trim()) || ''; cab.style.display = ''; cab.innerHTML = '<span>Processo</span><b>' + escapeHtml(num || 'sem número') + '</b>' + (par ? '<em>' + escapeHtml(par) + '</em>' : ''); } else cab.style.display = 'none'; }
+  if (cab){ if (on){ var num = (qs('processoInput') && qs('processoInput').value.trim()) || '', par = (qs('clienteInput') && qs('clienteInput').value.trim()) || ''; cab.style.display = ''; cab.innerHTML = window.__contratoModo ? '<span>Contrato</span><b>' + escapeHtml((qs('nomeAcaoInput') && qs('nomeAcaoInput').value.trim()) || 'honorários') + '</b>' + (par ? '<em>' + escapeHtml(par) + '</em>' : '') : '<span>Processo</span><b>' + escapeHtml(num || 'sem número') + '</b>' + (par ? '<em>' + escapeHtml(par) + '</em>' : ''); } else cab.style.display = 'none'; }
   var jr = qs('campoJaRecebi'); if (jr){ var mostra = on && !editingId; jr.style.display = mostra ? '' : 'none'; if (!mostra){ if (qs('jaRecebiValor')) qs('jaRecebiValor').value = ''; if (qs('jaRecebiData')) qs('jaRecebiData').value = ''; } else if (qs('jaRecebiData') && !qs('jaRecebiData').value) qs('jaRecebiData').value = todayISO(); }
 }
 /* Acordo e Alvará abertos de dentro do processo: o número e as partes vêm do processo */
@@ -20983,14 +20993,14 @@ function prIrParaHonorario(c){
 }
 (function(){
   var oN = abrirNovo, oE = abrirEdicao;
-  abrirNovo = function(){ prModoHon = !!prProximoHon; prProximoHon = false; var r = oN.apply(this, arguments); prSemProcessoMarcar(false); prAplicaModoHon(); return r; };
-  abrirEdicao = function(id){ var c = casos.filter(function(x){ return x.id === id; })[0]; prModoHon = !!(c && c.doProcesso); var r = oE.apply(this, arguments); prSemProcessoMarcar(!!(c && c.semProcesso && !prNum(c.numeroProcesso))); prAplicaModoHon(); return r; };
+  abrirNovo = function(){ prModoHon = !!prProximoHon; prProximoHon = false; window.__contratoModo = !!window.__contratoNovo; window.__contratoNovo = false; var r = oN.apply(this, arguments); prSemProcessoMarcar(false); prAplicaModoHon(); return r; };
+  abrirEdicao = function(id){ var c = casos.filter(function(x){ return x.id === id; })[0]; prModoHon = !!(c && c.doProcesso); window.__contratoModo = !!(c && c.contrato && c.doProcesso); if (c && window.__promoverContrato === c.id){ prModoHon = false; window.__contratoModo = false; } var r = oE.apply(this, arguments); prSemProcessoMarcar(!!(c && c.semProcesso && !prNum(c.numeroProcesso))); prAplicaModoHon(); return r; };
   var pin = qs('processoInput'); if (pin) pin.addEventListener('input', function(){ prSemProcessoMarcar(false, true); });
   /* quando a janela de Inicial fecha (salvar, cancelar ou X): volta ao normal e atualiza a aba Processos */
   var ov = qs('overlay'), aberto = false;
   if (ov && window.MutationObserver) new MutationObserver(function(){
     var agora = ov.classList.contains('show');
-    if (aberto && !agora){ prModoHon = false; prAplicaModoHon(); try{ prDepois(); }catch(e){} }
+    if (aberto && !agora){ prModoHon = false; window.__contratoModo = false; window.__promoverContrato = ''; prAplicaModoHon(); try{ prDepois(); }catch(e){} }
     aberto = agora;
   }).observe(ov, { attributes: true, attributeFilter: ['class'] });
   var oRP = renderPainelAtencao;
@@ -28492,7 +28502,7 @@ function ppPor(n){
   var finEst = ['[data-tab="financeiro"]', '[data-tab="analises"]', '[data-tab="extratos"]', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos', '[data-tab="atendimentos"]', '#bodyAtendimentos'];
   st.textContent = finTodos.map(function(s){ return (/obra/i.test(s) ? '.so-central:not(.fam-obra) ' : '.so-central ') + s; }).concat(finEst.map(function(s){ return '.papel-estagiario ' + s; })).join(',') + '{display:none!important}' +
     '.so-central:not(.pd-murilo) #abrirRelMuriloBtn,.papel-estagiario #abrirRelMuriloBtn{display:none!important}' +
-    '.papel-estagiario [data-baixa-doc],.papel-estagiario [data-pf="baixa"],.papel-estagiario [data-arq-act="baixa"],.papel-estagiario [data-acordo-status],.papel-estagiario [data-alvara-status],.papel-estagiario [data-receita-receber]{display:none!important}' +
+    '.papel-estagiario [data-baixa-doc],.papel-estagiario [data-pf="baixa"],.papel-estagiario [data-pf="docbaixa"],.papel-estagiario [data-arq-act="baixa"],.papel-estagiario [data-acordo-status],.papel-estagiario [data-alvara-status],.papel-estagiario [data-receita-receber]{display:none!important}' +
     '.papel-estagiario input[data-avista],.papel-estagiario input[data-parcela],.papel-estagiario input[data-acordo-parcela],.papel-estagiario input[data-exavista],.papel-estagiario input[data-exparcela]{pointer-events:none;opacity:.55}' +
     '.papel-estagiario #abrirCobrancaMenuBtn,.papel-estagiario #abrirCobrancaProprioBtn,.papel-estagiario [data-cli-cobrar],.papel-estagiario [data-pf="cobrar"]{display:none!important}' +
     '.sem-totais .ini-hero,.sem-totais .ini-kpi,.sem-totais #rsPainel,.sem-totais .rs-wrap,.sem-totais #stats{display:none!important}' +
@@ -32832,6 +32842,78 @@ function cfqBuscarCep(cep, pre){
   });
 }
 
+/* ---------- central de honorários na ficha do cliente (passo 2) e "criar a Inicial deste contrato" (passo 3) ---------- */
+function hnStatusUn(u, hoje){
+  var rest = restanteUn(u);
+  if (rest <= 0.004) return ['pok', '✓ pago'];
+  if (u.parciais && u.parciais.length) return ['pam', 'parcial · falta ' + fmtMoeda(rest)];
+  if (u.data && u.data < hoje) return ['pre', 'em atraso ' + diasEntreISO(u.data, hoje) + (diasEntreISO(u.data, hoje) === 1 ? ' dia' : ' dias')];
+  return ['pcz', 'a vencer'];
+}
+function hnCardHtml(d, du, dr, hoje){
+  var doc = d.doc, contrato = d.tipo === 'caso' && doc.doProcesso && doc.contrato, avulso = d.tipo === 'caso' && doc.doProcesso && !doc.contrato;
+  var tit = d.tipo === 'caso' ? (doc.nomeAcao || tituloDoc(d)) : (d.tipo === 'acordo' ? 'Termo de acordo' : 'Alvará'), rotulo = contrato ? 'Contrato' : (avulso ? 'Honorários do processo' : TIPO_DOC_LABEL[d.tipo]);
+  var mn = d.tipo === 'caso' ? (function(){ try{ return mnContratoDoCaso(doc.id); }catch(e){ return null; } })() : null, e = escapeHtml;
+  var atraso = dr.atrasado > 0.004, quitado = dr.receber <= 0.004 && dr.contratado > 0.004, pct = dr.contratado > 0.004 ? Math.min(100, Math.round(dr.recebido / dr.contratado * 100)) : 0;
+  var estado = quitado ? '<span class="cq-pill ok">✓ tudo recebido</span>' : (atraso ? '<span class="cq-pill hn-atr">em atraso ' + fmtMoeda(dr.atrasado) + '</span>' : '<span class="cq-pill falta">a receber ' + fmtMoeda(dr.receber) + '</span>');
+  var ord = du.slice().sort(function(a, b){ return String(a.data || '9999').localeCompare(String(b.data || '9999')) || (a.numero || 0) - (b.numero || 0); });
+  var linhas = ord.slice(0, 8).map(function(u){ var st = hnStatusUn(u, hoje); return '<div class="hn-pa"><span>' + e(u.label || 'Pagamento') + (u.data ? ' · ' + e(fmtData(u.data)) : '') + '<b>' + fmtMoeda(u.valor) + '</b></span><span class="cq-pill ' + (st[0] === 'pre' ? 'hn-atr' : (st[0] === 'pok' ? 'ok' : (st[0] === 'pam' ? 'falta' : 'hn-cz'))) + '">' + e(st[1]) + '</span></div>'; }).join('') + (ord.length > 8 ? '<div class="s" style="color:var(--ink-soft)">e mais ' + (ord.length - 8) + ' parcela(s): abra para ver todas.</div>' : '');
+  return '<div class="hn-card' + (quitado ? ' q' : (atraso ? ' a' : '')) + '"><div class="hn-t"><b>' + e(tit) + '</b><span class="badge">' + e(rotulo) + '</span></div>' +
+    '<div class="s">' + fmtMoeda(dr.contratado) + (ord.length > 1 ? ' · ' + ord.length + ' parcelas' : '') + (doc.numeroProcesso ? ' · Proc. ' + e(doc.numeroProcesso) : '') + (mn ? ' · contrato ' + (mn.geradoEm ? 'gerado em ' + e(fmtData(String(mn.geradoEm).slice(0, 10))) : 'em rascunho') : '') + '</div>' +
+    '<div class="hn-barra"><i style="width:' + pct + '%"></i></div><div class="hn-res">' + estado + '<span class="s">recebido ' + fmtMoeda(dr.recebido) + '</span></div>' + linhas +
+    '<div class="hn-b">' + (dr.receber > 0.004 ? '<button type="button" class="btn btn-primary hn-bt" data-pf="docbaixa" data-v="' + d.tipo + '|' + e(doc.id) + '">Registrar pagamento</button>' : '') +
+    (mn ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="mn-abrir" data-v="' + e(mn.id) + '">Contrato (PDF)</button>' : '') +
+    '<button type="button" class="btn btn-ghost hn-bt" data-pf="doc" data-v="' + tipoNav(d.tipo) + '|' + e(doc.id) + '">' + ((contrato || avulso) ? 'Editar honorários' : 'Abrir') + '</button>' +
+    (contrato ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="hon-inicial" data-v="' + e(doc.id) + '">Criar a Inicial</button>' : '') + '</div></div>';
+}
+function hnSecaoHtml(c, docs, us, hoje){
+  var itens = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(x){ return x.du.length; });
+  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button></div>' +
+    (itens.length ? itens.map(function(x){ return hnCardHtml(x.d, x.du, resumoDeUnidades(x.du), hoje); }).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum honorário cadastrado para este cliente ainda. Ao gerar o contrato em Minutas, o app pergunta se quer cadastrar os honorários aqui.</div>');
+  return { n: itens.length, html: corpo };
+}
+/* o contrato cadastrado (registro só de honorários) vira Inicial: o mesmo registro passa a aparecer na aba Iniciais, com os mesmos valores e pagamentos */
+function honCriarInicial(id){
+  var c = casos.filter(function(x){ return x.id === id; })[0]; if (!c) return;
+  try{ fecharPerfil(); }catch(e){}
+  window.__promoverContrato = id; abrirEdicao(id);
+  qs('modalTitle').textContent = 'Nova inicial (do contrato)';
+  try{ toast('Complete os dados da petição. Os honorários e pagamentos do contrato continuam os mesmos.'); }catch(e){}
+}
+function honContratosSemInicial(ids){
+  return casos.filter(function(c){ return c.doProcesso && c.contrato && !c.arquivado && (c.clienteIds || []).some(function(i){ return ids.indexOf(i) >= 0; }); });
+}
+/* Nova inicial: se o cliente já tem contrato cadastrado sem Inicial, oferece usar o contrato (não digita os honorários duas vezes) */
+function honUsarContratoAtualizar(){
+  var ov = qs('overlay'), box = qs('honUsarBox'); if (!ov) return;
+  var alvo = qs('segModalidade') && qs('segModalidade').closest ? qs('segModalidade').closest('.f-sec') : null; if (!alvo) return;
+  if (!box){ box = document.createElement('div'); box.id = 'honUsarBox'; box.className = 'f-sec'; alvo.parentNode.insertBefore(box, alvo); }
+  var ids = (typeof pickState !== 'undefined' && pickState.caso && pickState.caso.ids) ? pickState.caso.ids : [], lista = (editingId || prModoHon || !ids.length) ? [] : honContratosSemInicial(ids);
+  if (!lista.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = '';
+  box.innerHTML = '<div class="f-sec-t">Este cliente já tem contrato de honorários cadastrado</div><div class="saldo-data" style="margin-bottom:8px">Para não digitar os honorários de novo, use o contrato: ele vira esta Inicial, com os mesmos valores e pagamentos.</div>' + lista.map(function(c){
+    var tot = c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0) : (Number(c.valorHonorarios) || 0), n = c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.length : 1;
+    return '<div class="esq-card"><div><b>' + escapeHtml(c.nomeAcao || 'Contrato') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + '</small></div><button type="button" class="btn btn-ghost pb-b" data-hon-usar="' + escapeHtml(c.id) + '">Usar este contrato</button></div>';
+  }).join('');
+}
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.hn-card{background:var(--surface);border:1.5px solid var(--border);border-left:5px solid #2a78d6;border-radius:14px;padding:10px 12px;margin:0 0 10px}.hn-card.q{border-left-color:#1F8A4C}.hn-card.a{border-left-color:#d93b3b}.hn-t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.hn-t b{font-size:var(--t4);line-height:1.3;overflow-wrap:anywhere}' +
+    '.hn-barra{height:7px;border-radius:99px;background:var(--surface-2,#e6e9f0);margin:8px 0 6px;overflow:hidden}.hn-barra i{display:block;height:100%;background:#1F8A4C}.hn-res{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}' +
+    '.hn-pa{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding:6px 0;font-size:var(--t3)}.hn-pa>span:first-child{display:flex;flex-direction:column;gap:1px}.hn-pa b{font-weight:700}' +
+    '.cq-pill.hn-atr{background:#fde8e8;color:#b42318}.cq-pill.hn-cz{background:#eceef3;color:#59627a}.hn-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.hn-bt{flex:1 1 auto;min-width:120px;justify-content:center}';
+  document.head.appendChild(st);
+  var ov = qs('overlay'); if (!ov) return;
+  var atualizar = function(){ try{ honUsarContratoAtualizar(); }catch(e){} };
+  ov.addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('[data-hon-usar]') : null;
+    if (b){ var id = b.getAttribute('data-hon-usar'); fecharModal(); honCriarInicial(id); return; }
+    setTimeout(atualizar, 60);
+  });
+  ov.addEventListener('input', function(){ setTimeout(atualizar, 80); }); ov.addEventListener('change', function(){ setTimeout(atualizar, 80); });
+  if (window.MutationObserver) new MutationObserver(function(){ if (ov.classList.contains('show')) setTimeout(atualizar, 120); }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+})();
+
 /* Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa física / Pessoa jurídica; para a jurídica, CNPJ, sede, tratamento
    (A empresa / O sindicato), como assinam (em conjunto ou isolada) e a lista de representantes legais (um ou mais: presidente e vice-presidente, diretores…).
    Guardado em cliente.tipoPessoa = 'pj' e cliente.pj (ver cliente/qualificacao.js); o nome do cliente é a razão social. Ganchos em cliente/cliente-ficha.js
@@ -33354,13 +33436,13 @@ function mnFinInner(){
   if (caso){
     var n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1, tot = mnCasoTotal(caso), meu = qlDinheiro(mnS.f.total), np = parseInt(mnS.f.parcelas, 10) || 1;
     var dif = meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n), sit = mnFinSituacao({ id: mnS.docId, casoId: mnS.ctx.casoId, modelo: 'contrato' });
-    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Inicial') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + ' · ' + escapeHtml(mnFinTexto(sit)) + '</small></div>' +
-      '<button type="button" class="btn btn-ghost pb-b" data-mna="abrircaso" data-v="' + escapeHtml(caso.id) + '">Abrir a Inicial</button></div>' +
-      (dif ? '<div class="mn-falta"><b>Os valores deste contrato são diferentes dos da Inicial.</b> Contrato: ' + fmtMoeda(meu) + ' em ' + np + (np === 1 ? ' pagamento' : ' parcelas') + '. Inicial: ' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + '. Escolha qual vale, para o app não ficar com dois valores:' +
-        '<div class="pb-acts" style="margin-top:8px"><button type="button" class="btn btn-ghost pb-b" data-mna="usarinicial">Usar os valores da Inicial</button><button type="button" class="btn btn-ghost pb-b" data-mna="atualizarinicial">Atualizar a Inicial com os do contrato</button></div></div>' : '') + '</div>';
+    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários do contrato</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Honorários') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + ' · ' + escapeHtml(mnFinTexto(sit)) + '</small></div>' +
+      '<button type="button" class="btn btn-ghost pb-b" data-mna="abrircaso" data-v="' + escapeHtml(caso.id) + '">Abrir os honorários</button></div>' +
+      (dif ? '<div class="mn-falta"><b>Os valores deste contrato são diferentes dos honorários cadastrados.</b> Contrato: ' + fmtMoeda(meu) + ' em ' + np + (np === 1 ? ' pagamento' : ' parcelas') + '. Cadastrado: ' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + '. Escolha qual vale, para o app não ficar com dois valores:' +
+        '<div class="pb-acts" style="margin-top:8px"><button type="button" class="btn btn-ghost pb-b" data-mna="usarinicial">Usar os valores cadastrados</button><button type="button" class="btn btn-ghost pb-b" data-mna="atualizarinicial">Atualizar o cadastro com os do contrato</button></div></div>' : '') + '</div>';
   }
-  return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="saldo-data" style="margin-bottom:8px">Este contrato ainda não está lançado em Iniciais. Lance para acompanhar as parcelas, o que já foi pago e a cobrança na ficha do cliente, sem digitar de novo: abre a Inicial já preenchida com o cliente, a ação e os honorários deste contrato.</div>' +
-    '<button type="button" class="btn btn-ghost pb-b" data-mna="lancar">Lançar honorários em Iniciais</button></div>';
+  return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários do contrato</div><div class="saldo-data" style="margin-bottom:8px">Estes honorários ainda não estão cadastrados na ficha do cliente. Cadastre para acompanhar as parcelas, o que já foi pago e a cobrança, sem digitar de novo: abre a ficha de honorários já preenchida com o cliente, a ação, o valor e as parcelas deste contrato.</div>' +
+    '<button type="button" class="btn btn-ghost pb-b" data-mna="lancar">Cadastrar honorários do contrato</button></div>';
 }
 /* situação financeira do contrato: a Inicial ligada e o que já foi pago (as unidades de cobrança da Inicial) */
 function mnFinSituacao(d){
@@ -33370,36 +33452,36 @@ function mnFinSituacao(d){
   return { ligado: true, caso: caso, r: resumoDeUnidades(us), n: us.length };
 }
 function mnFinTexto(s){
-  if (!s || !s.ligado) return 'sem lançamento no financeiro';
-  if (!s.n) return 'lançado em Iniciais';
+  if (!s || !s.ligado) return 'honorários não cadastrados';
+  if (!s.n) return 'honorários cadastrados';
   if (s.r.receber <= 0.004) return 'tudo recebido (' + fmtMoeda(s.r.recebido) + ')';
   return 'recebido ' + fmtMoeda(s.r.recebido) + ' · a receber ' + fmtMoeda(s.r.receber) + (s.r.atrasado > 0.004 ? ' · em atraso ' + fmtMoeda(s.r.atrasado) : '');
 }
 function mnFinValidar(){
   var total = qlDinheiro(mnS.f.total), prim = mnS.f.primeiroVencimento || '';
-  if (!(total > 0)) return 'Informe o valor dos honorários antes de lançar em Iniciais.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)) return 'Informe o primeiro vencimento antes de lançar em Iniciais.';
+  if (!(total > 0)) return 'Informe o valor dos honorários antes de cadastrar.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)) return 'Informe o primeiro vencimento antes de cadastrar.';
   return '';
 }
 /* "valem os da Inicial": o contrato passa a mostrar os valores atuais da Inicial (nada é gravado) */
-function mnUsarInicial(){ var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return; mnPreencherDeCaso(caso); mnS.erro = ''; mnDesenhar(); toast('O contrato passou a usar os valores da Inicial. Gere o PDF de novo para conferir.'); }
+function mnUsarInicial(){ var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return; mnPreencherDeCaso(caso); mnS.erro = ''; mnDesenhar(); toast('O contrato passou a usar os valores cadastrados. Gere o PDF de novo para conferir.'); }
 /* "valem os do contrato": a Inicial recebe valor, parcelas e vencimentos do contrato, salvo se já houver pagamento registrado (aí se ajusta pela própria Inicial, para não perder o histórico) */
 function mnAtualizarInicial(){
   var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return;
-  var e = mnFinValidar(); if (e){ mnS.erro = e.replace('lançar em Iniciais', 'atualizar a Inicial'); mnDesenhar(); return; }
+  var e = mnFinValidar(); if (e){ mnS.erro = e.replace('cadastrar', 'atualizar o cadastro'); mnDesenhar(); return; }
   var modal = caso.modalidadeHonorario || 'fixo';
-  if (modal !== 'fixo' && modal !== 'fixo_exito'){ mnS.erro = 'Esta Inicial tem honorários de êxito ou sem valor fixo: ajuste pela própria Inicial.'; mnDesenhar(); return; }
+  if (modal !== 'fixo' && modal !== 'fixo_exito'){ mnS.erro = 'Estes honorários têm êxito ou valor não fixo: ajuste pela ficha de honorários.'; mnDesenhar(); return; }
   var pago = (caso.parcelas || []).some(function(p){ return p.pago || (p.parciais && p.parciais.length); }) || (caso.avista && (caso.avista.pago || (caso.avista.parciais && caso.avista.parciais.length)));
-  if (pago){ mnS.erro = 'Já há pagamento registrado nesta Inicial: ajuste os honorários pela própria Inicial (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
+  if (pago){ mnS.erro = 'Já há pagamento registrado nestes honorários: ajuste pela ficha de honorários (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
   var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento;
   var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '' };
   if (n > 1){ patch.formaPagamento = 'parcelado'; patch.avista = null; patch.parcelas = gerarParcelasAuto(total, n, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; }); }
   else { patch.formaPagamento = 'avista'; patch.parcelas = null; patch.avista = { data: prim, pago: false, dataRecebimento: null }; }
   mnS.erro = '';
-  Promise.resolve(persistPatch(caso, patch)).then(function(){ setTimeout(function(){ mnDesenhar(); toast('Inicial atualizada com os valores do contrato.'); }, 500); }).catch(function(er){ mnS.erro = 'Não consegui atualizar a Inicial: ' + (er && er.message ? er.message : er); mnDesenhar(); });
+  Promise.resolve(persistPatch(caso, patch)).then(function(){ setTimeout(function(){ mnDesenhar(); toast('Honorários atualizados com os valores do contrato.'); }, 500); }).catch(function(er){ mnS.erro = 'Não consegui atualizar os honorários: ' + (er && er.message ? er.message : er); mnDesenhar(); });
 }
-/* abre o formulário da Inicial já preenchido (cliente, ação, honorários, parcelas) e volta para a minuta quando ele fecha; a Inicial guarda o número da minuta */
-function mnLancarInicial(){
+/* abre a ficha de honorários (a mesma ficha enxuta dos honorários de processo) já preenchida com o contrato; volta para a minuta quando ela fecha e, se pedido, gera o PDF */
+function mnCadastrarHonorarios(gerarDepois){
   var c = mnCliente(); if (!c || mnS.modelo !== 'contrato') return;
   var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '';
   var ev = mnFinValidar(); if (ev){ mnS.erro = ev; mnDesenhar(); return; }
@@ -33408,22 +33490,49 @@ function mnLancarInicial(){
     var ov = qs('overlayMn'), form = qs('overlay'); if (!ov || !form) return;
     var ids = [mnS.cid].concat(mnS.outros).filter(function(i){ return !!clienteById(i); });
     ov.classList.remove('show');
-    var obs = new MutationObserver(function(){ if (!form.classList.contains('show')){ obs.disconnect(); setTimeout(function(){ ov.classList.add('show'); mnDesenhar(); }, 700); } });
-    mnPrepararInicial({ ids: ids, nomes: ids.map(function(i){ return clienteById(i).nome; }), origem: c.pagador === 'murilo' ? 'murilo' : 'proprio', acao: qlTitulo(mnS.f.acao), processo: mnS.ctx.processo || '', total: total, n: n, primeira: prim, minutaId: mnS.docId });
+    var obs = new MutationObserver(function(){
+      if (form.classList.contains('show')) return; obs.disconnect();
+      var tent = 0;   /* a ficha gravou? (o registro chega de volta do servidor em instantes) */
+      (function espera(){
+        var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId);
+        if (!caso && tent++ < 12) return setTimeout(espera, 300);
+        ov.classList.add('show'); mnS.erro = '';
+        if (!caso && gerarDepois) mnS.erro = 'Os honorários não foram cadastrados, então o PDF não foi gerado. Toque em Gerar PDF para tentar de novo.';
+        mnDesenhar(); if (caso && gerarDepois) mnGerar();
+      })();
+    });
+    mnPrepararHonorarios({ ids: ids, nomes: ids.map(function(i){ return clienteById(i).nome; }), origem: c.pagador === 'murilo' ? 'murilo' : 'proprio', acao: qlTitulo(mnS.f.acao), processo: mnS.ctx.processo || '', total: total, n: n, primeira: prim, minutaId: mnS.docId });
     obs.observe(form, { attributes: true, attributeFilter: ['class'] });
-  }).catch(function(e){ mnS.erro = 'Não consegui guardar a minuta antes de abrir a Inicial: ' + e.message; mnDesenhar(); });
+  }).catch(function(e){ mnS.erro = 'Não consegui guardar a minuta antes de abrir os honorários: ' + e.message; mnDesenhar(); });
 }
-function mnPrepararInicial(pre){
-  abrirNovo();
+function mnLancarInicial(){ mnCadastrarHonorarios(false); }   /* nome antigo, mantido */
+function mnPrepararHonorarios(pre){
+  prProximoHon = true; window.__contratoNovo = true; abrirNovo();
   qs('clienteInput').value = pre.nomes.join(' e '); pickerDefinir('caso', pre.ids);
   formState.origem = pre.origem; setSegValue('segOrigem', pre.origem);
-  qs('nomeAcaoInput').value = pre.acao || ''; if (pre.processo) qs('processoInput').value = pre.processo;
+  qs('nomeAcaoInput').value = pre.acao || 'Honorários do contrato'; if (pre.processo) qs('processoInput').value = pre.processo;
   qs('valorInput').value = String(pre.total);
   if (pre.n > 1){
     parcelasState = gerarParcelasAuto(pre.total, pre.n, 0, pre.primeira).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false }; });
     formState.pagamento = 'parcelado'; setSegValue('segPagamento', 'parcelado'); togglePagamentoCampos('parcelado'); renderParcelasEditor();
   } else { formState.pagamento = 'avista'; setSegValue('segPagamento', 'avista'); togglePagamentoCampos('avista'); qs('dataAvistaInput').value = pre.primeira; }
   window.__minutaParaCaso = pre.minutaId || '';
+  try{ prHonEnxuto(true); }catch(e){}   /* atualiza o cabeçalho com a ação e o cliente */
+}
+/* pergunta ao gerar o PDF de um contrato que ainda não tem os honorários cadastrados */
+function mnFecharDlg(){ var d = qs('mnDlg'); if (d && d.parentNode) d.parentNode.removeChild(d); }
+function mnPerguntarCadastro(){
+  var ov = qs('overlayMn'); if (!ov) return; mnFecharDlg();
+  var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '', l = gerarParcelasAuto(total, n, 0, prim);
+  var nomes = [mnS.cid].concat(mnS.outros).map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean).join(' e ');
+  var forma = { boleto: 'boleto', pix: 'Pix', cartao: 'cartão' }[mnS.f.pagamento] || '';
+  var d = document.createElement('div'); d.id = 'mnDlg'; d.className = 'mn-dlg';
+  d.innerHTML = '<div class="mn-dim" data-mna="cad-cancelar"></div><div class="mn-dlgbox" role="dialog" aria-modal="true"><h3>Cadastrar os honorários deste contrato?</h3>' +
+    '<p>Assim ele entra na ficha de <b>' + escapeHtml(nomes) + '</b>, com as parcelas e o que já foi pago.</p>' +
+    '<div class="mn-res"><b>' + escapeHtml(qlTitulo(mnS.f.acao) || 'Contrato de honorários') + '</b><br>' + fmtMoeda(total) + ' · ' + (n === 1 ? 'pagamento único' : n + ' parcelas de ' + fmtMoeda(l[0].valor)) + '<br><small>' + (n === 1 ? 'vencimento ' : '1.º vencimento ') + escapeHtml(fmtData(prim)) + (forma ? ' · ' + forma : '') + '</small></div>' +
+    '<div class="mn-dlg-b"><button type="button" class="btn btn-primary" data-mna="cad-gerar">Cadastrar e gerar PDF</button><button type="button" class="btn btn-ghost" data-mna="so-gerar">Só gerar o PDF (cadastro depois)</button><button type="button" class="btn-text" data-mna="cad-cancelar">Cancelar</button></div>' +
+    '<div class="saldo-data" style="margin-top:6px">“Cadastrar” abre a ficha completa de honorários (origem, quem recebe e divisão), já preenchida.</div></div>';
+  ov.appendChild(d);
 }
 function mnSemPerfis(){ return '<div class="saldo-data">Nenhum advogado cadastrado ainda. O proprietário cadastra em Configurações › Advogados e escritório.</div>'; }
 function mnPessoaHtml(c, principal){
@@ -33456,6 +33565,7 @@ function mnSalvar(gerou){
 }
 function mnGerar(){
   var r = qlMontarMinuta(mnS.modelo, mnEntrada()); if (r.faltando.length || mnS.gerando) return;
+  if (mnS.modelo === 'contrato' && !mnS.semCadastro && !mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId)){ mnPerguntarCadastro(); return; }   /* contrato sem honorários cadastrados: pergunta antes */
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0];
   r.dados.nomeArquivo = mod.t + ' - ' + c.nome;
   mnS.gerando = true; mnS.erro = ''; var bt = qs('mn_gerar'); if (bt){ bt.disabled = true; bt.textContent = 'Gerando…'; }
@@ -33474,10 +33584,13 @@ function mnClique(ev){
   else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
   else if (a === 'tirar'){ mnS.outros = mnS.outros.filter(function(x){ return x !== v; }); mnDesenhar(); }
-  else if (a === 'lancar') mnLancarInicial();
+  else if (a === 'lancar') mnCadastrarHonorarios(false);
+  else if (a === 'cad-gerar'){ mnFecharDlg(); mnCadastrarHonorarios(true); }
+  else if (a === 'so-gerar'){ mnFecharDlg(); mnS.semCadastro = true; mnGerar(); }
+  else if (a === 'cad-cancelar') mnFecharDlg();
   else if (a === 'usarinicial') mnUsarInicial();
   else if (a === 'atualizarinicial') mnAtualizarInicial();
-  else if (a === 'abrircaso'){ qs('overlayMn').classList.remove('show'); try{ if (activeTab !== 'peticoes' && typeof setActiveTab === 'function') setActiveTab('peticoes'); }catch(e){} abrirEdicao(v); }
+  else if (a === 'abrircaso'){ qs('overlayMn').classList.remove('show'); var cs0 = casos.filter(function(x){ return x.id === v; })[0]; try{ if (cs0 && !cs0.doProcesso && activeTab !== 'peticoes' && typeof setActiveTab === 'function') setActiveTab('peticoes'); }catch(e){} abrirEdicao(v); }
   else if (a === 'ficha'){ mnEditarCliente({ id: v }); }
   else if (a === 'cliente'){ mnEscolherCliente(v); mnDesenhar(); }
   else if (a === 'trocar'){ mnS.cid = ''; mnS.outros = []; mnDesenhar(); }
@@ -33491,11 +33604,11 @@ function mnClique(ev){
 }
 (function(){
   var st = document.createElement('style');
-  st.textContent = '#overlayMn .f-rod-in{gap:8px}#overlayMn .f-rod-in .btn{min-width:0;padding-left:8px;padding-right:8px;white-space:nowrap}@media(max-width:420px){#overlayMn .f-rod-in .btn{font-size:var(--t2)}}#overlayMn #mn_cbusca,#overlayMn #mn_busca{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px}.mn-lista.cli-sug{margin:8px 0 0;border:1px solid var(--border);border-radius:12px;max-height:240px;overflow-y:auto;overscroll-behavior:contain}.mn-lista .cli-sug-item{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;box-sizing:border-box;min-height:50px;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:9px 12px}.mn-lista .cli-sug-item:last-child{border-bottom:0}.mn-lista .cli-sug-item b{font-size:var(--t4);line-height:1.25;overflow-wrap:anywhere}.mn-lista .cli-sug-item span{white-space:normal;font-size:var(--t2);color:var(--ink-soft);line-height:1.3}.mn-lista .saldo-data{padding:10px 12px!important}' +
+  st.textContent = '.mn-dlg{position:absolute;inset:0;z-index:6;display:flex;align-items:flex-end;justify-content:center}.mn-dim{position:absolute;inset:0;background:rgba(15,16,17,.45)}.mn-dlgbox{position:relative;background:var(--surface,#fff);color:var(--ink);border-radius:20px;padding:16px;margin:0 12px 12px;width:min(520px,calc(100% - 24px));box-shadow:0 10px 30px rgba(0,0,0,.3);max-height:90%;overflow-y:auto}.mn-dlgbox h3{margin:0 0 6px;font-size:var(--t5,17px)}.mn-dlgbox p{margin:0 0 10px;color:var(--ink-soft)}.mn-res{background:var(--surface-2,#f1f2f6);border-radius:12px;padding:10px 12px;margin-bottom:12px;line-height:1.45}.mn-dlg-b{display:flex;flex-direction:column;gap:8px}.mn-dlg-b .btn{min-height:46px;justify-content:center}.mn-dlg-b .btn-text{min-height:40px}#overlayMn .f-rod-in{gap:8px}#overlayMn .f-rod-in .btn{min-width:0;padding-left:8px;padding-right:8px;white-space:nowrap}@media(max-width:420px){#overlayMn .f-rod-in .btn{font-size:var(--t2)}}#overlayMn #mn_cbusca,#overlayMn #mn_busca{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px}.mn-lista.cli-sug{margin:8px 0 0;border:1px solid var(--border);border-radius:12px;max-height:240px;overflow-y:auto;overscroll-behavior:contain}.mn-lista .cli-sug-item{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;box-sizing:border-box;min-height:50px;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:9px 12px}.mn-lista .cli-sug-item:last-child{border-bottom:0}.mn-lista .cli-sug-item b{font-size:var(--t4);line-height:1.25;overflow-wrap:anywhere}.mn-lista .cli-sug-item span{white-space:normal;font-size:var(--t2);color:var(--ink-soft);line-height:1.3}.mn-lista .saldo-data{padding:10px 12px!important}' +
     '.mn-modelos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mn-mod{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line,#d6d9e0);border-radius:12px;background:transparent;color:inherit;padding:10px 12px;font:inherit;cursor:pointer;min-height:64px}.mn-mod small{font-size:var(--t1);color:var(--ink-soft)}.mn-mod.on{background:#fdf1d8;border-color:#e3b25a;color:#6b4500}.mn-mod.on small{color:inherit;opacity:.85}' +
     '.mn-falta{background:#fff7e6;border:1px solid #f0d9a8;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:var(--t2);color:#6b4500}.mn-falta ul{margin:4px 0 0 18px;padding:0}.mn-ok{color:#1F8A4C;font-weight:700;margin:10px 0;font-size:var(--t2)}';
   document.head.appendChild(st);
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { mnAbrir: mnAbrir, mnNova: mnNova, mnDesenhar: mnDesenhar, mnS: function(){ return mnS; }, abrirPerfilCliente: abrirPerfilCliente });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { abrirNovo: function(){ abrirNovo(); }, pickerDefinir: function(k, ids){ pickerDefinir(k, ids); }, mnAbrir: mnAbrir, mnNova: mnNova, mnDesenhar: mnDesenhar, mnS: function(){ return mnS; }, abrirPerfilCliente: abrirPerfilCliente });
 })();
 
 /* Aba MINUTAS (menu lateral): as minutas geradas ou guardadas como rascunho, com busca e filtro por modelo, e o atalho "Nova minuta" (para cliente cadastrado ou novo).
@@ -33548,14 +33661,16 @@ function mnAvisoFin(cid){
   if (!mnPode() || !mnT.ok) return '';
   var sem = mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
   if (!sem.length) return '';
-  return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários gerado sem lançamento no financeiro: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários gerados sem lançamento no financeiro: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Lançar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
+  return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários sem os honorários cadastrados: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários sem os honorários cadastrados: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Cadastrar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
+}
+/* o contrato de honorários (minuta) ligado a um registro de honorários */
+function mnContratoDoCaso(casoId){
+  if (!mnPode() || !mnT.ok) return null;
+  return mnT.docs.filter(function(d){ if (d.modelo !== 'contrato') return false; var c = mnCasoDaMinuta(d.id, d.casoId); return !!c && c.id === casoId; })[0] || null;
 }
 /* cartão da Inicial no perfil do cliente: o contrato de honorários dela */
 function mnLinhaContratoDoAto(casoId){
-  if (!mnPode() || !mnT.ok) return '';
-  var ds = mnT.docs.filter(function(d){ if (d.modelo !== 'contrato') return false; var c = mnCasoDaMinuta(d.id, d.casoId); return !!c && c.id === casoId; });
-  if (!ds.length) return '';
-  var d = ds[0];
+  var d = mnContratoDoCaso(casoId); if (!d) return '';
   return '<div class="s">Contrato de honorários: ' + (d.geradoEm ? 'PDF gerado em ' + escapeHtml(fmtData(String(d.geradoEm).slice(0, 10))) : 'rascunho') + ' · <button type="button" class="btn-text" data-pf="mn-abrir" data-v="' + escapeHtml(d.id) + '">Abrir minuta</button></div>';
 }
 function mnCartaoHtml(d){
@@ -33563,7 +33678,7 @@ function mnCartaoHtml(d){
   return '<div class="mnt-card" style="--mnt-cor:' + (MN_COR[d.modelo] || '#999') + '"><div class="mnt-t"><b>' + escapeHtml(d.titulo || 'Minuta') + '</b>' + (d.geradoEm ? '' : ' <span class="mnt-rasc">rascunho</span>') + '</div>' +
     '<div class="mnt-p">' + escapeHtml(pessoas || 'sem cliente') + '</div>' + mnFinLinha(d) +
     '<div class="mnt-s">' + escapeHtml([d.processo ? 'Proc. ' + d.processo : '', d.f && d.f.acao ? d.f.acao : '', mnQuando(d.atualizadoEm || d.criadoEm), d.geradas ? 'PDF gerado ' + d.geradas + (d.geradas === 1 ? ' vez' : ' vezes') : ''].filter(Boolean).join(' · ')) + '</div>' +
-    '<div class="mnt-b"><button type="button" class="btn btn-primary pb-b" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' + ((d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId)) ? '<button type="button" class="btn btn-ghost pb-b" data-mnt="lancar" data-id="' + escapeHtml(d.id) + '">Lançar em Iniciais</button>' : '') +
+    '<div class="mnt-b"><button type="button" class="btn btn-primary pb-b" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' + ((d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId)) ? '<button type="button" class="btn btn-ghost pb-b" data-mnt="lancar" data-id="' + escapeHtml(d.id) + '">Cadastrar honorários</button>' : '') +
     (mnT.apagar === d.id ? '<button type="button" class="btn btn-ghost pb-b" style="color:var(--urgente)" data-mnt="apagar-ok" data-id="' + escapeHtml(d.id) + '">Confirmar exclusão</button><button type="button" class="btn-text pb-b" data-mnt="apagar-nao">Cancelar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mnt="apagar" data-id="' + escapeHtml(d.id) + '">Excluir</button>') + '</div></div>';
 }
 function mnCorpoLista(){
