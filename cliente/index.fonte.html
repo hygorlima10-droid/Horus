@@ -5271,6 +5271,7 @@ setTimeout(fechar,20000);})();
         (idx < STATUS_ORDEM.length - 1 ? '<button type="button" class="kc-avancar" data-p-mover="' + id + '|' + STATUS_ORDEM[idx+1] + '">Avançar ›</button>' : '') +
         ((c.modalidadeHonorario === 'desfecho' && !c.exito) ? '<button type="button" class="kc-desf" data-desf-abrir="' + id + '">Registrar desfecho</button>' : '') +
         kcMais('<button type="button" data-p-editar="' + id + '">Editar</button>' +
+          (function(){ try{ return mnPode() ? '<button type="button" data-minuta-caso="' + id + '">Gerar minuta</button>' : ''; }catch(e){ return ''; } })() +
           '<button type="button" data-p-abrir="' + id + '">Abrir</button>' +
           '<button type="button" data-arq-doc="caso|' + id + '">Arquivar</button>' +
           '<button type="button" class="kc-del" data-del-doc="caso|' + id + '">Excluir</button>') +
@@ -5309,6 +5310,9 @@ setTimeout(fechar,20000);})();
     });
     Array.prototype.forEach.call(el.querySelectorAll('[data-p-editar]'), function(btn){
       btn.addEventListener('click', function(ev){ ev.stopPropagation(); abrirEdicao(btn.getAttribute('data-p-editar')); });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-minuta-caso]'), function(btn){
+      btn.addEventListener('click', function(ev){ ev.stopPropagation(); mnNova({ casoId: btn.getAttribute('data-minuta-caso') }); });
     });
     Array.prototype.forEach.call(el.querySelectorAll('[data-p-abrir]'), function(btn){
       btn.addEventListener('click', function(ev){ ev.stopPropagation(); irParaCaso(btn.getAttribute('data-p-abrir')); });
@@ -5401,6 +5405,7 @@ setTimeout(fechar,20000);})();
           acoesHtml =
             '<div class="detail-actions">' +
               '<button class="btn-text" data-editar="'+escapeHtml(c.id)+'">Editar</button>' +
+              (function(){ try{ return mnPode() ? '<button class="btn-text" data-minuta-caso="'+escapeHtml(c.id)+'">Gerar minuta</button>' : ''; }catch(e){ return ''; } })() +
               '<button class="btn-text" data-duplicar="'+escapeHtml(c.id)+'">Duplicar</button>' +
               '<button class="btn-text" data-concluir="'+escapeHtml(c.id)+'">'+(c.concluido?'Reabrir caso':'Concluir caso')+'</button>' +
               '<button class="btn-text" data-arq-doc="caso|'+escapeHtml(c.id)+'">Arquivar</button>' +
@@ -5521,6 +5526,9 @@ setTimeout(fechar,20000);})();
         ev.stopPropagation();
         abrirEdicao(el.getAttribute('data-editar'));
       });
+    });
+    Array.prototype.forEach.call(listEl.querySelectorAll('[data-minuta-caso]'), function(el){
+      el.addEventListener('click', function(ev){ ev.stopPropagation(); mnNova({ casoId: el.getAttribute('data-minuta-caso') }); });
     });
     Array.prototype.forEach.call(listEl.querySelectorAll('[data-duplicar]'), function(el){
       el.addEventListener('click', function(ev){
@@ -7492,7 +7500,7 @@ setTimeout(fechar,20000);})();
   });
 
   function abrirNovo(){
-    editingId = null;
+    editingId = null; window.__minutaParaCaso = '';
     qs('modalTitle').textContent = 'Nova inicial';
     esRespIniciar('casos', null);
     formState = { tipo:'inicial', origem:'murilo', prioridade:'normal', status:STATUS_ORDEM[0], modalidade:'fixo', pagamento:'avista' };
@@ -7528,7 +7536,7 @@ setTimeout(fechar,20000);})();
   function abrirEdicao(id){
     var c = casos.find(function(x){ return x.id === id; });
     if (!c) return;
-    editingId = id;
+    editingId = id; window.__minutaParaCaso = '';
     qs('modalTitle').textContent = 'Editar inicial';
     esRespIniciar('casos', c);
     formState = { tipo:c.tipo, origem:c.origem, prioridade:c.prioridade, status:statusDe(c), modalidade:c.modalidadeHonorario||'fixo', pagamento:c.formaPagamento||'avista' };
@@ -7654,11 +7662,13 @@ setTimeout(fechar,20000);})();
     var lidoRep = repLer('Caso');
     if (lidoRep.erro){ qs('formError').textContent = lidoRep.erro; return; }
     dados.repasse = lidoRep.repasse;
+    if (!casoAnterior && window.__minutaParaCaso) dados.minutaId = window.__minutaParaCaso;   /* nasceu de um contrato de honorários gerado em Minutas */
     if (casoAnterior){
       if (casoAnterior.criadoEm) dados.criadoEm = casoAnterior.criadoEm;
       if (casoAnterior.alertaExitoOculto) dados.alertaExitoOculto = casoAnterior.alertaExitoOculto;
       if (casoAnterior.renegociacoes) dados.renegociacoes = casoAnterior.renegociacoes;
       if (casoAnterior.exito) dados.exito = casoAnterior.exito;
+      if (casoAnterior.minutaId) dados.minutaId = casoAnterior.minutaId;
       if (casoAnterior.arquivado){ dados.arquivado = true; dados.arquivadoEm = casoAnterior.arquivadoEm || null; }
     }
 
@@ -32587,7 +32597,7 @@ function qlMontarMinuta(modelo, ent){
   if (modelo === 'procuracao' || modelo === 'vistas'){
     d.outorgantes = pessoas; d.outorgados = advs.map(function(a){ return a.advogado; });
     if (!d.outorgados.length) faltando.push('escolha ao menos um advogado');
-    if (modelo === 'procuracao') d.especial = qlTitulo(f.especial);
+    if (modelo === 'procuracao'){ d.especial = qlTitulo(f.especial); d.objeto = qlTitulo(f.acao); }
     else { d.autos = qlTitulo(f.autos); if (!d.autos) faltando.push('número dos autos'); }
     return { dados: d, faltando: faltando };
   }
@@ -33174,12 +33184,15 @@ function mnNova(ctx){
   ['overlayPr', 'overlayAt', 'overlayClienteEdit'].forEach(function(id){ var o = qs(id); if (o) o.classList.remove('show'); });
   try{ if (activeTab !== 'minutas') setActiveTab('minutas'); }catch(e){}
   var doc = ctx.doc || null, proc = doc ? (doc.processo || '') : (ctx.processo || ''), cid = doc ? doc.cid : (ctx.cid || '');
+  var caso = (!doc && ctx.casoId) ? casos.filter(function(x){ return x.id === ctx.casoId; })[0] : null;   /* vindo de uma Inicial: cliente, ação e honorários já vêm dela */
+  if (caso){ cid = cid || (caso.clienteIds || [])[0] || ''; proc = proc || caso.numeroProcesso || ''; }
   if (!cid && proc){ var ids = mnClientesDoProcesso(proc); if (ids.length) cid = ids[0]; }
   var c = cid ? clienteById(cid) : null;
   mnS = { cid: c ? cid : '', modelo: doc ? doc.modelo : (ctx.modelo || 'procuracao'), outros: doc ? (doc.outros || []).filter(function(i){ return !!clienteById(i); }) : [], assinam: doc ? JSON.parse(JSON.stringify(doc.assinam || {})) : {},
     advs: doc ? (doc.advs || []).slice() : [], titular: doc ? (doc.titular || '') : '', canais: doc ? (doc.canais || []).slice() : [],
     f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1' },
-    firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || '') }, doc: doc, padrao: !doc };
+    firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : '') }, doc: doc, padrao: !doc };
+  if (caso) mnPreencherDeCaso(caso);
   if (!doc && c && proc){   /* vindo de um processo: os outros clientes dele entram como outras partes e o número vai para os autos */
     mnS.outros = mnClientesDoProcesso(proc).filter(function(i){ return i !== mnS.cid; }).slice(0, 3); mnS.f.autos = proc;
   }
@@ -33210,6 +33223,22 @@ function mnNova(ctx){
 function mnAbrir(cid){ mnNova({ cid: cid }); }   /* nome antigo, mantido */
 
 /* abre o cadastro do cliente POR CIMA da folha (as duas têm o mesmo nível: a mais nova ficaria na frente): a folha se esconde e volta quando o cadastro fecha */
+/* os dados da Inicial entram na minuta: outras partes, ação (objeto), foro dos autos e os honorários (valor, parcelas, primeiro vencimento) */
+function mnDinheiroTxt(v){ return (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function mnPreencherDeCaso(caso){
+  mnS.outros = (caso.clienteIds || []).filter(function(i){ return i !== mnS.cid && !!clienteById(i); }).slice(0, 3);
+  var f = mnS.f; f.acao = caso.nomeAcao || ''; if (f.acao) f.objetoResumo = 'propositura e acompanhamento de ' + f.acao;
+  if (caso.numeroProcesso) f.autos = caso.numeroProcesso;
+  if (caso.formaPagamento === 'parcelado' && caso.parcelas && caso.parcelas.length){
+    f.total = mnDinheiroTxt(caso.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0)); f.parcelas = String(caso.parcelas.length); f.primeiroVencimento = caso.parcelas[0].data || '';
+  } else if (caso.formaPagamento === 'avista' && Number(caso.valorHonorarios) > 0){
+    f.total = mnDinheiroTxt(caso.valorHonorarios); f.parcelas = '1'; f.primeiroVencimento = (caso.avista && caso.avista.data) || '';
+  }
+}
+/* a Inicial (financeiro) ligada a esta minuta: a que ela veio ou a que nasceu dela */
+function mnCasoDaMinuta(docId, casoId){
+  return casos.filter(function(c){ return (casoId && c.id === casoId) || (docId && c.minutaId === docId); })[0] || null;
+}
 function mnEditarCliente(opts, depois){
   var ov = qs('overlayMn'), ed = qs('overlayClienteEdit'); if (!ov || !ed) return;
   ov.classList.remove('show');
@@ -33239,6 +33268,7 @@ function mnAssinam(c){
 function mnTemPF(){ return [mnCliente()].concat(mnS.outros.map(clienteById)).filter(Boolean).some(function(p){ return !qlEhPJ(p); }); }
 function mnPendencias(){
   var el = qs('mn_pend'), bt = qs('mn_gerar'); if (!el) return [];
+  var fb = qs('mn_fin'); if (fb) fb.innerHTML = mnFinInner();   /* o aviso de valores diferentes da Inicial acompanha o que está sendo digitado */
   var r = qlMontarMinuta(mnS.modelo, mnEntrada()), fal = r.faltando.slice();
   if (mnS.ativos && !mnS.ativos.pronto) fal.unshift('gerador de PDF ainda não pronto');
   el.innerHTML = fal.length ? '<div class="mn-falta"><b>Falta para gerar:</b><ul>' + fal.map(function(x){ return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' : '<div class="mn-ok">Tudo certo para gerar.</div>';
@@ -33296,7 +33326,7 @@ function mnDesenhar(){
   /* dados da minuta */
   h += '<div class="f-sec"><div class="f-sec-t">Dados da minuta</div><div class="pb-dois">' + mnIn('local', 'Cidade', { max: 60 }) + mnIn('data', 'Data', { tipo: 'date' }) + '</div>' +
     (mnTemPF() ? mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) : '<div class="saldo-data">A pessoa jurídica usa o endereço da sede, do cadastro.</div>');
-  if (mod.id === 'procuracao') h += mnCampo('mn_especial', 'Poderes especiais (opcional)', '<textarea id="mn_especial" rows="3" data-mnf="especial" maxlength="800" placeholder="Ex.: poderes para desistir, firmar compromisso…">' + escapeHtml(mnS.f.especial || '') + '</textarea>');
+  if (mod.id === 'procuracao') h += mnIn('acao', 'Objeto / ação (opcional)', { max: 300, ph: 'Ex.: Ação de Cobrança contra o Banco X (deixe em branco para uma procuração geral)' }) + mnCampo('mn_especial', 'Poderes especiais (opcional)', '<textarea id="mn_especial" rows="3" data-mnf="especial" maxlength="800" placeholder="Ex.: poderes para desistir, firmar compromisso…">' + escapeHtml(mnS.f.especial || '') + '</textarea>');
   if (mod.id === 'vistas'){ var pr = mnProcessosDoCliente(); h += mnIn('autos', 'Número dos autos', { max: 60, list: 'mn_autos', ph: '0000000-00.0000.0.00.0000', extra: '<datalist id="mn_autos">' + pr.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' }); }
   if (mod.id === 'contrato'){
     h += mnIn('acao', 'Ação', { ph: 'Ex.: Ação Anulatória de Leilão Extrajudicial' }) + mnIn('objetoResumo', 'Resumo do objeto', { id: 'mn_objeto', max: 300, ph: 'Ex.: propositura e acompanhamento de Ação Anulatória' }) +
@@ -33305,9 +33335,53 @@ function mnDesenhar(){
       mnCampo('mn_pag', 'Forma de pagamento', '<select id="mn_pag" class="filter-select" style="width:100%" data-mnf="pagamento"><option value="boleto"' + (mnS.f.pagamento === 'boleto' ? ' selected' : '') + '>Boleto</option><option value="pix"' + (mnS.f.pagamento === 'pix' ? ' selected' : '') + '>Pix</option><option value="cartao"' + (mnS.f.pagamento === 'cartao' ? ' selected' : '') + '>Cartão</option></select>') +
       (mnS.f.pagamento === 'pix' ? mnIn('chavePix', 'Chave Pix', { max: 120 }) : '');
   }
-  h += '</div><div id="mn_pend"></div>' + (mnS.erro ? '<div class="form-error">' + escapeHtml(mnS.erro) + '</div>' : '') +
+  h += '</div>' + mnFinHtml() + '<div id="mn_pend"></div>' + (mnS.erro ? '<div class="form-error">' + escapeHtml(mnS.erro) + '</div>' : '') +
     '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="fechar">Fechar</button><button type="button" class="btn btn-ghost" data-mna="rascunho">Salvar rascunho</button><button type="button" class="btn btn-primary" data-mna="gerar" id="mn_gerar">' + (mnS.gerando ? 'Gerando…' : 'Gerar PDF') + '</button></div>';
   qs('overlayMnC').innerHTML = h; mnPendencias();
+}
+/* contrato de honorários: a ligação com o financeiro (aba Iniciais) */
+function mnCasoTotal(c){ return c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0) : (Number(c.valorHonorarios) || 0); }
+function mnFinHtml(){ return mnS.modelo === 'contrato' && mnS.cid ? '<div id="mn_fin">' + mnFinInner() + '</div>' : ''; }
+function mnFinInner(){
+  if (mnS.modelo !== 'contrato' || !mnS.cid) return '';
+  var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId);
+  if (caso){
+    var n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1, tot = mnCasoTotal(caso), meu = qlDinheiro(mnS.f.total), np = parseInt(mnS.f.parcelas, 10) || 1;
+    var dif = meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n);
+    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Inicial') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + ' · lançado em Iniciais</small></div>' +
+      '<button type="button" class="btn btn-ghost pb-b" data-mna="abrircaso" data-v="' + escapeHtml(caso.id) + '">Abrir a Inicial</button></div>' +
+      (dif ? '<div class="mn-falta">Os valores deste contrato (' + fmtMoeda(meu) + ' em ' + np + ') são diferentes dos da Inicial (' + fmtMoeda(tot) + ' em ' + n + '). Se o combinado mudou, ajuste a Inicial também.</div>' : '') + '</div>';
+  }
+  return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="saldo-data" style="margin-bottom:8px">Este contrato ainda não está lançado em Iniciais. Lance para acompanhar as parcelas e a cobrança sem digitar de novo: abre a Inicial já preenchida com o cliente, a ação e os honorários deste contrato.</div>' +
+    '<button type="button" class="btn btn-ghost pb-b" data-mna="lancar">Lançar honorários em Iniciais</button></div>';
+}
+/* abre o formulário da Inicial já preenchido (cliente, ação, honorários, parcelas) e volta para a minuta quando ele fecha; a Inicial guarda o número da minuta */
+function mnLancarInicial(){
+  var c = mnCliente(); if (!c || mnS.modelo !== 'contrato') return;
+  var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '';
+  if (!(total > 0)){ mnS.erro = 'Informe o valor dos honorários antes de lançar em Iniciais.'; mnDesenhar(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)){ mnS.erro = 'Informe o primeiro vencimento antes de lançar em Iniciais.'; mnDesenhar(); return; }
+  mnS.erro = '';
+  mnSalvar(false).then(function(){
+    var ov = qs('overlayMn'), form = qs('overlay'); if (!ov || !form) return;
+    var ids = [mnS.cid].concat(mnS.outros).filter(function(i){ return !!clienteById(i); });
+    ov.classList.remove('show');
+    var obs = new MutationObserver(function(){ if (!form.classList.contains('show')){ obs.disconnect(); setTimeout(function(){ ov.classList.add('show'); mnDesenhar(); }, 700); } });
+    mnPrepararInicial({ ids: ids, nomes: ids.map(function(i){ return clienteById(i).nome; }), origem: c.pagador === 'murilo' ? 'murilo' : 'proprio', acao: qlTitulo(mnS.f.acao), processo: mnS.ctx.processo || '', total: total, n: n, primeira: prim, minutaId: mnS.docId });
+    obs.observe(form, { attributes: true, attributeFilter: ['class'] });
+  }).catch(function(e){ mnS.erro = 'Não consegui guardar a minuta antes de abrir a Inicial: ' + e.message; mnDesenhar(); });
+}
+function mnPrepararInicial(pre){
+  abrirNovo();
+  qs('clienteInput').value = pre.nomes.join(' e '); pickerDefinir('caso', pre.ids);
+  formState.origem = pre.origem; setSegValue('segOrigem', pre.origem);
+  qs('nomeAcaoInput').value = pre.acao || ''; if (pre.processo) qs('processoInput').value = pre.processo;
+  qs('valorInput').value = String(pre.total);
+  if (pre.n > 1){
+    parcelasState = gerarParcelasAuto(pre.total, pre.n, 0, pre.primeira).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false }; });
+    formState.pagamento = 'parcelado'; setSegValue('segPagamento', 'parcelado'); togglePagamentoCampos('parcelado'); renderParcelasEditor();
+  } else { formState.pagamento = 'avista'; setSegValue('segPagamento', 'avista'); togglePagamentoCampos('avista'); qs('dataAvistaInput').value = pre.primeira; }
+  window.__minutaParaCaso = pre.minutaId || '';
 }
 function mnSemPerfis(){ return '<div class="saldo-data">Nenhum advogado cadastrado ainda. O proprietário cadastra em Configurações › Advogados e escritório.</div>'; }
 function mnPessoaHtml(c, principal){
@@ -33321,14 +33395,14 @@ function mnResultadoHtml(){
   var r = mnS.resultado;
   return '<div class="f-sec"><div class="f-sec-t">Minuta pronta</div><div class="esq-card"><div><b>' + escapeHtml(r.nome) + '</b><small>' + Math.round(r.tamanho / 1024) + ' KB · PDF · guardada na aba Minutas</small></div></div>' +
     '<div class="pb-acts"><a class="btn btn-primary pb-b" href="' + r.url + '" target="_blank" rel="noopener" data-mna="aberto">Abrir o PDF</a><a class="btn btn-ghost pb-b" href="' + r.url + '" download="' + escapeHtml(r.nome) + '.pdf">Baixar</a></div>' +
-    '<div class="saldo-data">Confira o texto antes de imprimir ou mandar para assinatura.</div></div><div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
+    '<div class="saldo-data">Confira o texto antes de imprimir ou mandar para assinatura.</div></div>' + mnFinHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
 }
 /* a minuta fica guardada (aba Minutas): o que foi escolhido, para reabrir, ajustar e gerar de novo */
 function mnDocAtual(gerou){
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], agora = new Date().toISOString(), antes = mnS.doc || {};
   return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : ''), atendimentoId: mnS.ctx.atendimentoId || '',
     f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), titular: mnS.titular, canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
-    criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0) };
+    casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0) };
 }
 function mnSalvar(gerou){
   if (!mnS.cid) return Promise.resolve();
@@ -33358,6 +33432,8 @@ function mnClique(ev){
   else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
   else if (a === 'tirar'){ mnS.outros = mnS.outros.filter(function(x){ return x !== v; }); mnDesenhar(); }
+  else if (a === 'lancar') mnLancarInicial();
+  else if (a === 'abrircaso'){ qs('overlayMn').classList.remove('show'); try{ if (activeTab !== 'peticoes' && typeof setActiveTab === 'function') setActiveTab('peticoes'); }catch(e){} abrirEdicao(v); }
   else if (a === 'ficha'){ mnEditarCliente({ id: v }); }
   else if (a === 'cliente'){ mnEscolherCliente(v); mnDesenhar(); }
   else if (a === 'trocar'){ mnS.cid = ''; mnS.outros = []; mnDesenhar(); }

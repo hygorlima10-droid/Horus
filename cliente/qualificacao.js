@@ -143,7 +143,7 @@ function qlMontarMinuta(modelo, ent){
   if (modelo === 'procuracao' || modelo === 'vistas'){
     d.outorgantes = pessoas; d.outorgados = advs.map(function(a){ return a.advogado; });
     if (!d.outorgados.length) faltando.push('escolha ao menos um advogado');
-    if (modelo === 'procuracao') d.especial = qlTitulo(f.especial);
+    if (modelo === 'procuracao'){ d.especial = qlTitulo(f.especial); d.objeto = qlTitulo(f.acao); }
     else { d.autos = qlTitulo(f.autos); if (!d.autos) faltando.push('número dos autos'); }
     return { dados: d, faltando: faltando };
   }

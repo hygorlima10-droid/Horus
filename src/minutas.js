@@ -104,6 +104,7 @@ export function validarDados(modelo, d) {
     for (const p of d.outorgantes) { const e = pessoaOk(p, `${p && p.nome ? p.nome : 'um outorgante'}`); if (e) return e; }
     if (!lista(d.outorgados, 6)) return 'Escolha de um a seis advogados outorgados.';
     for (const a of d.outorgados) { const e = advOk(a, `o advogado ${a && a.nome ? a.nome : ''}`.trim()); if (e) return e; if (a.sociedade && !(txt(a.sociedade.nome, 160) && txt(a.sociedade.cnpj, 20) && txt(a.sociedade.sede, 300))) return `Faltam dados da sociedade de ${a.nome} (nome, CNPJ e sede).`; }
+    if (modelo === 'procuracao' && !opc(d.objeto, 300)) return 'O objeto da procuração é longo demais (até 300 letras).';
     if (modelo === 'vistas' && !txt(d.autos, 60)) return 'Informe o número dos autos.';
     return null;
   }
@@ -143,7 +144,7 @@ async function montar(env, modelo, dadosEntrada) {
   if (!MODELOS.includes(modelo)) return { erro: erro(400, 'bad_request', 'Modelo desconhecido.') };
   const d = limpar(dadosEntrada);
   const e = validarDados(modelo, d); if (e) return { erro: erro(400, 'bad_request', e) };
-  if (modelo === 'procuracao') { d.poderes = PODERES_PADRAO.slice(); if (typeof d.especial !== 'string') d.especial = ''; }
+  if (modelo === 'procuracao') { d.poderes = PODERES_PADRAO.slice(); if (typeof d.especial !== 'string') d.especial = ''; if (typeof d.objeto !== 'string') d.objeto = ''; }
   else delete d.poderes;
   delete d.assinaturaImagem;   // a imagem da assinatura nunca vem do pedido: só do perfil do advogado gravado no servidor
   if (modelo === 'contrato' && d.assinaturaDe) { const s = await lerAssinatura(env, d.assinaturaDe); if (s) d.assinaturaImagem = s; }

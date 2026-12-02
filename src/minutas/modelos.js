@@ -59,6 +59,7 @@ export const modelos = {
     return B.titulo('PROCURAÇÃO') +
       B.secao(ref[1]) + B.par(outorgantesTexto(d.outorgantes, d.endereco), { L: true }) +
       B.secao('Outorgados') + listaOutorgados(d) +
+      (d.objeto ? B.secao('Objeto') + B.par(esc(`O presente mandato é outorgado para a atuação em: ${d.objeto}.`)) : '') +
       B.secao('Poderes') + B.par(esc(`${ref[0]} os Outorgados seus procuradores, conferindo-lhes poderes plenos e gerais:`)) +
       d.poderes.map((t) => B.check(t)).join('') +
       (d.especial ? B.par(esc(d.especial), { antes: 12 }) : '') + B.vazio({ antes: 12, depois: 12 }) +
