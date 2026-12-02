@@ -85,6 +85,10 @@ for (const [vn, w, h, cel] of VIEWS) {
     await page.selectOption('#mn_modal', m); await page.waitForTimeout(400); await aud('ficha da minuta: contrato com honorários ' + rot, '#overlayMn .modal', 'ficha-contrato-' + m);
   }
   await page.selectOption('#mn_modal', 'fixo'); await page.waitForTimeout(300);
+  // documentos simples (recibo, substabelecimento, declaração de residência, notificação)
+  for (const [m, rot] of [['recibo', 'recibo de honorários'], ['substabelecimento', 'substabelecimento'], ['residencia', 'declaração de residência'], ['notificacao', 'notificação extrajudicial']]) {
+    await page.click('#overlayMn [data-mna="modelo"][data-v="' + m + '"]'); await page.waitForTimeout(400); await aud('ficha da minuta: ' + rot, '#overlayMn .modal', 'ficha-' + m);
+  }
   // pendências, erro e gerador sem fontes
   await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c }), (await api('GET', '/api/db/clientes')).j.docs.find(d => d.data.nome === 'TESTE-LM Alexandre').id); await page.waitForTimeout(900); await aud('ficha com cliente sem ficha (lista "falta" + botão Completar)', '#overlayMn .modal', 'ficha-falta');
   await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c }), idMaria); await page.waitForTimeout(900);

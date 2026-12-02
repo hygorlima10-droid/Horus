@@ -141,6 +141,51 @@ export function validarDados(modelo, d) {
     if (!Array.isArray(d.canais.advogados) || d.canais.advogados.length > 8 || d.canais.advogados.some((x) => !x || !txt(x.nome, 60) || !txt(x.whatsapp, 30) || !txt(x.tratamento, 10))) return 'Confira o WhatsApp dos advogados nos canais oficiais.';
     return null;
   }
+  /* documentos simples */
+  const dataOk = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(Date.parse(x + 'T12:00:00Z'));
+  const leveOk = (p, rot) => (p && typeof p === 'object' && SEXO(p.sexo) && txt(p.nome, 160) && (ehPJ(p) ? txt(p.cnpj, 20) : txt(p.cpf, 20))) ? null : `Faltam dados de ${rot} (nome, sexo e CPF ou CNPJ).`;
+  const socOk = (a, rot, completa) => !a.sociedade || (txt(a.sociedade.nome, 160) && txt(a.sociedade.cnpj, 20) && (!completa || txt(a.sociedade.sede, 300))) ? null : `Faltam dados da sociedade de ${rot} (nome, CNPJ${completa ? ' e sede' : ''}).`;
+  if (modelo === 'recibo') {
+    if (!lista(d.pagadores, 4)) return 'Informe de um a quatro pagadores.';
+    for (const p of d.pagadores) { const e = leveOk(p, `${p && p.nome ? p.nome : 'um pagador'}`); if (e) return e; }
+    const e1 = advOk(d.advogado, 'o advogado que recebe'); if (e1) return e1;
+    const e2 = socOk(d.advogado, d.advogado.nome, false); if (e2) return e2;
+    if (!(Number(d.valor) > 0) || Number(d.valor) >= 1e9) return 'Informe o valor recebido.';
+    if (!['pix', 'cartao', 'boleto', 'dinheiro', 'transferencia'].includes(d.forma)) return 'Escolha a forma de pagamento.';
+    if (!txt(d.referencia, 300)) return 'Informe a que se refere o pagamento (até 300 letras).';
+    if (d.dataPagamento && !dataOk(d.dataPagamento)) return 'A data do pagamento é inválida.';
+    return null;
+  }
+  if (modelo === 'substabelecimento') {
+    const el = leveOk(d.cliente, 'o cliente representado'); if (el) return el;
+    if (!lista(d.substabelecentes, 4)) return 'Escolha de um a quatro advogados substabelecentes.';
+    if (!lista(d.substabelecidos, 4)) return 'Informe de um a quatro advogados substabelecidos.';
+    for (const a of d.substabelecentes) { const e = advOk(a, `o advogado ${a && a.nome ? a.nome : ''}`.trim()) || socOk(a, a.nome, true); if (e) return e; }
+    for (const a of d.substabelecidos) { const e = advOk(a, `o substabelecido ${a && a.nome ? a.nome : ''}`.trim()) || socOk(a, a.nome, true); if (e) return e; }
+    if (d.reserva !== 'com' && d.reserva !== 'sem') return 'Escolha se o substabelecimento é com ou sem reserva de poderes.';
+    if (!opc(d.autos, 60)) return 'O número dos autos é longo demais.';
+    if (!opc(d.observacao, 400)) return 'A observação é longa demais (até 400 letras).';
+    return null;
+  }
+  if (modelo === 'residencia') {
+    if (ehPJ(d.declarante)) return 'A declaração de residência é só para pessoa física.';
+    if (!txt(d.endereco, 300)) return 'Informe o endereço de residência.';
+    if (!opc(d.comprovanteDe, 200)) return 'O nome no comprovante é longo demais.';
+    return pessoaOk(d.declarante, 'o declarante');
+  }
+  if (modelo === 'notificacao') {
+    if (!lista(d.notificantes, 4)) return 'Informe de um a quatro notificantes.';
+    for (const p of d.notificantes) { const e = leveOk(p, `${p && p.nome ? p.nome : 'um notificante'}`); if (e) return e; }
+    if (!lista(d.advogados, 6)) return 'Escolha de um a seis advogados que assinam a notificação.';
+    for (const a of d.advogados) { const e = advOk(a, `o advogado ${a && a.nome ? a.nome : ''}`.trim()); if (e) return e; }
+    const n = d.notificado; if (!n || typeof n !== 'object' || !txt(n.nome, 160) || !txt(n.endereco, 300) || !opc(n.documento, 30) || !SEXO(n.sexo)) return 'Informe o notificado (nome, tratamento, endereço e, se tiver, CPF ou CNPJ).';
+    if (!txt(d.assunto, 150)) return 'Informe o assunto da notificação (até 150 letras).';
+    if (!txt(d.fatos, 1900)) return 'Descreva os fatos (até 1.900 letras).';
+    if (!txt(d.exigencia, 900)) return 'Diga o que o notificado deve fazer (até 900 letras).';
+    if (!Number.isInteger(d.prazo) || d.prazo < 1 || d.prazo > 90) return 'O prazo deve ser de 1 a 90 dias.';
+    if (!opc(d.consequencia, 500) || !opc(d.via, 120)) return 'O texto da consequência ou da via de envio é longo demais.';
+    return null;
+  }
   return 'Modelo desconhecido.';
 }
 

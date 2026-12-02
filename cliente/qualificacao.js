@@ -115,8 +115,25 @@ var QL_MODELOS = [
   { id: 'procuracao', t: 'Procuração', s: 'poderes gerais (ad judicia et extra)', pessoas: 'outorgantes', max: 4 },
   { id: 'vistas', t: 'Procuração para vistas', s: 'poderes limitados a ver os autos', pessoas: 'outorgantes', max: 4 },
   { id: 'declaracao', t: 'Declaração de hipossuficiência', s: 'gratuidade da justiça', pessoas: 'declarante', max: 1 },
-  { id: 'contrato', t: 'Contrato de honorários', s: 'prestação de serviços de advocacia', pessoas: 'contratantes', max: 4 }
+  { id: 'contrato', t: 'Contrato de honorários', s: 'prestação de serviços de advocacia', pessoas: 'contratantes', max: 4 },
+  { id: 'recibo', t: 'Recibo de honorários', s: 'quitação de um pagamento recebido', pessoas: 'pagadores', max: 4, leve: true },
+  { id: 'substabelecimento', t: 'Substabelecimento', s: 'com ou sem reserva de poderes', pessoas: 'cliente', max: 1, leve: true },
+  { id: 'residencia', t: 'Declaração de residência', s: 'Lei 7.115/83 (pessoa física)', pessoas: 'declarante', max: 1 },
+  { id: 'notificacao', t: 'Notificação extrajudicial', s: 'aviso simples com prazo', pessoas: 'notificantes', max: 4, leve: true }
 ];
+/* documentos simples (recibo, substabelecimento, notificação): a parte só precisa de nome, sexo e CPF (ou CNPJ), sem a qualificação completa */
+function qlFaltandoLeve(c){
+  var f = [];
+  if (qlEhPJ(c)){ if (!qlCnpjValido((c.pj || {}).cnpj)) f.push('CNPJ'); return f; }
+  var q = (c && c.qual) || {};
+  if (!qlSexo(q)) f.push('sexo'); if (!qlCpfValido(q.cpf)) f.push('CPF');
+  return f;
+}
+function qlParaLeve(c){
+  if (qlEhPJ(c)){ var p = c.pj || {}; return { pessoa: { tipo: 'pj', nome: qlTitulo(c.nome), cnpj: qlCnpjMascara(p.cnpj), sexo: p.genero === 'M' ? 'M' : 'F' }, faltando: qlFaltandoLeve(c) }; }
+  var q = (c && c.qual) || {};
+  return { pessoa: { nome: qlTitulo(c && c.nome), cpf: qlCpfMascara(q.cpf), sexo: qlSexo(q) }, faltando: qlFaltandoLeve(c) };
+}
 function qlPrimeiroNome(n){ return qlTitulo(n).split(' ')[0] || ''; }
 function qlDinheiro(v){ var s = String(v == null ? '' : v).trim(); if (!s) return NaN; if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, ''); var n = Number(s.replace(/[^\d.\-]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; }
 /* ent: { principal, outros: [cliente], advogados: [perfil], titular: perfil, firma, form: { data, local, endereco, especial, autos, acao, objetoResumo, foro, total, parcelas, primeiroVencimento, pagamento, chavePix } }
@@ -127,19 +144,57 @@ function qlMontarMinuta(modelo, ent){
   if (!mod) return { dados: null, faltando: ['modelo'] };
   lista = lista.slice(0, mod.max);
   lista.forEach(function(cl){
-    var idx = (ent.assinam || {})[cl.id], r = qlParaMinuta(cl, idx); pessoas.push(r.pessoa);
-    if (qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
+    var idx = (ent.assinam || {})[cl.id], r = mod.leve ? qlParaLeve(cl) : qlParaMinuta(cl, idx); pessoas.push(r.pessoa);
+    if (!mod.leve && qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
     else if (r.faltando.length) faltando.push(qlTitulo(cl.nome) + ': ' + r.faltando.join(', '));
   });
   var primeiraPF = lista.filter(function(cl){ return !qlEhPJ(cl); })[0];   // o endereço de residência só vale para pessoa física (a pessoa jurídica tem a sede)
   var endereco = qlTitulo(f.endereco) || (primeiraPF ? qlEnderecoLinha(primeiraPF.qual || {}) : '');
-  if (primeiraPF && !endereco) faltando.push('endereço do cliente');
+  if (primeiraPF && !endereco && !mod.leve) faltando.push('endereço do cliente');
   var local = qlTitulo(f.local) || qlTitulo(firma.local); if (!local) faltando.push('cidade da assinatura');
   var data = f.data; if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) faltando.push('data');
   var d = { data: data, local: local, endereco: endereco };
   var advs = (ent.advogados || []).map(function(a){ return qlAdvParaMinuta(a, firma); });
   advs.forEach(function(a, i){ var fa = a.faltando.filter(function(x){ return x !== 'assinatura'; }); if (fa.length) faltando.push(qlTitulo(a.advogado.nome || 'advogado') + ': ' + fa.join(', ')); });
   if (modelo === 'declaracao'){ d.declarante = pessoas[0]; return { dados: d, faltando: faltando }; }
+  if (modelo === 'residencia'){
+    if (lista[0] && qlEhPJ(lista[0])) faltando.push('a declaração de residência é só para pessoa física');
+    d.declarante = pessoas[0]; d.comprovanteDe = qlTitulo(f.comprovanteDe); return { dados: d, faltando: faltando };
+  }
+  if (modelo === 'recibo'){
+    d.pagadores = pessoas;
+    var tit0 = ent.titular ? qlAdvParaMinuta(ent.titular, firma) : null;
+    if (!tit0) faltando.push('advogado que recebe'); else { d.advogado = tit0.advogado; }
+    var vl = qlDinheiro(f.valor); if (!(vl > 0)) faltando.push('valor recebido'); d.valor = vl;
+    d.forma = f.forma || 'pix'; d.referencia = qlTitulo(f.referencia); if (!d.referencia) faltando.push('a que se refere o pagamento');
+    if (f.dataPagamento) d.dataPagamento = f.dataPagamento;
+    return { dados: d, faltando: faltando };
+  }
+  if (modelo === 'substabelecimento'){
+    d.cliente = pessoas[0]; d.reserva = f.reserva === 'sem' ? 'sem' : 'com'; d.autos = qlTitulo(f.autos); d.observacao = qlTitulo(f.observacao);
+    d.substabelecentes = advs.map(function(a){ return a.advogado; }); if (!d.substabelecentes.length) faltando.push('escolha quem substabelece');
+    var subs = (ent.subs || []).map(function(a){ return qlAdvParaMinuta(a, firma); });
+    subs.forEach(function(a){ var fa = a.faltando.filter(function(x){ return x !== 'assinatura'; }); if (fa.length) faltando.push(qlTitulo(a.advogado.nome || 'substabelecido') + ': ' + fa.join(', ')); });
+    d.substabelecidos = subs.map(function(a){ return a.advogado; });
+    if (f.extNome || f.extOabNumero){   /* advogado de fora do escritório: digitado aqui */
+      var ex = { nome: qlTitulo(f.extNome), nacionalidade: qlTitulo(f.extNac) || qlNacionalidadePadrao(f.extSexo), estadoCivil: qlTitulo(f.extEC), sexo: f.extSexo === 'F' ? 'F' : (f.extSexo === 'M' ? 'M' : ''), oab: { numero: qlOabNum(f.extOabNumero), uf: qlTitulo(f.extOabUf).toUpperCase() }, escritorio: qlTitulo(f.extEnd) };
+      var fx = []; if (!ex.nome) fx.push('nome'); if (!ex.sexo) fx.push('sexo'); if (!ex.estadoCivil) fx.push('estado civil'); if (!ex.oab.numero || ex.oab.uf.length !== 2) fx.push('OAB'); if (!ex.escritorio) fx.push('endereço profissional');
+      if (fx.length) faltando.push('advogado substabelecido de fora: ' + fx.join(', ')); else d.substabelecidos.push(ex);
+    }
+    if (!d.substabelecidos.length && !faltando.some(function(x){ return /substabelecido de fora/.test(x); })) faltando.push('escolha ou informe quem recebe o substabelecimento');
+    return { dados: d, faltando: faltando };
+  }
+  if (modelo === 'notificacao'){
+    d.notificantes = pessoas; d.advogados = advs.map(function(a){ return a.advogado; }); if (!d.advogados.length) faltando.push('escolha ao menos um advogado');
+    d.notificado = { nome: qlTitulo(f.notNome), documento: qlTitulo(f.notDoc), endereco: qlTitulo(f.notEnd), sexo: f.notSexo === 'F' ? 'F' : 'M' };
+    if (!d.notificado.nome) faltando.push('nome do notificado'); if (!d.notificado.endereco) faltando.push('endereço do notificado');
+    d.assunto = qlTitulo(f.assunto); if (!d.assunto) faltando.push('assunto');
+    d.fatos = String(f.fatos || '').trim(); if (!d.fatos) faltando.push('fatos'); else if (d.fatos.length > 1900) faltando.push('fatos (máximo de 1.900 letras)');
+    d.exigencia = String(f.exigencia || '').trim(); if (!d.exigencia) faltando.push('o que o notificado deve fazer'); else if (d.exigencia.length > 900) faltando.push('o que deve fazer (máximo de 900 letras)');
+    var pz = parseInt(f.prazo, 10); if (!(pz >= 1 && pz <= 90)) faltando.push('prazo (1 a 90 dias)'); d.prazo = pz;
+    d.consequencia = String(f.consequencia || '').trim(); d.via = qlTitulo(f.via);
+    return { dados: d, faltando: faltando };
+  }
   if (modelo === 'procuracao' || modelo === 'vistas'){
     d.outorgantes = pessoas; d.outorgados = advs.map(function(a){ return a.advogado; });
     if (!d.outorgados.length) faltando.push('escolha ao menos um advogado');

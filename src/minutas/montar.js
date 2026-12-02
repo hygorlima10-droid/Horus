@@ -5,7 +5,8 @@ import { modelos } from './modelos.js';
 import { htmlPaginado, decoracao, PAG } from './paginado.js';
 import { blocosContrato } from './contrato.js';
 
-export const MODELOS = ['declaracao', 'procuracao', 'vistas', 'contrato'];
+export const MODELOS = ['declaracao', 'procuracao', 'vistas', 'contrato', 'recibo', 'substabelecimento', 'residencia', 'notificacao'];
+const TITULO_FOLHA = { declaracao: 'Declaração', residencia: 'Declaração', procuracao: 'Procuração', vistas: 'Procuração', recibo: 'Recibo', substabelecimento: 'Substabelecimento', notificacao: 'Notificação' };
 /* arquivos que o papel timbrado e o texto usam (as fontes são da Microsoft e ficam no R2; as imagens são do escritório) */
 export const ATIVOS_FONTES = ['segoeui.ttf', 'segoeuib.ttf', 'segoeuii.ttf', 'segoeuibi.ttf', 'seguisbi.ttf'];
 export const ATIVOS_IMAGENS = ['image2.png', 'image3.png'];
@@ -25,6 +26,6 @@ export function montarHtml(modelo, dadosBrutos, ativos, hifenizar, rodape) {   /
   const d = prepararDados(modelo, dadosBrutos);
   if (modelo === 'contrato') return htmlPaginado(blocosContrato(d, { assinaturaSrc: d.assinaturaImagem || '' }), A, rodape || '');
   const corpo = modelos[modelo](d);
-  const deco = decoracao('{{K}}', '{{N}}', A, rodape || '', modelo === 'declaracao' ? 'Declaração' : 'Procuração');   // papel timbrado da 2ª página em diante, se o texto não couber numa só
+  const deco = decoracao('{{K}}', '{{N}}', A, rodape || '', TITULO_FOLHA[modelo] || 'Minuta');   // papel timbrado da 2ª página em diante, se o texto não couber numa só
   return paginaUnica(corpo, A, scriptUnica(dicionarioHifen(corpo, hifenizar), deco, PAG.alturaUtil), rodape || '');
 }

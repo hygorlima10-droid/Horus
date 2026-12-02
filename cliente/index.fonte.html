@@ -11904,6 +11904,7 @@ setTimeout(fechar,20000);})();
     if (acao === 'editar'){ abrirClienteEdit({ id:c.id }); return; }
     if (acao === 'minuta'){ try{ mnAbrir(c.id); }catch(e){ console.error('minuta', e); } return; }
     if (acao === 'doccobrar'){ var qc = v.split('|'); try{ hnCobrarDoc(c.id, qc[0], qc[1]); }catch(e){ console.error('cobrar', e); } return; }
+    if (acao === 'recibo'){ try{ var rc = JSON.parse(decodeURIComponent(v)); mnNova({ cid: c.id, modelo: 'recibo', f: { valor: mnDinheiroTxt(rc.v), dataPagamento: rc.d, referencia: 'pagamento (' + rc.l + ') dos honorários advocatícios contratuais referentes a ' + rc.a } }); }catch(e){ console.error('recibo', e); } return; }
     if (acao === 'relfin'){ try{ rptHonorariosCliente(c.id); }catch(e){ console.error('relatorio', e); } return; }
     if (acao === 'hon-novo'){ try{ mnNova({ cid: c.id, modelo: 'contrato' }); }catch(e){ console.error('contrato', e); } return; }
     if (acao === 'hon-inicial'){ try{ honCriarInicial(v); }catch(e){ console.error('inicial', e); } return; }
@@ -32620,8 +32621,25 @@ var QL_MODELOS = [
   { id: 'procuracao', t: 'Procuração', s: 'poderes gerais (ad judicia et extra)', pessoas: 'outorgantes', max: 4 },
   { id: 'vistas', t: 'Procuração para vistas', s: 'poderes limitados a ver os autos', pessoas: 'outorgantes', max: 4 },
   { id: 'declaracao', t: 'Declaração de hipossuficiência', s: 'gratuidade da justiça', pessoas: 'declarante', max: 1 },
-  { id: 'contrato', t: 'Contrato de honorários', s: 'prestação de serviços de advocacia', pessoas: 'contratantes', max: 4 }
+  { id: 'contrato', t: 'Contrato de honorários', s: 'prestação de serviços de advocacia', pessoas: 'contratantes', max: 4 },
+  { id: 'recibo', t: 'Recibo de honorários', s: 'quitação de um pagamento recebido', pessoas: 'pagadores', max: 4, leve: true },
+  { id: 'substabelecimento', t: 'Substabelecimento', s: 'com ou sem reserva de poderes', pessoas: 'cliente', max: 1, leve: true },
+  { id: 'residencia', t: 'Declaração de residência', s: 'Lei 7.115/83 (pessoa física)', pessoas: 'declarante', max: 1 },
+  { id: 'notificacao', t: 'Notificação extrajudicial', s: 'aviso simples com prazo', pessoas: 'notificantes', max: 4, leve: true }
 ];
+/* documentos simples (recibo, substabelecimento, notificação): a parte só precisa de nome, sexo e CPF (ou CNPJ), sem a qualificação completa */
+function qlFaltandoLeve(c){
+  var f = [];
+  if (qlEhPJ(c)){ if (!qlCnpjValido((c.pj || {}).cnpj)) f.push('CNPJ'); return f; }
+  var q = (c && c.qual) || {};
+  if (!qlSexo(q)) f.push('sexo'); if (!qlCpfValido(q.cpf)) f.push('CPF');
+  return f;
+}
+function qlParaLeve(c){
+  if (qlEhPJ(c)){ var p = c.pj || {}; return { pessoa: { tipo: 'pj', nome: qlTitulo(c.nome), cnpj: qlCnpjMascara(p.cnpj), sexo: p.genero === 'M' ? 'M' : 'F' }, faltando: qlFaltandoLeve(c) }; }
+  var q = (c && c.qual) || {};
+  return { pessoa: { nome: qlTitulo(c && c.nome), cpf: qlCpfMascara(q.cpf), sexo: qlSexo(q) }, faltando: qlFaltandoLeve(c) };
+}
 function qlPrimeiroNome(n){ return qlTitulo(n).split(' ')[0] || ''; }
 function qlDinheiro(v){ var s = String(v == null ? '' : v).trim(); if (!s) return NaN; if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, ''); var n = Number(s.replace(/[^\d.\-]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; }
 /* ent: { principal, outros: [cliente], advogados: [perfil], titular: perfil, firma, form: { data, local, endereco, especial, autos, acao, objetoResumo, foro, total, parcelas, primeiroVencimento, pagamento, chavePix } }
@@ -32632,19 +32650,57 @@ function qlMontarMinuta(modelo, ent){
   if (!mod) return { dados: null, faltando: ['modelo'] };
   lista = lista.slice(0, mod.max);
   lista.forEach(function(cl){
-    var idx = (ent.assinam || {})[cl.id], r = qlParaMinuta(cl, idx); pessoas.push(r.pessoa);
-    if (qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
+    var idx = (ent.assinam || {})[cl.id], r = mod.leve ? qlParaLeve(cl) : qlParaMinuta(cl, idx); pessoas.push(r.pessoa);
+    if (!mod.leve && qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
     else if (r.faltando.length) faltando.push(qlTitulo(cl.nome) + ': ' + r.faltando.join(', '));
   });
   var primeiraPF = lista.filter(function(cl){ return !qlEhPJ(cl); })[0];   // o endereço de residência só vale para pessoa física (a pessoa jurídica tem a sede)
   var endereco = qlTitulo(f.endereco) || (primeiraPF ? qlEnderecoLinha(primeiraPF.qual || {}) : '');
-  if (primeiraPF && !endereco) faltando.push('endereço do cliente');
+  if (primeiraPF && !endereco && !mod.leve) faltando.push('endereço do cliente');
   var local = qlTitulo(f.local) || qlTitulo(firma.local); if (!local) faltando.push('cidade da assinatura');
   var data = f.data; if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) faltando.push('data');
   var d = { data: data, local: local, endereco: endereco };
   var advs = (ent.advogados || []).map(function(a){ return qlAdvParaMinuta(a, firma); });
   advs.forEach(function(a, i){ var fa = a.faltando.filter(function(x){ return x !== 'assinatura'; }); if (fa.length) faltando.push(qlTitulo(a.advogado.nome || 'advogado') + ': ' + fa.join(', ')); });
   if (modelo === 'declaracao'){ d.declarante = pessoas[0]; return { dados: d, faltando: faltando }; }
+  if (modelo === 'residencia'){
+    if (lista[0] && qlEhPJ(lista[0])) faltando.push('a declaração de residência é só para pessoa física');
+    d.declarante = pessoas[0]; d.comprovanteDe = qlTitulo(f.comprovanteDe); return { dados: d, faltando: faltando };
+  }
+  if (modelo === 'recibo'){
+    d.pagadores = pessoas;
+    var tit0 = ent.titular ? qlAdvParaMinuta(ent.titular, firma) : null;
+    if (!tit0) faltando.push('advogado que recebe'); else { d.advogado = tit0.advogado; }
+    var vl = qlDinheiro(f.valor); if (!(vl > 0)) faltando.push('valor recebido'); d.valor = vl;
+    d.forma = f.forma || 'pix'; d.referencia = qlTitulo(f.referencia); if (!d.referencia) faltando.push('a que se refere o pagamento');
+    if (f.dataPagamento) d.dataPagamento = f.dataPagamento;
+    return { dados: d, faltando: faltando };
+  }
+  if (modelo === 'substabelecimento'){
+    d.cliente = pessoas[0]; d.reserva = f.reserva === 'sem' ? 'sem' : 'com'; d.autos = qlTitulo(f.autos); d.observacao = qlTitulo(f.observacao);
+    d.substabelecentes = advs.map(function(a){ return a.advogado; }); if (!d.substabelecentes.length) faltando.push('escolha quem substabelece');
+    var subs = (ent.subs || []).map(function(a){ return qlAdvParaMinuta(a, firma); });
+    subs.forEach(function(a){ var fa = a.faltando.filter(function(x){ return x !== 'assinatura'; }); if (fa.length) faltando.push(qlTitulo(a.advogado.nome || 'substabelecido') + ': ' + fa.join(', ')); });
+    d.substabelecidos = subs.map(function(a){ return a.advogado; });
+    if (f.extNome || f.extOabNumero){   /* advogado de fora do escritório: digitado aqui */
+      var ex = { nome: qlTitulo(f.extNome), nacionalidade: qlTitulo(f.extNac) || qlNacionalidadePadrao(f.extSexo), estadoCivil: qlTitulo(f.extEC), sexo: f.extSexo === 'F' ? 'F' : (f.extSexo === 'M' ? 'M' : ''), oab: { numero: qlOabNum(f.extOabNumero), uf: qlTitulo(f.extOabUf).toUpperCase() }, escritorio: qlTitulo(f.extEnd) };
+      var fx = []; if (!ex.nome) fx.push('nome'); if (!ex.sexo) fx.push('sexo'); if (!ex.estadoCivil) fx.push('estado civil'); if (!ex.oab.numero || ex.oab.uf.length !== 2) fx.push('OAB'); if (!ex.escritorio) fx.push('endereço profissional');
+      if (fx.length) faltando.push('advogado substabelecido de fora: ' + fx.join(', ')); else d.substabelecidos.push(ex);
+    }
+    if (!d.substabelecidos.length && !faltando.some(function(x){ return /substabelecido de fora/.test(x); })) faltando.push('escolha ou informe quem recebe o substabelecimento');
+    return { dados: d, faltando: faltando };
+  }
+  if (modelo === 'notificacao'){
+    d.notificantes = pessoas; d.advogados = advs.map(function(a){ return a.advogado; }); if (!d.advogados.length) faltando.push('escolha ao menos um advogado');
+    d.notificado = { nome: qlTitulo(f.notNome), documento: qlTitulo(f.notDoc), endereco: qlTitulo(f.notEnd), sexo: f.notSexo === 'F' ? 'F' : 'M' };
+    if (!d.notificado.nome) faltando.push('nome do notificado'); if (!d.notificado.endereco) faltando.push('endereço do notificado');
+    d.assunto = qlTitulo(f.assunto); if (!d.assunto) faltando.push('assunto');
+    d.fatos = String(f.fatos || '').trim(); if (!d.fatos) faltando.push('fatos'); else if (d.fatos.length > 1900) faltando.push('fatos (máximo de 1.900 letras)');
+    d.exigencia = String(f.exigencia || '').trim(); if (!d.exigencia) faltando.push('o que o notificado deve fazer'); else if (d.exigencia.length > 900) faltando.push('o que deve fazer (máximo de 900 letras)');
+    var pz = parseInt(f.prazo, 10); if (!(pz >= 1 && pz <= 90)) faltando.push('prazo (1 a 90 dias)'); d.prazo = pz;
+    d.consequencia = String(f.consequencia || '').trim(); d.via = qlTitulo(f.via);
+    return { dados: d, faltando: faltando };
+  }
   if (modelo === 'procuracao' || modelo === 'vistas'){
     d.outorgantes = pessoas; d.outorgados = advs.map(function(a){ return a.advogado; });
     if (!d.outorgados.length) faltando.push('escolha ao menos um advogado');
@@ -32910,7 +32966,7 @@ function hnCardHtml(d, du, dr, hoje){
   var atraso = dr.atrasado > 0.004, quitado = dr.receber <= 0.004 && dr.contratado > 0.004, pct = dr.contratado > 0.004 ? Math.min(100, Math.round(dr.recebido / dr.contratado * 100)) : 0;
   var estado = quitado ? '<span class="cq-pill ok">✓ tudo recebido</span>' : (atraso ? '<span class="cq-pill hn-atr">em atraso ' + fmtMoeda(dr.atrasado) + '</span>' : '<span class="cq-pill falta">a receber ' + fmtMoeda(dr.receber) + '</span>');
   var ord = du.slice().sort(function(a, b){ return String(a.data || '9999').localeCompare(String(b.data || '9999')) || (a.numero || 0) - (b.numero || 0); });
-  var linhas = ord.slice(0, 8).map(function(u){ var st = hnStatusUn(u, hoje); return '<div class="hn-pa"><span>' + e(u.label || 'Pagamento') + (u.data ? ' · ' + e(fmtData(u.data)) : '') + '<b>' + fmtMoeda(u.valor) + '</b></span><span class="cq-pill ' + (st[0] === 'pre' ? 'hn-atr' : (st[0] === 'pok' ? 'ok' : (st[0] === 'pam' ? 'falta' : 'hn-cz'))) + '">' + e(st[1]) + '</span></div>'; }).join('') + (ord.length > 8 ? '<div class="s" style="color:var(--ink-soft)">e mais ' + (ord.length - 8) + ' parcela(s): abra para ver todas.</div>' : '');
+  var linhas = ord.slice(0, 8).map(function(u){ var st = hnStatusUn(u, hoje); return '<div class="hn-pa"><span>' + e(u.label || 'Pagamento') + (u.data ? ' · ' + e(fmtData(u.data)) : '') + '<b>' + fmtMoeda(u.valor) + '</b></span><span class="hn-pd"><span class="cq-pill ' + (st[0] === 'pre' ? 'hn-atr' : (st[0] === 'pok' ? 'ok' : (st[0] === 'pam' ? 'falta' : 'hn-cz'))) + '">' + e(st[1]) + '</span>' + (st[0] === 'pok' ? '<button type="button" class="btn-text hn-rec" data-pf="recibo" data-v="' + e(encodeURIComponent(JSON.stringify({ v: Number(u.valor) || 0, d: /^\d{4}-\d{2}-\d{2}$/.test(u.dataRec || '') ? u.dataRec : '', l: u.label || 'Pagamento', a: tit }))) + '">Recibo</button>' : '') + '</span></div>'; }).join('') + (ord.length > 8 ? '<div class="s" style="color:var(--ink-soft)">e mais ' + (ord.length - 8) + ' parcela(s): abra para ver todas.</div>' : '');
   return '<div class="hn-card' + (quitado ? ' q' : (atraso ? ' a' : '')) + '"><div class="hn-t"><b>' + e(tit) + '</b><span class="badge">' + e(rotulo) + '</span></div>' +
     '<div class="s">' + fmtMoeda(dr.contratado) + (ord.length > 1 ? ' · ' + ord.length + ' parcelas' : '') + (doc.numeroProcesso ? ' · Proc. ' + e(doc.numeroProcesso) : '') + (mn ? ' · contrato ' + (mn.geradoEm ? 'gerado em ' + e(fmtData(String(mn.geradoEm).slice(0, 10))) : 'em rascunho') : '') + '</div>' +
     '<div class="hn-barra"><i style="width:' + pct + '%"></i></div><div class="hn-res">' + estado + '<span class="s">recebido ' + fmtMoeda(dr.recebido) + '</span></div>' + linhas +
@@ -32955,7 +33011,7 @@ function honUsarContratoAtualizar(){
   st.textContent = '.hn-card{background:var(--surface);border:1.5px solid var(--border);border-left:5px solid #2a78d6;border-radius:14px;padding:10px 12px;margin:0 0 10px}.hn-card.q{border-left-color:#1F8A4C}.hn-card.a{border-left-color:#d93b3b}.hn-t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.hn-t b{font-size:var(--t4);line-height:1.3;overflow-wrap:anywhere}' +
     '.hn-barra{height:7px;border-radius:99px;background:var(--surface-2,#e6e9f0);margin:8px 0 6px;overflow:hidden}.hn-barra i{display:block;height:100%;background:#1F8A4C}.hn-res{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}' +
     '.hn-pa{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding:6px 0;font-size:var(--t3)}.hn-pa>span:first-child{display:flex;flex-direction:column;gap:1px}.hn-pa b{font-weight:700}' +
-    '.cq-pill.hn-atr{background:#fde8e8;color:#b42318}.cq-pill.hn-cz{background:#eceef3;color:#59627a}.hn-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.hn-bt{flex:1 1 auto;min-width:120px;justify-content:center}';
+    '.cq-pill.hn-atr{background:#fde8e8;color:#b42318}.cq-pill.hn-cz{background:#eceef3;color:#59627a}.hn-pd{display:flex;align-items:center;gap:6px;flex-shrink:0}.hn-rec{min-height:44px;padding:0 8px;font-weight:700}.hn-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.hn-bt{flex:1 1 auto;min-width:120px;justify-content:center}';
   document.head.appendChild(st);
   var ov = qs('overlay'); if (!ov) return;
   var atualizar = function(){ try{ honUsarContratoAtualizar(); }catch(e){} };
@@ -33394,10 +33450,11 @@ function mnNova(ctx){
   if (!cid && proc){ var ids = mnClientesDoProcesso(proc); if (ids.length) cid = ids[0]; }
   var c = cid ? clienteById(cid) : null;
   mnS = { cid: c ? cid : '', modelo: doc ? doc.modelo : (ctx.modelo || 'procuracao'), outros: doc ? (doc.outros || []).filter(function(i){ return !!clienteById(i); }) : [], assinam: doc ? JSON.parse(JSON.stringify(doc.assinam || {})) : {},
-    advs: doc ? (doc.advs || []).slice() : [], titular: doc ? (doc.titular || '') : '', canais: doc ? (doc.canais || []).slice() : [],
-    f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1', modalidade: 'fixo' },
+    advs: doc ? (doc.advs || []).slice() : [], subs: doc ? (doc.subs || []).slice() : [], titular: doc ? (doc.titular || '') : '', canais: doc ? (doc.canais || []).slice() : [],
+    f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1', modalidade: 'fixo', prazo: '10', forma: 'pix', reserva: 'com', notSexo: 'M' },
     firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : '') }, doc: doc, padrao: !doc };
   if (caso) mnPreencherDeCaso(caso);
+  if (!doc && ctx.f) Object.keys(ctx.f).forEach(function(k){ if (ctx.f[k] != null && ctx.f[k] !== '') mnS.f[k] = ctx.f[k]; });   /* valores já conhecidos (ex.: recibo de uma parcela paga) */
   if (!doc && c && proc){   /* vindo de um processo: os outros clientes dele entram como outras partes e o número vai para os autos */
     mnS.outros = mnClientesDoProcesso(proc).filter(function(i){ return i !== mnS.cid; }).slice(0, 3); mnS.f.autos = proc;
   }
@@ -33415,6 +33472,7 @@ function mnNova(ctx){
       var t = e.target; if (!t || !t.getAttribute) return;
       var a = t.getAttribute('data-mna');
       if (a === 'adv'){ var i = mnS.advs.indexOf(t.value); if (t.checked && i < 0) mnS.advs.push(t.value); if (!t.checked && i >= 0) mnS.advs.splice(i, 1); mnPendencias(); }
+      else if (a === 'sub'){ var k2 = mnS.subs.indexOf(t.value); if (t.checked && k2 < 0) mnS.subs.push(t.value); if (!t.checked && k2 >= 0) mnS.subs.splice(k2, 1); mnPendencias(); }
       else if (a === 'canal'){ var j = mnS.canais.indexOf(t.value); if (t.checked && j < 0) mnS.canais.push(t.value); if (!t.checked && j >= 0) mnS.canais.splice(j, 1); mnPendencias(); }
       else if (a === 'titular'){ mnS.titular = t.value; mnPendencias(); }
       else if (a === 'rep'){ var cid2 = t.getAttribute('data-cid'), cl = clienteById(cid2), sel = mnAssinam(cl), n = parseInt(t.value, 10), pos = sel.indexOf(n); if (t.checked && pos < 0) sel.push(n); if (!t.checked && pos >= 0) sel.splice(pos, 1); sel.sort(function(x, y){ return x - y; }); mnS.assinam[cid2] = sel; mnPendencias(); }
@@ -33477,7 +33535,7 @@ function mnEntrada(){
   var advs = mnS.modelo === 'contrato' ? sel(mnS.canais) : sel(mnS.advs);
   var pessoas = [c].concat(mnS.outros.map(clienteById)).filter(Boolean), assinam = {};
   pessoas.forEach(function(p){ if (qlEhPJ(p)) assinam[p.id] = mnAssinam(p); });
-  return { principal: c, outros: mnS.outros.map(clienteById).filter(Boolean), advogados: advs, titular: perfis[mnS.titular] || null, firma: mnS.firma || {}, form: mnS.f, assinam: assinam };
+  return { principal: c, outros: mnS.outros.map(clienteById).filter(Boolean), advogados: advs, titular: perfis[mnS.titular] || null, subs: sel(mnS.subs || []), firma: mnS.firma || {}, form: mnS.f, assinam: assinam };
 }
 /* representantes da pessoa jurídica que assinam esta minuta (padrão: todos se assinam em conjunto; só o primeiro se cada um assina sozinho) */
 function mnAssinam(c){
@@ -33516,6 +33574,34 @@ function mnContextoHtml(){
 function mnCampo(id, rot, html){ return '<div class="field"><label class="field-label" for="' + id + '">' + rot + '</label>' + html + '</div>'; }
 function mnIn(k, rot, o){ o = o || {}; var id = o.id || 'mn_' + k; return mnCampo(id, rot, '<input type="' + (o.tipo || 'text') + '" id="' + id + '" data-mnf="' + k + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.list ? ' list="' + o.list + '"' : '') + ' maxlength="' + (o.max || 200) + '" autocomplete="off" value="' + escapeHtml(mnS.f[k] || '') + '"' + (o.ph ? ' placeholder="' + escapeHtml(o.ph) + '"' : '') + '>' + (o.extra || '')); }
 
+/* campos dos documentos simples (recibo, substabelecimento, declaração de residência, notificação) */
+function mnSelect(id, k, rot, opcoes){ return mnCampo(id, rot, '<select id="' + id + '" class="filter-select" style="width:100%" data-mnf="' + k + '">' + opcoes.map(function(o){ return '<option value="' + o[0] + '"' + ((mnS.f[k] || opcoes[0][0]) === o[0] ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('') + '</select>'); }
+function mnTexto(id, k, rot, o){ o = o || {}; return mnCampo(id, rot, '<textarea id="' + id + '" rows="' + (o.rows || 4) + '" data-mnf="' + k + '" maxlength="' + (o.max || 1900) + '"' + (o.ph ? ' placeholder="' + escapeHtml(o.ph) + '"' : '') + '>' + escapeHtml(mnS.f[k] || '') + '</textarea>'); }
+function mnCamposSimples(mod){
+  var h = '';
+  if (mod.id === 'recibo'){
+    h += mnIn('valor', 'Valor recebido (R$)', { mode: 'decimal', max: 16, ph: '2.000,00' }) + mnSelect('mn_forma', 'forma', 'Forma de pagamento', [['pix', 'Pix'], ['cartao', 'Cartão'], ['boleto', 'Boleto'], ['transferencia', 'Transferência bancária'], ['dinheiro', 'Dinheiro']]) +
+      mnIn('dataPagamento', 'Data em que recebeu (opcional)', { tipo: 'date' }) + mnTexto('mn_ref', 'referencia', 'Referente a', { rows: 3, max: 300, ph: 'Ex.: parcela 2 de 3 dos honorários da Ação de Cobrança contra o Banco X' });
+  } else if (mod.id === 'substabelecimento'){
+    var pr = mnProcessosDoCliente();
+    h += mnSelect('mn_reserva', 'reserva', 'Reserva de poderes', [['com', 'Com reserva de poderes'], ['sem', 'Sem reserva de poderes']]) +
+      mnIn('autos', 'Número dos autos (opcional)', { max: 60, list: 'mn_autos', ph: '0000000-00.0000.0.00.0000', extra: '<datalist id="mn_autos">' + pr.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' }) +
+      mnIn('observacao', 'Observação (opcional)', { max: 400, ph: 'Ex.: para atuar apenas na audiência do dia 10/12' }) +
+      '<div class="f-sec-t" style="margin-top:12px">Substabelecido de fora do escritório (opcional)</div><div class="saldo-data" style="margin-bottom:6px">Preencha só se o advogado que recebe não está cadastrado em Configurações.</div>' +
+      mnIn('extNome', 'Nome do advogado', { max: 120 }) + '<div class="pb-dois">' + mnSelect('mn_extsexo', 'extSexo', 'Sexo', [['', 'Escolha'], ['M', 'Masculino'], ['F', 'Feminino']]) + mnIn('extEC', 'Estado civil', { max: 40, ph: 'casado' }) + '</div>' +
+      '<div class="pb-dois">' + mnIn('extOabNumero', 'OAB n.º', { mode: 'numeric', max: 12 }) + mnIn('extOabUf', 'UF', { max: 2, ph: 'GO' }) + '</div>' + mnIn('extNac', 'Nacionalidade (opcional)', { max: 40, ph: 'brasileiro' }) + mnIn('extEnd', 'Endereço profissional', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' });
+  } else if (mod.id === 'residencia'){
+    h += mnIn('comprovanteDe', 'Comprovante em nome de outra pessoa? (opcional)', { max: 200, ph: 'Ex.: Roberto Prado (cônjuge)' });
+  } else if (mod.id === 'notificacao'){
+    h += '<div class="f-sec-t" style="margin-top:6px">Notificado (quem recebe)</div>' + mnIn('notNome', 'Nome', { max: 160 }) + mnSelect('mn_notsexo', 'notSexo', 'Tratamento', [['M', 'o Notificado (masculino ou empresa “o”)'], ['F', 'a Notificada (feminino ou empresa “a”)']]) +
+      mnIn('notDoc', 'CPF ou CNPJ (opcional)', { max: 30 }) + mnIn('notEnd', 'Endereço', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) +
+      mnIn('assunto', 'Assunto', { max: 150, ph: 'Ex.: Cobrança de aluguéis em atraso' }) + mnTexto('mn_fatos', 'fatos', 'Dos fatos', { rows: 6, max: 1900, ph: 'Conte o que aconteceu. Uma linha em branco separa os parágrafos.' }) +
+      mnTexto('mn_exig', 'exigencia', 'O que o notificado deve fazer', { rows: 3, max: 900, ph: 'Ex.: pagar os aluguéis vencidos, no valor de R$ 6.000,00, mediante PIX' }) +
+      mnIn('prazo', 'Prazo (dias)', { mode: 'numeric', max: 2, ph: '10' }) + mnIn('via', 'Como será enviada (opcional)', { max: 120, ph: 'Ex.: por carta com aviso de recebimento e por WhatsApp' }) +
+      mnTexto('mn_cons', 'consequencia', 'Consequência do descumprimento (opcional)', { rows: 3, max: 500, ph: 'Em branco: “serão adotadas as medidas judiciais cabíveis…”' });
+  }
+  return h;
+}
 function mnDesenhar(){
   var c = mnCliente();
   if (!c){   /* primeiro passo: quem é o cliente */
@@ -33534,21 +33620,23 @@ function mnDesenhar(){
   /* modelo */
   h += '<div class="f-sec"><div class="f-sec-t">Modelo</div><div class="mn-modelos">' + QL_MODELOS.map(function(m){ return '<button type="button" class="mn-mod' + (m.id === mnS.modelo ? ' on' : '') + '" data-mna="modelo" data-v="' + m.id + '"><b>' + escapeHtml(m.t) + '</b><small>' + escapeHtml(m.s) + '</small></button>'; }).join('') + '</div></div>';
   /* pessoas */
-  var rotP = mod.id === 'declaracao' ? 'Declarante' : (mod.id === 'contrato' ? 'Contratantes' : 'Outorgantes');
+  var rotP = { declaracao: 'Declarante', residencia: 'Declarante', contrato: 'Contratantes', recibo: 'Quem pagou', substabelecimento: 'Cliente representado', notificacao: 'Notificantes (clientes)' }[mod.id] || 'Outorgantes';
   h += '<div class="f-sec"><div class="f-sec-t">' + rotP + '</div>' + mnPessoaHtml(c, true) + mnS.outros.map(function(id){ var o = clienteById(id); return o ? mnPessoaHtml(o, false) : ''; }).join('') +
     (mod.max > 1 && mnS.outros.length + 1 < mod.max ? '<div id="mn_add_box"><button type="button" class="btn btn-ghost pb-b" data-mna="addabrir">＋ Incluir outra pessoa (cônjuge, sócio…)</button></div>' : '') + '</div>';
   /* advogados */
-  if (mod.id !== 'declaracao'){
-    if (mod.id === 'contrato'){
-      h += '<div class="f-sec"><div class="f-sec-t">Advogado titular (contratada)</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="radio" name="mn_tit" data-mna="titular" value="' + escapeHtml(p._id) + '"' + (mnS.titular === p._id ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (p.sociedade && p.sociedade.nome ? '' : 'sem sociedade · ') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + (p.assinatura ? ' · assinatura' : ' · sem assinatura') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>' +
-        '<div class="f-sec"><div class="f-sec-t">WhatsApp dos advogados no contrato</div>' + perfis.map(function(p){ return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="canal" value="' + escapeHtml(p._id) + '"' + (mnS.canais.indexOf(p._id) >= 0 ? ' checked' : '') + (p.whatsapp ? '' : ' disabled') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + escapeHtml(p.whatsapp || 'sem WhatsApp cadastrado') + '</small></span></label>'; }).join('') + '</div>';
-    } else {
-      h += '<div class="f-sec"><div class="f-sec-t">Advogados outorgados</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="adv" value="' + escapeHtml(p._id) + '"' + (mnS.advs.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>';
-    }
-  }
+  var advLista = function(tipo, titulo, sel){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="' + tipo + '" value="' + escapeHtml(p._id) + '"' + (sel.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
+  var advRadio = function(titulo){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="radio" name="mn_tit" data-mna="titular" value="' + escapeHtml(p._id) + '"' + (mnS.titular === p._id ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (p.sociedade && p.sociedade.nome ? '' : 'sem sociedade · ') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + (p.assinatura ? ' · assinatura' : ' · sem assinatura') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
+  if (mod.id === 'contrato'){
+    h += advRadio('Advogado titular (contratada)') +
+      '<div class="f-sec"><div class="f-sec-t">WhatsApp dos advogados no contrato</div>' + perfis.map(function(p){ return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="canal" value="' + escapeHtml(p._id) + '"' + (mnS.canais.indexOf(p._id) >= 0 ? ' checked' : '') + (p.whatsapp ? '' : ' disabled') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + escapeHtml(p.whatsapp || 'sem WhatsApp cadastrado') + '</small></span></label>'; }).join('') + '</div>';
+  } else if (mod.id === 'recibo') h += advRadio('Advogado que recebe');
+  else if (mod.id === 'substabelecimento') h += advLista('adv', 'Substabelecentes (quem passa os poderes)', mnS.advs) + advLista('sub', 'Substabelecidos do escritório (quem recebe)', mnS.subs);
+  else if (mod.id === 'notificacao') h += advLista('adv', 'Advogados que assinam a notificação', mnS.advs);
+  else if (mod.id !== 'declaracao' && mod.id !== 'residencia') h += advLista('adv', 'Advogados outorgados', mnS.advs);
   /* dados da minuta */
   h += '<div class="f-sec"><div class="f-sec-t">Dados da minuta</div><div class="pb-dois">' + mnIn('local', 'Cidade', { max: 60 }) + mnIn('data', 'Data', { tipo: 'date' }) + '</div>' +
-    (mnTemPF() ? mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) : '<div class="saldo-data">A pessoa jurídica usa o endereço da sede, do cadastro.</div>');
+    (mod.leve ? '' : mnTemPF() ? mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) : '<div class="saldo-data">A pessoa jurídica usa o endereço da sede, do cadastro.</div>');
+  h += mnCamposSimples(mod);
   if (mod.id === 'procuracao') h += mnIn('acao', 'Objeto / ação (opcional)', { max: 300, ph: 'Ex.: Ação de Cobrança contra o Banco X (deixe em branco para uma procuração geral)' }) + mnCampo('mn_especial', 'Poderes especiais (opcional)', '<textarea id="mn_especial" rows="3" data-mnf="especial" maxlength="800" placeholder="Ex.: poderes para desistir, firmar compromisso…">' + escapeHtml(mnS.f.especial || '') + '</textarea>');
   if (mod.id === 'vistas'){ var pr = mnProcessosDoCliente(); h += mnIn('autos', 'Número dos autos', { max: 60, list: 'mn_autos', ph: '0000000-00.0000.0.00.0000', extra: '<datalist id="mn_autos">' + pr.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' }); }
   if (mod.id === 'contrato'){
@@ -33746,11 +33834,12 @@ function mnPerguntarCadastro(){
 }
 function mnSemPerfis(){ return '<div class="saldo-data">Nenhum advogado cadastrado ainda. O proprietário cadastra em Configurações › Advogados e escritório.</div>'; }
 function mnPessoaHtml(c, principal){
-  var pj = qlEhPJ(c), sel = pj ? mnAssinam(c) : [], f = pj ? qlPJFaltando(c, sel) : qlFaltando(c);
+  var md = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], leve = !!(md && md.leve);   /* documentos simples: só nome, sexo e CPF/CNPJ */
+  var pj = qlEhPJ(c), sel = pj && !leve ? mnAssinam(c) : [], f = leve ? qlFaltandoLeve(c) : (pj ? qlPJFaltando(c, sel) : qlFaltando(c));
   var reps = pj ? ((c.pj && c.pj.representantes) || []) : [];
   return '<div class="esq-card" style="flex-wrap:wrap"><div><b>' + escapeHtml(c.nome) + '</b>' + (pj ? '<small class="saldo-data">pessoa jurídica' + (c.pj && c.pj.cnpj ? ' · ' + escapeHtml(c.pj.cnpj) : '') + '</small>' : '') + '<small class="' + (f.length ? 'esq-falta' : 'esq-ok') + '">' + (f.length ? 'falta: ' + escapeHtml(f.join('; ')) : 'ficha completa') + '</small></div>' +
     '<div style="display:flex;gap:6px;flex-shrink:0">' + (f.length ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ficha" data-v="' + escapeHtml(c.id) + '">Completar</button>' : '') + (principal ? '<button type="button" class="btn-text pb-b" data-mna="trocar">Trocar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mna="tirar" data-v="' + escapeHtml(c.id) + '">Tirar</button>') + '</div>' +
-    (pj ? '<div style="flex-basis:100%"><div class="saldo-data" style="margin:6px 0 2px">Quem assina pela empresa' + ((c.pj && c.pj.assinatura === 'isolada') ? ' (basta um)' : ' (em conjunto)') + ':</div>' + (reps.length ? reps.map(function(r, i){ return '<label class="ad-it" style="border:0;padding:4px 0"><input type="checkbox" data-mna="rep" data-cid="' + escapeHtml(c.id) + '" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(r.nome || 'Representante ' + (i + 1)) + '</b> <small class="saldo-data">' + escapeHtml(r.cargo || '') + '</small></span></label>'; }).join('') : '<div class="saldo-data">Nenhum representante cadastrado.</div>') + '</div>' : '') + '</div>';
+    (pj && !leve ? '<div style="flex-basis:100%"><div class="saldo-data" style="margin:6px 0 2px">Quem assina pela empresa' + ((c.pj && c.pj.assinatura === 'isolada') ? ' (basta um)' : ' (em conjunto)') + ':</div>' + (reps.length ? reps.map(function(r, i){ return '<label class="ad-it" style="border:0;padding:4px 0"><input type="checkbox" data-mna="rep" data-cid="' + escapeHtml(c.id) + '" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(r.nome || 'Representante ' + (i + 1)) + '</b> <small class="saldo-data">' + escapeHtml(r.cargo || '') + '</small></span></label>'; }).join('') : '<div class="saldo-data">Nenhum representante cadastrado.</div>') + '</div>' : '') + '</div>';
 }
 function mnResultadoHtml(){
   var r = mnS.resultado;
@@ -33762,7 +33851,7 @@ function mnResultadoHtml(){
 function mnDocAtual(gerou){
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], agora = new Date().toISOString(), antes = mnS.doc || {};
   return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : ''), atendimentoId: mnS.ctx.atendimentoId || '',
-    f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), titular: mnS.titular, canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
+    f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), subs: (mnS.subs || []).slice(), titular: mnS.titular, canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
     casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0) };
 }
 function mnSalvar(gerou){
@@ -33790,7 +33879,7 @@ function mnGerar(){
 function mnClique(ev){
   var b = ev.target.closest ? ev.target.closest('[data-mna]') : null; if (!b || b.tagName === 'INPUT') return;
   var a = b.getAttribute('data-mna'), v = b.getAttribute('data-v') || '';
-  if (a === 'modelo'){ mnS.modelo = v; mnS.erro = ''; if (v === 'declaracao') mnS.outros = []; mnDesenhar(); }
+  if (a === 'modelo'){ mnS.modelo = v; mnS.erro = ''; var md = QL_MODELOS.filter(function(x){ return x.id === v; })[0]; if (md && md.max === 1) mnS.outros = []; mnDesenhar(); }
   else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
   else if (a === 'tirar'){ mnS.outros = mnS.outros.filter(function(x){ return x !== v; }); mnDesenhar(); }

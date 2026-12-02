@@ -32,3 +32,11 @@ export function partesTexto(ps, endereco, e) {
 export function assinantes(ps) {
   return ps.flatMap((p) => (ehPJ(p) ? (p.representantes || []).map((r) => ({ nome: r.nome, sub: `${r.cargo} da ${p.nome}` })) : [{ nome: p.nome, sub: '' }]));
 }
+
+/* parte qualificada de forma simples (recibo, substabelecimento, notificação): só o nome e o CPF ou o CNPJ.
+   Pessoa física: { nome, cpf, sexo }; pessoa jurídica: { tipo: 'pj', nome, cnpj, sexo }. */
+export const qualLeve = (p, e) => (ehPJ(p)
+  ? e.nome(p.nome) + e.txt(`, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º ${p.cnpj}`)
+  : e.nome(p.nome) + e.txt(`, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`));
+/* várias partes simples: "A, inscrito…, e B, inscrita…" */
+export const partesLeves = (ps, e) => ps.map((p) => qualLeve(p, e)).join(e.txt(' e '));
