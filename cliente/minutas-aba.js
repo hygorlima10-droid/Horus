@@ -162,13 +162,14 @@ function cfConferir(){
     var caso = mnCasoDaMinuta(d.id, d.casoId);
     if (!caso){ r.semCadastro.push(d); return; }
     ligados[caso.id] = 1;
-    var n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1, tot = mnCasoTotal(caso), meu = qlDinheiro((d.f || {}).total), np = parseInt((d.f || {}).parcelas, 10) || 1;
-    if (meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n)) r.divergentes.push({ d: d, caso: caso, meu: meu, np: np, tot: tot, n: n });
+    var dv = mnHonDiverge(d.f, caso);
+    if (dv) r.divergentes.push({ d: d, caso: caso, meu: dv.meu, cad: dv.cad });
   });
   var corte = mnT.docs.map(function(d){ return String(d.criadoEm || ''); }).filter(Boolean).sort()[0] || '';
   if (corte) casos.forEach(function(c){
     if (c.doProcesso || c.arquivado || c.concluido || ligados[c.id]) return;
-    var m = c.modalidadeHonorario || 'fixo'; if ((m !== 'fixo' && m !== 'fixo_exito') || !(Number(c.valorHonorarios) > 0)) return;
+    var m = c.modalidadeHonorario || 'fixo'; if (m === 'sem_honorarios' || m === 'aguardando_murilo') return;
+    if (!(Number(c.valorHonorarios) > 0 || Number(c.percentualExito) > 0 || Number(c.valorExitoFixo) > 0 || (m === 'desfecho' && c.variavel))) return;
     if (String(c.criadoEm || '') < corte) return;
     r.semContrato.push(c);
   });
@@ -189,9 +190,9 @@ function cfSheetHtml(){
   var r = cfConferir(), e = escapeHtml, h = '';
   var nome = function(d){ return e([d.clienteNome].concat(d.outrosNomes || []).filter(Boolean).join(' e ') || 'sem cliente'); };
   var bloco = function(tit, expl, n, itens){ return '<div class="f-sec"><div class="f-sec-t">' + tit + ' (' + n + ')</div><div class="saldo-data" style="margin-bottom:8px">' + expl + '</div>' + (n ? itens : '<div class="mn-ok">Tudo certo aqui.</div>') + '</div>'; };
-  h += bloco('Contratos sem honorários cadastrados', 'O contrato foi gerado, mas os honorários não estão na ficha do cliente: não entram no “a receber”.', r.semCadastro.length, r.semCadastro.map(function(d){ var t = qlDinheiro((d.f || {}).total); return cfLinhaHtml(nome(d), e((d.f && d.f.acao) || 'Contrato de honorários') + (t > 0 ? ' · ' + fmtMoeda(t) : ''), '<button type="button" class="btn btn-primary pb-b" data-cf="cadastrar" data-id="' + e(d.id) + '">Cadastrar honorários</button><button type="button" class="btn btn-ghost pb-b" data-cf="abrir" data-id="' + e(d.id) + '">Abrir minuta</button>'); }).join(''));
-  h += bloco('Contratos com valores diferentes dos honorários', 'O valor ou o número de parcelas do contrato não bate com os honorários cadastrados. Abra a minuta e escolha qual vale.', r.divergentes.length, r.divergentes.map(function(x){ return cfLinhaHtml(nome(x.d), e((x.d.f && x.d.f.acao) || 'Contrato') + '<br>Contrato: ' + fmtMoeda(x.meu) + ' em ' + x.np + ' · Cadastrado: ' + fmtMoeda(x.tot) + ' em ' + x.n, '<button type="button" class="btn btn-primary pb-b" data-cf="abrir" data-id="' + e(x.d.id) + '">Resolver na minuta</button>'); }).join(''));
-  h += bloco('Iniciais com honorário fixo sem contrato no sistema', 'Só para conferir (não entra no aviso da Central): Iniciais criadas depois que as Minutas começaram a ser usadas e que não têm contrato gerado aqui.', r.semContrato.length, r.semContrato.map(function(c){ return cfLinhaHtml(e(c.cliente || 'Sem nome'), e(c.nomeAcao || 'Inicial') + ' · ' + fmtMoeda(c.valorHonorarios), '<button type="button" class="btn btn-ghost pb-b" data-cf="contrato" data-id="' + e(c.id) + '">Gerar contrato</button><button type="button" class="btn btn-ghost pb-b" data-cf="inicial" data-id="' + e(c.id) + '">Abrir Inicial</button>'); }).join(''));
+  h += bloco('Contratos sem honorários cadastrados', 'O contrato foi gerado, mas os honorários não estão na ficha do cliente: não entram no “a receber”.', r.semCadastro.length, r.semCadastro.map(function(d){ var t = mnResumoForm(d.f), tem = (mnModal(d.f) !== 'fixo') || qlDinheiro((d.f || {}).total) > 0; return cfLinhaHtml(nome(d), e((d.f && d.f.acao) || 'Contrato de honorários') + (tem ? ' · ' + e(t) : ''), '<button type="button" class="btn btn-primary pb-b" data-cf="cadastrar" data-id="' + e(d.id) + '">Cadastrar honorários</button><button type="button" class="btn btn-ghost pb-b" data-cf="abrir" data-id="' + e(d.id) + '">Abrir minuta</button>'); }).join(''));
+  h += bloco('Contratos com valores diferentes dos honorários', 'O valor ou o número de parcelas do contrato não bate com os honorários cadastrados. Abra a minuta e escolha qual vale.', r.divergentes.length, r.divergentes.map(function(x){ return cfLinhaHtml(nome(x.d), e((x.d.f && x.d.f.acao) || 'Contrato') + '<br>Contrato: ' + e(x.meu) + ' · Cadastrado: ' + e(x.cad), '<button type="button" class="btn btn-primary pb-b" data-cf="abrir" data-id="' + e(x.d.id) + '">Resolver na minuta</button>'); }).join(''));
+  h += bloco('Iniciais com honorários sem contrato no sistema', 'Só para conferir (não entra no aviso da Central): Iniciais criadas depois que as Minutas começaram a ser usadas e que não têm contrato gerado aqui.', r.semContrato.length, r.semContrato.map(function(c){ return cfLinhaHtml(e(c.cliente || 'Sem nome'), e(c.nomeAcao || 'Inicial') + ' · ' + e(mnResumoCaso(c)), '<button type="button" class="btn btn-ghost pb-b" data-cf="contrato" data-id="' + e(c.id) + '">Gerar contrato</button><button type="button" class="btn btn-ghost pb-b" data-cf="inicial" data-id="' + e(c.id) + '">Abrir Inicial</button>'); }).join(''));
   return h + '<div class="f-rod-in"><button type="button" class="btn btn-primary" data-sg="fechar">Fechar</button></div>';
 }
 function cfAbrir(){

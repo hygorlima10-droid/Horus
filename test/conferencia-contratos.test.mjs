@@ -52,7 +52,7 @@ for (const [vn, w, h, cel] of [['celular', 390, 844, true], ['tablet', 768, 1024
     const sh = await txt('#overlayMnConf');
     check(/Contratos sem honorários cadastrados \(1\)/i.test(sh) && /Ação A sem cadastro/.test(sh) && /R\$\s?3\.000,00/.test(sh), 'a lista mostra o contrato sem honorários cadastrados (Ação A, R$ 3.000,00)');
     check(/Contratos com valores diferentes dos honorários \(1\)/i.test(sh) && /Contrato: R\$\s?1\.500,00 em 1/.test(sh) && /Cadastrado: R\$\s?1\.000,00 em 1/.test(sh), 'e o contrato com valores diferentes (contrato R$ 1.500 × cadastrado R$ 1.000)');
-    check(/Iniciais com honorário fixo sem contrato no sistema \(1\)/i.test(sh) && /Ação D sem contrato/.test(sh) && !/Ação E antiga/.test(sh) && !/Ação F de processo/.test(sh) && !/Ação G só êxito/.test(sh) && !/Ação C em ordem/.test(sh), 'só a Inicial D aparece em "sem contrato" (a antiga, a de processo, a de êxito e a que tem contrato ficam de fora)');
+    check(/Iniciais com honorários sem contrato no sistema \(2\)/i.test(sh) && /Ação D sem contrato/.test(sh) && /Ação G só êxito/.test(sh) && !/Ação E antiga/.test(sh) && !/Ação F de processo/.test(sh) && !/Ação C em ordem/.test(sh), 'só as Iniciais D e G (de êxito: agora também tem contrato) aparecem em "sem contrato" (a antiga, a de processo e a que tem contrato ficam de fora)');
     await relatar(check, vn + ': layout da conferência', await auditar(p, '#overlayMnConf .modal', { celular: cel }));
     // ações
     await p.click('#overlayMnConf [data-cf="cadastrar"]'); await p.waitForTimeout(2500);
@@ -63,7 +63,7 @@ check(fc.aberta && /Honorários do contrato/.test(fc.t) && fc.v === '3000', '"Ca
     await p.evaluate(() => document.querySelector('#drawer [data-tab="minutas"]').click()); await p.waitForTimeout(1200);
     check(/Conferir contratos \(1\)/.test(await txt('#mnWrap')), 'depois de cadastrar, sobra 1 pendência (o contrato com valores diferentes)');
     await p.click('#mnWrap [data-mnt-conf]'); await p.waitForTimeout(500);
-    await p.click('#overlayMnConf [data-cf="contrato"]'); await p.waitForTimeout(1500);
+    await p.click('#overlayMnConf .esq-card:has-text("Ação D sem contrato") [data-cf="contrato"]'); await p.waitForTimeout(1500);
     const s = await p.evaluate(() => window.__horusTeste.mnS());
     check(s.modelo === 'contrato' && s.ctx.casoId === casoD && s.f.total === '500,00' && s.f.acao === 'Ação D sem contrato', '"Gerar contrato" abre a minuta de contrato já com a ação e os honorários da Inicial D');
     await p.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));

@@ -157,11 +157,26 @@ function qlMontarMinuta(modelo, ent){
     d.contratado = { titular: { nome: t.nome, nacionalidade: t.nacionalidade, estadoCivil: t.estadoCivil, sexo: t.sexo, oab: t.oab, escritorio: t.escritorio }, sociedade: t.sociedade || null };
     d.assinaturaDe = qlOabNum(t.oab.numero) + '-' + t.oab.uf;
   }
-  var total = qlDinheiro(f.total), parc = parseInt(f.parcelas, 10);
-  if (!(total > 0)) faltando.push('valor dos honorários'); if (!(parc >= 1 && parc <= 120)) faltando.push('número de parcelas'); if (!/^\d{4}-\d{2}-\d{2}$/.test(f.primeiroVencimento || '')) faltando.push('primeiro vencimento');
-  d.honorarios = { total: total, parcelas: parc, primeiroVencimento: f.primeiroVencimento };
-  if (['boleto', 'pix', 'cartao'].indexOf(f.pagamento) < 0) faltando.push('forma de pagamento');
-  if (f.pagamento === 'pix'){ d.chavePix = qlTitulo(f.chavePix); if (!d.chavePix) faltando.push('chave Pix'); }
+  /* honorários: valor fixo em parcelas (boleto, Pix ou cartão) e/ou êxito (a CONTRATADA recebe e destaca; sem boleto, Pix ou cartão) */
+  var modal = f.modalidade || 'fixo', fixo = modal === 'fixo' || modal === 'fixo_exito';
+  var pct = parseFloat(String(f.percentual == null ? '' : f.percentual).replace(',', '.'));
+  var hon = { modalidade: modal };
+  if (f.bloqueioHon === 'sem_honorarios') faltando.push('honorários (este caso está marcado “Sem honorários”: não há contrato a gerar)');
+  else if (f.bloqueioHon === 'aguardando_murilo') faltando.push('honorários (ainda a confirmar com o Murilo)');
+  if (fixo){
+    var total = qlDinheiro(f.total), parc = parseInt(f.parcelas, 10);
+    if (!(total > 0)) faltando.push(modal === 'fixo_exito' ? 'valor dos honorários fixos' : 'valor dos honorários'); if (!(parc >= 1 && parc <= 120)) faltando.push('número de parcelas'); if (!/^\d{4}-\d{2}-\d{2}$/.test(f.primeiroVencimento || '')) faltando.push('primeiro vencimento');
+    hon.total = total; hon.parcelas = parc; hon.primeiroVencimento = f.primeiroVencimento;
+    if (['boleto', 'pix', 'cartao'].indexOf(f.pagamento) < 0) faltando.push('forma de pagamento');
+    if (f.pagamento === 'pix'){ d.chavePix = qlTitulo(f.chavePix); if (!d.chavePix) faltando.push('chave Pix'); }
+  }
+  if (modal === 'fixo_exito' || modal === 'exito'){ if (!(pct > 0 && pct <= 100)) faltando.push('percentual de êxito (entre 0 e 100)'); hon.percentual = pct; }
+  if (modal === 'fixo_no_exito'){ var ve = qlDinheiro(f.valorExito); if (!(ve > 0)) faltando.push('valor dos honorários de êxito'); hon.valorExito = ve; }
+  if (modal === 'desfecho'){
+    var cen = function(t, v, rot){ var tp = t === 'fixo' ? 'fixo' : 'pct', n = tp === 'fixo' ? qlDinheiro(v) : parseFloat(String(v == null ? '' : v).replace(',', '.')); if (!(n > 0) || (tp === 'pct' && n > 100)) faltando.push(rot); return { tipo: tp, valor: n }; };
+    hon.desfecho = { acordo: cen(f.dAcordoTipo, f.dAcordoValor, 'o que se paga se houver acordo'), acao: cen(f.dAcaoTipo, f.dAcaoValor, 'o que se paga se a ação prosseguir') };
+  }
+  d.honorarios = hon;
   var wz = qlTitulo(firma.whatsapp) || qlTitulo(firma.telefone), em = qlTitulo(firma.email);
   if (!wz || !em) faltando.push('WhatsApp e e-mail do escritório (Configurações › Advogados e escritório)');
   var cont = (ent.advogados && ent.advogados.length ? ent.advogados : (ent.titular ? [ent.titular] : [])).filter(function(a){ return qlTitulo(a.whatsapp); });

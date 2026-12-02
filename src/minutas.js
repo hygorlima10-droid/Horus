@@ -92,6 +92,25 @@ const pjOk = (p, rot) => (txt(p.nome, 160) && txt(p.cnpj, 20) && txt(p.sede, 300
 const pessoaOk = (p, rot) => ehPJ(p) ? pjOk(p, rot) : (p && typeof p === 'object' && txt(p.nome, 120) && txt(p.nacionalidade, 40) && opc(p.estadoCivil, 40) && opc(p.profissao, 80) && SEXO(p.sexo) && txt(p.rg, 40) && txt(p.cpf, 20)) ? null : `Faltam dados de ${rot} (nome, nacionalidade, sexo, RG e CPF).`;
 const advOk = (a, rot) => (a && typeof a === 'object' && txt(a.nome, 120) && txt(a.nacionalidade, 40) && txt(a.estadoCivil, 40) && SEXO(a.sexo) && a.oab && txt(a.oab.uf, 2) && txt(a.oab.numero, 12) && txt(a.escritorio, 300)) ? null
   : `Faltam dados d${rot} (nome, nacionalidade, estado civil, sexo, OAB e endereço profissional).`;
+const MODAL = ['fixo', 'fixo_exito', 'exito', 'fixo_no_exito', 'desfecho'];
+const pctOk = (p) => typeof p === 'number' && p > 0 && p <= 100;
+const cenarioOk = (x) => !!x && typeof x === 'object' && (x.tipo === 'fixo' ? Number(x.valor) > 0 : (x.tipo === 'pct' && pctOk(Number(x.valor))));
+/* honorários do contrato: valor fixo em parcelas (pago por boleto, Pix ou cartão) e/ou êxito (recebido pela CONTRATADA, sem boleto, Pix ou cartão) */
+function honorariosOk(d) {
+  const h = d.honorarios; if (!h || typeof h !== 'object') return 'Informe os honorários.';
+  const m = h.modalidade == null ? 'fixo' : h.modalidade;
+  if (!MODAL.includes(m)) return 'Modalidade de honorários desconhecida.';
+  const fixo = m === 'fixo' || m === 'fixo_exito';
+  if (fixo) {
+    if (!(Number(h.total) > 0) || !Number.isInteger(h.parcelas) || h.parcelas < 1 || h.parcelas > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(h.primeiroVencimento || '')) return 'Informe os honorários (valor, parcelas e primeiro vencimento).';
+    if (!['boleto', 'pix', 'cartao'].includes(d.pagamento)) return 'Escolha a forma de pagamento (boleto, Pix ou cartão).';
+    if (d.pagamento === 'pix' && !txt(d.chavePix, 120)) return 'Informe a chave Pix.';
+  }
+  if ((m === 'fixo_exito' || m === 'exito') && !pctOk(h.percentual)) return 'Informe o percentual de êxito (entre 0 e 100).';
+  if (m === 'fixo_no_exito' && !(Number(h.valorExito) > 0)) return 'Informe o valor dos honorários de êxito.';
+  if (m === 'desfecho' && !(h.desfecho && cenarioOk(h.desfecho.acordo) && cenarioOk(h.desfecho.acao))) return 'Informe o que se paga no acordo e na ação (percentual ou valor).';
+  return null;
+}
 export function validarDados(modelo, d) {
   if (!d || typeof d !== 'object') return 'Dados da minuta ausentes.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || '') || isNaN(Date.parse(d.data + 'T12:00:00Z'))) return 'Informe a data da minuta (AAAA-MM-DD).';
@@ -116,9 +135,7 @@ export function validarDados(modelo, d) {
     const ea = advOk(c.titular, 'o advogado titular'); if (ea) return ea;
     if (!(txt(c.sociedade.nome, 160) && txt(c.sociedade.cnpj, 20) && txt(c.sociedade.sede, 300))) return 'Faltam dados da sociedade do advogado titular (nome, CNPJ e sede).';
     if (!txt(d.acao, 200) || !txt(d.objetoResumo, 300)) return 'Informe a ação e o resumo do objeto.';
-    const h = d.honorarios; if (!h || !(Number(h.total) > 0) || !Number.isInteger(h.parcelas) || h.parcelas < 1 || h.parcelas > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(h.primeiroVencimento || '')) return 'Informe os honorários (valor, parcelas e primeiro vencimento).';
-    if (!['boleto', 'pix', 'cartao'].includes(d.pagamento)) return 'Escolha a forma de pagamento (boleto, Pix ou cartão).';
-    if (d.pagamento === 'pix' && !txt(d.chavePix, 120)) return 'Informe a chave Pix.';
+    const eh = honorariosOk(d); if (eh) return eh;
     if (!txt(d.foro, 80)) return 'Informe o foro.';
     const cg = d.canais && d.canais.geral; if (!cg || !txt(cg.telefone, 40) || !txt(cg.email, 120)) return 'Informe o WhatsApp e o e-mail do escritório (canais oficiais).';
     if (!Array.isArray(d.canais.advogados) || d.canais.advogados.length > 8 || d.canais.advogados.some((x) => !x || !txt(x.nome, 60) || !txt(x.whatsapp, 30) || !txt(x.tratamento, 10))) return 'Confira o WhatsApp dos advogados nos canais oficiais.';

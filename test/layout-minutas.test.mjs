@@ -80,6 +80,11 @@ for (const [vn, w, h, cel] of VIEWS) {
   await page.click('#overlayMn [data-mna="addabrir"]'); await page.waitForTimeout(300); await aud('ficha da minuta com a busca de "outra pessoa" aberta', '#overlayMn .modal', 'ficha-outra');
   await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c, modelo: 'contrato' }), idCoop); await page.waitForTimeout(900); await aud('ficha da minuta: cliente PESSOA JURÍDICA com representantes (procuração)', '#overlayMn .modal', 'ficha-pj');
   await page.click('#overlayMn [data-mna="modelo"][data-v="contrato"]'); await page.waitForTimeout(300); await aud('ficha da minuta: contrato de pessoa jurídica', '#overlayMn .modal', 'ficha-pj-contrato');
+  // modalidades de honorários (Fase C): cada uma muda os campos do contrato
+  for (const [m, rot] of [['fixo_exito', 'fixo + êxito'], ['exito', 'só êxito'], ['fixo_no_exito', 'valor fixo no êxito'], ['desfecho', 'por desfecho']]) {
+    await page.selectOption('#mn_modal', m); await page.waitForTimeout(400); await aud('ficha da minuta: contrato com honorários ' + rot, '#overlayMn .modal', 'ficha-contrato-' + m);
+  }
+  await page.selectOption('#mn_modal', 'fixo'); await page.waitForTimeout(300);
   // pendências, erro e gerador sem fontes
   await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c }), (await api('GET', '/api/db/clientes')).j.docs.find(d => d.data.nome === 'TESTE-LM Alexandre').id); await page.waitForTimeout(900); await aud('ficha com cliente sem ficha (lista "falta" + botão Completar)', '#overlayMn .modal', 'ficha-falta');
   await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c }), idMaria); await page.waitForTimeout(900);

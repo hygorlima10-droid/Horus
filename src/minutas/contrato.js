@@ -10,6 +10,22 @@ const R = (s) => esc(s);                      // texto
 const B = (s) => `<b>${esc(s)}</b>`;
 const O = (s) => `<b style="color:#CB863F">${esc(s)}</b>`;   // destaque laranja (nome da ação)
 
+/* percentual por extenso: 30 → "trinta"; 12,5 → "doze vírgula cinco" */
+function pctExtenso(p) {
+  const n = Number(p); const inteiro = Math.floor(n + 1e-9);
+  const dec = String(Math.round((n - inteiro) * 100)).padStart(2, '0').replace(/0$/, '');
+  if (!dec || Number(dec) === 0) return extensoNumero(inteiro);
+  const ze = dec.length === 2 && dec[0] === '0' ? 'zero ' : '';
+  return `${extensoNumero(inteiro)} vírgula ${ze}${extensoNumero(Number(dec))}`;
+}
+const pctTxt = (p) => String(Number(p)).replace('.', ',');
+/* o que cada desfecho paga: percentual do proveito econômico ou valor fixo */
+function desfechoTxt(x) {
+  return x.tipo === 'fixo' ? `o valor fixo de ${brl(Number(x.valor))} (${extensoMoeda(Number(x.valor))})` : `${pctTxt(x.valor)}% (${pctExtenso(x.valor)} por cento) do proveito econômico obtido`;
+}
+const desfechoResumo = (x) => (x.tipo === 'fixo' ? brl(Number(x.valor)) : `${pctTxt(x.valor)}% do proveito econômico`);
+export const MODALIDADES = ['fixo', 'fixo_exito', 'exito', 'fixo_no_exito', 'desfecho'];
+
 export function blocosContrato(d, { assinaturaSrc } = {}) {
   const pl = d.contratantes.length > 1;
   const todasF = d.contratantes.every(fem);
@@ -20,6 +36,9 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   const tit = d.contratado.titular;
   const soc = d.contratado.sociedade;
   const hon = d.honorarios;
+  const modal = hon.modalidade || 'fixo';
+  const temFixo = modal === 'fixo' || modal === 'fixo_exito';   // há parcelas a pagar por Pix, cartão ou boleto
+  const temExito = modal !== 'fixo';                            // o êxito é recebido pela CONTRATADA (sem Pix, cartão ou boleto)
   const nParc = hon.parcelas; const vParc = hon.valorParcela ?? hon.total / hon.parcelas;
   const dataPrimeira = new Date(hon.primeiroVencimento);
   const num2 = (n) => String(n).padStart(2, '0');
@@ -50,26 +69,50 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   const parcelasTxt = nParc === 1
     ? `em parcela única de ${brl(hon.total)} (${extensoMoeda(hon.total)}), com vencimento em ${dmy(dataPrimeira)}.`
     : `em ${num2(nParc)} (${extensoNumero(nParc)}) parcelas de ${brl(vParc)} (${extensoMoeda(vParc)}) cada, vencível a primeira em ${dmy(dataPrimeira)} e as demais no mesmo dia dos meses subsequentes.`;
-  c0(R(`Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA a quantia de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasTxt}`), 'pagamento');
-  if (d.pagamento === 'boleto') {
+  const parcelasInline = nParc === 1
+    ? `em parcela única, com vencimento em ${dmy(dataPrimeira)}`
+    : `em ${num2(nParc)} (${extensoNumero(nParc)}) parcelas de ${brl(vParc)} (${extensoMoeda(vParc)}) cada, vencível a primeira em ${dmy(dataPrimeira)} e as demais no mesmo dia dos meses subsequentes`;
+  const vtc = modal === 'fixo' ? 'do valor total do contrato' : 'do valor total dos honorários fixos';
+  const pctE = temExito && hon.percentual != null ? `${pctTxt(hon.percentual)}% (${pctExtenso(hon.percentual)} por cento)` : '';
+  const ressalva = 'nada sendo devido a título de honorários contratuais caso não haja proveito econômico, ressalvadas as despesas da Cláusula §DESP§ e o disposto na seção “Da Duração e Rescisão”.';
+  let textoPag;
+  if (modal === 'fixo') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA a quantia de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasTxt}`;
+  else if (modal === 'fixo_exito') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA: (a) honorários fixos no valor de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasInline}; e (b) honorários de êxito correspondentes a ${pctE} do proveito econômico obtido na demanda.`;
+  else if (modal === 'exito') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA honorários exclusivamente de êxito, correspondentes a ${pctE} do proveito econômico obtido na demanda, ${ressalva}`;
+  else if (modal === 'fixo_no_exito') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA honorários de êxito no valor fixo de ${brl(hon.valorExito)} (${extensoMoeda(hon.valorExito)}), devidos somente se a demanda resultar em proveito econômico ${pl ? 'para as' : 'para a'} ${CTE}, ${ressalva}`;
+  else textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA honorários de êxito calculados conforme o desfecho da demanda: (a) caso a demanda seja encerrada por acordo, judicial ou extrajudicial, ${desfechoTxt(hon.desfecho.acordo)}; e (b) caso a demanda prossiga como ação e seja julgada com proveito econômico, ${desfechoTxt(hon.desfecho.acao)}. O desfecho será o que ocorrer primeiro e se tornará definitivo com o recebimento do proveito econômico. Não havendo proveito econômico em nenhuma das hipóteses, ${ressalva.replace(' caso não haja proveito econômico', '').replace('nada sendo devido a título de honorários contratuais', 'nada será devido a título de honorários contratuais')}`;
+  c0(R(textoPag), 'pagamento');
+  if (modal === 'fixo_exito') c1(R('Os honorários fixos da alínea (a) são devidos independentemente do resultado da demanda.'));
+  if (modal === 'fixo_no_exito') c1(R('O valor dos honorários de êxito é fixo e não varia com o montante do proveito econômico obtido.'));
+  if (!temFixo) { /* só êxito: não há parcelas a pagar por boleto, Pix ou cartão */ }
+  else if (d.pagamento === 'boleto') {
     c1(R(`Os pagamentos serão realizados exclusivamente mediante boleto bancário emitido pela CONTRATADA e enviado ao e-mail ou WhatsApp ${pl ? 'das' : 'da'} ${CTE}. O não recebimento do boleto não isenta ${aCTE} do pagamento, devendo solicitá-lo antes do vencimento.`));
     c1(B('Da Multa e Juros:') + R(' O atraso no pagamento de qualquer parcela acarretará multa moratória de 20% (vinte por cento), juros de 1% ao mês e correção monetária pelo IGPM.'));
     c1(R(`${ACTE} ${v('autoriza', 'autorizam')} expressamente, nos termos do art. 43, §2º do CDC, que em caso de inadimplência superior a 05 (cinco) dias corridos do vencimento de qualquer boleto, a CONTRATADA promova a imediata inclusão de ${pl ? 'seus nomes' : 'seu nome'} nos órgãos de proteção ao crédito (SPC/SERASA/Boa Vista), bem como o protesto do título em cartório, independentemente de nova notificação, correndo todas as despesas cartorárias por conta ${pl ? 'das' : 'da'} ${CTE}.`));
   } else if (d.pagamento === 'cartao') {
-    c1(R(`${ACTE} ${v('autoriza', 'autorizam')} o lançamento das parcelas em ${pl ? 'seus cartões' : 'seu cartão'} de crédito e ${v('declara', 'declaram')} estar${pl ? 'em' : ''} ciente${pl ? 's' : ''} de que a contestação da compra junto à operadora do cartão, sem motivo legal justificado e sem prévia comunicação ao escritório, configurará inadimplência contratual e má-fé, sujeitando-se à execução imediata do valor total do contrato, acrescido de multa de 20%.`));
+    c1(R(`${ACTE} ${v('autoriza', 'autorizam')} o lançamento das parcelas em ${pl ? 'seus cartões' : 'seu cartão'} de crédito e ${v('declara', 'declaram')} estar${pl ? 'em' : ''} ciente${pl ? 's' : ''} de que a contestação da compra junto à operadora do cartão, sem motivo legal justificado e sem prévia comunicação ao escritório, configurará inadimplência contratual e má-fé, sujeitando-se à execução imediata ${vtc}, acrescido de multa de 20%.`));
   } else if (d.pagamento === 'pix') {
     c1(R(`O pagamento será realizado via PIX, na chave ${d.chavePix}, de titularidade de ${soc.nome}.`));
     c1(R('O comprovante de transferência deverá ser enviado obrigatoriamente para o WhatsApp do escritório ou e-mail financeiro para a devida baixa. A ausência de envio do comprovante poderá impedir a identificação do pagamento e gerar cobranças automáticas indevidas, pelas quais o escritório não se responsabiliza.'));
-    c1(R('Em caso de atraso do pagamento de quaisquer parcelas, ocorrerá o vencimento antecipado da obrigação e será cobrada multa de 20% (vinte por cento) do valor total do contrato, mais correção monetária pelo IGPM/FGV, ou qualquer outro índice oficial que vier a substituí-lo e juros de mora de 1% (um por cento) ao mês.'));
+    c1(R(`Em caso de atraso do pagamento de quaisquer parcelas, ocorrerá o vencimento antecipado da obrigação e será cobrada multa de 20% (vinte por cento) ${vtc}, mais correção monetária pelo IGPM/FGV, ou qualquer outro índice oficial que vier a substituí-lo e juros de mora de 1% (um por cento) ao mês.`));
   }
   c0(R('Os honorários pactuados neste instrumento são independentes dos Honorários de Sucumbência, que pertencem exclusivamente ao advogado (Art. 23 da Lei 8.906/94), não podendo ser objeto de compensação ou desconto.'));
-  c0(R(`No caso de convenção entre as partes para pagamento de honorários contratuais sobre o êxito da demanda, bem como, em eventual expedição de Alvará Judicial, RPV ou Precatório, ${aCTE} ${v('autoriza', 'autorizam')} expressamente o destaque dos honorários contratuais fixados diretamente na fonte, nos termos do art. 22, §4º, da Lei 8.906/94, devendo o saldo remanescente ser liberado à parte.`));
-  c0(R(`Todas as despesas necessárias ao andamento do processo, incluindo mas não se limitando a custas judiciais, taxas de mandato, emolumentos de cartório, despesas postais, cópias, digitalizações, deslocamentos (quilometragem/hospedagem) e honorários periciais, são de responsabilidade exclusiva ${pl ? 'das' : 'da'} ${CTE}.`));
+  if (!temExito) {
+    c0(R(`No caso de convenção entre as partes para pagamento de honorários contratuais sobre o êxito da demanda, bem como, em eventual expedição de Alvará Judicial, RPV ou Precatório, ${aCTE} ${v('autoriza', 'autorizam')} expressamente o destaque dos honorários contratuais fixados diretamente na fonte, nos termos do art. 22, §4º, da Lei 8.906/94, devendo o saldo remanescente ser liberado à parte.`));
+  } else {
+    // êxito: devido quando o cliente recebe; a CONTRATADA recebe o valor em dinheiro, destaca os honorários e repassa o residual
+    c0(R(`Para os fins deste contrato, considera-se proveito econômico todo valor, bem ou vantagem obtido ${pl ? 'pelas' : 'pela'} ${CTE} em razão da demanda, seja por sentença, acórdão, acordo judicial ou extrajudicial, ou cumprimento espontâneo da obrigação, incluindo principal, correção monetária, juros, multas, indenizações, parcelas vencidas e vincendas, apurado pelo valor bruto, sem dedução de custas, despesas ou tributos.`));
+    c1(R(`Os honorários de êxito são devidos somente se houver proveito econômico e se tornam exigíveis à medida que ${aCTE} o ${v('receba', 'recebam')}, na proporção de cada valor recebido.`));
+    c0(R(`${ACTE} ${v('autoriza', 'autorizam')} expressamente a CONTRATADA a receber, em ${pl ? 'seus nomes' : 'seu nome'}, o valor em dinheiro correspondente a eventual proveito econômico obtido na demanda, inclusive por meio de Alvará Judicial, RPV, Precatório ou depósito, e a destacar os honorários de êxito fixados neste contrato, nos termos do art. 22, §4º, da Lei 8.906/94, repassando ${pl ? 'às' : 'à'} ${CTE} o valor residual no prazo de 05 (cinco) dias úteis contados do efetivo recebimento, com a respectiva prestação de contas.`));
+    c1(R(`Caso o valor seja recebido diretamente ${pl ? 'pelas' : 'pela'} ${CTE}, ${v('esta deverá', 'estas deverão')} comunicar o fato à CONTRATADA em até 02 (dois) dias úteis e pagar os honorários de êxito em até 05 (cinco) dias úteis do recebimento, sujeitando-se, no atraso, à multa de 20% (vinte por cento) sobre o valor devido, correção monetária pelo IGPM/FGV e juros de mora de 1% (um por cento) ao mês.`));
+  }
+  c0(R(`Todas as despesas necessárias ao andamento do processo, incluindo mas não se limitando a custas judiciais, taxas de mandato, emolumentos de cartório, despesas postais, cópias, digitalizações, deslocamentos (quilometragem/hospedagem) e honorários periciais, são de responsabilidade exclusiva ${pl ? 'das' : 'da'} ${CTE}.`), 'despesas');
   c1(R(`A falta de pagamento das despesas ${pl ? 'pelas' : 'pela'} ${CTE}, após solicitada, isenta a CONTRATADA de qualquer responsabilidade por eventuais prejuízos processuais decorrentes da inércia (ex: arquivamento, preclusão de provas ou deserção de recursos).`));
 
   secao('Da Duração e Rescisão');
   c0(R(`O presente contrato terá vigência em todo o período de duração da demanda especificada na Cláusula ${ordinal(ref.objeto)} até eventual atuação em segundo grau. Recursos para Tribunais Superiores exigirão nova contratação.`));
   c1(`<b style="color:#CB863F">Parágrafo Primeiro</b><span style="color:#CB863F">:</span> ` + R(`Em caso de revogação do mandato por parte ${pl ? 'das' : 'da'} ${CTE} sem culpa do advogado, ou renúncia justificada por parte da CONTRATADA, os honorários serão devidos proporcionalmente ao trabalho realizado até o momento da rescisão, sem prejuízo da cobrança integral de eventuais parcelas iniciais já vencidas.`));
+  if (temExito) c1(`<b style="color:#CB863F">Parágrafo Segundo</b><span style="color:#CB863F">:</span> ` + R(`Havendo revogação do mandato sem culpa da CONTRATADA, ou renúncia justificada, os honorários de êxito permanecem devidos, em valor proporcional ao trabalho realizado até a rescisão, a ser apurado de comum acordo ou, na falta, arbitrado nos termos da Lei 8.906/94, e exigíveis se e quando houver proveito econômico na demanda.`));
 
   secao('Canais Oficiais e Prevenção a Fraudes');
   c0(R(`${ACTE} ${v('declara', 'declaram')} estar${pl ? 'em' : ''} ciente${pl ? 's' : ''} de que a CONTRATADA não solicita pagamentos por meio de terceiros, contas bancárias estranhas ao presente contrato, links suspeitos ou mensagens enviadas por números não oficiais, especialmente sob justificativas de “liberação de alvará”, “taxas urgentes”, “custas emergenciais” ou expressões similares.`));
@@ -93,6 +136,13 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   c0(R(`${ACTE} ${pl ? 'declaram-se cientes e autorizam' : 'declara-se ciente e autoriza'} o tratamento de ${pl ? 'seus' : 'seus'} dados pessoais sensíveis e não sensíveis pela CONTRATADA, para fins exclusivos de execução deste contrato, defesa processual e cumprimento de obrigações legais, podendo tais dados serem compartilhados com o Poder Judiciário, órgãos públicos, peritos e assistentes técnicos, em conformidade com a Lei 13.709/2018.`));
   c0(R(`As partes elegem o foro de ${d.foro}, Estado de Goiás, para solucionar qualquer questão decorrente deste contrato.`));
 
+  const fixoResumo = () => `${brl(hon.total)}${nParc > 1 ? `, em ${num2(nParc)} (${extensoNumero(nParc)}) parcelas de ${brl(vParc)} cada` : ', em parcela única'}`;
+  const resumoHon = () => modal === 'fixo' ? fixoResumo()
+    : modal === 'fixo_exito' ? `${fixoResumo()} fixos, mais ${pctTxt(hon.percentual)}% do proveito econômico (êxito)`
+    : modal === 'exito' ? `${pctTxt(hon.percentual)}% do proveito econômico, somente em caso de êxito`
+    : modal === 'fixo_no_exito' ? `${brl(hon.valorExito)} (valor fixo), somente em caso de êxito`
+    : `acordo, ${desfechoResumo(hon.desfecho.acordo)}; ação, ${desfechoResumo(hon.desfecho.acao)}, somente em caso de êxito`;
+
   // ---- cabeçalho (antes do fluxo numerado) ----
   const cab = [
     C.titulo('CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE ADVOCACIA'),
@@ -101,20 +151,21 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
     C.na(R(`As partes acima identificadas têm, entre si, justo e acertado o presente Contrato de Honorários Advocatícios, que se regerá pelas cláusulas e pelas condições a seguir descritas`)),
     C.quadro([
       [['Objeto', R(`Serviços advocatícios para ${d.objetoResumo}.`)], ['Natureza', R('É um serviço de meio, não garante resultado.')]],
-      [['Honorários', R(`${brl(hon.total)}${nParc > 1 ? `, em ${num2(nParc)} (${extensoNumero(nParc)}) parcelas de ${brl(vParc)} cada` : ', em parcela única'}, conforme cláusula ${ref.pagamento}.`)], ['Despesas do processo', R('Custas judiciais, cartorárias, administrativas, cópias e demais despesas não estão incluídas nos honorários.')]],
+      [['Honorários', R(`${resumoHon()}, conforme cláusula ${ref.pagamento}.`)], ['Despesas do processo', R('Custas judiciais, cartorárias, administrativas, cópias e demais despesas não estão incluídas nos honorários.')]],
     ]),
     C.vazio(), C.pb(),
   ].join('');
 
   // ---- fecho e assinaturas ----
-  const fecho = [
+  /* o fecho ("E, por estarem justos…", data e assinaturas) é um bloco só: a assinatura nunca fica sozinha numa página */
+  const fecho = '<div data-fecho="1" data-un="1">' + [
     C.par(R('E, por estarem justos e contratados, assinam o presente instrumento. Este contrato constitui título executivo extrajudicial, independentemente da assinatura de duas testemunhas, conforme dispõe o art. 24, da Lei nº 8.906/94 (Estatuto da Advocacia).')),
     C.par(R(`${d.local}, ${dataExtenso(new Date(d.data))}.`), { align: 'right' }),
     C.vazio(), assinaturaSrc ? C.vazioImg(assinaturaSrc) : C.vazio(), C.vazio(),
     C.assinatura({ nome: tit.nome, oab: `OAB/${tit.oab.uf} n.º ${tit.oab.numero}`, partes: assinantes(d.contratantes).map((a) => ({ nome: a.nome, rotulo: a.sub ? `${a.sub}, Contratante` : 'Contratante' })) }),
-  ].join('');
+  ].join('') + '</div>';
 
-  return cab + out.join('') + fecho;
+  return (cab + out.join('') + fecho).replaceAll('§DESP§', ordinal(ref.despesas));
 }
 
 function ordinal(n) { const o = ['', 'Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta', 'Sexta', 'Sétima', 'Oitava', 'Nona', 'Décima']; return o[n] || `n.º ${n}`; }

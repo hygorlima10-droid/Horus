@@ -2,6 +2,16 @@
 
 Rascunho **para revisão do proprietário**. Nada disso está no app ainda: depois da aprovação, os textos entram no motor de minutas (`src/minutas/contrato.js`) e passam pelo comparativo de PDFs descrito no fim.
 
+## Decisões do proprietário (2/12/2026) e o que foi implementado
+
+1. A = Pix, B = Cartão, C = Boleto (confirmado).
+2. **Êxito devido quando o cliente recebe.** Nas modalidades com êxito **não há bloco de pagamento (Pix, cartão ou boleto) para o êxito**: o contrato traz uma cláusula que autoriza a CONTRATADA a receber o valor em dinheiro correspondente ao proveito econômico, destacar os honorários fixados e repassar o residual à CONTRATANTE (5 dias úteis, com prestação de contas). Os blocos A, B e C valem só para a **parte fixa** (modalidades valor fixo e fixo + êxito). O texto da rescisão com êxito foi aprovado e entrou como "Parágrafo Segundo".
+3. **Sem honorários = não gera contrato** (e "a confirmar com o Murilo" também não: o app pede para definir a modalidade antes).
+4. Documentos simples ficam para depois dos contratos: **recibo de honorários, substabelecimento, declaração de residência e notificação extrajudicial simples** (não entram: aditivo, termo de encerramento/devolução de documentos e termo de ciência/LGPD).
+5. Plano de comparativo de PDFs aprovado: implementado em `test/contratos-comparativo.test.mjs` (ver `docs/DECISOES.md`).
+
+Os textos abaixo são o rascunho original; onde falam de pagar o êxito por Pix, cartão ou boleto, vale o item 2 acima (acrescentei ainda uma frase para o caso de o cliente receber o valor direto: comunica em até 2 dias úteis e paga o êxito em até 5, com multa de 20%, IGPM/FGV e juros de 1% a.m. no atraso; é fácil tirar se preferir).
+
 ## Como ler
 
 - Cada modalidade troca só a **primeira cláusula da seção "Do Pagamento"** (e a linha "Honorários" do quadro-resumo do início). O resto do contrato (atividades, despesas, duração, canais oficiais, IA, assinatura digital, foro) **não muda**.

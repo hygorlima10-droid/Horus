@@ -43,7 +43,7 @@ function mnNova(ctx){
   var c = cid ? clienteById(cid) : null;
   mnS = { cid: c ? cid : '', modelo: doc ? doc.modelo : (ctx.modelo || 'procuracao'), outros: doc ? (doc.outros || []).filter(function(i){ return !!clienteById(i); }) : [], assinam: doc ? JSON.parse(JSON.stringify(doc.assinam || {})) : {},
     advs: doc ? (doc.advs || []).slice() : [], titular: doc ? (doc.titular || '') : '', canais: doc ? (doc.canais || []).slice() : [],
-    f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1' },
+    f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1', modalidade: 'fixo' },
     firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : '') }, doc: doc, padrao: !doc };
   if (caso) mnPreencherDeCaso(caso);
   if (!doc && c && proc){   /* vindo de um processo: os outros clientes dele entram como outras partes e o número vai para os autos */
@@ -67,6 +67,8 @@ function mnNova(ctx){
       else if (a === 'titular'){ mnS.titular = t.value; mnPendencias(); }
       else if (a === 'rep'){ var cid2 = t.getAttribute('data-cid'), cl = clienteById(cid2), sel = mnAssinam(cl), n = parseInt(t.value, 10), pos = sel.indexOf(n); if (t.checked && pos < 0) sel.push(n); if (!t.checked && pos >= 0) sel.splice(pos, 1); sel.sort(function(x, y){ return x - y; }); mnS.assinam[cid2] = sel; mnPendencias(); }
       else if (t.getAttribute('data-mnf') === 'pagamento'){ mnS.f.pagamento = t.value; mnDesenhar(); }
+      else if (t.getAttribute('data-mnf') === 'modalidade'){ mnS.f.modalidade = t.value; mnS.f.bloqueioHon = ''; mnS.erro = ''; mnDesenhar(); }
+      else if (t.getAttribute('data-mnf') === 'dAcordoTipo' || t.getAttribute('data-mnf') === 'dAcaoTipo'){ mnS.f[t.getAttribute('data-mnf')] = t.value; mnPendencias(); }
       else if (t.getAttribute('data-mnf') === 'acao' && !mnS.f.objetoResumo && t.value.trim()){ mnS.f.objetoResumo = 'propositura e acompanhamento de ' + t.value.trim(); var o = qs('mn_objeto'); if (o) o.value = mnS.f.objetoResumo; mnPendencias(); }
     });
   }
@@ -78,14 +80,27 @@ function mnAbrir(cid){ mnNova({ cid: cid }); }   /* nome antigo, mantido */
 /* abre o cadastro do cliente POR CIMA da folha (as duas têm o mesmo nível: a mais nova ficaria na frente): a folha se esconde e volta quando o cadastro fecha */
 /* os dados da Inicial entram na minuta: outras partes, ação (objeto), foro dos autos e os honorários (valor, parcelas, primeiro vencimento) */
 function mnDinheiroTxt(v){ return (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function mnPctTxt(v){ return String(Number(v) || 0).replace('.', ','); }
 function mnPreencherDeCaso(caso){
   mnS.outros = (caso.clienteIds || []).filter(function(i){ return i !== mnS.cid && !!clienteById(i); }).slice(0, 3);
   var f = mnS.f; f.acao = caso.nomeAcao || ''; if (f.acao) f.objetoResumo = 'propositura e acompanhamento de ' + f.acao;
   if (caso.numeroProcesso) f.autos = caso.numeroProcesso;
-  if (caso.formaPagamento === 'parcelado' && caso.parcelas && caso.parcelas.length){
-    f.total = mnDinheiroTxt(caso.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0)); f.parcelas = String(caso.parcelas.length); f.primeiroVencimento = caso.parcelas[0].data || '';
-  } else if (caso.formaPagamento === 'avista' && Number(caso.valorHonorarios) > 0){
-    f.total = mnDinheiroTxt(caso.valorHonorarios); f.parcelas = '1'; f.primeiroVencimento = (caso.avista && caso.avista.data) || '';
+  var m = caso.modalidadeHonorario || 'fixo'; f.bloqueioHon = '';
+  if (m === 'sem_honorarios' || m === 'aguardando_murilo'){ f.bloqueioHon = m; f.modalidade = 'fixo'; return; }   /* sem honorários não há contrato; a confirmar, também não */
+  f.modalidade = m;
+  if (m === 'fixo' || m === 'fixo_exito'){
+    if (caso.formaPagamento === 'parcelado' && caso.parcelas && caso.parcelas.length){
+      f.total = mnDinheiroTxt(caso.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0)); f.parcelas = String(caso.parcelas.length); f.primeiroVencimento = caso.parcelas[0].data || '';
+    } else if (caso.formaPagamento === 'avista' && Number(caso.valorHonorarios) > 0){
+      f.total = mnDinheiroTxt(caso.valorHonorarios); f.parcelas = '1'; f.primeiroVencimento = (caso.avista && caso.avista.data) || '';
+    }
+  }
+  if (m === 'fixo_exito' || m === 'exito') f.percentual = mnPctTxt(caso.percentualExito);
+  if (m === 'fixo_no_exito') f.valorExito = mnDinheiroTxt(caso.valorExitoFixo);
+  if (m === 'desfecho'){
+    var a = desfCenario(caso, 'acordo'), b = desfCenario(caso, 'acao');
+    f.dAcordoTipo = a.tipo === 'fixo' ? 'fixo' : 'pct'; f.dAcordoValor = a.tipo === 'fixo' ? mnDinheiroTxt(a.valor) : mnPctTxt(a.valor);
+    f.dAcaoTipo = b.tipo === 'fixo' ? 'fixo' : 'pct'; f.dAcaoValor = b.tipo === 'fixo' ? mnDinheiroTxt(b.valor) : mnPctTxt(b.valor);
   }
 }
 /* a Inicial (financeiro) ligada a esta minuta: a que ela veio ou a que nasceu dela */
@@ -187,13 +202,64 @@ function mnDesenhar(){
   if (mod.id === 'contrato'){
     h += mnIn('acao', 'Ação', { ph: 'Ex.: Ação Anulatória de Leilão Extrajudicial' }) + mnIn('objetoResumo', 'Resumo do objeto', { id: 'mn_objeto', max: 300, ph: 'Ex.: propositura e acompanhamento de Ação Anulatória' }) +
       mnIn('foro', 'Foro', { max: 80, ph: mnS.f.local || 'Cidade' }) +
-      '<div class="pb-dois">' + mnIn('total', 'Honorários (R$)', { mode: 'decimal', max: 16, ph: '70.000,00' }) + mnIn('parcelas', 'Parcelas', { mode: 'numeric', max: 3 }) + '</div>' + mnIn('primeiroVencimento', 'Primeiro vencimento', { tipo: 'date' }) +
-      mnCampo('mn_pag', 'Forma de pagamento', '<select id="mn_pag" class="filter-select" style="width:100%" data-mnf="pagamento"><option value="boleto"' + (mnS.f.pagamento === 'boleto' ? ' selected' : '') + '>Boleto</option><option value="pix"' + (mnS.f.pagamento === 'pix' ? ' selected' : '') + '>Pix</option><option value="cartao"' + (mnS.f.pagamento === 'cartao' ? ' selected' : '') + '>Cartão</option></select>') +
-      (mnS.f.pagamento === 'pix' ? mnIn('chavePix', 'Chave Pix', { max: 120 }) : '');
+      mnHonForm();
   }
   h += '</div>' + mnFinHtml() + '<div id="mn_pend"></div>' + (mnS.erro ? '<div class="form-error">' + escapeHtml(mnS.erro) + '</div>' : '') +
     '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="fechar">Fechar</button><button type="button" class="btn btn-ghost" data-mna="rascunho">Salvar rascunho</button><button type="button" class="btn btn-primary" data-mna="gerar" id="mn_gerar">' + (mnS.gerando ? 'Gerando…' : 'Gerar PDF') + '</button></div>';
   qs('overlayMnC').innerHTML = h; mnPendencias();
+}
+/* honorários do contrato: valor fixo (boleto, Pix ou cartão) e/ou êxito (a contratada recebe e destaca) */
+var MN_MODAIS = [['fixo', 'Valor fixo'], ['fixo_exito', 'Fixo + êxito'], ['exito', 'Só êxito (percentual)'], ['fixo_no_exito', 'Valor fixo no êxito'], ['desfecho', 'Variável por desfecho (acordo ou ação)']];
+function mnModal(f){ return (f && f.modalidade) || 'fixo'; }
+function mnTemFixo(m){ return m === 'fixo' || m === 'fixo_exito'; }
+function mnPctNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function mnHonForm(){
+  var f = mnS.f, m = mnModal(f), h = '';
+  h += mnCampo('mn_modal', 'Modalidade dos honorários', '<select id="mn_modal" class="filter-select" style="width:100%" data-mnf="modalidade">' + MN_MODAIS.map(function(x){ return '<option value="' + x[0] + '"' + (m === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>');
+  if (f.bloqueioHon === 'sem_honorarios') h += '<div class="mn-falta"><b>Este caso está marcado “Sem honorários”.</b> Não há contrato de honorários a gerar. Se houver honorários, escolha a modalidade acima (e ajuste o cadastro depois).</div>';
+  if (f.bloqueioHon === 'aguardando_murilo') h += '<div class="mn-falta"><b>Os honorários deste caso ainda estão “a confirmar com o Murilo”.</b> Defina a modalidade acima para gerar o contrato.</div>';
+  if (mnTemFixo(m)) h += '<div class="pb-dois">' + mnIn('total', m === 'fixo_exito' ? 'Honorários fixos (R$)' : 'Honorários (R$)', { mode: 'decimal', max: 16, ph: '70.000,00' }) + mnIn('parcelas', 'Parcelas', { mode: 'numeric', max: 3 }) + '</div>' + mnIn('primeiroVencimento', 'Primeiro vencimento', { tipo: 'date' });
+  if (m === 'fixo_exito' || m === 'exito') h += mnIn('percentual', 'Percentual de êxito (%)', { mode: 'decimal', max: 6, ph: 'Ex.: 30' });
+  if (m === 'fixo_no_exito') h += mnIn('valorExito', 'Valor dos honorários de êxito (R$)', { mode: 'decimal', max: 16, ph: '15.000,00' });
+  if (m === 'desfecho'){
+    var linha = function(k, rot){ return mnCampo('mn_d' + k, rot, '<div class="pb-dois"><select id="mn_d' + k + '" class="filter-select" data-mnf="d' + k + 'Tipo"><option value="pct"' + (f['d' + k + 'Tipo'] !== 'fixo' ? ' selected' : '') + '>Percentual (%)</option><option value="fixo"' + (f['d' + k + 'Tipo'] === 'fixo' ? ' selected' : '') + '>Valor fixo (R$)</option></select><input type="text" id="mn_d' + k + 'v" data-mnf="d' + k + 'Valor" inputmode="decimal" maxlength="16" autocomplete="off" value="' + escapeHtml(f['d' + k + 'Valor'] || '') + '" placeholder="Ex.: 20"></div>'); };
+    h += linha('Acordo', 'Se houver acordo') + linha('Acao', 'Se a ação prosseguir e for ganha');
+  }
+  if (mnTemFixo(m)) h += mnCampo('mn_pag', m === 'fixo_exito' ? 'Forma de pagamento da parte fixa' : 'Forma de pagamento', '<select id="mn_pag" class="filter-select" style="width:100%" data-mnf="pagamento"><option value="boleto"' + (f.pagamento === 'boleto' ? ' selected' : '') + '>Boleto</option><option value="pix"' + (f.pagamento === 'pix' ? ' selected' : '') + '>Pix</option><option value="cartao"' + (f.pagamento === 'cartao' ? ' selected' : '') + '>Cartão</option></select>') + (f.pagamento === 'pix' ? mnIn('chavePix', 'Chave Pix', { max: 120 }) : '');
+  if (m !== 'fixo') h += '<div class="saldo-data">O êxito não é pago por boleto, Pix ou cartão: o contrato autoriza o escritório a receber o valor em dinheiro, destacar os honorários e repassar o restante ao cliente. O êxito só é devido quando o cliente recebe.</div>';
+  return h;
+}
+function mnDesTxt(t, v){ return t === 'fixo' ? fmtMoeda(qlDinheiro(v)) : (mnPctNum(v) + '%'); }
+/* resumo dos honorários (do formulário/minuta guardada, ou do cadastro) no mesmo formato, para comparar e mostrar */
+function mnResumoForm(f){
+  f = f || {}; var m = mnModal(f), np = parseInt(f.parcelas, 10) || 1, fix = fmtMoeda(qlDinheiro(f.total) || 0) + ' em ' + np;
+  if (m === 'fixo') return fix;
+  if (m === 'fixo_exito') return fix + ' + ' + mnPctNum(f.percentual) + '% de êxito';
+  if (m === 'exito') return mnPctNum(f.percentual) + '% de êxito';
+  if (m === 'fixo_no_exito') return fmtMoeda(qlDinheiro(f.valorExito) || 0) + ' no êxito';
+  return 'acordo ' + mnDesTxt(f.dAcordoTipo, f.dAcordoValor) + ' · ação ' + mnDesTxt(f.dAcaoTipo, f.dAcaoValor);
+}
+function mnResumoCaso(c){
+  var m = c.modalidadeHonorario || 'fixo', n = c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.length : 1, fix = fmtMoeda(mnCasoTotal(c)) + ' em ' + n;
+  if (m === 'fixo') return fix;
+  if (m === 'fixo_exito') return fix + ' + ' + mnPctNum(c.percentualExito) + '% de êxito';
+  if (m === 'exito') return mnPctNum(c.percentualExito) + '% de êxito';
+  if (m === 'fixo_no_exito') return fmtMoeda(c.valorExitoFixo) + ' no êxito';
+  if (m === 'desfecho'){ var a = desfCenario(c, 'acordo'), b = desfCenario(c, 'acao'); return 'acordo ' + mnDesTxt(a.tipo, a.valor) + ' · ação ' + mnDesTxt(b.tipo, b.valor); }
+  return honorarioPrincipal(c);
+}
+/* o contrato e o cadastro dizem o mesmo? (null = sim) */
+function mnHonDiverge(f, caso){
+  f = f || {}; var m = mnModal(f), mc = caso.modalidadeHonorario || 'fixo', dif = m !== mc;
+  if (!dif && mnTemFixo(m)){ var meu = qlDinheiro(f.total), np = parseInt(f.parcelas, 10) || 1, n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1; if (meu > 0 && (Math.abs(meu - mnCasoTotal(caso)) > 0.009 || np !== n)) dif = true; }
+  if (!dif && (m === 'fixo_exito' || m === 'exito') && Math.abs(mnPctNum(f.percentual) - (Number(caso.percentualExito) || 0)) > 0.0001) dif = true;
+  if (!dif && m === 'fixo_no_exito' && Math.abs((qlDinheiro(f.valorExito) || 0) - (Number(caso.valorExitoFixo) || 0)) > 0.009) dif = true;
+  if (!dif && m === 'desfecho'){
+    [['Acordo', 'acordo'], ['Acao', 'acao']].forEach(function(k){ var sc = desfCenario(caso, k[1]), t = f['d' + k[0] + 'Tipo'] === 'fixo' ? 'fixo' : 'pct', v = t === 'fixo' ? qlDinheiro(f['d' + k[0] + 'Valor']) : mnPctNum(f['d' + k[0] + 'Valor']); if (sc.tipo !== t || Math.abs((v || 0) - sc.valor) > 0.009) dif = true; });
+  }
+  if (!dif) return null;
+  if (mnTemFixo(m) && !(qlDinheiro(f.total) > 0) && m === mc) return null;   /* contrato antigo sem valor: não compara */
+  return { meu: mnResumoForm(f), cad: mnResumoCaso(caso) };
 }
 /* contrato de honorários: a ligação com o financeiro (aba Iniciais) */
 function mnCasoTotal(c){ return c.formaPagamento === 'parcelado' && c.parcelas ? c.parcelas.reduce(function(t, p){ return t + (Number(p.valor) || 0); }, 0) : (Number(c.valorHonorarios) || 0); }
@@ -202,11 +268,10 @@ function mnFinInner(){
   if (mnS.modelo !== 'contrato' || !mnS.cid) return '';
   var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId);
   if (caso){
-    var n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1, tot = mnCasoTotal(caso), meu = qlDinheiro(mnS.f.total), np = parseInt(mnS.f.parcelas, 10) || 1;
-    var dif = meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n), sit = mnFinSituacao({ id: mnS.docId, casoId: mnS.ctx.casoId, modelo: 'contrato' });
-    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários do contrato</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Honorários') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + ' · ' + escapeHtml(mnFinTexto(sit)) + '</small></div>' +
+    var dv = mnHonDiverge(mnS.f, caso), sit = mnFinSituacao({ id: mnS.docId, casoId: mnS.ctx.casoId, modelo: 'contrato' });
+    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários do contrato</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Honorários') + '</b><small>' + escapeHtml(mnResumoCaso(caso)) + ' · ' + escapeHtml(mnFinTexto(sit)) + '</small></div>' +
       '<button type="button" class="btn btn-ghost pb-b" data-mna="abrircaso" data-v="' + escapeHtml(caso.id) + '">Abrir os honorários</button></div>' +
-      (dif ? '<div class="mn-falta"><b>Os valores deste contrato são diferentes dos honorários cadastrados.</b> Contrato: ' + fmtMoeda(meu) + ' em ' + np + (np === 1 ? ' pagamento' : ' parcelas') + '. Cadastrado: ' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + '. Escolha qual vale, para o app não ficar com dois valores:' +
+      (dv ? '<div class="mn-falta"><b>Os valores deste contrato são diferentes dos honorários cadastrados.</b> Contrato: ' + escapeHtml(dv.meu) + '. Cadastrado: ' + escapeHtml(dv.cad) + '. Escolha qual vale, para o app não ficar com dois valores:' +
         '<div class="pb-acts" style="margin-top:8px"><button type="button" class="btn btn-ghost pb-b" data-mna="usarinicial">Usar os valores cadastrados</button><button type="button" class="btn btn-ghost pb-b" data-mna="atualizarinicial">Atualizar o cadastro com os do contrato</button></div></div>' : '') + '</div>';
   }
   return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários do contrato</div><div class="saldo-data" style="margin-bottom:8px">Estes honorários ainda não estão cadastrados na ficha do cliente. Cadastre para acompanhar as parcelas, o que já foi pago e a cobrança, sem digitar de novo: abre a ficha de honorários já preenchida com o cliente, a ação, o valor e as parcelas deste contrato.</div>' +
@@ -226,32 +291,49 @@ function mnFinTexto(s){
   return 'recebido ' + fmtMoeda(s.r.recebido) + ' · a receber ' + fmtMoeda(s.r.receber) + (s.r.atrasado > 0.004 ? ' · em atraso ' + fmtMoeda(s.r.atrasado) : '');
 }
 function mnFinValidar(){
-  var total = qlDinheiro(mnS.f.total), prim = mnS.f.primeiroVencimento || '';
-  if (!(total > 0)) return 'Informe o valor dos honorários antes de cadastrar.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)) return 'Informe o primeiro vencimento antes de cadastrar.';
+  var m = mnModal(mnS.f), total = qlDinheiro(mnS.f.total), prim = mnS.f.primeiroVencimento || '';
+  if (mnTemFixo(m)){
+    if (!(total > 0)) return 'Informe o valor dos honorários antes de cadastrar.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)) return 'Informe o primeiro vencimento antes de cadastrar.';
+  }
+  if ((m === 'fixo_exito' || m === 'exito') && !(mnPctNum(mnS.f.percentual) > 0 && mnPctNum(mnS.f.percentual) <= 100)) return 'Informe o percentual de êxito antes de cadastrar.';
+  if (m === 'fixo_no_exito' && !(qlDinheiro(mnS.f.valorExito) > 0)) return 'Informe o valor dos honorários de êxito antes de cadastrar.';
+  if (m === 'desfecho' && !(mnDesNum('Acordo') > 0 && mnDesNum('Acao') > 0)) return 'Informe o que se paga no acordo e na ação antes de cadastrar.';
   return '';
 }
+function mnDesNum(k){ var f = mnS.f, t = f['d' + k + 'Tipo'] === 'fixo'; return t ? qlDinheiro(f['d' + k + 'Valor']) : mnPctNum(f['d' + k + 'Valor']); }
 /* "valem os da Inicial": o contrato passa a mostrar os valores atuais da Inicial (nada é gravado) */
 function mnUsarInicial(){ var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return; mnPreencherDeCaso(caso); mnS.erro = ''; mnDesenhar(); toast('O contrato passou a usar os valores cadastrados. Gere o PDF de novo para conferir.'); }
 /* "valem os do contrato": a Inicial recebe valor, parcelas e vencimentos do contrato, salvo se já houver pagamento registrado (aí se ajusta pela própria Inicial, para não perder o histórico) */
 function mnAtualizarInicial(){
   var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return;
   var e = mnFinValidar(); if (e){ mnS.erro = e.replace('cadastrar', 'atualizar o cadastro'); mnDesenhar(); return; }
-  var modal = caso.modalidadeHonorario || 'fixo';
-  if (modal !== 'fixo' && modal !== 'fixo_exito'){ mnS.erro = 'Estes honorários têm êxito ou valor não fixo: ajuste pela ficha de honorários.'; mnDesenhar(); return; }
-  var pago = (caso.parcelas || []).some(function(p){ return p.pago || (p.parciais && p.parciais.length); }) || (caso.avista && (caso.avista.pago || (caso.avista.parciais && caso.avista.parciais.length)));
-  if (pago){ mnS.erro = 'Já há pagamento registrado nestes honorários: ajuste pela ficha de honorários (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
-  var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento;
-  var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '', alteradoVia: 'contrato (minuta)' };   /* o registro de ações mostra de onde veio a mudança */
-  if (n > 1){ patch.formaPagamento = 'parcelado'; patch.avista = null; patch.parcelas = gerarParcelasAuto(total, n, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; }); }
-  else { patch.formaPagamento = 'avista'; patch.parcelas = null; patch.avista = { data: prim, pago: false, dataRecebimento: null }; }
+  var modal = caso.modalidadeHonorario || 'fixo', m = mnModal(mnS.f);
+  if (modal !== m){ mnS.erro = 'A modalidade do contrato é diferente da dos honorários cadastrados: ajuste pela ficha de honorários.'; mnDesenhar(); return; }
+  if (modal !== 'fixo' && modal !== 'fixo_exito' && modal !== 'exito' && modal !== 'fixo_no_exito' && modal !== 'desfecho'){ mnS.erro = 'Estes honorários não têm valores a atualizar: ajuste pela ficha de honorários.'; mnDesenhar(); return; }
+  if (modal !== 'fixo' && caso.exito){ mnS.erro = 'O êxito destes honorários já foi registrado: ajuste pela ficha de honorários, para não perder o histórico.'; mnDesenhar(); return; }
+  var patch = { nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '', alteradoVia: 'contrato (minuta)' };   /* o registro de ações mostra de onde veio a mudança */
+  if (mnTemFixo(modal)){
+    var pago = (caso.parcelas || []).some(function(p){ return p.pago || (p.parciais && p.parciais.length); }) || (caso.avista && (caso.avista.pago || (caso.avista.parciais && caso.avista.parciais.length)));
+    if (pago){ mnS.erro = 'Já há pagamento registrado nestes honorários: ajuste pela ficha de honorários (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
+    var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento;
+    patch.valorHonorarios = total;
+    if (n > 1){ patch.formaPagamento = 'parcelado'; patch.avista = null; patch.parcelas = gerarParcelasAuto(total, n, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; }); }
+    else { patch.formaPagamento = 'avista'; patch.parcelas = null; patch.avista = { data: prim, pago: false, dataRecebimento: null }; }
+  }
+  if (modal === 'fixo_exito' || modal === 'exito') patch.percentualExito = mnPctNum(mnS.f.percentual);
+  if (modal === 'fixo_no_exito') patch.valorExitoFixo = qlDinheiro(mnS.f.valorExito);
+  if (modal === 'desfecho'){
+    var cen = function(k, q){ var v0 = (caso.variavel && caso.variavel[q]) || {}; return { tipo: mnS.f['d' + k + 'Tipo'] === 'fixo' ? 'fixo' : 'pct', valor: mnDesNum(k), forma: v0.forma === 'parcelado' ? 'parcelado' : 'avista', parcelas: v0.forma === 'parcelado' ? (v0.parcelas || null) : null }; };
+    patch.variavel = { acordo: cen('Acordo', 'acordo'), acao: cen('Acao', 'acao') };
+  }
   mnS.erro = '';
   Promise.resolve(persistPatch(caso, patch)).then(function(){ setTimeout(function(){ mnDesenhar(); toast('Honorários atualizados com os valores do contrato.'); }, 500); }).catch(function(er){ mnS.erro = 'Não consegui atualizar os honorários: ' + (er && er.message ? er.message : er); mnDesenhar(); });
 }
 /* abre a ficha de honorários (a mesma ficha enxuta dos honorários de processo) já preenchida com o contrato; volta para a minuta quando ela fecha e, se pedido, gera o PDF */
 function mnCadastrarHonorarios(gerarDepois){
   var c = mnCliente(); if (!c || mnS.modelo !== 'contrato') return;
-  var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '';
+  var total = qlDinheiro(mnS.f.total) || 0, n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '';
   var ev = mnFinValidar(); if (ev){ mnS.erro = ev; mnDesenhar(); return; }
   mnS.erro = '';
   mnSalvar(false).then(function(){
@@ -269,7 +351,7 @@ function mnCadastrarHonorarios(gerarDepois){
         mnDesenhar(); if (caso && gerarDepois) mnGerar();
       })();
     });
-    mnPrepararHonorarios({ ids: ids, nomes: ids.map(function(i){ return clienteById(i).nome; }), origem: c.pagador === 'murilo' ? 'murilo' : 'proprio', acao: qlTitulo(mnS.f.acao), processo: mnS.ctx.processo || '', total: total, n: n, primeira: prim, minutaId: mnS.docId });
+    mnPrepararHonorarios({ ids: ids, nomes: ids.map(function(i){ return clienteById(i).nome; }), origem: c.pagador === 'murilo' ? 'murilo' : 'proprio', acao: qlTitulo(mnS.f.acao), processo: mnS.ctx.processo || '', total: total, n: n, primeira: prim, minutaId: mnS.docId, modal: mnModal(mnS.f), pct: mnPctNum(mnS.f.percentual), valorExito: qlDinheiro(mnS.f.valorExito) || 0, desf: { acordo: { tipo: mnS.f.dAcordoTipo === 'fixo' ? 'fixo' : 'pct', valor: mnDesNum('Acordo') }, acao: { tipo: mnS.f.dAcaoTipo === 'fixo' ? 'fixo' : 'pct', valor: mnDesNum('Acao') } } });
     obs.observe(form, { attributes: true, attributeFilter: ['class'] });
   }).catch(function(e){ mnS.erro = 'Não consegui guardar a minuta antes de abrir os honorários: ' + e.message; mnDesenhar(); });
 }
@@ -279,11 +361,19 @@ function mnPrepararHonorarios(pre){
   qs('clienteInput').value = pre.nomes.join(' e '); pickerDefinir('caso', pre.ids);
   formState.origem = pre.origem; setSegValue('segOrigem', pre.origem);
   qs('nomeAcaoInput').value = pre.acao || 'Honorários do contrato'; if (pre.processo) qs('processoInput').value = pre.processo;
-  qs('valorInput').value = String(pre.total);
-  if (pre.n > 1){
-    parcelasState = gerarParcelasAuto(pre.total, pre.n, 0, pre.primeira).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false }; });
-    formState.pagamento = 'parcelado'; setSegValue('segPagamento', 'parcelado'); togglePagamentoCampos('parcelado'); renderParcelasEditor();
-  } else { formState.pagamento = 'avista'; setSegValue('segPagamento', 'avista'); togglePagamentoCampos('avista'); qs('dataAvistaInput').value = pre.primeira; }
+  var mod = pre.modal || 'fixo'; formState.modalidade = mod; setSegValue('segModalidade', mod); toggleModalidadeCampos(mod);
+  if (mod === 'fixo' || mod === 'fixo_exito'){
+    qs('valorInput').value = String(pre.total);
+    if (pre.n > 1){
+      parcelasState = gerarParcelasAuto(pre.total, pre.n, 0, pre.primeira).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false }; });
+      formState.pagamento = 'parcelado'; setSegValue('segPagamento', 'parcelado'); togglePagamentoCampos('parcelado'); renderParcelasEditor();
+    } else { formState.pagamento = 'avista'; setSegValue('segPagamento', 'avista'); togglePagamentoCampos('avista'); qs('dataAvistaInput').value = pre.primeira; }
+  }
+  if (mod === 'fixo_exito' || mod === 'exito') qs('percentualInput').value = String(pre.pct || '');
+  if (mod === 'fixo_no_exito') qs('valorExitoFixoInput').value = String(pre.valorExito || '');
+  if (mod === 'desfecho' && pre.desf){
+    qs('desfAcordoTipo').value = pre.desf.acordo.tipo; qs('desfAcordoValor').value = String(pre.desf.acordo.valor || ''); qs('desfAcaoTipo').value = pre.desf.acao.tipo; qs('desfAcaoValor').value = String(pre.desf.acao.valor || '');
+  }
   window.__minutaParaCaso = pre.minutaId || '';
   try{ prHonEnxuto(true); }catch(e){}   /* atualiza o cabeçalho com a ação e o cliente */
 }
@@ -291,13 +381,13 @@ function mnPrepararHonorarios(pre){
 function mnFecharDlg(){ var d = qs('mnDlg'); if (d && d.parentNode) d.parentNode.removeChild(d); }
 function mnPerguntarCadastro(){
   var ov = qs('overlayMn'); if (!ov) return; mnFecharDlg();
-  var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '', l = gerarParcelasAuto(total, n, 0, prim);
+  var m = mnModal(mnS.f), total = qlDinheiro(mnS.f.total) || 0, n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '', l = mnTemFixo(m) ? gerarParcelasAuto(total, n, 0, prim) : [];
   var nomes = [mnS.cid].concat(mnS.outros).map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean).join(' e ');
   var forma = { boleto: 'boleto', pix: 'Pix', cartao: 'cartão' }[mnS.f.pagamento] || '';
   var d = document.createElement('div'); d.id = 'mnDlg'; d.className = 'mn-dlg';
   d.innerHTML = '<div class="mn-dim" data-mna="cad-cancelar"></div><div class="mn-dlgbox" role="dialog" aria-modal="true"><h3>Cadastrar os honorários deste contrato?</h3>' +
     '<p>Assim ele entra na ficha de <b>' + escapeHtml(nomes) + '</b>, com as parcelas e o que já foi pago.</p>' +
-    '<div class="mn-res"><b>' + escapeHtml(qlTitulo(mnS.f.acao) || 'Contrato de honorários') + '</b><br>' + fmtMoeda(total) + ' · ' + (n === 1 ? 'pagamento único' : n + ' parcelas de ' + fmtMoeda(l[0].valor)) + '<br><small>' + (n === 1 ? 'vencimento ' : '1.º vencimento ') + escapeHtml(fmtData(prim)) + (forma ? ' · ' + forma : '') + '</small></div>' +
+    '<div class="mn-res"><b>' + escapeHtml(qlTitulo(mnS.f.acao) || 'Contrato de honorários') + '</b><br>' + (m === 'fixo' ? fmtMoeda(total) + ' · ' + (n === 1 ? 'pagamento único' : n + ' parcelas de ' + fmtMoeda(l[0].valor)) : escapeHtml(mnResumoForm(mnS.f).replace(/ em (\d+)/, function(x, k){ return k === '1' ? ' (pagamento único)' : ' em ' + k + ' parcelas'; }))) + (mnTemFixo(m) ? '<br><small>' + (n === 1 ? 'vencimento ' : '1.º vencimento ') + escapeHtml(fmtData(prim)) + (forma ? ' · ' + forma : '') + '</small>' : '<br><small>êxito: recebido pelo escritório e destacado do valor</small>') + '</div>' +
     '<div class="mn-dlg-b"><button type="button" class="btn btn-primary" data-mna="cad-gerar">Cadastrar e gerar PDF</button><button type="button" class="btn btn-ghost" data-mna="so-gerar">Só gerar o PDF (cadastro depois)</button><button type="button" class="btn-text" data-mna="cad-cancelar">Cancelar</button></div>' +
     '<div class="saldo-data" style="margin-top:6px">“Cadastrar” abre a ficha completa de honorários (origem, quem recebe e divisão), já preenchida.</div></div>';
   ov.appendChild(d);
