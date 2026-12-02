@@ -28,7 +28,7 @@ check(Q.qlRgTexto({ rg: '1234567', rgOrgao: 'ssp / go' }) === '1234567 SSP/GO' &
 console.log('\n— o que falta e o formato do motor de minutas');
 const comp = { nome: 'João Carlos da Silva', qual: { sexo: 'M', nacionalidade: 'brasileiro', estadoCivil: 'casado', profissao: 'produtor rural', cpf: '529.982.247-25', rg: '1234567', rgOrgao: 'SSP/GO', logradouro: 'Fazenda Exemplo', numero: 's/n', cidade: 'Cidade', uf: 'GO', cep: '00.000-000' } };
 check(Q.qlFaltando(comp).length === 0, 'ficha completa: nada falta');
-check(Q.qlFaltando({ nome: 'X' }).join(',') === 'sexo,nacionalidade,estado civil,profissão,CPF,RG,endereço completo', 'cliente só com nome: lista tudo o que falta');
+check(Q.qlFaltando({ nome: 'X' }).join(',') === 'sexo,nacionalidade,CPF,RG,endereço completo', 'cliente só com nome: lista o que falta (estado civil e profissão podem ficar em branco)');
 check(Q.qlFaltando({ nome: 'X', qual: { ...comp.qual, cpf: '111.111.111-11' } }).join(',') === 'CPF', 'CPF inválido conta como faltando');
 const m = Q.qlParaMinuta(comp);
 check(JSON.stringify(Object.keys(m.pessoa).sort()) === JSON.stringify(Object.keys(ex.outorgantes[0]).sort()), 'a pessoa sai com os mesmos campos que o motor de minutas lê: ' + Object.keys(m.pessoa).join(', '));
