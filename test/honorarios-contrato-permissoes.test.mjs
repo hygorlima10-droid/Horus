@@ -36,6 +36,7 @@ await p.evaluate((i) => window.__horusTeste.abrirPerfilCliente(i), cli); await p
 const v = await p.evaluate(() => { const s = document.querySelector('#perfilBody [data-pn="hon"]'), b = document.querySelector('#perfilBody .hn-card [data-pf="docbaixa"]'); return { sec: !!s && /Contrato de teste/.test(s.innerText), cards: document.querySelectorAll('#perfilBody .hn-card').length, bt: b ? getComputedStyle(b).display : 'sem' }; });
 check(v.sec && v.cards === 1, 'a estagiária vê a seção Honorários com o contrato na ficha do cliente');
 check(v.bt === 'none' || v.bt === 'sem', 'e o botão "Registrar pagamento" não aparece para ela (' + v.bt + ')');
+check(await p.locator('#perfilBody .hn-card [data-pf="doccobrar"]').count() === 0 && await p.locator('#perfilBody .pf-acts [data-pf="cobrar"]').count() === 0, 'a estagiária também não tem o botão "Cobrar" (nem no cartão nem no cabeçalho)');
 await br.close();
 await dono('DELETE', '/api/db/casos/' + id); await dono('DELETE', '/api/db/clientes/' + cli);
 if (falhas) { console.log('\n' + falhas + ' falha(s)'); process.exit(1); } console.log('\ntudo certo');

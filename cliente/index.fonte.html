@@ -11903,6 +11903,8 @@ setTimeout(fechar,20000);})();
     if (acao === 'linha'){ lcAbrir(c.id); return; }
     if (acao === 'editar'){ abrirClienteEdit({ id:c.id }); return; }
     if (acao === 'minuta'){ try{ mnAbrir(c.id); }catch(e){ console.error('minuta', e); } return; }
+    if (acao === 'doccobrar'){ var qc = v.split('|'); try{ hnCobrarDoc(c.id, qc[0], qc[1]); }catch(e){ console.error('cobrar', e); } return; }
+    if (acao === 'relfin'){ try{ rptHonorariosCliente(c.id); }catch(e){ console.error('relatorio', e); } return; }
     if (acao === 'hon-novo'){ try{ mnNova({ cid: c.id, modelo: 'contrato' }); }catch(e){ console.error('contrato', e); } return; }
     if (acao === 'hon-inicial'){ try{ honCriarInicial(v); }catch(e){ console.error('inicial', e); } return; }
     if (acao === 'mn-abrir' || acao === 'mn-lancar'){ try{ mnAbrirDoc(v, acao === 'mn-lancar'); }catch(e){ console.error('minuta', e); } return; }
@@ -21522,6 +21524,32 @@ function rptProcessosClienteGerar(cid, op){
   if (arq.length) html += '<h2 class="rpt-dia">Arquivados no período (' + arq.length + ')</h2>' + arq.map(bloco).join('');
   if (!and.length && !arq.length) html += '<div class="rpt-vazio">Nenhum processo deste cliente neste período.</div>';
   return { sub: cli.nome + ' · ' + nome + ' · ' + (and.length + arq.length) + (and.length + arq.length === 1 ? ' processo' : ' processos'), html: html };
+}
+
+/* ---------- honorários de um cliente (Fase E): contratos, parcelas, pagamentos ---------- */
+function rptHonorariosCliente(cid){
+  var cli = clienteById(cid); if (!cli) return;
+  rptAbrir({ titulo: 'Relatório de honorários: ' + cli.nome, opcoes: [
+    { id: 'quais', rot: 'Quais honorários', padrao: 'todos', valores: [['todos', 'Todos (pagos e a receber)'], ['abertos', 'Só o que falta receber']] },
+    { id: 'pag', rot: 'Mostrar quando cada pagamento foi recebido', tipo: 'check', padrao: true }], gerar: function(op){ return rptHonorariosClienteGerar(cid, op); } });
+}
+function rptHonorariosClienteGerar(cid, op){
+  var cli = clienteById(cid), hoje = todayISO(), us = indexarUnidadesPorCliente()[cid] || [], docs = docsDoCliente(cid);
+  var grupos = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(g){ return g.du.length; });
+  if (op.quais === 'abertos') grupos = grupos.filter(function(g){ return resumoDeUnidades(g.du).receber > 0.004; });
+  var todas = grupos.reduce(function(a, g){ return a.concat(g.du); }, []), t = resumoDeUnidades(todas);
+  var resumo = rptTabela(['Contratado', 'Recebido', 'A receber', 'Em atraso'], [[rptE(fmtMoeda(t.contratado)), rptE(fmtMoeda(t.recebido)), rptE(fmtMoeda(t.receber)), rptE(fmtMoeda(t.atrasado))]]);
+  var situ = function(u){ var rest = restanteUn(u); if (rest <= 0.004) return 'Pago'; if (u.parciais && u.parciais.length) return 'Parcial (falta ' + fmtMoeda(rest) + ')'; if (u.data && u.data < hoje){ var n = diasEntreISO(u.data, hoje); return 'Em atraso há ' + n + (n === 1 ? ' dia' : ' dias'); } return 'A vencer'; };
+  var blocos = grupos.map(function(g){
+    var doc = g.d.doc, titulo = g.d.tipo === 'caso' ? (doc.nomeAcao || tituloDoc(g.d)) : (g.d.tipo === 'acordo' ? 'Termo de acordo' : 'Alvará'), rot = (g.d.tipo === 'caso' && doc.doProcesso && doc.contrato) ? 'Contrato' : TIPO_DOC_LABEL[g.d.tipo], r = resumoDeUnidades(g.du);
+    var linhas = g.du.slice().sort(function(a, b){ return String(a.data || '9999').localeCompare(String(b.data || '9999')) || (a.numero || 0) - (b.numero || 0); }).map(function(u){
+      var rec = op.pag ? recebimentosUn(u).map(function(x){ return fmtData(x.data) + ' · ' + fmtMoeda(x.valor); }).join('; ') : '';
+      return [rptE(u.label || 'Pagamento'), rptE(u.data ? fmtData(u.data) : '—'), rptE(fmtMoeda(u.valor)), rptE(situ(u)), rptE(rec)];
+    });
+    return '<h2 class="rpt-dia">' + rptE(rot + ' · ' + titulo + (doc.numeroProcesso ? ' · Proc. ' + doc.numeroProcesso : '')) + '</h2><div class="rpt-peq">Contratado ' + rptE(fmtMoeda(r.contratado)) + ' · recebido ' + rptE(fmtMoeda(r.recebido)) + ' · a receber ' + rptE(fmtMoeda(r.receber)) + '</div>' +
+      rptTabela(['Parcela', 'Vencimento', 'Valor', 'Situação', op.pag ? 'Recebido' : ''], linhas);
+  }).join('');
+  return { sub: cli.nome + ' · ' + grupos.length + (grupos.length === 1 ? ' registro de honorários' : ' registros de honorários') + ' · posição em ' + fmtData(hoje), html: resumo + (blocos || '<div class="rpt-vazio">Nenhum honorário' + (op.quais === 'abertos' ? ' a receber' : '') + ' para este cliente.</div>') };
 }
 
 /* ---------- estilo: na tela e na impressão ---------- */
@@ -32870,13 +32898,14 @@ function hnCardHtml(d, du, dr, hoje){
     '<div class="s">' + fmtMoeda(dr.contratado) + (ord.length > 1 ? ' · ' + ord.length + ' parcelas' : '') + (doc.numeroProcesso ? ' · Proc. ' + e(doc.numeroProcesso) : '') + (mn ? ' · contrato ' + (mn.geradoEm ? 'gerado em ' + e(fmtData(String(mn.geradoEm).slice(0, 10))) : 'em rascunho') : '') + '</div>' +
     '<div class="hn-barra"><i style="width:' + pct + '%"></i></div><div class="hn-res">' + estado + '<span class="s">recebido ' + fmtMoeda(dr.recebido) + '</span></div>' + linhas +
     '<div class="hn-b">' + (dr.receber > 0.004 ? '<button type="button" class="btn btn-primary hn-bt" data-pf="docbaixa" data-v="' + d.tipo + '|' + e(doc.id) + '">Registrar pagamento</button>' : '') +
+    ((dr.receber > 0.004 && (function(){ try{ return ppPodeCobrar(); }catch(x){ return false; } })()) ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="doccobrar" data-v="' + d.tipo + '|' + e(doc.id) + '">Cobrar</button>' : '') +
     (mn ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="mn-abrir" data-v="' + e(mn.id) + '">Contrato (PDF)</button>' : '') +
     '<button type="button" class="btn btn-ghost hn-bt" data-pf="doc" data-v="' + tipoNav(d.tipo) + '|' + e(doc.id) + '">' + ((contrato || avulso) ? 'Editar honorários' : 'Abrir') + '</button>' +
     (contrato ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="hon-inicial" data-v="' + e(doc.id) + '">Criar a Inicial</button>' : '') + '</div></div>';
 }
 function hnSecaoHtml(c, docs, us, hoje){
   var itens = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(x){ return x.du.length; });
-  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button></div>' +
+  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button>' + (itens.length ? '<button type="button" class="btn btn-ghost" data-pf="relfin">Relatório de honorários</button>' : '') + '</div>' +
     (itens.length ? itens.map(function(x){ return hnCardHtml(x.d, x.du, resumoDeUnidades(x.du), hoje); }).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum honorário cadastrado para este cliente ainda. Ao gerar o contrato em Minutas, o app pergunta se quer cadastrar os honorários aqui.</div>');
   return { n: itens.length, html: corpo };
 }
@@ -32948,7 +32977,7 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
     (c.telefone ? '<a href="https://wa.me/' + foneWa(c.telefone) + '" target="_blank" rel="noopener">' + e(c.telefone) + '</a>' : '') + (c.email ? '<a href="mailto:' + e(c.email) + '">' + e(c.email) + '</a>' : '') + '</div>';
   var acoes = '<div class="cli-acoes pf-acts"><button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(x){ return ''; } })() +
     (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (murilo ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
-    '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button></div></details></div>';
+    '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button><button type="button" data-pf="relfin">Relatório de honorários deste cliente</button></div></details></div>';
   var kpis = '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
   var nProc = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).length;
   try{ var mp = prMapa(); nProc += mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(c.id) >= 0; }).length; }catch(x){}
@@ -32972,6 +33001,20 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
     '.pf-ln{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:var(--t3);line-height:1.35}.pf-st+.pf-ln{border-top:0}.pf-d{min-width:44px;font-weight:700;color:var(--ink-soft)}.pf-dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:6px}#pfAbas{margin-top:6px}';
   document.head.appendChild(st);
 })();
+
+/* Cobrar só um contrato/registro: abre a cobrança do cliente já com as parcelas dos outros registros desmarcadas (dá para marcar de volta na própria tela) */
+function hnCobrarDoc(cid, tipo, docId){
+  var c = clienteById(cid); if (!c || !ppPodeCobrar()) return;
+  if (c.pagador === 'murilo'){ cobrarCliente(cid); return; }
+  var chaves = {}; listarUnidades().forEach(function(u){ if (u.docTipo === tipo && u.docId === docId) chaves[u.chave] = true; });
+  try{ fecharPerfil(); }catch(e){}
+  abrirRelMurilo(mesSelecionado, 'proprio', 'c:' + cid);
+  var dc = relDCompleto; if (!dc) return;
+  relExcl = {}; relIncl = {};
+  [dc.itens, dc.prox, dc.outros || []].forEach(function(l){ l.forEach(function(it){ if (!chaves[it.chave]) relExcl[relChaveItem(it)] = true; }); });
+  (dc.recebidos || []).forEach(function(it){ if (!chaves[it.chave]) relExcl[relChaveItem(it, true)] = true; });
+  regenerarRelMurilo();
+}
 
 /* Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa física / Pessoa jurídica; para a jurídica, CNPJ, sede, tratamento
    (A empresa / O sindicato), como assinam (em conjunto ou isolada) e a lista de representantes legais (um ou mais: presidente e vice-presidente, diretores…).

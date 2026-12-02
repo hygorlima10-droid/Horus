@@ -163,13 +163,14 @@ function hnCardHtml(d, du, dr, hoje){
     '<div class="s">' + fmtMoeda(dr.contratado) + (ord.length > 1 ? ' · ' + ord.length + ' parcelas' : '') + (doc.numeroProcesso ? ' · Proc. ' + e(doc.numeroProcesso) : '') + (mn ? ' · contrato ' + (mn.geradoEm ? 'gerado em ' + e(fmtData(String(mn.geradoEm).slice(0, 10))) : 'em rascunho') : '') + '</div>' +
     '<div class="hn-barra"><i style="width:' + pct + '%"></i></div><div class="hn-res">' + estado + '<span class="s">recebido ' + fmtMoeda(dr.recebido) + '</span></div>' + linhas +
     '<div class="hn-b">' + (dr.receber > 0.004 ? '<button type="button" class="btn btn-primary hn-bt" data-pf="docbaixa" data-v="' + d.tipo + '|' + e(doc.id) + '">Registrar pagamento</button>' : '') +
+    ((dr.receber > 0.004 && (function(){ try{ return ppPodeCobrar(); }catch(x){ return false; } })()) ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="doccobrar" data-v="' + d.tipo + '|' + e(doc.id) + '">Cobrar</button>' : '') +
     (mn ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="mn-abrir" data-v="' + e(mn.id) + '">Contrato (PDF)</button>' : '') +
     '<button type="button" class="btn btn-ghost hn-bt" data-pf="doc" data-v="' + tipoNav(d.tipo) + '|' + e(doc.id) + '">' + ((contrato || avulso) ? 'Editar honorários' : 'Abrir') + '</button>' +
     (contrato ? '<button type="button" class="btn btn-ghost hn-bt" data-pf="hon-inicial" data-v="' + e(doc.id) + '">Criar a Inicial</button>' : '') + '</div></div>';
 }
 function hnSecaoHtml(c, docs, us, hoje){
   var itens = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(x){ return x.du.length; });
-  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button></div>' +
+  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button>' + (itens.length ? '<button type="button" class="btn btn-ghost" data-pf="relfin">Relatório de honorários</button>' : '') + '</div>' +
     (itens.length ? itens.map(function(x){ return hnCardHtml(x.d, x.du, resumoDeUnidades(x.du), hoje); }).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum honorário cadastrado para este cliente ainda. Ao gerar o contrato em Minutas, o app pergunta se quer cadastrar os honorários aqui.</div>');
   return { n: itens.length, html: corpo };
 }
@@ -241,7 +242,7 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
     (c.telefone ? '<a href="https://wa.me/' + foneWa(c.telefone) + '" target="_blank" rel="noopener">' + e(c.telefone) + '</a>' : '') + (c.email ? '<a href="mailto:' + e(c.email) + '">' + e(c.email) + '</a>' : '') + '</div>';
   var acoes = '<div class="cli-acoes pf-acts"><button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(x){ return ''; } })() +
     (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (murilo ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
-    '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button></div></details></div>';
+    '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button><button type="button" data-pf="relfin">Relatório de honorários deste cliente</button></div></details></div>';
   var kpis = '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
   var nProc = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).length;
   try{ var mp = prMapa(); nProc += mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(c.id) >= 0; }).length; }catch(x){}
@@ -265,3 +266,17 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
     '.pf-ln{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:var(--t3);line-height:1.35}.pf-st+.pf-ln{border-top:0}.pf-d{min-width:44px;font-weight:700;color:var(--ink-soft)}.pf-dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:6px}#pfAbas{margin-top:6px}';
   document.head.appendChild(st);
 })();
+
+/* Cobrar só um contrato/registro: abre a cobrança do cliente já com as parcelas dos outros registros desmarcadas (dá para marcar de volta na própria tela) */
+function hnCobrarDoc(cid, tipo, docId){
+  var c = clienteById(cid); if (!c || !ppPodeCobrar()) return;
+  if (c.pagador === 'murilo'){ cobrarCliente(cid); return; }
+  var chaves = {}; listarUnidades().forEach(function(u){ if (u.docTipo === tipo && u.docId === docId) chaves[u.chave] = true; });
+  try{ fecharPerfil(); }catch(e){}
+  abrirRelMurilo(mesSelecionado, 'proprio', 'c:' + cid);
+  var dc = relDCompleto; if (!dc) return;
+  relExcl = {}; relIncl = {};
+  [dc.itens, dc.prox, dc.outros || []].forEach(function(l){ l.forEach(function(it){ if (!chaves[it.chave]) relExcl[relChaveItem(it)] = true; }); });
+  (dc.recebidos || []).forEach(function(it){ if (!chaves[it.chave]) relExcl[relChaveItem(it, true)] = true; });
+  regenerarRelMurilo();
+}

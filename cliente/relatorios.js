@@ -187,6 +187,32 @@ function rptProcessosClienteGerar(cid, op){
   return { sub: cli.nome + ' · ' + nome + ' · ' + (and.length + arq.length) + (and.length + arq.length === 1 ? ' processo' : ' processos'), html: html };
 }
 
+/* ---------- honorários de um cliente (Fase E): contratos, parcelas, pagamentos ---------- */
+function rptHonorariosCliente(cid){
+  var cli = clienteById(cid); if (!cli) return;
+  rptAbrir({ titulo: 'Relatório de honorários: ' + cli.nome, opcoes: [
+    { id: 'quais', rot: 'Quais honorários', padrao: 'todos', valores: [['todos', 'Todos (pagos e a receber)'], ['abertos', 'Só o que falta receber']] },
+    { id: 'pag', rot: 'Mostrar quando cada pagamento foi recebido', tipo: 'check', padrao: true }], gerar: function(op){ return rptHonorariosClienteGerar(cid, op); } });
+}
+function rptHonorariosClienteGerar(cid, op){
+  var cli = clienteById(cid), hoje = todayISO(), us = indexarUnidadesPorCliente()[cid] || [], docs = docsDoCliente(cid);
+  var grupos = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(g){ return g.du.length; });
+  if (op.quais === 'abertos') grupos = grupos.filter(function(g){ return resumoDeUnidades(g.du).receber > 0.004; });
+  var todas = grupos.reduce(function(a, g){ return a.concat(g.du); }, []), t = resumoDeUnidades(todas);
+  var resumo = rptTabela(['Contratado', 'Recebido', 'A receber', 'Em atraso'], [[rptE(fmtMoeda(t.contratado)), rptE(fmtMoeda(t.recebido)), rptE(fmtMoeda(t.receber)), rptE(fmtMoeda(t.atrasado))]]);
+  var situ = function(u){ var rest = restanteUn(u); if (rest <= 0.004) return 'Pago'; if (u.parciais && u.parciais.length) return 'Parcial (falta ' + fmtMoeda(rest) + ')'; if (u.data && u.data < hoje){ var n = diasEntreISO(u.data, hoje); return 'Em atraso há ' + n + (n === 1 ? ' dia' : ' dias'); } return 'A vencer'; };
+  var blocos = grupos.map(function(g){
+    var doc = g.d.doc, titulo = g.d.tipo === 'caso' ? (doc.nomeAcao || tituloDoc(g.d)) : (g.d.tipo === 'acordo' ? 'Termo de acordo' : 'Alvará'), rot = (g.d.tipo === 'caso' && doc.doProcesso && doc.contrato) ? 'Contrato' : TIPO_DOC_LABEL[g.d.tipo], r = resumoDeUnidades(g.du);
+    var linhas = g.du.slice().sort(function(a, b){ return String(a.data || '9999').localeCompare(String(b.data || '9999')) || (a.numero || 0) - (b.numero || 0); }).map(function(u){
+      var rec = op.pag ? recebimentosUn(u).map(function(x){ return fmtData(x.data) + ' · ' + fmtMoeda(x.valor); }).join('; ') : '';
+      return [rptE(u.label || 'Pagamento'), rptE(u.data ? fmtData(u.data) : '—'), rptE(fmtMoeda(u.valor)), rptE(situ(u)), rptE(rec)];
+    });
+    return '<h2 class="rpt-dia">' + rptE(rot + ' · ' + titulo + (doc.numeroProcesso ? ' · Proc. ' + doc.numeroProcesso : '')) + '</h2><div class="rpt-peq">Contratado ' + rptE(fmtMoeda(r.contratado)) + ' · recebido ' + rptE(fmtMoeda(r.recebido)) + ' · a receber ' + rptE(fmtMoeda(r.receber)) + '</div>' +
+      rptTabela(['Parcela', 'Vencimento', 'Valor', 'Situação', op.pag ? 'Recebido' : ''], linhas);
+  }).join('');
+  return { sub: cli.nome + ' · ' + grupos.length + (grupos.length === 1 ? ' registro de honorários' : ' registros de honorários') + ' · posição em ' + fmtData(hoje), html: resumo + (blocos || '<div class="rpt-vazio">Nenhum honorário' + (op.quais === 'abertos' ? ' a receber' : '') + ' para este cliente.</div>') };
+}
+
 /* ---------- estilo: na tela e na impressão ---------- */
 (function(){
   var st = document.createElement('style');
