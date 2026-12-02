@@ -44,8 +44,6 @@ function qlFaltando(c){
   var q = (c && c.qual) || {}, f = [];
   if (!qlSexo(q)) f.push('sexo');
   if (!qlTitulo(q.nacionalidade)) f.push('nacionalidade');
-  if (!qlEstadoCivilTexto(q)) f.push('estado civil');
-  if (!qlTitulo(q.profissao)) f.push('profissão');
   if (!qlCpfValido(q.cpf)) f.push('CPF');
   if (!qlTitulo(q.rg)) f.push('RG');
   if (!qlTitulo(q.logradouro) || !qlTitulo(q.cidade) || qlDigitos(q.cep).length !== 8) f.push('endereço completo');
@@ -197,7 +195,7 @@ function qlEhPJ(c){ return !!c && c.tipoPessoa === 'pj'; }
 function qlRepFaltando(r){
   r = r || {}; var f = [];
   if (!qlTitulo(r.cargo)) f.push('cargo'); if (!qlTitulo(r.nome)) f.push('nome'); if (!qlSexo(r)) f.push('sexo');
-  if (!qlTitulo(r.nacionalidade)) f.push('nacionalidade'); if (!qlEstadoCivilTexto(r)) f.push('estado civil'); if (!qlTitulo(r.profissao)) f.push('profissão');
+  if (!qlTitulo(r.nacionalidade)) f.push('nacionalidade');
   if (!qlCpfValido(r.cpf)) f.push('CPF'); if (!qlTitulo(r.rg)) f.push('RG');
   return f;
 }

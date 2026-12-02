@@ -4,7 +4,7 @@ import { partesTexto, assinantes, ehPJ, qualPJ } from './partes.js';
 
 const fem = (p) => p.sexo === 'F';
 const art = (p, m, f) => (fem(p) ? f : m);
-const qualifica = (p) => `${nome(p.nome)}${l(`, ${p.nacionalidade}, ${p.estadoCivil}, ${p.profissao}, portador${art(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`)}`;
+const qualifica = (p) => `${nome(p.nome)}${l(`, ${[p.nacionalidade, p.estadoCivil, p.profissao].filter(Boolean).join(', ')}, portador${art(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`)}`;
 
 // Outorgantes (1 ou mais): "ambos/ambas residentes…" quando houver mais de um
 function outorgantesTexto(ps, endereco) { return partesTexto(ps, endereco, { nome, txt: l }); }   // pessoa física ou jurídica (src/minutas/partes.js)
@@ -45,7 +45,7 @@ export const modelos = {
     const o = art(d.declarante, 'o', 'a');
     return B.titulo('DECLARAÇÃO DE HIPOSSUFICIÊNCIA', { tam: 11, antes: 12 }) +
       B.secao('Declarante', 11) +
-      B.par(nome(d.declarante.nome) + esc(`, ${d.declarante.nacionalidade}, ${d.declarante.estadoCivil}, ${d.declarante.profissao}, portador${art(d.declarante, '', 'a')} do RG com o n.º ${d.declarante.rg}, inscrit${o} no CPF sob o n.º ${d.declarante.cpf}, residente e domiciliad${o} na ${d.endereco}`)) +
+      B.par(nome(d.declarante.nome) + esc(`, ${[d.declarante.nacionalidade, d.declarante.estadoCivil, d.declarante.profissao].filter(Boolean).join(', ')}, portador${art(d.declarante, '', 'a')} do RG com o n.º ${d.declarante.rg}, inscrit${o} no CPF sob o n.º ${d.declarante.cpf}, residente e domiciliad${o} na ${d.endereco}`)) +
       B.secao('Declaração', 11) +
       B.txt(`<b>DECLARO</b>${esc(', para todos os fins de direito e sob as penas da lei, que não tenho condições de arcar com as despesas inerentes ao presente processo, sem prejuízo do meu sustento e de minha família, necessitando, portanto, da Gratuidade da Justiça, nos termos do Art. 98 e seguintes, do Código de Processo Civil. Requeiro, ainda, que o benefício abranja a todos os atos do processo.')}`) +
       B.vazio() + `<p class="hy L" style="text-align:right">${esc(d.local)}, ${esc(dataExtenso(d.data))}.</p>` + B.vazio() + B.vazio() + B.vazio() + B.vazio() +

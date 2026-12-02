@@ -78,7 +78,7 @@ console.log('\n— cliente novo na hora');
 await page.click('#mnWrap [data-mnt="nova"]'); await page.waitForTimeout(800);
 await page.fill('#mn_cbusca', 'TESTE-MA Cliente Novo'); await page.click('#overlayMn [data-mna="novocli"]'); await page.waitForTimeout(900);
 check(!(await vis('#overlayMn.show')) && await vis('#overlayClienteEdit.show') && await noTopo('#overlayClienteEdit'), 'cadastrar novo cliente: o cadastro abre POR CIMA (a folha da minuta se esconde)');
-check(await page.inputValue('#cliNomeInput') === 'TESTE-MA Cliente Novo' && await page.evaluate(() => document.querySelector('#overlayClienteEdit details.f-mais').open), 'o nome digitado já vem no cadastro e a qualificação já está aberta');
+check(await page.inputValue('#cliNomeInput') === 'TESTE-MA Cliente Novo' && await page.evaluate(() => { const b = document.querySelector('#cfqBox'); return !!b && !b.closest('details') && b.getBoundingClientRect().height > 100; }), 'o nome digitado já vem no cadastro e a qualificação já está à vista');
 await page.fill('#cfq_cpf', '52998224725'); await page.click('#cliSalvarBtn'); await page.waitForTimeout(1500);
 check(await vis('#overlayMn.show') && /Cliente Novo/.test(await txt('#overlayMnC')) && /falta: .*sexo/i.test(await txt('#overlayMnC')), 'salvo o cadastro, a ficha da minuta volta com o cliente novo e mostra o que ainda falta');
 await page.click('#overlayMnC [data-mna="ficha"]'); await page.waitForTimeout(700);

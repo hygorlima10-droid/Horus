@@ -57,6 +57,16 @@ console.log('\n— o script embutido roda num navegador de verdade (o mesmo pass
   }
   await br.close(); }
 
+console.log('\n— estado civil e profissão podem ficar em branco (o resto continua obrigatório)');
+{ const cls = (m, f) => JSON.parse(JSON.stringify(dados[m])), tira = (p) => ({ ...p, estadoCivil: '', profissao: '' });
+  for (const m of ['procuracao', 'declaracao', 'vistas', 'contrato']) {
+    const d = cls(m); const alvo = d.outorgantes || d.contratantes || (d.declarante ? [d.declarante] : null);
+    if (d.declarante) d.declarante = tira(d.declarante); if (d.outorgantes) d.outorgantes = d.outorgantes.map(tira); if (d.contratantes) d.contratantes = d.contratantes.map(tira);
+    r = await dono('POST', '/api/minutas/html', { modelo: m, dados: d });
+    const plano = String(r.t || '').replace(/<[^>]+>/g, ''), solto = /,\s*,|,\s*portador/.test(plano) ? (/,\s*,/.test(plano) ? 'vírgulas soltas' : '') : '';
+    check(r.s === 200 && !/,\s*,/.test(plano) && !/(brasileir[oa]|nacionalidade),\s*undefined|undefined/.test(plano), m + ': sem estado civil e profissão a minuta sai, sem vírgulas soltas nem "undefined"' + (r.s !== 200 ? ' (' + r.s + ' ' + JSON.stringify(r.j).slice(0, 120) + ')' : ''));
+  }
+  const d = cls('procuracao'); const p0 = (d.outorgantes || [])[0]; if (p0) { d.outorgantes = [{ ...p0, cpf: '' }]; r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: d }); check(r.s === 400, 'sem CPF, a minuta continua sendo recusada (' + r.s + ')'); } }
 console.log('\n— rodapé montado com o cadastro do escritório');
 await dono('DELETE', '/api/db/escritorio/firma');
 r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: dados.procuracao });

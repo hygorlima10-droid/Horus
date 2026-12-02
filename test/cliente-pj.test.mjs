@@ -60,7 +60,7 @@ console.log('\n— reabrir e o perfil');
 await abre({ id: c1.id }); await page.waitForTimeout(400);
 check(await vis('#cfq_pjwrap') && await page.locator('#cpj_reps .cpj-rep').count() === 2 && await page.inputValue('#cpj_cnpj') === '00.000.000/0001-91' && await page.inputValue('#cpjs_cid') === 'Cidade' && await page.inputValue(campo(1, 'cargo')) === 'Vice-Presidente', 'ao editar, volta como pessoa jurídica com tudo preenchido');
 const ph = await page.evaluate((c) => window.__horusTeste.cfqPerfilHtml(Object.assign({ id: 'x' }, c)), c1.data);
-check(/00\.000\.000\/0001-91/.test(ph) && /Presidente: João Carlos da Silva/.test(ph) && /Vice-Presidente: Maria das Dores da Silva/.test(ph) && /assinam em conjunto/.test(ph) && /dados completos/.test(ph), 'o perfil mostra CNPJ, sede, os representantes com cargo, "assinam em conjunto" e "dados completos"');
+check(/00\.000\.000\/0001-91/.test(ph) && /Presidente<\/b> João Carlos da Silva/.test(ph) && /Vice-Presidente<\/b> Maria das Dores da Silva/.test(ph) && /assinam em conjunto/.test(ph) && /dados completos/.test(ph), 'o perfil mostra CNPJ, sede, os representantes com cargo, "assinam em conjunto" e "dados completos"');
 await page.click('#cfq_tipo [data-value="pf"]'); await page.waitForTimeout(200); check(await vis('#cfq_pfwrap'), 'dá para voltar para pessoa física (os dados da empresa ficam guardados)');
 await page.click('#cfq_tipo [data-value="pj"]'); await page.waitForTimeout(200); check(await page.locator('#cpj_reps .cpj-rep').count() === 2, 'e voltar para jurídica traz os representantes de volta');
 

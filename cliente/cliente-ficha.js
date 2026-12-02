@@ -6,24 +6,24 @@ var cfqSexo = '';
 
 function cfqCampo(id, rot, html, extra){ return '<div class="field' + (extra ? ' ' + extra : '') + '"><label class="field-label" for="' + id + '">' + rot + '</label>' + html + '</div>'; }
 function cfqSecaoHtml(){
-  return '<div id="cfqBox" class="cfq"><div class="f-sec-t">Qualificação para procurações e contratos <small class="saldo-data" id="cfqResumo"></small></div>' +
-    '<div class="saldo-data" style="margin:0 0 8px">Serve para preencher a procuração, a declaração e o contrato sem digitar de novo. O sexo é escolhido por você (não é deduzido do nome) e só concorda o texto: brasileiro/brasileira, casado/casada, portador/portadora.</div>' +
+  return '<div id="cfqBox" class="f-sec cfq"><div class="f-sec-t">Dados para procuração e contrato <small class="saldo-data" id="cfqResumo"></small></div>' +
+    '<div class="saldo-data" style="margin:0 0 10px">Preencha agora: a procuração, a declaração e o contrato saem prontos, sem digitar de novo. Os campos com * são necessários para gerar a minuta; estado civil e profissão podem ficar em branco. O sexo é escolhido por você (não é deduzido do nome) e só concorda o texto: brasileiro/brasileira, portador/portadora.</div>' +
     '<div class="field"><label class="field-label">Tipo de cliente</label><div class="segmented" id="cfq_tipo"><button type="button" class="seg-btn active" data-cpj="tipo" data-value="pf">Pessoa física</button><button type="button" class="seg-btn" data-cpj="tipo" data-value="pj">Pessoa jurídica</button></div></div>' +
     '<div id="cfq_pfwrap">' +
-    '<div class="field"><label class="field-label">Sexo (para o texto das minutas)</label><div class="segmented" id="cfq_sexo"><button type="button" class="seg-btn" data-cfq="sexo" data-value="M">Masculino</button><button type="button" class="seg-btn" data-cfq="sexo" data-value="F">Feminino</button></div></div>' +
-    '<div class="pb-dois">' + cfqCampo('cfq_nac', 'Nacionalidade', '<input type="text" id="cfq_nac" maxlength="40" placeholder="brasileiro(a)" autocomplete="off">') +
+    '<div class="field"><label class="field-label">Sexo (para o texto das minutas) *</label><div class="segmented" id="cfq_sexo"><button type="button" class="seg-btn" data-cfq="sexo" data-value="M">Masculino</button><button type="button" class="seg-btn" data-cfq="sexo" data-value="F">Feminino</button></div></div>' +
+    '<div class="pb-dois">' + cfqCampo('cfq_nac', 'Nacionalidade *', '<input type="text" id="cfq_nac" maxlength="40" placeholder="brasileiro(a)" autocomplete="off">') +
       cfqCampo('cfq_ec', 'Estado civil', '<select id="cfq_ec" class="filter-select" style="width:100%"><option value="">Não informado</option>' + QL_ESTADOS.map(function(e){ return '<option value="' + e[0] + '">' + e[1].charAt(0).toUpperCase() + e[1].slice(1) + '</option>'; }).join('') + '</select>') + '</div>' +
     cfqCampo('cfq_prof', 'Profissão', '<input type="text" id="cfq_prof" maxlength="80" placeholder="Ex.: produtor rural, comerciante, aposentada" autocomplete="off">') +
-    '<div class="pb-dois">' + cfqCampo('cfq_cpf', 'CPF', '<input type="text" id="cfq_cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">') +
-      cfqCampo('cfq_rg', 'RG (número)', '<input type="text" id="cfq_rg" maxlength="30" placeholder="1234567" autocomplete="off">') + '</div>' +
+    '<div class="pb-dois">' + cfqCampo('cfq_cpf', 'CPF *', '<input type="text" id="cfq_cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">') +
+      cfqCampo('cfq_rg', 'RG (número) *', '<input type="text" id="cfq_rg" maxlength="30" placeholder="1234567" autocomplete="off">') + '</div>' +
     cfqCampo('cfq_org', 'Órgão emissor do RG', '<input type="text" id="cfq_org" maxlength="20" list="cfq_orgaos" placeholder="Ex.: SSP/GO" autocomplete="off"><datalist id="cfq_orgaos">' + QL_ORGAOS.map(function(o){ return '<option value="' + o + '/GO">'; }).join('') + '</datalist>') +
     '<div class="f-sec-t" style="margin-top:12px">Endereço</div>' +
-    cfqCampo('cfq_cep', 'CEP', '<input type="text" id="cfq_cep" inputmode="numeric" maxlength="10" placeholder="00.000-000" autocomplete="off"><div class="saldo-data" id="cfq_cep_msg"></div>') +
-    cfqCampo('cfq_log', 'Rua, avenida ou fazenda', '<input type="text" id="cfq_log" maxlength="120" placeholder="Ex.: Rua das Flores" autocomplete="off">') +
+    cfqCampo('cfq_cep', 'CEP *', '<input type="text" id="cfq_cep" inputmode="numeric" maxlength="10" placeholder="00.000-000" autocomplete="off"><div class="saldo-data" id="cfq_cep_msg"></div>') +
+    cfqCampo('cfq_log', 'Rua, avenida ou fazenda *', '<input type="text" id="cfq_log" maxlength="120" placeholder="Ex.: Rua das Flores" autocomplete="off">') +
     '<div class="pb-dois">' + cfqCampo('cfq_num', 'Número', '<input type="text" id="cfq_num" maxlength="12" placeholder="100 ou s/n" autocomplete="off">') + cfqCampo('cfq_comp', 'Complemento', '<input type="text" id="cfq_comp" maxlength="60" placeholder="Qd. 1, Lt. 2, apto 3" autocomplete="off">') + '</div>' +
     cfqCampo('cfq_bai', 'Bairro ou setor', '<input type="text" id="cfq_bai" maxlength="60" autocomplete="off">') +
-    '<div class="pb-dois">' + cfqCampo('cfq_cid', 'Cidade', '<input type="text" id="cfq_cid" maxlength="60" autocomplete="off">') + cfqCampo('cfq_uf', 'UF', '<select id="cfq_uf" class="filter-select" style="width:100%"><option value=""></option>' + QL_UFS.map(function(u){ return '<option>' + u + '</option>'; }).join('') + '</select>') + '</div>' +
-    '<div class="saldo-data" id="cfq_previa"></div></div><div id="cfq_pjwrap" hidden></div><div class="f-sec-t" style="margin-top:14px">Outras informações</div></div>';
+    '<div class="pb-dois">' + cfqCampo('cfq_cid', 'Cidade *', '<input type="text" id="cfq_cid" maxlength="60" autocomplete="off">') + cfqCampo('cfq_uf', 'UF', '<select id="cfq_uf" class="filter-select" style="width:100%"><option value=""></option>' + QL_UFS.map(function(u){ return '<option>' + u + '</option>'; }).join('') + '</select>') + '</div>' +
+    '<div class="saldo-data" id="cfq_previa"></div></div><div id="cfq_pjwrap" hidden></div></div>';
 }
 function cfqV(id){ var e = qs(id); return e ? e.value : ''; }
 function cfqSet(id, v){ var e = qs(id); if (e) e.value = v == null ? '' : v; }
@@ -48,6 +48,7 @@ function cfqAtualizarPrevia(){
   }
 }
 function cfqPreencher(c){
+  cfqUltimoCep = {}; cfqEmCurso = {};   /* cada abertura do cadastro começa sem a lembrança do CEP anterior */
   var q = (c && c.qual) || {}; cfqSexo = qlSexo(q); cfqMarcaSexo();
   cfqSet('cfq_nac', q.nacionalidade); cfqSet('cfq_ec', q.estadoCivil); cfqSet('cfq_prof', q.profissao); cfqSet('cfq_cpf', q.cpf); cfqSet('cfq_rg', q.rg); cfqSet('cfq_org', q.rgOrgao);
   cfqSet('cfq_cep', q.cep); cfqSet('cfq_log', q.logradouro); cfqSet('cfq_num', q.numero); cfqSet('cfq_comp', q.complemento); cfqSet('cfq_bai', q.bairro); cfqSet('cfq_cid', q.cidade); cfqSet('cfq_uf', q.uf);
@@ -62,7 +63,7 @@ function cfqAplicar(obj, atual){
   var q = cfqLer(atual); if (q) obj.qual = q;
 }
 /* devolve o texto do erro (ou '' se pode salvar) */
-function cfqAbrir(){ var b = qs('cfqBox'), d = b && b.closest ? b.closest('details') : null; if (d) d.open = true; }
+function cfqAbrir(){ var b = qs('cfqBox'), d = b && b.closest ? b.closest('details') : null; if (d) d.open = true; try{ if (b && b.scrollIntoView) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); }catch(e){} }
 function cfqValidar(){
   if (cpjTipo === 'pj') return cpjValidar();
   var cpf = cfqV('cfq_cpf'); if (qlDigitos(cpf).length && !qlCpfValido(cpf)) { cfqAbrir(); return 'O CPF não confere. Confira os números (ou apague o campo para salvar sem CPF).'; }
@@ -74,23 +75,26 @@ function cfqLer(atual){
   var q = qlLimpar(cfqLerCampos()), tem = Object.keys(q).some(function(k){ return !!q[k]; });
   return (tem || (atual && atual.qual)) ? q : null;
 }
+/* bloco "dados" do perfil do cliente: rótulo pequeno em cima, valor embaixo, em grade de duas colunas (cq-*) */
+function cqPar(rot, v, largo){ return '<div class="cq-par' + (largo ? ' largo' : '') + '"><span class="cq-l">' + rot + '</span><span class="cq-v">' + (v || '<span class="cq-vazio">não informado</span>') + '</span></div>'; }
+function cqSecao(titulo, fal, pares){
+  var ok = !fal.length;
+  return '<div class="cq-sep"></div><div class="cq-h"><b>' + titulo + '</b><span class="cq-pill ' + (ok ? 'ok' : 'falta') + '">' + (ok ? '✓ dados completos' : 'falta: ' + escapeHtml(fal.join(', '))) + '</span></div><div class="cq-grid">' + pares + '</div>';
+}
 /* linhas do perfil do cliente */
 function cfqPerfilHtml(c){
   if (qlEhPJ(c)) return cpjPerfilHtml(c);
-  var q = c.qual || {}, tem = Object.keys(q).some(function(k){ return !!q[k]; }), fal = qlFaltando(c), m = qlParaMinuta(c);
-  var l = function(rot, v){ return '<div class="cli-linha"><span class="l">' + rot + '</span><span>' + v + '</span></div>'; };
-  if (!tem) return l('Qualificação', '<span style="color:var(--ink-soft)">não preenchida (CPF, RG, estado civil, endereço…)</span>');
-  return l('CPF · RG', escapeHtml([m.pessoa.cpf, m.pessoa.rg].filter(Boolean).join(' · ') || '—')) +
-    l('Estado civil', escapeHtml([m.pessoa.nacionalidade, m.pessoa.estadoCivil, m.pessoa.profissao].filter(Boolean).join(' · ') || '—')) +
-    l('Endereço', escapeHtml(m.endereco || '—')) +
-    (fal.length ? l('Minutas', '<span style="color:#8a5a00">falta: ' + escapeHtml(fal.join(', ')) + '</span>') : l('Minutas', '<span style="color:#1F8A4C">dados completos</span>'));
+  var q = c.qual || {}, tem = Object.keys(q).some(function(k){ return !!q[k]; }), fal = qlFaltando(c), m = qlParaMinuta(c), e = escapeHtml;
+  if (!tem) return '<div class="cq-sep"></div><div class="cq-h"><b>Para procurações e contratos</b><span class="cq-pill falta">não preenchida</span></div><div class="cq-vazio">CPF, RG, endereço… Toque em Editar para preencher.</div>';
+  return cqSecao('Para procurações e contratos', fal,
+    cqPar('CPF', e(m.pessoa.cpf || '')) + cqPar('RG', e(m.pessoa.rg || '')) +
+    cqPar('Nacionalidade', e(m.pessoa.nacionalidade || '')) + cqPar('Estado civil', e(m.pessoa.estadoCivil || '')) + cqPar('Profissão', e(m.pessoa.profissao || '')) +
+    cqPar('Endereço', e(m.endereco || ''), true));
 }
 (function(){
-  /* dentro do "Mais detalhes" do cadastro (que já abre sozinho quando há algo preenchido) */
-  var sum = document.querySelector('#overlayClienteEdit details.f-mais summary small');
-  if (sum && sum.textContent.indexOf('qualificação') < 0) sum.textContent = 'qualificação para minutas · ' + sum.textContent;
-  var alvo = document.querySelector('#overlayClienteEdit details.f-mais > summary');
-  if (alvo && !qs('cfqBox')) alvo.insertAdjacentHTML('afterend', cfqSecaoHtml());
+  /* os dados da minuta ficam sempre à vista, num bloco próprio logo antes do "Mais detalhes" (que guarda só observações, outros nomes, vínculo e arquivar) */
+  var alvo = document.querySelector('#overlayClienteEdit details.f-mais');
+  if (alvo && !qs('cfqBox')) alvo.insertAdjacentHTML('beforebegin', cfqSecaoHtml());
   var ov = qs('overlayClienteEdit'); if (!ov) return;
   ov.addEventListener('click', function(ev){
     var b = ev.target.closest ? ev.target.closest('[data-cfq="sexo"]') : null; if (!b) return;
@@ -105,20 +109,36 @@ function cfqPerfilHtml(c){
     if (t.id === 'cfq_cep'){ t.value = qlCepMascara(t.value); if (qlDigitos(t.value).length === 8) cfqBuscarCep(t.value); }
     if (/^cfq_|^cliNomeInput$/.test(t.id)) cfqAtualizarPrevia();
   });
-  ov.addEventListener('change', function(ev){ if (ev.target && /^cfq_/.test(ev.target.id)) cfqAtualizarPrevia(); });
+  ov.addEventListener('change', function(ev){ var t = ev.target; if (!t || !/^cfq_/.test(t.id)) return; if (t.id === 'cfq_cep' && qlDigitos(t.value).length === 8) cfqBuscarCep(t.value); cfqAtualizarPrevia(); });
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { cfqPreencher: cfqPreencher, cfqLer: cfqLer, cfqValidar: cfqValidar, cfqPerfilHtml: cfqPerfilHtml, qlParaMinuta: qlParaMinuta, qlFaltando: qlFaltando });
 })();
-/* CEP → rua, bairro, cidade e UF (ViaCEP, aberto). Só completa o que estiver vazio e, se a consulta falhar, o cadastro segue manual. */
-var cfqUltimoCep = {};
+/* CEP → rua, bairro, cidade e UF. Consulta, em ordem, ViaCEP, BrasilAPI e AwesomeAPI (serviços abertos): se um não conhece o CEP (os CEPs novos às vezes faltam) ou não responde,
+   tenta o seguinte. Só completa o que estiver vazio; falha não fica guardada (digitar o CEP de novo ou sair do campo tenta outra vez) e, no fim, o cadastro segue manual. */
+var cfqUltimoCep = {}, cfqEmCurso = {};
+var CFQ_CEP_FONTES = [
+  { url: function(d){ return 'https://viacep.com.br/ws/' + d + '/json/'; }, le: function(j){ return j && !j.erro && (j.localidade || j.logradouro) ? { log: j.logradouro, bai: j.bairro, cid: j.localidade, uf: j.uf } : null; } },
+  { url: function(d){ return 'https://brasilapi.com.br/api/cep/v2/' + d; }, le: function(j){ return j && j.city ? { log: j.street, bai: j.neighborhood, cid: j.city, uf: j.state } : null; } },
+  { url: function(d){ return 'https://cep.awesomeapi.com.br/json/' + d; }, le: function(j){ return j && j.city ? { log: j.address, bai: j.district, cid: j.city, uf: j.state } : null; } }
+];
+function cfqConsultarCep(d, k, rede, cb){
+  if (k >= CFQ_CEP_FONTES.length){ cb(null, rede); return; }
+  var f = CFQ_CEP_FONTES[k], ctl = typeof AbortController === 'function' ? new AbortController() : null, to = setTimeout(function(){ try{ if (ctl) ctl.abort(); }catch(e){} }, 6000), feito = false;
+  var proximo = function(r){ if (feito) return; feito = true; clearTimeout(to); cfqConsultarCep(d, k + 1, rede || r, cb); };
+  fetch(f.url(d), ctl ? { signal: ctl.signal } : {}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    var o = null; try{ o = f.le(j); }catch(e){}
+    if (o){ if (feito) return; feito = true; clearTimeout(to); cb(o, false); } else proximo(false);
+  }).catch(function(){ proximo(true); });
+}
 function cfqBuscarCep(cep, pre){
   pre = pre || 'cfq';
-  var d = qlDigitos(cep); if (d.length !== 8 || d === cfqUltimoCep[pre] || typeof fetch !== 'function') return; cfqUltimoCep[pre] = d;
+  var d = qlDigitos(cep); if (d.length !== 8 || (d === cfqUltimoCep[pre] && (qs(pre + '_cid') || {}).value) || cfqEmCurso[pre] === d || typeof fetch !== 'function') return; cfqEmCurso[pre] = d;
   var msg = qs(pre + '_cep_msg'); if (msg) msg.textContent = 'Buscando o endereço…';
-  var ctl = typeof AbortController === 'function' ? new AbortController() : null, to = setTimeout(function(){ try{ if (ctl) ctl.abort(); }catch(e){} }, 6000);
-  fetch('https://viacep.com.br/ws/' + d + '/json/', ctl ? { signal: ctl.signal } : {}).then(function(r){ return r.json(); }).then(function(j){
-    clearTimeout(to); if (!j || j.erro){ if (msg) msg.textContent = 'CEP não encontrado: preencha o endereço à mão.'; return; }
+  cfqConsultarCep(d, 0, false, function(o, rede){
+    cfqEmCurso[pre] = '';
+    if (!o){ if (msg) msg.textContent = rede ? 'Sem consulta de CEP agora: preencha o endereço à mão (ou toque fora do campo do CEP para tentar de novo).' : 'CEP não encontrado: preencha o endereço à mão.'; return; }
+    cfqUltimoCep[pre] = d;
     var pr = function(k, v){ var e = qs(pre + '_' + k); if (e && !e.value && v) e.value = v; };
-    pr('log', j.logradouro); pr('bai', j.bairro); pr('cid', j.localidade); pr('uf', j.uf);
+    pr('log', o.log); pr('bai', o.bai); pr('cid', o.cid); pr('uf', String(o.uf || '').toUpperCase());
     if (msg) msg.textContent = 'Endereço preenchido pelo CEP: confira o número e o complemento.'; if (pre === 'cfq') cfqAtualizarPrevia();
-  }).catch(function(){ clearTimeout(to); if (msg) msg.textContent = 'Sem consulta de CEP agora: preencha o endereço à mão.'; });
+  });
 }

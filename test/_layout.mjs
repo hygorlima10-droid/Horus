@@ -30,6 +30,7 @@ export async function auditar(page, regiao, { celular = false, ignorar = [] } = 
         if (r.height < lim - 0.5) out.push({ tipo: 'toque pequeno', desc: nome(e), medida: Math.round(r.height) + ' px (mín. ' + lim + ')' });
         if (r.width < 28) out.push({ tipo: 'toque estreito', desc: nome(e), medida: Math.round(r.width) + ' px' });
         if (r.width > rr.width + 2 && !rolagemH(e)) out.push({ tipo: 'maior que a região', desc: nome(e), medida: Math.round(r.width) + ' > ' + Math.round(rr.width) });
+        else if (r.right > rr.right + 1 && !rolagemH(e) && cs.position !== 'fixed') out.push({ tipo: 'passa da borda da região', desc: nome(e), medida: Math.round(r.right) + ' > ' + Math.round(rr.right) });
       }
       { const pai = e.parentElement; if (pai && ['BUTTON', 'A'].includes(e.tagName) && pai.matches('.f-rod-in, .pb-acts, .lc-acts')) { const q = pai.getBoundingClientRect(); if (r.right > q.right + 1 || r.left < q.left - 1) out.push({ tipo: 'passa da barra de botões', desc: nome(e), medida: Math.round(r.left) + '→' + Math.round(r.right) + ' em ' + Math.round(q.left) + '→' + Math.round(q.right) }); } }
       const txt = (e.textContent || '').trim();

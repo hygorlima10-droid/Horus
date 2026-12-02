@@ -62,11 +62,9 @@ function cpjValidar(){
 }
 /* linhas do perfil do cliente pessoa jurídica */
 function cpjPerfilHtml(c){
-  var p = c.pj || {}, fal = qlPJFaltando(c), reps = p.representantes || [];
-  var l = function(rot, v){ return '<div class="cli-linha"><span class="l">' + rot + '</span><span>' + v + '</span></div>'; };
-  return l('Pessoa jurídica', escapeHtml(qlCnpjMascara(p.cnpj) || 'sem CNPJ')) + l('Sede', escapeHtml(qlEnderecoLinha(p.end || {}) || '—')) +
-    l('Representantes', reps.length ? reps.map(function(r){ return escapeHtml([r.cargo, r.nome].filter(Boolean).join(': ')); }).join('<br>') + '<br><small class="saldo-data">' + (p.assinatura === 'isolada' ? 'assina cada um sozinho' : 'assinam em conjunto') + '</small>' : '—') +
-    (fal.length ? l('Minutas', '<span style="color:#8a5a00">falta: ' + escapeHtml(fal.join('; ')) + '</span>') : l('Minutas', '<span style="color:#1F8A4C">dados completos</span>'));
+  var p = c.pj || {}, fal = qlPJFaltando(c), reps = p.representantes || [], e = escapeHtml;
+  var quem = reps.length ? reps.map(function(r){ return '<span class="cq-rep"><b>' + e(r.cargo || 'Representante') + '</b> ' + e(r.nome || '') + '</span>'; }).join('') + '<small class="saldo-data">' + (reps.length > 1 ? (p.assinatura === 'isolada' ? 'cada um assina sozinho' : 'assinam em conjunto') : 'assina sozinho') + '</small>' : '';
+  return cqSecao('Pessoa jurídica', fal, cqPar('CNPJ', e(qlCnpjMascara(p.cnpj) || '')) + cqPar('Sede', e(qlEnderecoLinha(p.end || {}) || ''), true) + cqPar('Representantes', quem, true));
 }
 (function(){
   var box = qs('cfqBox'), pf = qs('cfq_pfwrap'), pjw = qs('cfq_pjwrap'); if (pjw && !pjw.innerHTML) pjw.innerHTML = cpjHtml();

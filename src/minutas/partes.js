@@ -8,7 +8,7 @@ const fem = (p) => p.sexo === 'F';
 const art = (p, m, f) => (fem(p) ? f : m);
 
 /* pessoa física sem o endereço: "Fulano, brasileiro, casado, …, portador do RG com o n.º …, inscrito no CPF sob o n.º …" */
-export const qualPF = (p, e) => e.nome(p.nome) + e.txt(`, ${p.nacionalidade}, ${p.estadoCivil}, ${p.profissao}, portador${art(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
+export const qualPF = (p, e) => e.nome(p.nome) + e.txt(`, ${[p.nacionalidade, p.estadoCivil, p.profissao].filter(Boolean).join(', ')}, portador${art(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${art(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
 const resid = (p, end) => `, residente e domiciliad${art(p, 'o', 'a')} na ${end}`;
 
 /* pessoa jurídica: "COMPLEM, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º …, com sede na …, neste ato representada, em conjunto, por seu Presidente, FULANO, …, e por seu Vice-Presidente, BELTRANO, …" */
