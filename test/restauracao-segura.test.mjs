@@ -9,7 +9,7 @@ const f = (m, p, b) => fetch(B + p, { method: m, headers: { cookie: ck, 'content
 const COLS = ['casos', 'termosAcordo', 'alvaras', 'clientes', 'despesas', 'receitasManuais', 'saldos', 'metas', 'extratos', 'obraMov', 'processos', 'agenda', 'pecasAprendidas', 'config'];
 const todos = async () => { const o = {}; for (const c of COLS) { const r = await f('GET', '/api/db/' + c); for (const d of r.j.docs || []) o[c + '/' + d.id] = d.data; } return o; };
 const igual = (a, b) => JSON.stringify(Object.keys(a).sort().map(k => [k, a[k]])) === JSON.stringify(Object.keys(b).sort().map(k => [k, b[k]]));
-for (const c of COLS.concat(['escritorio', 'minutas'])) for (const d of (await f('GET', '/api/db/' + c)).j.docs || []) await f('DELETE', '/api/db/' + c + '/' + d.id);   // escritório e minutas também entram no backup do app
+for (const c of COLS.concat(['escritorio', 'minutas', 'calculos', 'delegadas', 'configDono'])) for (const d of (await f('GET', '/api/db/' + c)).j.docs || []) await f('DELETE', '/api/db/' + c + '/' + d.id);   // todas as coleções que entram no backup do app (escritório, minutas, cálculos, delegadas e configDono também): outros testes do grupo deixam registros nelas
 const agora = new Date().toISOString();
 for (const c of COLS) for (let i = 1; i <= 3; i++) await f('PUT', '/api/db/' + c + '/t' + i, { nome: 'Teste ação ' + c + ' ' + i, valor: 1234.56 * i, lista: [{ a: 1, b: 'ç' }, { a: 2, b: null }], obj: { x: { y: [1, 2, 3] } }, em: agora });
 const estado0 = await todos();
