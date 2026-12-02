@@ -200,20 +200,56 @@ function mnFinInner(){
   var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId);
   if (caso){
     var n = caso.formaPagamento === 'parcelado' && caso.parcelas ? caso.parcelas.length : 1, tot = mnCasoTotal(caso), meu = qlDinheiro(mnS.f.total), np = parseInt(mnS.f.parcelas, 10) || 1;
-    var dif = meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n);
-    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Inicial') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + ' · lançado em Iniciais</small></div>' +
+    var dif = meu > 0 && (Math.abs(meu - tot) > 0.009 || np !== n), sit = mnFinSituacao({ id: mnS.docId, casoId: mnS.ctx.casoId, modelo: 'contrato' });
+    return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="esq-card"><div><b>' + escapeHtml(caso.nomeAcao || 'Inicial') + '</b><small>' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + ' · ' + escapeHtml(mnFinTexto(sit)) + '</small></div>' +
       '<button type="button" class="btn btn-ghost pb-b" data-mna="abrircaso" data-v="' + escapeHtml(caso.id) + '">Abrir a Inicial</button></div>' +
-      (dif ? '<div class="mn-falta">Os valores deste contrato (' + fmtMoeda(meu) + ' em ' + np + ') são diferentes dos da Inicial (' + fmtMoeda(tot) + ' em ' + n + '). Se o combinado mudou, ajuste a Inicial também.</div>' : '') + '</div>';
+      (dif ? '<div class="mn-falta"><b>Os valores deste contrato são diferentes dos da Inicial.</b> Contrato: ' + fmtMoeda(meu) + ' em ' + np + (np === 1 ? ' pagamento' : ' parcelas') + '. Inicial: ' + fmtMoeda(tot) + ' em ' + n + (n === 1 ? ' pagamento' : ' parcelas') + '. Escolha qual vale, para o app não ficar com dois valores:' +
+        '<div class="pb-acts" style="margin-top:8px"><button type="button" class="btn btn-ghost pb-b" data-mna="usarinicial">Usar os valores da Inicial</button><button type="button" class="btn btn-ghost pb-b" data-mna="atualizarinicial">Atualizar a Inicial com os do contrato</button></div></div>' : '') + '</div>';
   }
-  return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="saldo-data" style="margin-bottom:8px">Este contrato ainda não está lançado em Iniciais. Lance para acompanhar as parcelas e a cobrança sem digitar de novo: abre a Inicial já preenchida com o cliente, a ação e os honorários deste contrato.</div>' +
+  return '<div class="f-sec mn-fin"><div class="f-sec-t">Honorários no financeiro</div><div class="saldo-data" style="margin-bottom:8px">Este contrato ainda não está lançado em Iniciais. Lance para acompanhar as parcelas, o que já foi pago e a cobrança na ficha do cliente, sem digitar de novo: abre a Inicial já preenchida com o cliente, a ação e os honorários deste contrato.</div>' +
     '<button type="button" class="btn btn-ghost pb-b" data-mna="lancar">Lançar honorários em Iniciais</button></div>';
+}
+/* situação financeira do contrato: a Inicial ligada e o que já foi pago (as unidades de cobrança da Inicial) */
+function mnFinSituacao(d){
+  if (!d || d.modelo !== 'contrato') return null;
+  var caso = mnCasoDaMinuta(d.id, d.casoId); if (!caso) return { ligado: false };
+  var us = listarUnidades().filter(function(u){ return u.docTipo === 'caso' && u.docId === caso.id; });
+  return { ligado: true, caso: caso, r: resumoDeUnidades(us), n: us.length };
+}
+function mnFinTexto(s){
+  if (!s || !s.ligado) return 'sem lançamento no financeiro';
+  if (!s.n) return 'lançado em Iniciais';
+  if (s.r.receber <= 0.004) return 'tudo recebido (' + fmtMoeda(s.r.recebido) + ')';
+  return 'recebido ' + fmtMoeda(s.r.recebido) + ' · a receber ' + fmtMoeda(s.r.receber) + (s.r.atrasado > 0.004 ? ' · em atraso ' + fmtMoeda(s.r.atrasado) : '');
+}
+function mnFinValidar(){
+  var total = qlDinheiro(mnS.f.total), prim = mnS.f.primeiroVencimento || '';
+  if (!(total > 0)) return 'Informe o valor dos honorários antes de lançar em Iniciais.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)) return 'Informe o primeiro vencimento antes de lançar em Iniciais.';
+  return '';
+}
+/* "valem os da Inicial": o contrato passa a mostrar os valores atuais da Inicial (nada é gravado) */
+function mnUsarInicial(){ var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return; mnPreencherDeCaso(caso); mnS.erro = ''; mnDesenhar(); toast('O contrato passou a usar os valores da Inicial. Gere o PDF de novo para conferir.'); }
+/* "valem os do contrato": a Inicial recebe valor, parcelas e vencimentos do contrato, salvo se já houver pagamento registrado (aí se ajusta pela própria Inicial, para não perder o histórico) */
+function mnAtualizarInicial(){
+  var caso = mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId); if (!caso) return;
+  var e = mnFinValidar(); if (e){ mnS.erro = e.replace('lançar em Iniciais', 'atualizar a Inicial'); mnDesenhar(); return; }
+  var modal = caso.modalidadeHonorario || 'fixo';
+  if (modal !== 'fixo' && modal !== 'fixo_exito'){ mnS.erro = 'Esta Inicial tem honorários de êxito ou sem valor fixo: ajuste pela própria Inicial.'; mnDesenhar(); return; }
+  var pago = (caso.parcelas || []).some(function(p){ return p.pago || (p.parciais && p.parciais.length); }) || (caso.avista && (caso.avista.pago || (caso.avista.parciais && caso.avista.parciais.length)));
+  if (pago){ mnS.erro = 'Já há pagamento registrado nesta Inicial: ajuste os honorários pela própria Inicial (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
+  var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento;
+  var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '' };
+  if (n > 1){ patch.formaPagamento = 'parcelado'; patch.avista = null; patch.parcelas = gerarParcelasAuto(total, n, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; }); }
+  else { patch.formaPagamento = 'avista'; patch.parcelas = null; patch.avista = { data: prim, pago: false, dataRecebimento: null }; }
+  mnS.erro = '';
+  Promise.resolve(persistPatch(caso, patch)).then(function(){ setTimeout(function(){ mnDesenhar(); toast('Inicial atualizada com os valores do contrato.'); }, 500); }).catch(function(er){ mnS.erro = 'Não consegui atualizar a Inicial: ' + (er && er.message ? er.message : er); mnDesenhar(); });
 }
 /* abre o formulário da Inicial já preenchido (cliente, ação, honorários, parcelas) e volta para a minuta quando ele fecha; a Inicial guarda o número da minuta */
 function mnLancarInicial(){
   var c = mnCliente(); if (!c || mnS.modelo !== 'contrato') return;
   var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '';
-  if (!(total > 0)){ mnS.erro = 'Informe o valor dos honorários antes de lançar em Iniciais.'; mnDesenhar(); return; }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(prim)){ mnS.erro = 'Informe o primeiro vencimento antes de lançar em Iniciais.'; mnDesenhar(); return; }
+  var ev = mnFinValidar(); if (ev){ mnS.erro = ev; mnDesenhar(); return; }
   mnS.erro = '';
   mnSalvar(false).then(function(){
     var ov = qs('overlayMn'), form = qs('overlay'); if (!ov || !form) return;
@@ -286,6 +322,8 @@ function mnClique(ev){
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
   else if (a === 'tirar'){ mnS.outros = mnS.outros.filter(function(x){ return x !== v; }); mnDesenhar(); }
   else if (a === 'lancar') mnLancarInicial();
+  else if (a === 'usarinicial') mnUsarInicial();
+  else if (a === 'atualizarinicial') mnAtualizarInicial();
   else if (a === 'abrircaso'){ qs('overlayMn').classList.remove('show'); try{ if (activeTab !== 'peticoes' && typeof setActiveTab === 'function') setActiveTab('peticoes'); }catch(e){} abrirEdicao(v); }
   else if (a === 'ficha'){ mnEditarCliente({ id: v }); }
   else if (a === 'cliente'){ mnEscolherCliente(v); mnDesenhar(); }

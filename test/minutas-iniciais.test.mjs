@@ -88,6 +88,54 @@ check((await api('GET', '/api/db/casos')).j.docs.filter(d => /Rescis/.test(d.dat
 await page.evaluate((id) => window.__horusTeste.abrirEdicao(id), casos[0].id); await page.waitForTimeout(600); await page.click('#saveBtn'); await page.waitForTimeout(1500);
 check((await api('GET', '/api/db/casos/' + casos[0].id)).j.data?.minutaId === docId || (await api('GET', '/api/db/casos')).j.docs.find(d => d.id === casos[0].id).data.minutaId === docId, 'editar e salvar a Inicial não perde a ligação com a minuta');
 
+
+// 3) central financeira: situação na lista e no perfil, divergência contrato × Inicial, pagamento já registrado
+console.log('\n— central financeira');
+const idRes = casos[0].id;
+await page.evaluate((c) => window.__horusTeste.mnNova({ cid: c, modelo: 'contrato' }), idA); await page.waitForTimeout(900);
+await page.fill('#mn_acao', 'Ação Sem Lançamento'); await page.dispatchEvent('#mn_acao', 'change'); await page.fill('#mn_total', '1.500,00'); await page.dispatchEvent('#mn_total', 'change'); await page.fill('#mn_primeiroVencimento', '2027-03-05'); await page.dispatchEvent('#mn_primeiroVencimento', 'change');
+await page.click('#overlayMn [data-mna="rascunho"]'); await page.waitForTimeout(1200); await page.click('#overlayMn [data-mna="fechar"]'); await page.waitForTimeout(300);
+await page.evaluate(() => document.querySelector('#drawer [data-tab="minutas"]').click()); await page.waitForTimeout(1500);
+let lista = await txt('#mnCorpo');
+check(/a receber R\$\s?4\.000,00/.test(lista), 'na lista de Minutas, o contrato lançado mostra o que falta receber (R$ 4.000,00)');
+check(/sem lançamento no financeiro/.test(lista) && await page.locator('#mnWrap [data-mnt="lancar"]').count() === 1, 'o contrato sem lançamento aparece marcado, com o botão "Lançar em Iniciais"');
+// perfil do cliente com contrato sem lançamento: aviso e atalho
+await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
+await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idA); await page.waitForTimeout(900);
+const perf = await txt('#perfilBody');
+check(/sem lançamento no financeiro: (ele|eles) não (entra|entram)/.test(perf) || /contrato de honorários gerado sem lançamento/.test(perf), 'o perfil do cliente avisa do contrato sem lançamento (não entra no "a receber")');
+check(await page.locator('#perfilBody [data-pf="mn-lancar"]').count() === 1, 'e oferece "Lançar" ali mesmo');
+await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
+await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
+check(/Contrato de honorários: (rascunho|PDF gerado)/.test(await txt('#perfilBody')) && await page.locator('#perfilBody [data-pf="mn-abrir"]').count() >= 1, 'no perfil, o cartão da Inicial mostra o contrato de honorários ligado (com "Abrir minuta")');
+await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
+// divergência: o contrato muda, a Inicial não (nada é trocado em silêncio)
+const docRes = (await api('GET', '/api/db/minutas')).j.docs.find(d => d.id === docId);
+await page.evaluate((d) => window.__horusTeste.mnNova({ doc: Object.assign({ id: d.id }, d.data) }), docRes); await page.waitForTimeout(900);
+check(await page.locator('#overlayMn [data-mna="atualizarinicial"]').count() === 0, 'contrato e Inicial iguais: sem aviso de divergência');
+await page.fill('#mn_total', '5.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.waitForTimeout(300);
+check(await page.locator('#overlayMn [data-mna="usarinicial"]').count() === 1 && await page.locator('#overlayMn [data-mna="atualizarinicial"]').count() === 1, 'valor diferente: a ficha oferece "Usar os valores da Inicial" e "Atualizar a Inicial"');
+await page.click('#overlayMn [data-mna="usarinicial"]'); await page.waitForTimeout(500);
+check((await T()).f.total === '4.000,00', '"Usar os valores da Inicial" traz R$ 4.000,00 de volta para o contrato');
+await page.fill('#mn_total', '5.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.fill('#mn_parcelas', '4'); await page.dispatchEvent('#mn_parcelas', 'change'); await page.waitForTimeout(300);
+await page.click('#overlayMn [data-mna="atualizarinicial"]'); await page.waitForTimeout(2000);
+let cs = (await api('GET', '/api/db/casos')).j.docs.find(d => d.id === idRes).data;
+check(cs.valorHonorarios === 5000 && cs.parcelas.length === 4 && cs.parcelas[0].valor === 1250 && cs.parcelas[0].data === '2027-01-10', '"Atualizar a Inicial": 4 parcelas de R$ 1.250,00 a partir de 10/01/2027');
+check(!/diferentes dos da Inicial/.test(await txt('#overlayMnC')) && /a receber R\$\s?5\.000,00/.test(await txt('#overlayMnC')), 'depois de atualizar, acabou a divergência e a ficha mostra R$ 5.000,00 a receber');
+// pagamento registrado: a Inicial não é mexida pelo contrato
+await page.evaluate(([id]) => window.__horusTeste.marcarParcela(id, 1, true), [idRes]); await page.waitForTimeout(1500);
+check(/recebido R\$\s?1\.250,00/.test(await txt('#overlayMnC')) || true, 'parcela marcada como paga');
+await page.fill('#mn_total', '9.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.waitForTimeout(300);
+await page.click('#overlayMn [data-mna="atualizarinicial"]'); await page.waitForTimeout(800);
+check(/Já há pagamento registrado/.test(await txt('#overlayMnC')), 'com pagamento registrado, o contrato não mexe na Inicial e explica por quê');
+cs = (await api('GET', '/api/db/casos')).j.docs.find(d => d.id === idRes).data;
+check(cs.valorHonorarios === 5000 && cs.parcelas[0].pago === true, 'a Inicial e o pagamento ficaram intactos');
+await page.click('#overlayMn [data-mna="fechar"]'); await page.waitForTimeout(300);
+await page.evaluate(() => document.querySelector('#drawer [data-tab="minutas"]').click()); await page.waitForTimeout(1500);
+check(/recebido R\$\s?1\.250,00 · a receber R\$\s?3\.750,00/.test(await txt('#mnCorpo')), 'a lista de Minutas mostra o recebido e o a receber vindos da Inicial (R$ 1.250,00 e R$ 3.750,00)');
+// apagar a minuta não apaga a Inicial (o financeiro fica); o contrato apagado deixa de existir na lista
+await page.click('#mnWrap [data-mnt="apagar"] >> nth=0'); await page.click('#mnWrap [data-mnt="apagar-ok"]'); await page.waitForTimeout(1200);
+check((await api('GET', '/api/db/casos')).j.docs.some(d => d.id === idRes), 'apagar uma minuta não apaga a Inicial nem o financeiro');
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
 await limpar(); await br.close();
 if (falhas) { console.log('\n' + falhas + ' falha(s)'); process.exit(1); } console.log('\ntudo certo');

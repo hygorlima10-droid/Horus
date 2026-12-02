@@ -31,12 +31,39 @@ function mnFiltrados(){
     return normNome([d.clienteNome, (d.outrosNomes || []).join(' '), d.titulo, d.processo, d.f && d.f.acao].join(' ')).indexOf(q) >= 0 || (dig.length >= 4 && String(d.processo || '').replace(/\D/g, '').indexOf(dig) >= 0);
   }));
 }
+/* situação financeira dos contratos de honorários (a Inicial ligada); a lista de unidades é calculada uma vez por desenho */
+var mnUnCache = null;
+function mnComCache(fn){ mnUnCache = listarUnidades(); try{ return fn(); } finally { mnUnCache = null; } }
+function mnFinLinha(d){
+  if (d.modelo !== 'contrato') return '';
+  var s = mnFinSituacao(d); if (!s) return '';
+  return '<div class="mnt-fin ' + (s.ligado ? 'ok' : 'sem') + '">' + (s.ligado ? '✓ ' : '! ') + escapeHtml(mnFinTexto(s)) + '</div>';
+}
+function mnAbrirDoc(id, lancar){
+  var d = mnT.docs.filter(function(x){ return x.id === id; })[0]; if (!d) return;
+  mnNova({ doc: d }); if (lancar) setTimeout(mnLancarInicial, 0);
+}
+/* perfil do cliente: contrato gerado sem lançamento no financeiro (a central financeira do cliente fica incompleta) */
+function mnAvisoFin(cid){
+  if (!mnPode() || !mnT.ok) return '';
+  var sem = mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
+  if (!sem.length) return '';
+  return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários gerado sem lançamento no financeiro: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários gerados sem lançamento no financeiro: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Lançar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
+}
+/* cartão da Inicial no perfil do cliente: o contrato de honorários dela */
+function mnLinhaContratoDoAto(casoId){
+  if (!mnPode() || !mnT.ok) return '';
+  var ds = mnT.docs.filter(function(d){ if (d.modelo !== 'contrato') return false; var c = mnCasoDaMinuta(d.id, d.casoId); return !!c && c.id === casoId; });
+  if (!ds.length) return '';
+  var d = ds[0];
+  return '<div class="s">Contrato de honorários: ' + (d.geradoEm ? 'PDF gerado em ' + escapeHtml(fmtData(String(d.geradoEm).slice(0, 10))) : 'rascunho') + ' · <button type="button" class="btn-text" data-pf="mn-abrir" data-v="' + escapeHtml(d.id) + '">Abrir minuta</button></div>';
+}
 function mnCartaoHtml(d){
   var pessoas = [d.clienteNome].concat(d.outrosNomes || []).filter(Boolean).join(' e ');
   return '<div class="mnt-card" style="--mnt-cor:' + (MN_COR[d.modelo] || '#999') + '"><div class="mnt-t"><b>' + escapeHtml(d.titulo || 'Minuta') + '</b>' + (d.geradoEm ? '' : ' <span class="mnt-rasc">rascunho</span>') + '</div>' +
-    '<div class="mnt-p">' + escapeHtml(pessoas || 'sem cliente') + '</div>' +
+    '<div class="mnt-p">' + escapeHtml(pessoas || 'sem cliente') + '</div>' + mnFinLinha(d) +
     '<div class="mnt-s">' + escapeHtml([d.processo ? 'Proc. ' + d.processo : '', d.f && d.f.acao ? d.f.acao : '', mnQuando(d.atualizadoEm || d.criadoEm), d.geradas ? 'PDF gerado ' + d.geradas + (d.geradas === 1 ? ' vez' : ' vezes') : ''].filter(Boolean).join(' · ')) + '</div>' +
-    '<div class="mnt-b"><button type="button" class="btn btn-primary pb-b" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' +
+    '<div class="mnt-b"><button type="button" class="btn btn-primary pb-b" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button>' + ((d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId)) ? '<button type="button" class="btn btn-ghost pb-b" data-mnt="lancar" data-id="' + escapeHtml(d.id) + '">Lançar em Iniciais</button>' : '') +
     (mnT.apagar === d.id ? '<button type="button" class="btn btn-ghost pb-b" style="color:var(--urgente)" data-mnt="apagar-ok" data-id="' + escapeHtml(d.id) + '">Confirmar exclusão</button><button type="button" class="btn-text pb-b" data-mnt="apagar-nao">Cancelar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mnt="apagar" data-id="' + escapeHtml(d.id) + '">Excluir</button>') + '</div></div>';
 }
 function mnCorpoLista(){
@@ -45,7 +72,7 @@ function mnCorpoLista(){
   var l = mnFiltrados();
   if (!mnT.docs.length) return '<div class="mnt-vazio"><b>Nenhuma minuta ainda.</b><span>Toque em “Nova minuta” e escolha o modelo. Para um cliente novo, cadastre-o na própria tela da minuta.</span></div>';
   if (!l.length) return '<div class="saldo-data">Nenhuma minuta com esse filtro.</div>';
-  return '<div class="mnt-lista">' + l.slice(0, mnT.limite).map(mnCartaoHtml).join('') + '</div>' + (l.length > mnT.limite ? '<div class="pb-acts"><button type="button" class="btn btn-ghost" data-mnt="mais">Mostrar mais (' + (l.length - mnT.limite) + ')</button></div>' : '');
+  return '<div class="mnt-lista">' + mnComCache(function(){ return l.slice(0, mnT.limite).map(mnCartaoHtml).join(''); }) + '</div>' + (l.length > mnT.limite ? '<div class="pb-acts"><button type="button" class="btn btn-ghost" data-mnt="mais">Mostrar mais (' + (l.length - mnT.limite) + ')</button></div>' : '');
 }
 function mnTabRender(){
   var w = qs('mnWrap'); if (!w) return; mnTabCss();
@@ -61,7 +88,7 @@ function mnTabRender(){
 /* seção "Minutas" do perfil do cliente e da ficha do processo (mesmo desenho dos cálculos de atualização) */
 function mnSecaoHtml(chave, lista, pre){
   if (!mnPode()) return '';
-  var itens = lista.slice(0, 6).map(function(d){ return '<div class="cli-item"><div class="t"><span>' + escapeHtml(d.titulo || 'Minuta') + (d.geradoEm ? '' : ' <span class="mnt-rasc">rascunho</span>') + '</span><span>' + escapeHtml(mnQuando(d.atualizadoEm || d.criadoEm).slice(0, 10)) + '</span></div><div class="s">' + escapeHtml([d.processo ? 'Proc. ' + d.processo : '', d.f && d.f.acao ? d.f.acao : ''].filter(Boolean).join(' · ')) + (d.processo || (d.f && d.f.acao) ? ' · ' : '') + '<button type="button" class="btn-text" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button></div></div>'; }).join('');
+  var itens = mnComCache(function(){ return lista.slice(0, 6).map(function(d){ return '<div class="cli-item"><div class="t"><span>' + escapeHtml(d.titulo || 'Minuta') + (d.geradoEm ? '' : ' <span class="mnt-rasc">rascunho</span>') + '</span><span>' + escapeHtml(mnQuando(d.atualizadoEm || d.criadoEm).slice(0, 10)) + '</span></div><div class="s">' + escapeHtml([d.processo ? 'Proc. ' + d.processo : '', d.f && d.f.acao ? d.f.acao : ''].filter(Boolean).join(' · ')) + (d.processo || (d.f && d.f.acao) ? ' · ' : '') + '<button type="button" class="btn-text" data-mnt="abrir" data-id="' + escapeHtml(d.id) + '">Abrir</button></div>' + mnFinLinha(d) + '</div>'; }).join(''); });
   return '<details class="cli-sec" data-sec="minutas-' + chave + '"><summary><span>Minutas' + (mnT.ok ? ' (' + lista.length + ')' : '') + '</span></summary><div class="cli-sec-body"><div class="lc-acts"><button type="button" class="btn btn-primary" data-mnt="nova" data-cli="' + escapeHtml(pre.cid || '') + '" data-proc="' + escapeHtml(pre.processo || '') + '">Gerar minuta</button><button type="button" class="btn btn-ghost" data-mnt="aba">Ver todas</button></div>' +
     (mnT.ok ? (lista.length ? itens + (lista.length > 6 ? '<div class="s" style="color:var(--ink-soft)">e mais ' + (lista.length - 6) + ' na aba Minutas.</div>' : '') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhuma minuta ainda.</div>') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Carregando…</div>') + '</div></details>';
 }
@@ -86,6 +113,7 @@ function mnAcao(b){
   else if (a === 'aba'){ try{ fecharPerfil(); }catch(e){} try{ qs('overlayPr').classList.remove('show'); }catch(e){} setActiveTab('minutas'); }
   else if (a === 'filtro'){ mnT.filtro = b.getAttribute('data-v'); mnT.limite = 12; mnTabRender(); }
   else if (a === 'mais'){ mnT.limite += 12; mnTabRender(); }
+  else if (a === 'lancar') mnAbrirDoc(id, true);
   else if (a === 'apagar'){ mnT.apagar = id; mnTabRender(); }
   else if (a === 'apagar-nao'){ mnT.apagar = ''; mnTabRender(); }
   else if (a === 'apagar-ok'){ mnT.apagar = ''; pbApi('/api/db/minutas/' + encodeURIComponent(id), 'DELETE').then(function(){ mnT.docs = mnT.docs.filter(function(x){ return x.id !== id; }); mnTabRender(); mnRefazerSecoes(); toast('Minuta excluída.'); }).catch(function(e){ toast('Não consegui excluir: ' + e.message); mnTabRender(); }); }
@@ -97,6 +125,7 @@ function mnTabCss(){
     '.mnt-barra input{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.mnt-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
     '.mnt-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.mnt-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}' +
     '.mnt-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}.mnt-card{border:1px solid var(--border);border-left:5px solid var(--mnt-cor,#999);border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}' +
+    '.mnt-fin{font-size:var(--t2);font-weight:700;margin:2px 0}.mnt-fin.ok{color:#1F8A4C}.mnt-fin.sem{color:#8a5a00}' +
     '.mnt-t{display:flex;gap:8px;align-items:center}.mnt-p{font-weight:600}.mnt-s{font-size:var(--t2);color:var(--ink-soft);overflow-wrap:anywhere}.mnt-b{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}.mnt-rasc{font-size:var(--t1);font-weight:700;background:#fdf1d8;color:#8a5a00;border-radius:8px;padding:1px 7px}' +
     '.mnt-vazio{display:flex;flex-direction:column;gap:4px;border:1px dashed var(--border);border-radius:12px;padding:18px;color:var(--ink-soft)}.mnt-vazio b{color:var(--ink)}';
   document.head.appendChild(st);

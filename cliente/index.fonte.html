@@ -11809,6 +11809,7 @@ setTimeout(fechar,20000);})();
       '<div><div class="l">A receber</div><div class="v">' + fmtMoeda(r.receber) + '</div></div>' +
       '<div class="atr"><div class="l">Em atraso</div><div class="v">' + fmtMoeda(r.atrasado) + '</div></div></div>';
     var ult = ultimaCobranca(c);
+    h += (function(){ try{ return mnAvisoFin(c.id); }catch(e){ return ''; } })();
     h += '<div class="parcela-sum">' + (ult ? 'Última cobrança ' + textoDiasAtras(ult.data) + ' (' + fmtData(ult.data) + ').' : 'Nenhuma cobrança registrada pelo app.') + '</div>';
 
     // atos
@@ -11826,6 +11827,7 @@ setTimeout(fechar,20000);})();
         '<div class="s">' + escapeHtml([sub, proc].filter(Boolean).join(' · ')) + '</div>' +
         '<div class="s' + (venc ? ' venc' : '') + '">' + linhaValor + (venc ? ' · em atraso ' + fmtMoeda(dr.atrasado) : '') + '</div>' +
         renegociacoesHtml(d.doc) +
+        (d.tipo === 'caso' ? (function(){ try{ return mnLinhaContratoDoAto(d.doc.id); }catch(e){ return ''; } })() : '') +
         (outros.length ? '<div class="s">Também representa: ' + escapeHtml(outros.join(', ')) + ' (o honorário é um só)</div>' : '') +
         '<div class="bt"><button type="button" data-pf="doc" data-v="' + tipoNav(d.tipo) + '|' + escapeHtml(d.doc.id) + '">Abrir</button>' +
         ((d.tipo === 'caso' && d.doc.modalidadeHonorario === 'desfecho' && !d.doc.exito) ? '<button type="button" data-pf="desfecho" data-v="' + escapeHtml(d.doc.id) + '">Registrar desfecho</button>' : '') +
@@ -11886,6 +11888,7 @@ setTimeout(fechar,20000);})();
     if (acao === 'linha'){ lcAbrir(c.id); return; }
     if (acao === 'editar'){ abrirClienteEdit({ id:c.id }); return; }
     if (acao === 'minuta'){ try{ mnAbrir(c.id); }catch(e){ console.error('minuta', e); } return; }
+    if (acao === 'mn-abrir' || acao === 'mn-lancar'){ try{ mnAbrirDoc(v, acao === 'mn-lancar'); }catch(e){ console.error('minuta', e); } return; }
     if (acao === 'cobrar'){ cobrarCliente(c.id); return; }
     if (acao === 'baixa' || acao === 'docbaixa'){
       var us = indexarUnidadesPorCliente()[c.id] || [];
