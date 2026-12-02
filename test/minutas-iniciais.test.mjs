@@ -107,7 +107,7 @@ check(/sem os honorários cadastrados/.test(perf), 'o perfil do cliente avisa do
 check(await page.locator('#perfilBody [data-pf="mn-lancar"]').count() === 1, 'e oferece "Cadastrar" ali mesmo');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
-check(/Contrato de honorários: (rascunho|PDF gerado)/.test(await txt('#perfilBody')) && await page.locator('#perfilBody [data-pf="mn-abrir"]').count() >= 1, 'no perfil, o cartão da Inicial mostra o contrato de honorários ligado (com "Abrir minuta")');
+check(/contrato (gerado em|em rascunho)/.test(await txt('#perfilBody')) && await page.locator('#perfilBody .hn-card [data-pf="mn-abrir"]').count() >= 1, 'no perfil, o cartão de Honorários mostra o contrato ligado (com "Contrato (PDF)")');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 // divergência: o contrato muda, a Inicial não (nada é trocado em silêncio)
 const docRes = (await api('GET', '/api/db/minutas')).j.docs.find(d => d.id === docId);

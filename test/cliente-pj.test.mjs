@@ -77,7 +77,7 @@ check(/Tudo certo/.test(await txt('#mn_pend')), 'desmarcar um representante aind
 await page.click('#overlayMnC [data-mna="rep"][value="0"]'); await page.waitForTimeout(200);
 check(/escolha quem assina pela empresa/.test(await txt('#mn_pend')) && await page.evaluate(() => document.getElementById('mn_gerar').disabled), 'nenhum representante marcado: a lista pede para escolher e o botão desliga');
 await page.click('#overlayMnC [data-mna="rep"][value="0"]'); await page.click('#overlayMnC [data-mna="rep"][value="1"]'); await page.waitForTimeout(200);
-await page.click('#mn_gerar'); await page.waitForTimeout(1500);
+await page.click('#mn_gerar'); await page.waitForTimeout(500); if (await page.locator('#mnDlg').count()) await page.click('#mnDlg [data-mna="so-gerar"]'); await page.waitForTimeout(1500);   /* contrato sem honorários cadastrados: a pergunta aparece; aqui só se quer o PDF */
 const p1 = pedidos[pedidos.length - 1];
 check(!!p1 && p1.modelo === 'contrato' && p1.dados.contratantes[0].tipo === 'pj' && p1.dados.contratantes[0].conjunta === true && p1.dados.contratantes[0].representantes.length === 2 && p1.dados.contratantes[0].representantes[0].cargo === 'Presidente' && p1.dados.contratantes[0].sede.startsWith('Avenida Exemplo, n.º 500') && p1.dados.contratantes[0].cnpj === '00.000.000/0001-91', 'o pedido leva a pessoa jurídica com os dois representantes, o cargo, a sede e "em conjunto"');
 check(/Minuta pronta/i.test(await txt('#overlayMnC')), 'o PDF é gerado');
