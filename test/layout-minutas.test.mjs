@@ -13,6 +13,7 @@ const FONTES = ['segoeui.ttf', 'segoeuib.ttf', 'segoeuii.ttf', 'seguisbi.ttf', '
 const NUM = '0000123-45.2026.8.09.0004';
 const limpar = async () => {
   for (const f of FONTES) await api('DELETE', '/api/minutas/ativos/' + f);
+  for (const d of (await api('GET', '/api/db/casos')).j.docs || []) if (/TESTE-LM /.test(d.data.cliente || '')) await api('DELETE', '/api/db/casos/' + d.id);
   for (const c of ['minutas', 'escritorio', 'processos']) for (const d of (await api('GET', '/api/db/' + c)).j.docs || []) if (c !== 'processos' || d.data.numero === NUM) await api('DELETE', '/api/db/' + c + '/' + d.id);
   for (const d of (await api('GET', '/api/db/clientes')).j.docs || []) if (/^TESTE-LM /.test(d.data.nome)) await api('DELETE', '/api/db/clientes/' + d.id);
   for (const d of (await api('GET', '/api/atendimentos')).j.itens || []) if (/^TESTE-LM /.test(d.titulo || '')) await api('DELETE', '/api/atendimentos/' + d.id);
@@ -43,6 +44,8 @@ await mk(3, 'vistas', 'Procuração para vistas', idJoao, 'TESTE-LM João Carlos
 await mk(4, 'declaracao', 'Declaração de hipossuficiência', idMaria, 'TESTE-LM Maria Aparecida dos Santos Oliveira da Silva', {});
 await mk(5, 'procuracao', 'Procuração', idJoao, 'TESTE-LM João Carlos da Silva', { geradoEm: '', geradas: 0 });
 await mk(6, 'contrato', 'Contrato de honorários', idMaria, 'TESTE-LM Maria Aparecida dos Santos Oliveira da Silva', { f: { acao: 'Ação de Cobrança' }, processo: NUM });
+const casoLm = (await api('POST', '/api/db/casos', { tipo: 'inicial', cliente: 'TESTE-LM Maria Aparecida dos Santos Oliveira da Silva', clienteIds: [idMaria], nomeAcao: 'Ação de Cobrança', numeroProcesso: '', origem: 'proprio', prioridade: 'normal', status: 'pendente', statusDesde: agora, modalidadeHonorario: 'fixo', valorHonorarios: 6000, formaPagamento: 'parcelado', avista: null, parcelas: [1, 2, 3].map((n) => ({ numero: n, valor: 2000, data: '2026-12-1' + n, pago: n === 1 })), observacoes: '', concluido: false, criadoEm: agora, atualizadoEm: agora })).j.id;
+await api('PUT', '/api/db/minutas/lm-6', { ...(await api('GET', '/api/db/minutas')).j.docs.find(d => d.id === 'lm-6').data, casoId: casoLm, f: { data: '2026-12-01', acao: 'Ação de Cobrança', objetoResumo: 'propositura e acompanhamento de Ação de Cobrança', total: '7.000,00', parcelas: '2', primeiroVencimento: '2027-01-10', pagamento: 'boleto' } });
 
 const br = await chromium.launch(); const erros = [];
 const VIEWS = [['celular', 390, 844, true], ['tablet', 768, 1024, false], ['desktop', 1280, 900, false]];
@@ -83,6 +86,13 @@ for (const [vn, w, h, cel] of VIEWS) {
   await page.evaluate(() => { window.__horusTeste.mnS().erro = 'Não consegui gerar: O gerador de PDF recusou o pedido, tente de novo em instantes.'; window.__horusTeste.mnDesenhar(); }); await aud('ficha com a mensagem de erro', '#overlayMn .modal', 'ficha-erro');
   await page.evaluate(() => { window.__horusTeste.mnS().erro = ''; window.__horusTeste.mnDesenhar(); });
   await page.click('#mn_gerar'); await page.waitForTimeout(1500); await aud('resultado: Minuta pronta (Abrir / Baixar)', '#overlayMn .modal', 'resultado');
+  // ---- central financeira: contrato ligado à Inicial (com divergência), lista e perfil com a situação financeira ----
+  await fecharTudo(); await page.evaluate(() => window.__horusTeste.mnNova({ doc: Object.assign({ id: 'lm-6' }, window.__lm6) })).catch(() => { });
+  const d6 = (await api('GET', '/api/db/minutas')).j.docs.find(d => d.id === 'lm-6'); await page.evaluate((d) => window.__horusTeste.mnNova({ doc: Object.assign({ id: d.id }, d.data) }), d6); await page.waitForTimeout(1000);
+  await aud('ficha do contrato ligado à Inicial, com valores diferentes (botões Usar / Atualizar)', '#overlayMn .modal', 'ficha-contrato-ligado');
+  await fecharTudo(); await irAba('minutas'); await aud('lista de Minutas com a situação financeira dos contratos', '#bodyMinutas', 'aba-financeira');
+  await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idCoop); await page.waitForTimeout(800); await page.click('#perfilBody details[data-sec^="minutas-"] summary').catch(() => { }); await aud('perfil com o aviso de contrato sem lançamento', '#overlayClientePerfil .modal', 'perfil-aviso');
+  await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idMaria); await page.waitForTimeout(800); await aud('perfil: cartão da Inicial com o contrato ligado', '#overlayClientePerfil .modal', 'perfil-contrato');
   // ---- cadastro do cliente (PF e PJ) ----
   await fecharTudo();
   await page.evaluate((c) => window.__horusTeste.fichas.abrirClienteEdit({ id: c }), idMaria); await page.waitForTimeout(500); await page.evaluate(() => document.querySelector('#overlayClienteEdit details.f-mais').open = true); await aud('cadastro do cliente: pessoa física com a qualificação', '#overlayClienteEdit .modal', 'cad-pf');

@@ -7,6 +7,7 @@ let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA 
 const r0 = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ senha: SENHA }), headers: { 'cf-connecting-ip': '9.9.9.92' } }); const ck = r0.headers.get('set-cookie').split(';')[0];
 const api = (m, p, b) => fetch(B + p, { method: m, headers: { cookie: ck, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async r => ({ s: r.status, j: await r.json().catch(() => ({})) }));
 const FONTES = ['segoeui.ttf', 'segoeuib.ttf', 'segoeuii.ttf', 'seguisbi.ttf', 'segoeuibi.ttf'];
+const agoraISO = () => new Date().toISOString();
 const limpar = async () => {
   for (const f of FONTES) await api('DELETE', '/api/minutas/ativos/' + f);
   for (const c of ['minutas', 'escritorio']) for (const d of (await api('GET', '/api/db/' + c)).j.docs || []) await api('DELETE', '/api/db/' + c + '/' + d.id);
@@ -49,6 +50,14 @@ await irAba('clientes'); await page.waitForTimeout(800);
 const txtClientes = await page.evaluate(() => document.querySelector('#bodyClientes, [id*="lientes"]') ? document.body.innerText : '');
 check(/TESTE-EX Cliente da Minuta/.test(txtClientes), 'o cliente continua na lista da aba Clientes');
 check(await page.evaluate((id) => (typeof window.__horusTeste.clienteById === 'function' ? !!window.__horusTeste.clienteById(id) : true), idCli), 'o cliente continua na memória do app');
+// seletor da Nova minuta: sem digitar nada, o cliente cadastrado por último vem primeiro (e não só os 8 primeiros da ordem alfabética)
+for (let n = 1; n <= 9; n++) await api('POST', '/api/db/clientes', { nome: 'TESTE-EX Aaa Antigo ' + n, telefone: '', pagador: 'cliente', obs: '', arquivado: false, criadoEm: '2020-01-0' + n + 'T10:00:00.000Z', atualizadoEm: agoraISO(), notas: [], promessas: [], cobrancas: [] });
+await page.reload(); await page.waitForTimeout(3500); await irAba('minutas');
+await page.click('#mnWrap [data-mnt="nova"]'); await page.waitForTimeout(900);
+const primeiro = await page.evaluate(() => { const b = document.querySelector('#overlayMn .cli-sug-item b'); return b ? b.innerText : ''; });
+check(primeiro === 'TESTE-EX Cliente da Minuta', 'na Nova minuta, sem busca, o cliente mais recente aparece no topo (' + primeiro + ')');
+check(/mais recentes de \d+ clientes/.test(await page.evaluate(() => document.querySelector('#overlayMn').innerText.replace(/\s+/g, ' '))), 'e o seletor avisa quantos clientes existem e que dá para buscar pelo nome');
+await page.click('#overlayMn [data-mna="fechar"]');
 // recarregar a página: também aparece
 await page.reload(); await page.waitForTimeout(3500); await irAba('clientes');
 check(/TESTE-EX Cliente da Minuta/.test(await page.evaluate(() => document.body.innerText)), 'depois de recarregar, o cliente continua na lista');

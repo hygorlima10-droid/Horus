@@ -130,14 +130,17 @@ function mnPendencias(){
 }
 function mnSugestoesHtml(){
   var q = normNome(mnS.busca || ''), usados = [mnS.cid].concat(mnS.outros);
-  var l = clientes.filter(function(c){ return !c.arquivado && usados.indexOf(c.id) < 0 && (!q || normNome(c.nome).indexOf(q) >= 0); }).slice(0, 6);
+  var l = clientes.filter(function(c){ return !c.arquivado && usados.indexOf(c.id) < 0 && (!q || normNome(c.nome).indexOf(q) >= 0); });
+  l.sort(q ? function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); } : function(a, b){ return String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')); }); l = l.slice(0, 6);
   return l.length ? l.map(function(c){ var f = qlFaltando(c); return '<button type="button" class="cli-sug-item" data-mna="add" data-v="' + escapeHtml(c.id) + '"><b>' + escapeHtml(c.nome) + '</b><span>' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'ficha completa') + '</span></button>'; }).join('') : '<div class="saldo-data" style="padding:6px 2px">Nenhum cliente com esse nome.</div>';
 }
 /* a escolha do cliente (minuta sem cliente ainda): busca entre os cadastrados, ou cadastra um novo na hora */
 function mnClientesHtml(){
   var q = normNome(mnS.cbusca || ''), dig = String(mnS.cbusca || '').replace(/\D/g, '');
-  var l = clientes.filter(function(c){ return !c.arquivado && (!q || normNome(c.nome).indexOf(q) >= 0 || (dig.length >= 3 && String((c.pj && c.pj.cnpj) || (c.qual && c.qual.cpf) || '').replace(/\D/g, '').indexOf(dig) >= 0)); }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }).slice(0, 8);
-  return (l.length ? l.map(function(c){ var f = qlFaltando(c); return '<button type="button" class="cli-sug-item" data-mna="cliente" data-v="' + escapeHtml(c.id) + '"><b>' + escapeHtml(c.nome) + '</b><span>' + (qlEhPJ(c) ? 'pessoa jurídica · ' : '') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'ficha completa') + '</span></button>'; }).join('') : '<div class="saldo-data" style="padding:6px 2px">Nenhum cliente com esse nome.</div>');
+  var todos = clientes.filter(function(c){ return !c.arquivado && (!q || normNome(c.nome).indexOf(q) >= 0 || (dig.length >= 3 && String((c.pj && c.pj.cnpj) || (c.qual && c.qual.cpf) || '').replace(/\D/g, '').indexOf(dig) >= 0)); });
+  todos.sort(q ? function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); } : function(a, b){ return String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });   /* sem busca: os cadastrados por último primeiro (o cliente que acabou de ser criado aparece no topo) */
+  var l = todos.slice(0, 8), aviso = todos.length > l.length ? '<div class="saldo-data" style="padding:8px 12px">' + (q ? 'Mostrando ' + l.length + ' de ' + todos.length + ': digite mais letras para achar o cliente.' : 'Mostrando os ' + l.length + ' mais recentes de ' + todos.length + ' clientes: digite o nome para buscar.') + '</div>' : '';
+  return (l.length ? l.map(function(c){ var f = qlFaltando(c); return '<button type="button" class="cli-sug-item" data-mna="cliente" data-v="' + escapeHtml(c.id) + '"><b>' + escapeHtml(c.nome) + '</b><span>' + (qlEhPJ(c) ? 'pessoa jurídica · ' : '') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'ficha completa') + '</span></button>'; }).join('') + aviso : '<div class="saldo-data" style="padding:6px 2px">Nenhum cliente com esse nome.</div>');
 }
 function mnContextoHtml(){
   var p = mnS.ctx.processo, a = mnS.ctx.atendimentoId; if (!p && !a) return '';

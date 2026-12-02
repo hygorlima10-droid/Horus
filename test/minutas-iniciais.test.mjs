@@ -57,7 +57,7 @@ check(s.ctx.casoId === caso0 && s.f.acao === 'Ação de Cobrança contra o Banco
 check(await page.locator('#mn_acao').count() === 1 && await page.inputValue('#mn_acao') === 'Ação de Cobrança contra o Banco X', 'a procuração mostra o campo "Objeto / ação" já preenchido');
 await page.click('#overlayMn [data-mna="modelo"][data-v="contrato"]'); await page.waitForTimeout(400); s = await T();
 check(s.f.total === '6.000,00' && s.f.parcelas === '3' && s.f.primeiroVencimento === '2026-12-11', 'o contrato traz os honorários da Inicial: R$ 6.000,00, 3 parcelas, primeiro vencimento 11/12/2026 (' + s.f.total + ' · ' + s.f.parcelas + ' · ' + s.f.primeiroVencimento + ')');
-check(/lançado em Iniciais/.test(await txt('#overlayMnC')) && await page.locator('#overlayMn [data-mna="lancar"]').count() === 0, 'a ficha diz que já está lançado em Iniciais (não oferece lançar de novo)');
+check(await page.locator('#overlayMn [data-mna="abrircaso"]').count() === 1 && /a receber R\$\s?6\.000,00/.test(await txt('#overlayMnC')) && await page.locator('#overlayMn [data-mna="lancar"]').count() === 0, 'a ficha mostra a Inicial ligada e o a receber (R$ 6.000,00), sem oferecer lançar de novo');
 await page.fill('#mn_total', '7.000,00'); await page.dispatchEvent('#mn_total', 'change'); await page.waitForTimeout(300);
 check(/diferentes dos da Inicial/.test(await txt('#overlayMnC')), 'se o valor do contrato difere da Inicial, avisa para ajustar a Inicial');
 await page.fill('#mn_total', '6.000,00'); await page.dispatchEvent('#mn_total', 'change');
@@ -82,7 +82,7 @@ await page.click('#saveBtn'); await page.waitForTimeout(2500);
 const casos = (await api('GET', '/api/db/casos')).j.docs.filter(d => /Rescis/.test(d.data.nomeAcao || ''));
 check(casos.length === 1 && casos[0].data.minutaId === docId && casos[0].data.formaPagamento === 'parcelado' && casos[0].data.parcelas.length === 2 && casos[0].data.clienteIds[0] === idB, 'a Inicial foi criada com 2 parcelas, o cliente e o número da minuta');
 check(await page.evaluate(() => document.getElementById('overlayMn').classList.contains('show')), 'ao salvar, volta para a minuta');
-check(/lançado em Iniciais/.test(await txt('#overlayMnC')) && await page.locator('#overlayMn [data-mna="lancar"]').count() === 0, 'a minuta passa a mostrar "lançado em Iniciais" (não duplica)');
+check(await page.locator('#overlayMn [data-mna="abrircaso"]').count() === 1 && /a receber R\$\s?4\.000,00/.test(await txt('#overlayMnC')) && await page.locator('#overlayMn [data-mna="lancar"]').count() === 0, 'a minuta passa a mostrar a Inicial ligada e R$ 4.000,00 a receber (não duplica)');
 check((await api('GET', '/api/db/casos')).j.docs.filter(d => /Rescis/.test(d.data.nomeAcao || '')).length === 1, 'continua uma só Inicial');
 // editar a Inicial não perde o vínculo
 await page.evaluate((id) => window.__horusTeste.abrirEdicao(id), casos[0].id); await page.waitForTimeout(600); await page.click('#saveBtn'); await page.waitForTimeout(1500);
