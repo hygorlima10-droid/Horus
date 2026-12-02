@@ -111,6 +111,7 @@ check(await p.inputValue('[data-au="dataFinal"]') === hoje, '"Refazer até hoje"
 // ficha do cliente: bloco com os cálculos e o atalho "Atualizar valor"
 await p.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await p.waitForTimeout(1200);
 await p.evaluate(() => { const l = [...document.querySelectorAll('[data-cli-abrir],[data-cliente],[data-pf-abrir],.cli-card,.cli-item')].find((e) => /MARIA SOUZA/i.test(e.textContent)); if (l) l.click(); }); await p.waitForTimeout(1200);
+if (await p.locator('#perfilBody [data-pf="aba"][data-v="proc"]').count()) { await p.click('#perfilBody [data-pf="aba"][data-v="proc"]'); await p.waitForTimeout(300); }
 const bloco = p.locator('details[data-sec^="calculos-"]');
 check(await bloco.count() >= 1, 'a ficha do cliente tem o bloco "Cálculos de atualização"');
 if (await bloco.count()) {

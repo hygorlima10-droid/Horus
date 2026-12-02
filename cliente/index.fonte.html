@@ -11160,7 +11160,7 @@ setTimeout(fechar,20000);})();
   var clientesFiltro = { busca:'', tipo:'ativos' };
   var clientesOrdem = 'nome';
   var perfilClienteId = null;
-  var perfilAbertos = { atos:true, promessas:true };
+  var perfilAbertos = { atos:true, promessas:true }, perfilAba = 'resumo';
 
   function normNome(s){
     var t = String(s == null ? '' : s);
@@ -11764,7 +11764,7 @@ setTimeout(fechar,20000);})();
   /* ---------- perfil do cliente ---------- */
   function abrirPerfilCliente(id){
     if (!clienteById(id)) return;
-    perfilClienteId = id;
+    perfilClienteId = id; perfilAba = 'resumo';
     qs('overlayClientePerfil').classList.add('show');
     qs('perfilBody').scrollTop = 0;
     renderPerfil();
@@ -11774,7 +11774,7 @@ setTimeout(fechar,20000);})();
   qs('overlayClientePerfil').addEventListener('click', function(e){ if (e.target === qs('overlayClientePerfil')) fecharPerfil(); });
 
   function secPerfil(chave, titulo, qtd, corpo){
-    return '<details class="cli-sec" data-sec="' + chave + '"' + (perfilAbertos[chave] ? ' open' : '') + '><summary><span>' + titulo + (qtd !== null ? ' (' + qtd + ')' : '') + '</span></summary><div class="cli-sec-body">' + corpo + '</div></details>';
+    return '<details class="cli-sec" data-sec="' + chave + '"' + (perfilAbertos[chave] !== false ? ' open' : '') + '><summary><span>' + titulo + (qtd !== null ? ' (' + qtd + ')' : '') + '</span></summary><div class="cli-sec-body">' + corpo + '</div></details>';
   }
   function renderPerfil(){
     var c = clienteById(perfilClienteId);
@@ -11789,7 +11789,8 @@ setTimeout(fechar,20000);})();
     var docs = docsDoCliente(c.id);
     qs('perfilTitulo').textContent = c.nome;
 
-    var h = '<div class="cli-box cq">' +
+    var P = { resumo: '', hon: '', proc: '', calc: '', min: '', atend: '', cobr: '', dados: '', hist: '', aviso: '' };
+    P.dados = '<div class="cli-box cq">' +
       '<div class="cq-grid">' +
       '<div class="cq-par"><span class="cq-l">Origem</span><span class="cq-v"><span class="badge' + (c.pagador === 'murilo' ? ' pg-murilo' : '') + '">' + (c.pagador === 'murilo' ? 'Cliente do Murilo' : 'Cliente próprio') + '</span>' + (c.arquivado ? ' <span class="badge arq">Arquivado</span>' : '') + '</span></div>' +
       '<div class="cq-par"><span class="cq-l">WhatsApp</span><span class="cq-v">' + (c.telefone ? '<a href="https://wa.me/' + foneWa(c.telefone) + '" target="_blank" rel="noopener">' + escapeHtml(c.telefone) + '</a>' : '<span class="cq-vazio">não informado</span>') + '</span></div>' +
@@ -11797,28 +11798,29 @@ setTimeout(fechar,20000);})();
       (function(){ try{ return cfqPerfilHtml(c); }catch(e){ return ''; } })() +
       (c.obs ? '<div class="cli-obs">' + escapeHtml(c.obs) + '</div>' : '') + '</div>';
 
-    h += '<div class="cli-acoes"><button type="button" class="btn btn-ghost" data-pf="editar">Editar</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(e){ return ''; } })() +
+    var acoesAntigas = '<div class="cli-acoes"><button type="button" class="btn btn-ghost" data-pf="editar">Editar</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(e){ return ''; } })() +
       (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (c.pagador === 'murilo' ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
       '<button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button></div>';
 
     var lcN = 0, lcUlt = ''; try{ prComMemo(function(){ var le = lcEventos(c.id), hj = todayISO(); lcN = le.length; le.forEach(function(e){ if (e.data <= hj && e.data > lcUlt) lcUlt = e.data; }); }); }catch(e){}
-    h += atPerfilHtml(c.id);
-    h += auPerfilHtml(c.id);
-    h += (function(){ try{ return mnPerfilHtml(c.id); }catch(e){ return ''; } })();
-    h += '<button type="button" class="lc-abrir" data-pf="linha"><span><b>Linha do tempo</b><small>' + lcN + (lcN === 1 ? ' evento' : ' eventos') + (lcUlt ? ' · último: ' + textoDiasAtras(lcUlt) : '') + ' · publicações, prazos, audiências, dinheiro e contatos</small></span><span aria-hidden="true">›</span></button>';
-    h += '<div class="cli-resumo">' +
+    P.atend = atPerfilHtml(c.id);
+    P.calc = auPerfilHtml(c.id);
+    P.min = (function(){ try{ return mnPerfilHtml(c.id); }catch(e){ return ''; } })();
+    P.hist = '<button type="button" class="lc-abrir" data-pf="linha"><span><b>Linha do tempo</b><small>' + lcN + (lcN === 1 ? ' evento' : ' eventos') + (lcUlt ? ' · último: ' + textoDiasAtras(lcUlt) : '') + ' · publicações, prazos, audiências, dinheiro e contatos</small></span><span aria-hidden="true">›</span></button>';
+    P.hon = '<div class="cli-resumo">' +
       '<div><div class="l">Contratado</div><div class="v">' + fmtMoeda(r.contratado) + '</div></div>' +
       '<div class="ok"><div class="l">Recebido</div><div class="v">' + fmtMoeda(r.recebido) + '</div></div>' +
       '<div><div class="l">A receber</div><div class="v">' + fmtMoeda(r.receber) + '</div></div>' +
       '<div class="atr"><div class="l">Em atraso</div><div class="v">' + fmtMoeda(r.atrasado) + '</div></div></div>';
     var ult = ultimaCobranca(c);
-    h += (function(){ try{ return mnAvisoFin(c.id); }catch(e){ return ''; } })();
-    h += '<div class="parcela-sum">' + (ult ? 'Última cobrança ' + textoDiasAtras(ult.data) + ' (' + fmtData(ult.data) + ').' : 'Nenhuma cobrança registrada pelo app.') + '</div>';
+    P.aviso = (function(){ try{ return mnAvisoFin(c.id); }catch(e){ return ''; } })();
+    P.hon += P.aviso;
+    P.cobr = '<div class="parcela-sum">' + (ult ? 'Última cobrança ' + textoDiasAtras(ult.data) + ' (' + fmtData(ult.data) + ').' : 'Nenhuma cobrança registrada pelo app.') + '</div>';
 
     // honorários: o centro de controle (contratos, Iniciais, acordos e alvarás com valor), antes dos atos
     if (perfilAbertos.honorarios === undefined) perfilAbertos.honorarios = true;
     var hon = (function(){ try{ return hnSecaoHtml(c, docs, us, hoje); }catch(e){ console.error('honorarios', e); return { n: 0, html: '' }; } })();
-    h += secPerfil('honorarios', 'Honorários', hon.n, hon.html);
+    P.hon += '<div class="pf-st">Contratos e honorários (' + hon.n + ')</div>' + hon.html;
 
     // atos
     var atos = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).map(function(d){
@@ -11842,7 +11844,7 @@ setTimeout(fechar,20000);})();
         (dr.receber > 0.004 ? '<button type="button" data-pf="docbaixa" data-v="' + d.tipo + '|' + escapeHtml(d.doc.id) + '">Registrar pagamento</button>' : '') +
         (d.tipo !== 'alvara' && podeRenegociar(d.tipo, d.doc.id) ? '<button type="button" data-pf="reneg" data-v="' + d.tipo + '|' + escapeHtml(d.doc.id) + '">Renegociar</button>' : '') + '</div></div>';
     }).join('') || '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum lançamento vinculado a este cliente. Vincule pelo campo “Cliente cadastrado” ao editar uma petição, acordo ou alvará.</div>';
-    h += secPerfil('atos', 'Processos e atos', docs.length, atos);
+    P.proc = secPerfil('atos', 'Processos e atos', docs.length, atos);
 
     // pagamentos
     var pags = [];
@@ -11851,13 +11853,13 @@ setTimeout(fechar,20000);})();
       recebimentosUn(u).forEach(function(rc){ pags.push({ data:rc.data, valor:rc.valor, label:u.label, titulo: dd ? tituloDoc(dd) : u.cliente }); });
     });
     pags.sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); });
-    h += secPerfil('pagamentos', 'Pagamentos recebidos', pags.length, pags.length
+    P.hon += secPerfil('pagamentos', 'Pagamentos recebidos', pags.length, pags.length
       ? pags.slice(0, 12).map(function(p){ return '<div class="cli-item"><div class="t"><span>' + fmtData(p.data) + '</span><span>' + fmtMoeda(p.valor) + '</span></div><div class="s">' + escapeHtml(p.label + ' · ' + p.titulo) + '</div></div>'; }).join('')
       : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum pagamento registrado ainda.</div>');
 
     // promessas
     var prom = (c.promessas || []).slice().sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); });
-    h += secPerfil('promessas', 'Promessas de pagamento', promessasAbertas(c).length,
+    P.cobr += secPerfil('promessas', 'Promessas de pagamento', promessasAbertas(c).length,
       '<div class="cli-add"><input type="date" id="pfPromData"><input type="text" id="pfPromObs" placeholder="Obs. (ex.: pix até sexta)"><button type="button" class="btn btn-ghost" data-pf="prom-add">Registrar</button></div>' +
       prom.map(function(p){
         var venc = !p.cumprida && p.data && p.data < hoje;
@@ -11869,17 +11871,19 @@ setTimeout(fechar,20000);})();
     // cobranças
     var cobs = (c.cobrancas || []).slice().sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); });
     var CANAL = { whatsapp:'WhatsApp', copiar:'Texto copiado', compartilhar:'Compartilhado' };
-    h += secPerfil('cobrancas', 'Histórico de cobranças', cobs.length, cobs.length
+    P.cobr += secPerfil('cobrancas', 'Histórico de cobranças', cobs.length, cobs.length
       ? cobs.slice(0, 12).map(function(x){ return '<div class="cli-item"><div class="t"><span>' + fmtData(x.data) + '</span><span>' + fmtMoeda(x.valor) + '</span></div><div class="s">' + escapeHtml(CANAL[x.canal] || 'Enviada') + '</div></div>'; }).join('')
       : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhuma cobrança enviada pelo app.</div>');
 
     // anotações
     var notas = (c.notas || []).slice().sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); });
-    h += secPerfil('notas', 'Anotações', notas.length,
+    P.hist += secPerfil('notas', 'Anotações', notas.length,
       '<div class="cli-nota"><textarea id="pfNota" placeholder="Ex.: ligou dizendo que paga na sexta…"></textarea></div><button type="button" class="btn btn-ghost" data-pf="nota-add">Adicionar anotação</button>' +
       notas.map(function(n){ return '<div class="cli-item"><div class="s">' + fmtData(String(n.data).slice(0, 10)) + '</div><div style="white-space:pre-wrap;">' + (n.canal ? '<b>' + escapeHtml(lcCanalRotulo(n.canal)) + ':</b> ' : '') + escapeHtml(n.texto) + '</div><div class="bt"><button type="button" class="del" data-pf="nota-del" data-v="' + escapeHtml(n.id) + '">Excluir</button></div></div>'; }).join(''));
 
-    body.innerHTML = h;
+    body.innerHTML = (function(){ try{ return pfMontarFicha(c, r, us, docs, P, perfilAba || 'resumo', hoje); }catch(e){ console.error('ficha', e); return Object.keys(P).map(function(k){ return P[k]; }).join(''); } })();
+    Array.prototype.forEach.call(body.querySelectorAll('details.cli-sec[data-sec="atendimentos"], details.cli-sec[data-sec^="minutas-"], details.cli-sec[data-sec^="calculos-"]'), function(d){ d.open = true; });
+    try{ mdRolarAtivas(); }catch(e){}
     Object.keys(guarda).forEach(function(i){ var e = qs(i); if (e) e.value = guarda[i]; });
   }
   qs('perfilBody').addEventListener('toggle', function(ev){
@@ -11892,6 +11896,7 @@ setTimeout(fechar,20000);})();
     var c = clienteById(perfilClienteId);
     if (!c) return;
     var acao = b.getAttribute('data-pf'), v = b.getAttribute('data-v') || '';
+    if (acao === 'aba'){ perfilAba = v; renderPerfil(); try{ var ab = qs('pfAbas'); if (ab && ab.scrollIntoView) ab.scrollIntoView({ block: 'nearest' }); }catch(e){} return; }
     var cl = JSON.parse(JSON.stringify(c));
     if (acao === 'linha'){ lcAbrir(c.id); return; }
     if (acao === 'editar'){ abrirClienteEdit({ id:c.id }); return; }
@@ -21237,7 +21242,8 @@ function prVincEscolher(id, seguir){
     var r = origPerfil.apply(this, arguments);
     try{
       var body = qs('perfilBody'), id = perfilClienteId; if (!body || !id) return r;
-      var ac = body.querySelector('.cli-acoes'); if (ac && !body.querySelector('[data-pr-relcli]')) ac.insertAdjacentHTML('afterend', '<div class="cli-acoes"><button type="button" class="btn btn-ghost" data-pr-relcli="' + escapeHtml(id) + '" style="width:100%;justify-content:center;">' + ico('printer') + 'Relatório de processos deste cliente</button></div>');
+      var mnu = body.querySelector('.pf-menu'); if (mnu && !body.querySelector('[data-pr-relcli]')) mnu.insertAdjacentHTML('beforeend', '<button type="button" data-pr-relcli="' + escapeHtml(id) + '">' + ico('printer') + ' Relatório de processos deste cliente</button>');
+      var ac = body.querySelector('.cli-acoes'); if (!mnu && ac && !body.querySelector('[data-pr-relcli]')) ac.insertAdjacentHTML('afterend', '<div class="cli-acoes"><button type="button" class="btn btn-ghost" data-pr-relcli="' + escapeHtml(id) + '" style="width:100%;justify-content:center;">' + ico('printer') + 'Relatório de processos deste cliente</button></div>');
       var mp = prMapa(), pm = pendentesPorDoc(), l = mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(id) >= 0; });
       var det = body.querySelector('details[data-sec="atos"]'); if (!det || !l.length) return r;
       var cont = det.querySelector('.cli-sec-body'), sp = det.querySelector('summary span');
@@ -32914,6 +32920,57 @@ function honUsarContratoAtualizar(){
   if (window.MutationObserver) new MutationObserver(function(){ if (ov.classList.contains('show')) setTimeout(atualizar, 120); }).observe(ov, { attributes: true, attributeFilter: ['class'] });
 })();
 
+/* ---------- a ficha do cliente em abas (como a ficha do processo): cabeçalho com os números, barra de abas e um assunto por aba ---------- */
+function pfKpi(t, v, sub, cls){ return '<div class="pr-kpi"><span>' + t + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+function pfResumoHtml(c, r, us, hoje){
+  var e = escapeHtml, aten = [];
+  if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') + ' ›</button>');
+  var sem = []; try{ sem = mnContratosSemCadastro(c.id); }catch(x){}
+  if (sem.length) aten.push('<button type="button" class="pf-lk" data-pf="mn-lancar" data-v="' + e(sem[0].id) + '">' + sem.length + (sem.length === 1 ? ' contrato de honorários sem os honorários cadastrados' : ' contratos de honorários sem os honorários cadastrados') + ' · cadastrar ›</button>');
+  var pv = promessasAbertas(c).filter(function(p){ return p.data && p.data < hoje; });
+  if (pv.length) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="cobr">' + pv.length + (pv.length === 1 ? ' promessa de pagamento vencida' : ' promessas de pagamento vencidas') + ' ›</button>');
+  var proximos = us.filter(function(u){ return restanteUn(u) > 0.004 && u.data; }).map(function(u){ return { data: u.data, txt: '<b>' + e(u.label || 'Pagamento') + '</b>' + (u.acao ? ' · ' + e(u.acao) : '') + ' · ' + fmtMoeda(restanteUn(u)), atr: u.data < hoje }; })
+    .concat(promessasAbertas(c).filter(function(p){ return p.data; }).map(function(p){ return { data: p.data, txt: '<b>Promessa de pagamento</b>' + (p.obs ? ' · ' + e(p.obs) : ''), atr: p.data < hoje }; }))
+    .sort(function(a, b){ return String(a.data).localeCompare(String(b.data)); }).slice(0, 5);
+  var ev = []; try{ prComMemo(function(){ ev = lcEventos(c.id).filter(function(x){ return x.data <= hoje; }).sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); }).slice(0, 4); }); }catch(x){}
+  var ln = function(d, html, cor){ return '<div class="pf-ln"><span class="pf-d">' + e(fmtData(d).slice(0, 5)) + '</span><span>' + (cor ? '<i class="pf-dot" style="background:' + cor + '"></i>' : '') + html + '</span></div>'; };
+  return '<div class="pf-aten"><b>Precisa de atenção</b>' + (aten.length ? aten.join('') : '<div class="saldo-data" style="margin-top:4px">Nada pendente por aqui.</div>') + '</div>' +
+    '<div class="cli-box"><div class="pf-st" style="margin-top:0">Próximos passos</div>' + (proximos.length ? proximos.map(function(p){ return ln(p.data, p.txt + (p.atr ? ' <span class="cq-pill hn-atr">vencido</span>' : '')); }).join('') : '<div class="saldo-data">Nenhum vencimento nem promessa em aberto.</div>') + '</div>' +
+    '<div class="cli-box"><div class="pf-st" style="margin-top:0">Linha do tempo recente</div>' + (ev.length ? ev.map(function(x){ var t = (typeof LC_TIPOS !== 'undefined' && LC_TIPOS[x.tipo]) || ['', '#8A93AD']; return ln(x.data, e(x.titulo || t[0]) + (x.sub ? ' <span class="s">' + e(x.sub) + '</span>' : ''), t[1]); }).join('') : '<div class="saldo-data">Nada registrado ainda.</div>') +
+    '<button type="button" class="pf-lk" data-pf="aba" data-v="hist" style="text-decoration:none">Ver tudo no Histórico ›</button></div>';
+}
+function pfMontarFicha(c, r, us, docs, P, aba, hoje){
+  var e = escapeHtml, murilo = c.pagador === 'murilo';
+  var prox = us.filter(function(u){ return restanteUn(u) > 0.004 && u.data && u.data >= hoje; }).sort(function(a, b){ return String(a.data).localeCompare(String(b.data)); })[0];
+  var meta = '<div class="pf-meta"><span class="badge' + (murilo ? ' pg-murilo' : '') + '">' + (murilo ? 'Cliente do Murilo' : 'Cliente próprio') + '</span>' + (c.arquivado ? '<span class="badge arq">Arquivado</span>' : '') +
+    (c.telefone ? '<a href="https://wa.me/' + foneWa(c.telefone) + '" target="_blank" rel="noopener">' + e(c.telefone) + '</a>' : '') + (c.email ? '<a href="mailto:' + e(c.email) + '">' + e(c.email) + '</a>' : '') + '</div>';
+  var acoes = '<div class="cli-acoes pf-acts"><button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(x){ return ''; } })() +
+    (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (murilo ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
+    '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button></div></details></div>';
+  var kpis = '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
+  var nProc = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).length;
+  try{ var mp = prMapa(); nProc += mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(c.id) >= 0; }).length; }catch(x){}
+  var nMin = 0, nAt = 0, nCobr = promessasAbertas(c).length;
+  try{ if (mnT.ok) nMin = mnDocsDoCliente(c.id).length; }catch(x){}
+  try{ if (atL.itens) nAt = atDoCliente(c.id).length; }catch(x){}
+  var abas = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos', nProc || ''], ['min', 'Minutas', nMin || ''], ['atend', 'Atendimentos', nAt || ''], ['cobr', 'Cobrança', nCobr || ''], ['dados', 'Dados'], ['hist', 'Histórico']];
+  if (!abas.some(function(a){ return a[0] === aba; })) aba = 'resumo';
+  var pane = function(k, html){ return '<div class="prp' + (aba === k ? ' on' : '') + '" data-pn="' + k + '">' + html + '</div>'; };
+  return '<div class="pr-cab pf-cab">' + meta + '</div>' + acoes + kpis + '<div id="pfAbas">' + mdBarraHtml(abas, aba, function(k){ return 'data-pf="aba" data-v="' + k + '"'; }) + '</div>' +
+    pane('resumo', pfResumoHtml(c, r, us, hoje)) + pane('hon', P.hon) + pane('proc', P.proc + P.calc) + pane('min', P.min) + pane('atend', P.atend) + pane('cobr', P.cobr) +
+    pane('dados', P.dados + '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-pf="editar">Editar cadastro</button></div>') + pane('hist', P.hist);
+}
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.pf-cab{padding-bottom:0}.pf-meta{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;margin:2px 0 8px;font-size:var(--t3)}.pf-meta a{color:var(--accent);font-weight:600;text-decoration:none;display:inline-block;padding:6px 0;min-height:24px;box-sizing:border-box;overflow-wrap:anywhere}' +
+    '.pf-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.pf-acts>.btn{flex:1 1 auto;min-height:44px}.pf-mais{position:relative}.pf-mais summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--border);border-radius:var(--radius-sm,12px);font-size:20px;font-weight:700;background:var(--surface)}.pf-mais summary::-webkit-details-marker{display:none}' +
+    '.pf-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;min-width:250px;display:flex;flex-direction:column}.pf-menu button{min-height:44px;border:0;background:transparent;text-align:left;font:inherit;padding:8px 12px;border-radius:10px;cursor:pointer;color:var(--ink);display:flex;align-items:center;gap:8px}.pf-menu button:hover{background:var(--surface-2)}' +
+    '.pf-st{font-size:var(--t1);font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin:14px 2px 8px}.pf-aten{background:#fff7e6;border:1px solid #f0d9a8;border-radius:14px;padding:10px 12px;color:#6b4500}.pf-aten b{display:block;margin-bottom:2px}' +
+    '.pf-lk{display:block;width:100%;border:0;background:transparent;font:inherit;font-weight:700;color:inherit;text-align:left;padding:6px 0;min-height:36px;cursor:pointer;text-decoration:underline}' +
+    '.pf-ln{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:var(--t3);line-height:1.35}.pf-st+.pf-ln{border-top:0}.pf-d{min-width:44px;font-weight:700;color:var(--ink-soft)}.pf-dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:6px}#pfAbas{margin-top:6px}';
+  document.head.appendChild(st);
+})();
+
 /* Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa física / Pessoa jurídica; para a jurídica, CNPJ, sede, tratamento
    (A empresa / O sindicato), como assinam (em conjunto ou isolada) e a lista de representantes legais (um ou mais: presidente e vice-presidente, diretores…).
    Guardado em cliente.tipoPessoa = 'pj' e cliente.pj (ver cliente/qualificacao.js); o nome do cliente é a razão social. Ganchos em cliente/cliente-ficha.js
@@ -33657,9 +33714,12 @@ function mnAbrirDoc(id, lancar){
   mnNova({ doc: d }); if (lancar) setTimeout(mnLancarInicial, 0);
 }
 /* perfil do cliente: contrato gerado sem lançamento no financeiro (a central financeira do cliente fica incompleta) */
+function mnContratosSemCadastro(cid){
+  if (!mnPode() || !mnT.ok) return [];
+  return mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
+}
 function mnAvisoFin(cid){
-  if (!mnPode() || !mnT.ok) return '';
-  var sem = mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
+  var sem = mnContratosSemCadastro(cid);
   if (!sem.length) return '';
   return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários sem os honorários cadastrados: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários sem os honorários cadastrados: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Cadastrar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
 }

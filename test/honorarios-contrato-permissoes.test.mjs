@@ -33,7 +33,7 @@ const p = await ctx.newPage(); await p.route(/fonts\./, (r) => r.abort());
 await p.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); } catch (e) { } });
 await p.goto(B + '/'); await p.waitForFunction(() => window.__horusEu && window.__horusEu.pronto, null, { timeout: 60000 }); await p.waitForTimeout(3000);
 await p.evaluate((i) => window.__horusTeste.abrirPerfilCliente(i), cli); await p.waitForTimeout(1200);
-const v = await p.evaluate(() => { const s = document.querySelector('#perfilBody details[data-sec="honorarios"]'), b = document.querySelector('#perfilBody .hn-card [data-pf="docbaixa"]'); return { sec: !!s && /Contrato de teste/.test(s.innerText), cards: document.querySelectorAll('#perfilBody .hn-card').length, bt: b ? getComputedStyle(b).display : 'sem' }; });
+const v = await p.evaluate(() => { const s = document.querySelector('#perfilBody [data-pn="hon"]'), b = document.querySelector('#perfilBody .hn-card [data-pf="docbaixa"]'); return { sec: !!s && /Contrato de teste/.test(s.innerText), cards: document.querySelectorAll('#perfilBody .hn-card').length, bt: b ? getComputedStyle(b).display : 'sem' }; });
 check(v.sec && v.cards === 1, 'a estagiária vê a seção Honorários com o contrato na ficha do cliente');
 check(v.bt === 'none' || v.bt === 'sem', 'e o botão "Registrar pagamento" não aparece para ela (' + v.bt + ')');
 await br.close();

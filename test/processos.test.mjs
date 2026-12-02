@@ -195,7 +195,7 @@ check(await page.evaluate(() => !document.getElementById('overlay').classList.co
 await page.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await page.waitForTimeout(700);
 await page.click('[data-cli-perfil], .cli-card, [data-perfil]').catch(() => {});
 const ab = await page.evaluate(() => { const el = Array.from(document.querySelectorAll('#bodyClientes *')).find(e => /^Cooperativa Mista$/.test((e.textContent || '').trim()) && e.children.length === 0); if (el) el.click(); return !!el; });
-await page.waitForTimeout(700);
+await page.waitForTimeout(700); await page.click('#perfilBody [data-pf="aba"][data-v="proc"]'); await page.waitForTimeout(300);
 check(ab && /Processos e atos \(\d+\)/.test(await t('#perfilBody')) && !/Atos e processos/.test(await t('#perfilBody')), 'o perfil do cliente tem uma seção só: "Processos e atos"');
 check(await page.evaluate(() => !document.querySelector('#perfilBody details[data-sec="processos"]') && document.querySelectorAll('#perfilBody details[data-sec="atos"]').length === 1), 'não existe mais uma seção separada de "Processos"');
 await page.evaluate(() => { const d = document.querySelector('#perfilBody details[data-sec="atos"]'); if (d) d.open = true; });

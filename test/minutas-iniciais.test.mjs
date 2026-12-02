@@ -104,9 +104,10 @@ await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o =
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idA); await page.waitForTimeout(900);
 const perf = await txt('#perfilBody');
 check(/sem os honorários cadastrados/.test(perf), 'o perfil do cliente avisa do contrato sem honorários cadastrados (não entra no "a receber")');
-check(await page.locator('#perfilBody [data-pf="mn-lancar"]').count() === 1, 'e oferece "Cadastrar" ali mesmo');
+check(await page.locator('#perfilBody [data-pf="mn-lancar"]').count() >= 1, 'e oferece "Cadastrar" ali mesmo');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
+await page.click('#perfilBody [data-pf="aba"][data-v="hon"]'); await page.waitForTimeout(300);
 check(/contrato (gerado em|em rascunho)/.test(await txt('#perfilBody')) && await page.locator('#perfilBody .hn-card [data-pf="mn-abrir"]').count() >= 1, 'no perfil, o cartão de Honorários mostra o contrato ligado (com "Contrato (PDF)")');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 // divergência: o contrato muda, a Inicial não (nada é trocado em silêncio)

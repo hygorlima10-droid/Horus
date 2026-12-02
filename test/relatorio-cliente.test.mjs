@@ -39,7 +39,7 @@ const t = async s => page.evaluate(s => (document.querySelector(s) || {}).innerT
 await page.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await page.waitForTimeout(700);
 await page.evaluate(() => { const el = Array.from(document.querySelectorAll('#bodyClientes *')).find(e => /^Complem$/.test((e.textContent || '').trim()) && e.children.length === 0); if (el) el.click(); }); await page.waitForTimeout(700);
 check(await page.evaluate(() => !!document.querySelector('#perfilBody [data-pr-relcli]')), 'o perfil do cliente tem o botão “Relatório de processos deste cliente”');
-await page.click('[data-pr-relcli]'); await page.waitForTimeout(600);
+await page.click('#perfilBody .pf-mais summary'); await page.click('[data-pr-relcli]'); await page.waitForTimeout(600);
 let fo = await t('#rptFolha');
 if (process.env.SHOT){ await page.screenshot({ path: process.env.SHOT + 'rc-1.png' }); await page.evaluate(() => { document.getElementById('overlayRpt').scrollTop = 750; }); await page.waitForTimeout(200); await page.screenshot({ path: process.env.SHOT + 'rc-2.png' }); await page.evaluate(() => { document.getElementById('overlayRpt').scrollTop = 0; }); }
 check(/Relatório de processos: Complem/.test(fo) && /Complem · Últimos 12 meses · 2 processos/.test(fo), 'o relatório abre com o nome do cliente, o período e o total: ' + (fo.match(/Complem · [^\n]*/) || [''])[0]);

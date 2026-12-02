@@ -90,8 +90,9 @@ await page.click('#overlayMn [data-mna="fechar"]');
 console.log('\n— atalhos: perfil do cliente, processo e atendimento');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(400);
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idMaria); await page.waitForTimeout(800);
+await page.click('#perfilBody [data-pf="aba"][data-v="min"]'); await page.waitForTimeout(300);
 check(await page.evaluate(() => !!document.querySelector('#perfilBody [data-pf="minuta"]')) && /Minutas \(\d+\)/.test(await txt('#perfilBody')), 'o perfil do cliente tem o botão "Gerar minuta" e a seção "Minutas (n)"');
-await page.click('#perfilBody details[data-sec^="minutas-"] summary'); await page.waitForTimeout(200);
+await page.waitForTimeout(200);   /* a seção já abre sozinha dentro da aba Minutas */
 check(/Procuração|Vistas|Procuração para vistas/.test(await txt('#perfilBody details[data-sec^="minutas-"]')), 'a seção lista as minutas do cliente');
 await page.click('#perfilBody [data-pf="minuta"]'); await page.waitForTimeout(1200);
 check(await aba() === 'minutas' && await vis('#overlayMn.show') && /Maria das Dores/.test(await txt('#overlayMnC')) && !(await vis('#overlayClientePerfil.show')), 'o botão do perfil leva à aba Minutas com a ficha aberta para esse cliente');

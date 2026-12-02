@@ -26,7 +26,7 @@ const geometria = async (rot) => {
 // ---- 1) ficha do cliente
 await p.evaluate(() => { const d = document.querySelector('#drawer [data-tab="clientes"]'); if (d) d.click(); }); await p.waitForTimeout(800);
 await p.evaluate(() => document.querySelector('[data-cli-abrir="at-c1"]').click()); await p.waitForTimeout(1500);
-let t = await p.locator('#perfilBody').innerText().then((x) => x.replace(/\s+/g, ' '));
+let t = ''; await p.click('#perfilBody [data-pf="aba"][data-v="atend"]'); await p.waitForTimeout(300); t = await p.locator('#perfilBody').innerText().then((x) => x.replace(/\s+/g, ' '));
 check(/Atendimentos \(0\)/.test(t) && await p.locator('#perfilBody [data-at="novo"]').count() === 1, 'a ficha do cliente tem o bloco "Atendimentos (0)" com o botão "Novo atendimento"');
 // ---- 2) gravar de verdade
 await p.evaluate(() => { const d = document.querySelector('#perfilBody details[data-sec="atendimentos"]'); if (d) d.open = true; });

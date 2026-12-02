@@ -1072,7 +1072,8 @@ function prVincEscolher(id, seguir){
     var r = origPerfil.apply(this, arguments);
     try{
       var body = qs('perfilBody'), id = perfilClienteId; if (!body || !id) return r;
-      var ac = body.querySelector('.cli-acoes'); if (ac && !body.querySelector('[data-pr-relcli]')) ac.insertAdjacentHTML('afterend', '<div class="cli-acoes"><button type="button" class="btn btn-ghost" data-pr-relcli="' + escapeHtml(id) + '" style="width:100%;justify-content:center;">' + ico('printer') + 'Relatório de processos deste cliente</button></div>');
+      var mnu = body.querySelector('.pf-menu'); if (mnu && !body.querySelector('[data-pr-relcli]')) mnu.insertAdjacentHTML('beforeend', '<button type="button" data-pr-relcli="' + escapeHtml(id) + '">' + ico('printer') + ' Relatório de processos deste cliente</button>');
+      var ac = body.querySelector('.cli-acoes'); if (!mnu && ac && !body.querySelector('[data-pr-relcli]')) ac.insertAdjacentHTML('afterend', '<div class="cli-acoes"><button type="button" class="btn btn-ghost" data-pr-relcli="' + escapeHtml(id) + '" style="width:100%;justify-content:center;">' + ico('printer') + 'Relatório de processos deste cliente</button></div>');
       var mp = prMapa(), pm = pendentesPorDoc(), l = mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(id) >= 0; });
       var det = body.querySelector('details[data-sec="atos"]'); if (!det || !l.length) return r;
       var cont = det.querySelector('.cli-sec-body'), sp = det.querySelector('summary span');

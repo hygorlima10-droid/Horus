@@ -77,6 +77,7 @@ await p.click('#atFecha'); await p.waitForTimeout(300);
 // 4) ponte: atendimento → cliente
 await p.click('#atWrap .at-card:has-text("Demissão") [data-att="cli"]'); await p.waitForTimeout(1500);
 check(await p.locator('#overlayClientePerfil.show').count() === 1 && /MARIA DA SILVA/.test(await txt('#perfilTitulo')), 'tocar o cliente no cartão abre a ficha do cliente (na aba Clientes)');
+await p.click('#perfilBody [data-pf="aba"][data-v="atend"]'); await p.waitForTimeout(300);
 await p.evaluate(() => { const d = document.querySelector('#perfilBody details[data-sec="atendimentos"]'); if (d) d.open = true; }); await p.waitForTimeout(200);
 check(/Anotações: POSSÍVEIS TESES/.test(await txt('#perfilBody')), 'a ficha do cliente mostra a prévia das anotações do atendimento');
 check(/Atendimentos \(1\)/.test(await txt('#perfilBody')) && await p.locator('#perfilBody [data-att="ver-cli"]').count() === 1, 'a ficha do cliente tem o bloco com "Ver todos na aba"');

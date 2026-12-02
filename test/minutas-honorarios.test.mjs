@@ -78,8 +78,9 @@ console.log('\n— Central de honorários na ficha do cliente (passo 2)');
 const idRes = rescisao.id;
 await page.evaluate((id) => window.__horusTeste.marcarParcela(id, 1, true), idRes); await page.waitForTimeout(1500);
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(1200);
-const secao = await page.evaluate(() => { const d = document.querySelector('#perfilBody details[data-sec="honorarios"]'); return d ? { aberto: d.open, txt: d.innerText.replace(/\s+/g, ' '), cards: d.querySelectorAll('.hn-card').length } : null; });
-check(!!secao && secao.aberto && /Honorários \(1\)/.test(secao.txt) && secao.cards === 1, 'a ficha do cliente tem a seção "Honorários" aberta, com o contrato');
+await page.click('#perfilBody [data-pf="aba"][data-v="hon"]'); await page.waitForTimeout(300);
+const secao = await page.evaluate(() => { const d = document.querySelector('#perfilBody [data-pn="hon"]'); return d ? { aberto: d.classList.contains('on'), txt: d.innerText.replace(/\s+/g, ' '), cards: d.querySelectorAll('.hn-card').length } : null; });
+check(!!secao && secao.aberto && /contratos e honorários \(1\)/i.test(secao.txt) && secao.cards === 1, 'a ficha do cliente tem a aba "Honorários" com o contrato');
 check(/Ação de Rescisão Contratual/.test(secao.txt) && /Contrato/.test(secao.txt) && /R\$\s?4\.000,00/.test(secao.txt) && /2 parcelas/.test(secao.txt), 'o cartão mostra a ação, o valor e as parcelas');
 check(/✓ pago/.test(secao.txt) && /a vencer/.test(secao.txt) && /recebido R\$\s?2\.000,00/.test(secao.txt) && /a receber R\$\s?2\.000,00/.test(secao.txt), 'com a 1.ª parcela paga: ✓ pago, a vencer, recebido e a receber R$ 2.000,00');
 check(await page.locator('#perfilBody .hn-card [data-pf="docbaixa"]').count() === 1 && await page.locator('#perfilBody .hn-card [data-pf="mn-abrir"]').count() === 1 && await page.locator('#perfilBody .hn-card [data-pf="hon-inicial"]').count() === 1 && await page.locator('#perfilBody [data-pf="hon-novo"]').count() === 1, 'com Registrar pagamento, Contrato (PDF), Criar a Inicial e Novo contrato de honorários');
@@ -88,12 +89,14 @@ await page.click('#perfilBody .hn-card [data-pf="docbaixa"]'); await page.waitFo
 check(await page.evaluate(() => [...document.querySelectorAll('.overlay.show')].some(o => /Registrar pagamento/.test(o.innerText))), 'Registrar pagamento abre a baixa já na ficha do cliente');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
+await page.click('#perfilBody [data-pf="aba"][data-v="hon"]'); await page.waitForTimeout(300);
 await page.click('#perfilBody [data-pf="hon-novo"]'); await page.waitForTimeout(1200);
 check(await page.evaluate(() => document.getElementById('overlayMn').classList.contains('show')) && (await T()).modelo === 'contrato' && (await T()).cid === idB, '"Novo contrato de honorários" abre a minuta de contrato já com este cliente');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 
 console.log('\n— Criar a Inicial a partir do contrato (passo 3)');
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
+await page.click('#perfilBody [data-pf="aba"][data-v="hon"]'); await page.waitForTimeout(300);
 await page.click('#perfilBody .hn-card [data-pf="hon-inicial"]'); await page.waitForTimeout(1200);
 const pi = await page.evaluate(() => ({ aberto: document.getElementById('overlay').classList.contains('show'), t: document.getElementById('modalTitle').textContent, tipo: !!document.getElementById('segTipo').offsetParent, status: !!document.getElementById('segStatus').offsetParent, nome: document.getElementById('nomeAcaoInput').value }));
 check(pi.aberto && pi.t === 'Nova inicial (do contrato)' && pi.tipo && pi.status && pi.nome === 'Ação de Rescisão Contratual', 'abre a ficha completa de Inicial, já com a ação do contrato (' + pi.t + ')');
@@ -105,6 +108,7 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]'
 await page.evaluate(() => { const b = [...document.querySelectorAll('button, [role=tab], .seg-btn')].find(x => /^Lista$/.test(x.innerText.trim())); if (b) b.click(); }); await page.waitForTimeout(700);
 check(/Rescisão Contratual/.test(await page.evaluate(() => document.body.innerText)), 'agora a Inicial aparece na aba Iniciais');
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idB); await page.waitForTimeout(900);
+await page.click('#perfilBody [data-pf="aba"][data-v="hon"]'); await page.waitForTimeout(300);
 check(/Inicial/.test(await page.locator('#perfilBody .hn-card .badge').first().innerText()) && await page.locator('#perfilBody .hn-card [data-pf="hon-inicial"]').count() === 0, 'na ficha do cliente o cartão passa a ser "Inicial" (sem o botão de criar Inicial)');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 // Nova inicial oferece o contrato que o cliente já tem

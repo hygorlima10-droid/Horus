@@ -94,7 +94,7 @@ for (const [vn, w, h, cel] of VIEWS) {
 
   // ---- a seção "Cálculos de atualização" nos perfis
   await fecharTudo(); await p.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), 'lay-c1'); await p.waitForTimeout(800);
-  await p.click('#perfilBody details[data-sec^="calculos-"] summary').catch(() => { }); await aud('perfil do cliente com a seção Cálculos de atualização aberta', '#overlayClientePerfil .modal', 'perfil');
+  await p.click('#perfilBody [data-pf="aba"][data-v="proc"]').catch(() => { }); await aud('perfil do cliente com a seção Cálculos de atualização aberta', '#overlayClientePerfil .modal', 'perfil');
   await fecharTudo();
   await ctx.close();
 }

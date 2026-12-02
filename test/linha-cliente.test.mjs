@@ -26,6 +26,7 @@ await p.goto(B + '/'); await p.waitForFunction(() => window.__horusEu && window.
 // ---- 1) a ficha do cliente tem o botão e o bloco antigo saiu
 await p.evaluate(() => { const d = document.querySelector('#drawer [data-tab="clientes"]'); if (d) d.click(); }); await p.waitForTimeout(1000);
 await p.evaluate(() => document.querySelector('[data-cli-abrir="lc-c1"]').click()); await p.waitForTimeout(1000);
+await p.click('#perfilBody [data-pf="aba"][data-v="hist"]'); await p.waitForTimeout(300);
 let t = await p.locator('#perfilBody').innerText().then((x) => x.replace(/\s+/g, ' '));
 check(await p.locator('#perfilBody [data-pf="linha"]').count() === 1 && /Linha do tempo/.test(t) && /eventos/.test(t), 'a ficha do cliente tem o botão "Linha do tempo" com a contagem de eventos');
 check(await p.locator('#perfilBody details[data-sec="linha"]').count() === 0, 'o bloco antigo de 20 itens saiu da ficha');

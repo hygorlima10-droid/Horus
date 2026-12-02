@@ -44,9 +44,12 @@ function mnAbrirDoc(id, lancar){
   mnNova({ doc: d }); if (lancar) setTimeout(mnLancarInicial, 0);
 }
 /* perfil do cliente: contrato gerado sem lançamento no financeiro (a central financeira do cliente fica incompleta) */
+function mnContratosSemCadastro(cid){
+  if (!mnPode() || !mnT.ok) return [];
+  return mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
+}
 function mnAvisoFin(cid){
-  if (!mnPode() || !mnT.ok) return '';
-  var sem = mnComCache(function(){ return mnDocsDoCliente(cid).filter(function(d){ return d.modelo === 'contrato' && !mnCasoDaMinuta(d.id, d.casoId); }); });
+  var sem = mnContratosSemCadastro(cid);
   if (!sem.length) return '';
   return '<div class="cli-aviso"><span>' + (sem.length === 1 ? 'Há 1 contrato de honorários sem os honorários cadastrados: ele não entra no “a receber” deste cliente.' : 'Há ' + sem.length + ' contratos de honorários sem os honorários cadastrados: eles não entram no “a receber” deste cliente.') + '</span><button type="button" class="btn btn-ghost" data-pf="mn-lancar" data-v="' + escapeHtml(sem[0].id) + '">Cadastrar' + (sem.length > 1 ? ' o mais recente' : '') + '</button></div>';
 }

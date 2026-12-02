@@ -214,3 +214,54 @@ function honUsarContratoAtualizar(){
   ov.addEventListener('input', function(){ setTimeout(atualizar, 80); }); ov.addEventListener('change', function(){ setTimeout(atualizar, 80); });
   if (window.MutationObserver) new MutationObserver(function(){ if (ov.classList.contains('show')) setTimeout(atualizar, 120); }).observe(ov, { attributes: true, attributeFilter: ['class'] });
 })();
+
+/* ---------- a ficha do cliente em abas (como a ficha do processo): cabeçalho com os números, barra de abas e um assunto por aba ---------- */
+function pfKpi(t, v, sub, cls){ return '<div class="pr-kpi"><span>' + t + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+function pfResumoHtml(c, r, us, hoje){
+  var e = escapeHtml, aten = [];
+  if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') + ' ›</button>');
+  var sem = []; try{ sem = mnContratosSemCadastro(c.id); }catch(x){}
+  if (sem.length) aten.push('<button type="button" class="pf-lk" data-pf="mn-lancar" data-v="' + e(sem[0].id) + '">' + sem.length + (sem.length === 1 ? ' contrato de honorários sem os honorários cadastrados' : ' contratos de honorários sem os honorários cadastrados') + ' · cadastrar ›</button>');
+  var pv = promessasAbertas(c).filter(function(p){ return p.data && p.data < hoje; });
+  if (pv.length) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="cobr">' + pv.length + (pv.length === 1 ? ' promessa de pagamento vencida' : ' promessas de pagamento vencidas') + ' ›</button>');
+  var proximos = us.filter(function(u){ return restanteUn(u) > 0.004 && u.data; }).map(function(u){ return { data: u.data, txt: '<b>' + e(u.label || 'Pagamento') + '</b>' + (u.acao ? ' · ' + e(u.acao) : '') + ' · ' + fmtMoeda(restanteUn(u)), atr: u.data < hoje }; })
+    .concat(promessasAbertas(c).filter(function(p){ return p.data; }).map(function(p){ return { data: p.data, txt: '<b>Promessa de pagamento</b>' + (p.obs ? ' · ' + e(p.obs) : ''), atr: p.data < hoje }; }))
+    .sort(function(a, b){ return String(a.data).localeCompare(String(b.data)); }).slice(0, 5);
+  var ev = []; try{ prComMemo(function(){ ev = lcEventos(c.id).filter(function(x){ return x.data <= hoje; }).sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); }).slice(0, 4); }); }catch(x){}
+  var ln = function(d, html, cor){ return '<div class="pf-ln"><span class="pf-d">' + e(fmtData(d).slice(0, 5)) + '</span><span>' + (cor ? '<i class="pf-dot" style="background:' + cor + '"></i>' : '') + html + '</span></div>'; };
+  return '<div class="pf-aten"><b>Precisa de atenção</b>' + (aten.length ? aten.join('') : '<div class="saldo-data" style="margin-top:4px">Nada pendente por aqui.</div>') + '</div>' +
+    '<div class="cli-box"><div class="pf-st" style="margin-top:0">Próximos passos</div>' + (proximos.length ? proximos.map(function(p){ return ln(p.data, p.txt + (p.atr ? ' <span class="cq-pill hn-atr">vencido</span>' : '')); }).join('') : '<div class="saldo-data">Nenhum vencimento nem promessa em aberto.</div>') + '</div>' +
+    '<div class="cli-box"><div class="pf-st" style="margin-top:0">Linha do tempo recente</div>' + (ev.length ? ev.map(function(x){ var t = (typeof LC_TIPOS !== 'undefined' && LC_TIPOS[x.tipo]) || ['', '#8A93AD']; return ln(x.data, e(x.titulo || t[0]) + (x.sub ? ' <span class="s">' + e(x.sub) + '</span>' : ''), t[1]); }).join('') : '<div class="saldo-data">Nada registrado ainda.</div>') +
+    '<button type="button" class="pf-lk" data-pf="aba" data-v="hist" style="text-decoration:none">Ver tudo no Histórico ›</button></div>';
+}
+function pfMontarFicha(c, r, us, docs, P, aba, hoje){
+  var e = escapeHtml, murilo = c.pagador === 'murilo';
+  var prox = us.filter(function(u){ return restanteUn(u) > 0.004 && u.data && u.data >= hoje; }).sort(function(a, b){ return String(a.data).localeCompare(String(b.data)); })[0];
+  var meta = '<div class="pf-meta"><span class="badge' + (murilo ? ' pg-murilo' : '') + '">' + (murilo ? 'Cliente do Murilo' : 'Cliente próprio') + '</span>' + (c.arquivado ? '<span class="badge arq">Arquivado</span>' : '') +
+    (c.telefone ? '<a href="https://wa.me/' + foneWa(c.telefone) + '" target="_blank" rel="noopener">' + e(c.telefone) + '</a>' : '') + (c.email ? '<a href="mailto:' + e(c.email) + '">' + e(c.email) + '</a>' : '') + '</div>';
+  var acoes = '<div class="cli-acoes pf-acts"><button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(x){ return ''; } })() +
+    (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (murilo ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
+    '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button></div></details></div>';
+  var kpis = '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
+  var nProc = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).length;
+  try{ var mp = prMapa(); nProc += mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(c.id) >= 0; }).length; }catch(x){}
+  var nMin = 0, nAt = 0, nCobr = promessasAbertas(c).length;
+  try{ if (mnT.ok) nMin = mnDocsDoCliente(c.id).length; }catch(x){}
+  try{ if (atL.itens) nAt = atDoCliente(c.id).length; }catch(x){}
+  var abas = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos', nProc || ''], ['min', 'Minutas', nMin || ''], ['atend', 'Atendimentos', nAt || ''], ['cobr', 'Cobrança', nCobr || ''], ['dados', 'Dados'], ['hist', 'Histórico']];
+  if (!abas.some(function(a){ return a[0] === aba; })) aba = 'resumo';
+  var pane = function(k, html){ return '<div class="prp' + (aba === k ? ' on' : '') + '" data-pn="' + k + '">' + html + '</div>'; };
+  return '<div class="pr-cab pf-cab">' + meta + '</div>' + acoes + kpis + '<div id="pfAbas">' + mdBarraHtml(abas, aba, function(k){ return 'data-pf="aba" data-v="' + k + '"'; }) + '</div>' +
+    pane('resumo', pfResumoHtml(c, r, us, hoje)) + pane('hon', P.hon) + pane('proc', P.proc + P.calc) + pane('min', P.min) + pane('atend', P.atend) + pane('cobr', P.cobr) +
+    pane('dados', P.dados + '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-pf="editar">Editar cadastro</button></div>') + pane('hist', P.hist);
+}
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.pf-cab{padding-bottom:0}.pf-meta{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;margin:2px 0 8px;font-size:var(--t3)}.pf-meta a{color:var(--accent);font-weight:600;text-decoration:none;display:inline-block;padding:6px 0;min-height:24px;box-sizing:border-box;overflow-wrap:anywhere}' +
+    '.pf-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.pf-acts>.btn{flex:1 1 auto;min-height:44px}.pf-mais{position:relative}.pf-mais summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--border);border-radius:var(--radius-sm,12px);font-size:20px;font-weight:700;background:var(--surface)}.pf-mais summary::-webkit-details-marker{display:none}' +
+    '.pf-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;min-width:250px;display:flex;flex-direction:column}.pf-menu button{min-height:44px;border:0;background:transparent;text-align:left;font:inherit;padding:8px 12px;border-radius:10px;cursor:pointer;color:var(--ink);display:flex;align-items:center;gap:8px}.pf-menu button:hover{background:var(--surface-2)}' +
+    '.pf-st{font-size:var(--t1);font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin:14px 2px 8px}.pf-aten{background:#fff7e6;border:1px solid #f0d9a8;border-radius:14px;padding:10px 12px;color:#6b4500}.pf-aten b{display:block;margin-bottom:2px}' +
+    '.pf-lk{display:block;width:100%;border:0;background:transparent;font:inherit;font-weight:700;color:inherit;text-align:left;padding:6px 0;min-height:36px;cursor:pointer;text-decoration:underline}' +
+    '.pf-ln{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:var(--t3);line-height:1.35}.pf-st+.pf-ln{border-top:0}.pf-d{min-width:44px;font-weight:700;color:var(--ink-soft)}.pf-dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:6px}#pfAbas{margin-top:6px}';
+  document.head.appendChild(st);
+})();
