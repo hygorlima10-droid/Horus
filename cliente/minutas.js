@@ -221,7 +221,7 @@ function mnFinSituacao(d){
 }
 function mnFinTexto(s){
   if (!s || !s.ligado) return 'honorários não cadastrados';
-  if (!s.n) return 'honorários cadastrados';
+  if (!s.n || !(typeof ppVerTotais !== 'function' || ppVerTotais())) return 'honorários cadastrados';   /* sem a permissão de ver totais, só mostra que está cadastrado (o quanto falta receber não aparece) */
   if (s.r.receber <= 0.004) return 'tudo recebido (' + fmtMoeda(s.r.recebido) + ')';
   return 'recebido ' + fmtMoeda(s.r.recebido) + ' · a receber ' + fmtMoeda(s.r.receber) + (s.r.atrasado > 0.004 ? ' · em atraso ' + fmtMoeda(s.r.atrasado) : '');
 }
@@ -242,7 +242,7 @@ function mnAtualizarInicial(){
   var pago = (caso.parcelas || []).some(function(p){ return p.pago || (p.parciais && p.parciais.length); }) || (caso.avista && (caso.avista.pago || (caso.avista.parciais && caso.avista.parciais.length)));
   if (pago){ mnS.erro = 'Já há pagamento registrado nestes honorários: ajuste pela ficha de honorários (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
   var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento;
-  var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '' };
+  var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '', alteradoVia: 'contrato (minuta)' };   /* o registro de ações mostra de onde veio a mudança */
   if (n > 1){ patch.formaPagamento = 'parcelado'; patch.avista = null; patch.parcelas = gerarParcelasAuto(total, n, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; }); }
   else { patch.formaPagamento = 'avista'; patch.parcelas = null; patch.avista = { data: prim, pago: false, dataRecebimento: null }; }
   mnS.erro = '';

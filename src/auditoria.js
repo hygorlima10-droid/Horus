@@ -5,6 +5,8 @@
 export const DIAS_LIXEIRA = 30, DIAS_REGISTRO = 365;
 const COL_AUD = '_auditoria', COL_LIX = '_lixeira';
 export const ROTULOS = { repasses: 'Repasse', recebimentos: 'Recebimento', casos: 'Inicial', termosAcordo: 'Acordo', alvaras: 'Alvará', clientes: 'Cliente', processos: 'Processo', agenda: 'Agenda', calculos: 'Atualização monetária', delegadas: 'Tarefa delegada', diasSemExpediente: 'Dia sem expediente', escritorio: 'Dados do escritório', minutas: 'Minuta', despesas: 'Despesa', receitasManuais: 'Receita', saldos: 'Saldo', metas: 'Meta', extratos: 'Extrato', obraMov: 'Lançamento da obra', pecasAprendidas: 'Peça aprendida', config: 'Configuração' };
+/* o registro de honorários de um contrato (ou de um processo) é gravado na coleção das Iniciais: no registro de ações e na lixeira aparece com o nome certo */
+export const rotuloDe = (colecao, d) => (colecao === 'casos' && d && d.doProcesso ? (d.contrato ? 'Contrato de honorários' : 'Honorários do processo') : (ROTULOS[colecao] || colecao));
 const SEM_REGISTRO = new Set(['config', 'configDono']);        // configurações mudam sozinhas (data do último backup, vínculo…): só ruído
 const SEM_LIXEIRA = new Set(['config', 'configDono', 'recebimentos']);
 const IGNORAR = new Set(['atualizadoEm', 'proximaAgId', 'djTent', 'djPendente']);
@@ -44,7 +46,7 @@ export const autorDe = (auth) => (auth && auth.usuario ? { por: auth.usuario.nom
 export const procDe = (colecao, d) => { const n = String((d && (d.numeroProcesso || d.numero || d.processo)) || '').replace(/\D/g, ''); return n.length >= 15 ? n : ''; };
 /* comando (sem executar) que grava uma linha do registro; "ev": { op, colecao, id, titulo, mud, por, uid, dados (o registro, para achar o processo), modulo } */
 export function stmtRegistro(env, ev) {
-  const dados = { em: new Date().toISOString(), por: ev.por || 'Você', op: ev.op, colecao: ev.colecao || '', rotulo: ev.rotulo || ROTULOS[ev.colecao] || ev.modulo || '', id: ev.id || '', titulo: ev.titulo || '' };
+  const dados = { em: new Date().toISOString(), por: ev.por || 'Você', op: ev.op, colecao: ev.colecao || '', rotulo: ev.rotulo || (ev.dados ? rotuloDe(ev.colecao, ev.dados) : ROTULOS[ev.colecao]) || ev.modulo || '', id: ev.id || '', titulo: ev.titulo || '' };
   if (ev.uid) dados.uid = ev.uid;
   const proc = ev.proc || (ev.dados ? procDe(ev.colecao, ev.dados) : ''); if (proc) dados.proc = proc;
   if (ev.mud && ev.mud.length) dados.mud = ev.mud;
@@ -56,7 +58,7 @@ export const registraColecao = (colecao) => !SEM_REGISTRO.has(colecao) && !Strin
 /* comando que copia o registro apagado para a lixeira */
 export function stmtLixeira(env, colecao, id, dadosTexto) {
   const agora = Date.now(), d = JSON.parse(dadosTexto);
-  const reg = { colecao, id, dados: d, rotulo: ROTULOS[colecao] || colecao, titulo: tituloDe(colecao, d), em: new Date(agora).toISOString(), expira: new Date(agora + DIAS_LIXEIRA * 864e5).toISOString(), por: 'Você' };
+  const reg = { colecao, id, dados: d, rotulo: rotuloDe(colecao, d), titulo: tituloDe(colecao, d), em: new Date(agora).toISOString(), expira: new Date(agora + DIAS_LIXEIRA * 864e5).toISOString(), por: 'Você' };
   return env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?)').bind(COL_LIX, `${colecao}|${id}|${agoraId()}`, JSON.stringify(reg), agora);
 }
 export const vaiParaLixeira = (colecao) => !SEM_LIXEIRA.has(colecao) && !String(colecao).includes('@');

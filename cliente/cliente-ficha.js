@@ -220,7 +220,8 @@ function honUsarContratoAtualizar(){
 function pfKpi(t, v, sub, cls){ return '<div class="pr-kpi"><span>' + t + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
 function pfResumoHtml(c, r, us, hoje){
   var e = escapeHtml, aten = [];
-  if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') + ' ›</button>');
+  var verTot = (typeof ppVerTotais !== 'function' || ppVerTotais());
+  if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + (verTot ? fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') : 'Há parcela em atraso') + ' ›</button>');
   var sem = []; try{ sem = mnContratosSemCadastro(c.id); }catch(x){}
   if (sem.length) aten.push('<button type="button" class="pf-lk" data-pf="mn-lancar" data-v="' + e(sem[0].id) + '">' + sem.length + (sem.length === 1 ? ' contrato de honorários sem os honorários cadastrados' : ' contratos de honorários sem os honorários cadastrados') + ' · cadastrar ›</button>');
   var pv = promessasAbertas(c).filter(function(p){ return p.data && p.data < hoje; });
@@ -243,7 +244,7 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
   var acoes = '<div class="cli-acoes pf-acts"><button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(x){ return ''; } })() +
     (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (murilo ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
     '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button><button type="button" data-pf="relfin">Relatório de honorários deste cliente</button></div></details></div>';
-  var kpis = '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
+  var kpis = !(typeof ppVerTotais !== 'function' || ppVerTotais()) ? '' : '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
   var nProc = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).length;
   try{ var mp = prMapa(); nProc += mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(c.id) >= 0; }).length; }catch(x){}
   var nMin = 0, nAt = 0, nCobr = promessasAbertas(c).length;

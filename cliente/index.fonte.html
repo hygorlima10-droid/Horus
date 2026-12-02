@@ -11809,7 +11809,7 @@ setTimeout(fechar,20000);})();
     P.calc = auPerfilHtml(c.id);
     P.min = (function(){ try{ return mnPerfilHtml(c.id); }catch(e){ return ''; } })();
     P.hist = '<button type="button" class="lc-abrir" data-pf="linha"><span><b>Linha do tempo</b><small>' + lcN + (lcN === 1 ? ' evento' : ' eventos') + (lcUlt ? ' · último: ' + textoDiasAtras(lcUlt) : '') + ' · publicações, prazos, audiências, dinheiro e contatos</small></span><span aria-hidden="true">›</span></button>';
-    P.hon = '<div class="cli-resumo">' +
+    P.hon = !ppVerTotais() ? '' : '<div class="cli-resumo">' +
       '<div><div class="l">Contratado</div><div class="v">' + fmtMoeda(r.contratado) + '</div></div>' +
       '<div class="ok"><div class="l">Recebido</div><div class="v">' + fmtMoeda(r.recebido) + '</div></div>' +
       '<div><div class="l">A receber</div><div class="v">' + fmtMoeda(r.receber) + '</div></div>' +
@@ -32955,7 +32955,8 @@ function honUsarContratoAtualizar(){
 function pfKpi(t, v, sub, cls){ return '<div class="pr-kpi"><span>' + t + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
 function pfResumoHtml(c, r, us, hoje){
   var e = escapeHtml, aten = [];
-  if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') + ' ›</button>');
+  var verTot = (typeof ppVerTotais !== 'function' || ppVerTotais());
+  if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + (verTot ? fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') : 'Há parcela em atraso') + ' ›</button>');
   var sem = []; try{ sem = mnContratosSemCadastro(c.id); }catch(x){}
   if (sem.length) aten.push('<button type="button" class="pf-lk" data-pf="mn-lancar" data-v="' + e(sem[0].id) + '">' + sem.length + (sem.length === 1 ? ' contrato de honorários sem os honorários cadastrados' : ' contratos de honorários sem os honorários cadastrados') + ' · cadastrar ›</button>');
   var pv = promessasAbertas(c).filter(function(p){ return p.data && p.data < hoje; });
@@ -32978,7 +32979,7 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
   var acoes = '<div class="cli-acoes pf-acts"><button type="button" class="btn btn-primary" data-pf="baixa"' + (r.receber > 0.004 ? '' : ' disabled') + '>Registrar pagamento</button>' + (function(){ try{ return mnBotaoPerfil(); }catch(x){ return ''; } })() +
     (ppPodeCobrar() ? '<button type="button" class="btn btn-ghost" data-pf="cobrar">' + (murilo ? 'Relatório do Murilo' : 'Cobrar') + '</button>' : '') +
     '<details class="pf-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pf-menu"><button type="button" data-pf="editar">Editar cadastro</button><button type="button" data-pf="relfin">Relatório de honorários deste cliente</button></div></details></div>';
-  var kpis = '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
+  var kpis = !(typeof ppVerTotais !== 'function' || ppVerTotais()) ? '' : '<div class="pr-kpis">' + pfKpi('A receber', fmtMoeda(r.receber), '', '') + pfKpi('Em atraso', r.atrasado > 0.004 ? fmtMoeda(r.atrasado) : '—', r.atrasado > 0.004 && r.diasAtraso ? 'há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') : '', r.atrasado > 0.004 ? 'urg' : '') + pfKpi('Próx. vencimento', prox ? e(fmtData(prox.data).slice(0, 5)) : '—', prox ? fmtMoeda(restanteUn(prox)) : '', '') + '</div>';
   var nProc = docs.filter(function(d){ return !(d.tipo === 'caso' && d.doc.doProcesso && d.doc.contrato); }).length;
   try{ var mp = prMapa(); nProc += mp.ordem.map(function(n){ return mp.m[n]; }).filter(function(x){ return x.doc && prClienteIds(x).indexOf(c.id) >= 0; }).length; }catch(x){}
   var nMin = 0, nAt = 0, nCobr = promessasAbertas(c).length;
@@ -33555,7 +33556,7 @@ function mnFinSituacao(d){
 }
 function mnFinTexto(s){
   if (!s || !s.ligado) return 'honorários não cadastrados';
-  if (!s.n) return 'honorários cadastrados';
+  if (!s.n || !(typeof ppVerTotais !== 'function' || ppVerTotais())) return 'honorários cadastrados';   /* sem a permissão de ver totais, só mostra que está cadastrado (o quanto falta receber não aparece) */
   if (s.r.receber <= 0.004) return 'tudo recebido (' + fmtMoeda(s.r.recebido) + ')';
   return 'recebido ' + fmtMoeda(s.r.recebido) + ' · a receber ' + fmtMoeda(s.r.receber) + (s.r.atrasado > 0.004 ? ' · em atraso ' + fmtMoeda(s.r.atrasado) : '');
 }
@@ -33576,7 +33577,7 @@ function mnAtualizarInicial(){
   var pago = (caso.parcelas || []).some(function(p){ return p.pago || (p.parciais && p.parciais.length); }) || (caso.avista && (caso.avista.pago || (caso.avista.parciais && caso.avista.parciais.length)));
   if (pago){ mnS.erro = 'Já há pagamento registrado nestes honorários: ajuste pela ficha de honorários (Renegociar), para não perder o histórico de pagamentos.'; mnDesenhar(); return; }
   var total = qlDinheiro(mnS.f.total), n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento;
-  var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '' };
+  var patch = { valorHonorarios: total, nomeAcao: qlTitulo(mnS.f.acao) || caso.nomeAcao || '', alteradoVia: 'contrato (minuta)' };   /* o registro de ações mostra de onde veio a mudança */
   if (n > 1){ patch.formaPagamento = 'parcelado'; patch.avista = null; patch.parcelas = gerarParcelasAuto(total, n, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; }); }
   else { patch.formaPagamento = 'avista'; patch.parcelas = null; patch.avista = { data: prim, pago: false, dataRecebimento: null }; }
   mnS.erro = '';

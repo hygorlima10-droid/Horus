@@ -27,18 +27,20 @@ Regras:
 
 **Fase B: a ficha do cliente como central dos honorários (esboço `docs/esboco-central-honorarios-fase-b.png`; **implementada em 2/12/2026**, passos 1 a 3).** Decisões do proprietário em 2/12/2026: (1) ao gerar o PDF de um contrato ainda não cadastrado, o app **pergunta** se quer cadastrar os honorários; o contrato vai direto para a ficha do cliente, que passa a ser o **centro de controle** dos honorários; a Inicial continua cadastrando honorários e mostrando parcelas a receber e recebidas; (2) **sem aditivo por enquanto**: ajuste à mão. Desenho proposto: pergunta com resumo (ação, valor, parcelas, vencimento) e "Quem recebe" (advogado titular 100% por padrão, origem pelo cliente, "Alterar" para a divisão completa), com "Cadastrar e gerar PDF" / "Só gerar o PDF"; seção "Honorários" no topo da ficha do cliente, com cada contrato, parcelas, pagamento, contrato em PDF e Inicial, e "Registrar pagamento" ali mesmo; "Editar honorários" à mão com parcela paga travada e selo "PDF desatualizado"; na Nova inicial, "Usar contrato cadastrado" para não digitar de novo. **Um registro só:** o dinheiro continua guardado onde o Início, as Finanças e os relatórios já leem, sem migrar dados; muda o ponto de entrada e de controle. Entrega em três passos: (1) pergunta ao gerar + cadastro direto; (2) seção "Honorários" na ficha do cliente; (3) "Usar contrato cadastrado" na Inicial e selo "PDF desatualizado".
 
-**Fase C: outras modalidades de honorário no contrato.** Hoje o contrato gerado só tem valor fixo em parcelas. Faltam texto e mapeamento para: fixo + êxito, só êxito (percentual ou valor), honorários por desfecho (acordo × ação) e sem honorários. Cada modalidade precisa de cláusulas próprias (jurídico) e de mapear os campos para os da Inicial.
+**Fase C: outras modalidades de honorário no contrato (por último, ordem decidida pelo proprietário em 2/12/2026).** Hoje o contrato gerado só tem valor fixo em parcelas. Faltam texto e mapeamento para: fixo + êxito, só êxito (percentual ou valor), por desfecho (acordo × ação) e sem honorários. Antes de entregar: (1) **comparativo na geração de PDF** para conferir que cada modalidade sai nos conformes (texto, valores por extenso, parcelas, rodapé, paginação); (2) **revisão dos textos** de cada modalidade pelo proprietário, para nada ficar quebrado; (3) junto, avaliar **outros documentos mais simples** que podem entrar na aba Minutas (por exemplo, substabelecimento, notificação extrajudicial simples, termo de ciência, recibo de honorários).
 
-**Fase D: aditivos e renegociação.** Renegociar na Inicial deve poder gerar um **aditivo ao contrato** (modelo novo de minuta) ligado ao mesmo registro, e o histórico (contrato original + aditivos) aparecer na central do cliente.
+**Fase D: aditivos e renegociação (adiada por decisão do proprietário: "sem aditivo por enquanto, ajuste à mão").**
 
-**Fase E: central do cliente.** Seção "Financeiro" no perfil reunindo, por Inicial: contrato(s) em PDF, parcelas com situação, pagamentos, cobranças enviadas e promessas, com "Registrar pagamento" e "Cobrar" no mesmo lugar; relatório em PDF por cliente.
+**Fase H (futura): guardar documentos assinados na ficha do cliente** (contrato, procuração, petição pronta). Depende do limite de 10 GB gratuitos da nuvem.
 
-**Fase F: permissões, auditoria e segurança de dados.**
-- Definir o que estagiária e advogado veem do "recebido/a receber" dentro da minuta (hoje seguem as mesmas permissões da Inicial e do perfil).
-- Registrar no registro de ações quem lançou, quem atualizou a Inicial pelo contrato e quem usou os valores da Inicial.
-- Lixeira e backup: conferir que restaurar minuta ou Inicial mantém `casoId`/`minutaId` coerentes (hoje a restauração segura copia os campos como estão).
+## Concluídas
 
-**Fase G: conferência.** Relatório (e alerta na Central de atenção) com: contratos sem lançamento, contratos e Iniciais com valores diferentes, Iniciais com honorário fixo sem contrato gerado.
+- **A** ligação contrato ↔ honorários (`casoId`/`minutaId`), situação, avisos e reconciliação (usar valores cadastrados ou atualizar o cadastro).
+- **B** ficha do cliente como central: pergunta ao gerar o contrato, seção Honorários, criar a Inicial a partir do contrato.
+- **Ficha do cliente em abas** (Resumo, Honorários, Processos, Minutas, Atendimentos, Cobrança, Dados, Histórico).
+- **G (2/12/2026): conferência.** Aviso na Central de atenção e botão "Conferir contratos" na aba Minutas, com a lista: contratos sem honorários cadastrados, contratos com valores diferentes dos honorários e (só para conferir, fora do aviso) Iniciais com honorário fixo sem contrato, criadas depois que as Minutas começaram a ser usadas. Cada linha tem a ação (cadastrar, abrir, gerar contrato).
+- **E (2/12/2026): central do cliente.** Botão **Cobrar** em cada cartão de honorário (abre a cobrança do cliente já só com as parcelas daquele registro; dá para marcar as outras de volta) e **Relatório de honorários** por cliente (contratos, parcelas com situação, quando cada pagamento foi recebido; filtro "só o que falta receber"), pelo menu "⋯" e pela aba Honorários.
+- **F (2/12/2026): segurança.** (1) O **registro de ações** e a **lixeira** chamam o registro de "Contrato de honorários" (ou "Honorários do processo"), e a lixeira devolve o registro idêntico, com a ligação à minuta. (2) Quando o cadastro é atualizado pelo contrato, o registro de ações mostra a origem ("contrato (minuta)"). (3) **Permissão "ver totais":** sem ela (padrão da estagiária), a ficha do cliente não mostra os três números do cabeçalho, os 4 totais nem o valor do atraso, e a minuta só diz "honorários cadastrados" (sem recebido e a receber); o cartão do honorário que a pessoa lançou continua visível. (4) **Backup e restauração** do app levam as minutas, o escritório e as ligações (conferido por teste).
 
 ## Decisões do proprietário sobre a Fase B (2/12/2026)
 
@@ -48,4 +50,4 @@ Como ficou: o contrato cadastrado é um registro de honorários (o mesmo `casos`
 
 ## Próximos passos
 
-Ficha do cliente em abas (como a ficha do processo): esboço enviado ao proprietário. Depois: outras modalidades de honorário no contrato, guardar documentos assinados na ficha do cliente, relatório de conferência.
+Só a **Fase C** (por último, com o comparativo de PDFs, a revisão dos textos e a avaliação de outros documentos simples). Fases D e H esperam o proprietário pedir.
