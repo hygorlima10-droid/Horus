@@ -74,14 +74,25 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
     : `em ${num2(nParc)} (${extensoNumero(nParc)}) parcelas de ${brl(vParc)} (${extensoMoeda(vParc)}) cada, vencível a primeira em ${dmy(dataPrimeira)} e as demais no mesmo dia dos meses subsequentes`;
   const vtc = modal === 'fixo' ? 'do valor total do contrato' : 'do valor total dos honorários fixos';
   const pctE = temExito && hon.percentual != null ? `${pctTxt(hon.percentual)}% (${pctExtenso(hon.percentual)} por cento)` : '';
-  const ressalva = 'nada sendo devido a título de honorários contratuais caso não haja proveito econômico, ressalvadas as despesas da Cláusula §DESP§ e o disposto na seção “Da Duração e Rescisão”.';
+  const abre = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA`;
+  const nadaSub = `Nada será devido a título de honorários contratuais caso não haja proveito econômico, ressalvadas as despesas da Cláusula §DESP§ e o disposto na seção “Da Duração e Rescisão”.`;
+  const alineas = [];   // (a), (b): cada uma numa linha, logo abaixo da cláusula
+  let sub1 = '';        // subcláusula 5.1 do texto de apoio
   let textoPag;
-  if (modal === 'fixo') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA a quantia de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasTxt}`;
-  else if (modal === 'fixo_exito') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA: (a) honorários fixos no valor de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasInline}; e (b) honorários de êxito correspondentes a ${pctE} do proveito econômico obtido na demanda.`;
-  else if (modal === 'exito') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA honorários exclusivamente de êxito, correspondentes a ${pctE} do proveito econômico obtido na demanda, ${ressalva}`;
-  else if (modal === 'fixo_no_exito') textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA honorários de êxito no valor fixo de ${brl(hon.valorExito)} (${extensoMoeda(hon.valorExito)}), devidos somente se a demanda resultar em proveito econômico ${pl ? 'para as' : 'para a'} ${CTE}, ${ressalva}`;
-  else textoPag = `Pelos serviços contratados, ${aCTE} ${v('pagará', 'pagarão')} à CONTRATADA honorários de êxito calculados conforme o desfecho da demanda: (a) caso a demanda seja encerrada por acordo, judicial ou extrajudicial, ${desfechoTxt(hon.desfecho.acordo)}; e (b) caso a demanda prossiga como ação e seja julgada com proveito econômico, ${desfechoTxt(hon.desfecho.acao)}. O desfecho será o que ocorrer primeiro e se tornará definitivo com o recebimento do proveito econômico. Não havendo proveito econômico em nenhuma das hipóteses, ${ressalva.replace(' caso não haja proveito econômico', '').replace('nada sendo devido a título de honorários contratuais', 'nada será devido a título de honorários contratuais')}`;
+  if (modal === 'fixo') textoPag = `${abre} a quantia de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasTxt}`;
+  else if (modal === 'fixo_exito') {
+    textoPag = `${abre}:`;
+    alineas.push(`(a) honorários fixos no valor de ${brl(hon.total)} (${extensoMoeda(hon.total)}), ${parcelasInline}; e`, `(b) honorários de êxito correspondentes a ${pctE} do proveito econômico obtido na demanda.`);
+  } else if (modal === 'exito') { textoPag = `${abre} honorários exclusivamente de êxito, correspondentes a ${pctE} do proveito econômico obtido na demanda.`; sub1 = nadaSub; }
+  else if (modal === 'fixo_no_exito') { textoPag = `${abre} honorários de êxito no valor fixo de ${brl(hon.valorExito)} (${extensoMoeda(hon.valorExito)}), devidos somente se a demanda resultar em proveito econômico ${pl ? 'para as' : 'para a'} ${CTE}.`; sub1 = nadaSub; }
+  else {
+    textoPag = `${abre} honorários de êxito calculados conforme o desfecho da demanda:`;
+    alineas.push(`(a) caso a demanda seja encerrada por acordo, judicial ou extrajudicial, ${desfechoTxt(hon.desfecho.acordo)}; e`, `(b) caso a demanda prossiga como ação e seja julgada com proveito econômico, ${desfechoTxt(hon.desfecho.acao)}.`);
+    sub1 = `O desfecho será o que ocorrer primeiro e se tornará definitivo com o recebimento do proveito econômico. Não havendo proveito econômico em nenhuma das hipóteses, nada será devido a título de honorários contratuais, ressalvadas as despesas da Cláusula §DESP§ e o disposto na seção “Da Duração e Rescisão”.`;
+  }
   c0(R(textoPag), 'pagamento');
+  alineas.forEach((t) => out.push(C.al(R(t))));
+  if (sub1) c1(R(sub1));
   if (modal === 'fixo_exito') c1(R('Os honorários fixos da alínea (a) são devidos independentemente do resultado da demanda.'));
   if (modal === 'fixo_no_exito') c1(R('O valor dos honorários de êxito é fixo e não varia com o montante do proveito econômico obtido.'));
   if (!temFixo) { /* só êxito: não há parcelas a pagar por boleto, Pix ou cartão */ }

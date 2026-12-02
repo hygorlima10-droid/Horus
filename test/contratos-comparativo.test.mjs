@@ -53,6 +53,11 @@ for (const partes of PARTES) for (const modalidade of MODS) for (const pagamento
   const desp = (t.match(/(\d+)\.Todas as despesas/) || [])[1];
   if (!temFixo(modalidade) || modalidade === 'fixo_exito') { /* só as modalidades de êxito puro citam a cláusula */ }
   if (modalidade === 'exito' || modalidade === 'fixo_no_exito' || modalidade === 'desfecho') check(t.includes(`ressalvadas as despesas da Cláusula ${ORD[Number(desp)]}`), `${nome}: a remissão às despesas aponta para a cláusula ${desp}`);
+  // organização: (a) e (b) em linhas próprias logo abaixo da cláusula; o texto de apoio em subcláusula 5.1
+  const al = [...html.matchAll(/<p class="par c al">/g)].length;
+  check(al === (modalidade === 'fixo_exito' || modalidade === 'desfecho' ? 2 : 0), `${nome}: alíneas (a) e (b) em linhas próprias (${al})`);
+  if (modalidade === 'desfecho') check(/\(a\) caso a demanda seja encerrada por acordo.*\(b\) caso a demanda prossiga como ação/.test(t) && /<b class="num">5\.1\.<\/b>O desfecho será o que ocorrer primeiro/.test(html), `${nome}: desfecho: (a) e (b) abaixo da cláusula 5 e "o desfecho será…" na subcláusula 5.1`);
+  if (modalidade === 'exito' || modalidade === 'fixo_no_exito') check(/<b class="num">5\.\d\.<\/b>Nada será devido a título de honorários contratuais caso não haja proveito econômico, ressalvadas as despesas da Cláusula/.test(html), `${nome}: "nada será devido…" em subcláusula própria`);
   // valores
   if (temFixo(modalidade)) {
     check(t.includes(brl(h.total)) && t.includes(extensoMoeda(h.total)), `${nome}: valor fixo e por extenso`);
@@ -128,6 +133,11 @@ for (const a of amostra) {
   const ultima = pags[pags.length - 1].replace(/\s+/g, ' ');
   check(ultima.length > 250, `PDF ${nome}: a última página não fica só com a assinatura (${ultima.length} letras)`);
   check(/OAB\/GO/.test(ultima) && /Contratante/.test(ultima), `PDF ${nome}: assinaturas na última página`);
+  const hh = dadosContrato(a).honorarios; const tp = t.replace(/\s+/g, ' ');
+  check(!hh.desfecho || (/20% \(vinte por cento\)/.test(tp) && /trinta mil reais/.test(tp) && !/\b0% \(zero por cento\)/.test(tp)), `PDF ${nome}: valores do desfecho no PDF`);
+  check(hh.percentual == null || /por cento\)/.test(tp), `PDF ${nome}: percentual no PDF`);
+  check(hh.valorExito == null || /quinze mil reais/.test(tp), `PDF ${nome}: valor do êxito no PDF`);
+  check(hh.total == null || /sete mil reais/.test(tp), `PDF ${nome}: valor fixo no PDF`);
   check(/Do Pagamento/.test(t) && /Canais Oficiais/.test(t) && /Tecnologia e Assinatura Digital/.test(t), `PDF ${nome}: seções principais presentes`);
 }
 console.log(`  ${amostra.length} PDFs de contrato conferidos no navegador${PRANCHAS ? ' (gravados em ' + PRANCHAS + ')' : ''}`);

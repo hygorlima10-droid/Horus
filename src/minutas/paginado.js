@@ -13,6 +13,7 @@ export const C = {
   na: (h) => `<p class="na">${h}<i class="barra-na"></i></p>`,                // F Nome da Ação (barra laranja)
   secao: (t) => `<p class="secao" data-keep="1">${esc(t)}</p>`,               // F Seção
   c0: (n, h) => `<p class="par c cl0"><b class="num">${n}.</b>${h}</p>`,
+  al: (h) => `<p class="par c al">${h}</p>`,                                   // alínea (a), (b): uma por linha, alinhada ao texto da cláusula
   c1: (n, m, h) => `<p class="par c cl1"><b class="num">${n}.${m}.</b>${h}</p>`,
   chk: (h) => `<p class="par c chk"><span class="ck"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M.6 5.6C1.3 5.2 2 6.4 2.9 9 4.3 5.1 6.6 2.4 9.4.8" fill="none" stroke="#CB863F" stroke-width="1.1" stroke-linecap="round"/></svg></span>${h}</p>`,
   vazio: (o = {}) => `<p class="par c vz" style="margin-top:${o.antes ?? 0}pt;margin-bottom:${o.depois ?? 12}pt"></p>`,
@@ -35,6 +36,7 @@ export const CSS_C = `
 .par.c{text-align:justify;margin:0 0 12pt;word-spacing:-0.8pt}
 .par.c.vz{height:${1.3301 * 12}pt}
 .cl0{padding-left:18pt;text-indent:-18pt}.cl0 .num{display:inline-block;min-width:18pt;text-indent:0;color:#CB863F}
+.al{padding-left:18pt}
 .cl1{padding-left:39.6pt;text-indent:-21.6pt}.cl1 .num{display:inline-block;min-width:21.6pt;text-indent:0;color:#CB863F}
 .chk{padding-left:${T(1571)}pt;text-indent:-18pt}.chk .ck{display:inline-block;width:18pt;text-indent:0}
 .na{position:relative;margin:36pt 0;padding:0 32pt 0 28.5pt;font-style:italic;text-align:justify;font-size:12pt;word-spacing:-0.8pt}

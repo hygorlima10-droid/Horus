@@ -14,7 +14,7 @@ export const MODALIDADES = {
   desfecho: { desfecho: { acordo: { tipo: 'pct', valor: 20 }, acao: { tipo: 'fixo', valor: 30000 } } },
 };
 export function dadosContrato({ partes = 'uma', modalidade = 'fixo', pagamento = 'boleto', parcelas } = {}) {
-  const h = { modalidade, ...MODALIDADES[modalidade] };
+  const h = { modalidade, ...JSON.parse(JSON.stringify(MODALIDADES[modalidade] || {})) };   // cópia: os testes alteram os dados
   if (parcelas != null && h.parcelas != null) h.parcelas = parcelas;
   return {
     data: '2026-12-02', local: 'Rio Verde', ...PARTES[partes](),
