@@ -61,7 +61,7 @@ async function subir(nome, g, sufixo) {
   for (let i = 0; i < 60; i++) { try { const r = await fetch('http://127.0.0.1:' + g.porta + '/login', { redirect: 'manual', signal: AbortSignal.timeout(2000) }); if (r) return dir; } catch (e) { /* ainda subindo */ } await espera(1000); }
   throw new Error('o servidor do grupo ' + nome + ' não subiu');
 }
-const desligar = () => { try { if (servidor) process.kill(-servidor.pid); } catch (e) { /* já saiu */ } servidor = null; parar(); };
+const desligar = () => { const tinha = !!servidor; try { if (servidor) process.kill(-servidor.pid); } catch (e) { /* já saiu */ } servidor = null; if (tinha) parar(); };   // grupo sem servidor (unitários, pre-push) não mata o servidor de outro grupo em andamento
 const rodarTeste = (t, env) => new Promise((ok) => {
   const arq = existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs', saida = [];
   const p = spawn('node', ['test/' + arq], { cwd: RAIZ, env: { ...process.env, ...env } }), corte = setTimeout(() => { p.kill('SIGKILL'); saida.push('FALHA tempo esgotado (' + Math.round((Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-)/.test(arq) ? 500000 : 200000)) / 1000) + ' s)'); }, Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-)/.test(arq) ? 500000 : 200000));
