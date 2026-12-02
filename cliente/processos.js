@@ -134,7 +134,7 @@ function prRelacionados(num, tipoAtual, jaTem){
 /* ---------- aba ---------- */
 function prMontarTela(){
   var w = qs('prWrap'); if (!w || w.getAttribute('data-ok')) return; w.setAttribute('data-ok', '1');
-  w.innerHTML = '<div id="prSub"></div><div class="rs-wrap" id="prResumo" style="display:none"></div><div class="ini-acoes md-um"><button type="button" class="acao acao-ouro" data-pr="novo"><svg><use href="#ic-plus"/></svg><span>Novo processo</span></button></div><div id="prMdResumo"></div>' +
+  w.innerHTML = '<div id="prSub"></div><div class="rs-wrap" id="prResumo" style="display:none"></div><div class="ini-acoes md-um"><button type="button" class="acao acao-ouro" data-pr="novo"><svg><use href="#ic-plus"/></svg><span>Novo processo</span></button><button type="button" class="acao" data-pr="calc"><svg><use href="#ic-table"/></svg><span>Calculadora de prazos</span></button></div><div id="prMdResumo"></div>' +
     '<div id="prAnalises" style="display:none"></div><div id="prListaBloco">' +
     '<div id="prAvisoVinc"></div><div class="field" style="margin:0"><input type="text" id="prBusca" placeholder="Buscar por cliente, partes ou número…" autocomplete="off"></div>' +
     '<div class="pb-seg-lin"><div class="segmented" id="prSeg"></div><button type="button" class="btn btn-ghost pb-funil" id="prFunil" data-pr="painel" aria-label="Filtros" title="Filtros"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button><button type="button" class="btn btn-ghost pb-funil" id="prMenuBtn" data-pr="menu" aria-label="Mais opções" title="Mais opções"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div id="prPainel"></div><div id="prMenu"></div><div id="prLista" class="pb-lista"></div></div>';
@@ -142,6 +142,7 @@ function prMontarTela(){
     var b = e.target.closest ? e.target.closest('[data-pr]') : null; if (!b) return;
     var a = b.getAttribute('data-pr'), n = b.getAttribute('data-n');
     if (a === 'novo') prAbrirNovo(null);
+    else if (a === 'calc'){ try{ pzAbrir({}); }catch(e){ console.error('calculadora', e); } }
     else if (a === 'filtro'){ prS.filtro = b.getAttribute('data-v'); prS.mais = 1; prRender(); }
     else if (a === 'abrir'){ prS.cm = null; prAbrir(n); }
     else if (a === 'cm'){ prS.cm = prS.cm === n ? null : n; prRenderLista(); }
@@ -648,6 +649,7 @@ function prCabHtml(r, pm, arq, doc){
     '<div class="pr-cab-n"><span>' + escapeHtml(r.numero) + '</span><button type="button" class="pb-cp" data-prf="copiar" data-v="' + escapeHtml(r.numero) + '" aria-label="Copiar o número do processo" title="Copiar o número">' + AGD_COPIA + '</button></div>' +
     (orgao ? '<div class="saldo-data">' + escapeHtml(orgao) + '</div>' : '') +
     '<div class="saldo-data">' + (cli ? 'Cliente: ' + cli : 'Sem cliente vinculado') + (advs.length ? ' · Advogados: ' + escapeHtml(advs.join(', ')) : '') + '</div></div>' +
+    '<div class="pr-calc-rapido"><button type="button" class="btn btn-ghost" data-prf="prazo-calc">' + ico('table', 16) + ' Calculadora de prazos</button></div>' +
     '<div class="pr-kpis">' + kpi('Próximo prazo', pz ? escapeHtml(fmtData(pz.data).slice(0, 5)) : 'Nenhum', c0 ? escapeHtml(c0.t.toLowerCase()) : '', pz && (pz.data < todayISO() || agUteis(pz.data) <= 3) ? 'urg' : '') + kpi('A receber', rec > 0.004 ? escapeHtml(fmtMoeda(rec)) : '—', '', '') + kpi('Última publicação', up ? escapeHtml(fmtData(up).slice(0, 5)) : '—', '', '') + '</div>';
 }
 var prResT = null;
@@ -1134,7 +1136,7 @@ function prVincEscolher(id, seguir){
   prRender = function(){ var a = arguments; return prComMemo(function(){ return r1.apply(null, a); }); };
   prRenderLista = function(){ var a = arguments; return prComMemo(function(){ return r2.apply(null, a); }); };
   var st = document.createElement('style');
-  st.textContent = '.pr-toque{cursor:pointer}.pr-card .pb-l1{align-items:center}.pr-mais{flex:none;width:38px;height:34px;padding:0;justify-content:center;font-size:20px;line-height:1;margin:-4px -6px -4px 0}.pr-cab{padding:2px 2px 8px;display:flex;flex-direction:column;gap:3px}.pr-cab-t{font-size:var(--t6,20px);font-weight:800;line-height:1.2;overflow-wrap:anywhere}.pr-cab-n{display:flex;gap:10px;align-items:center;font-size:var(--t3);color:var(--ink-soft);font-weight:600;overflow-wrap:anywhere}.pr-lk{background:none;border:0;padding:4px 0;font:inherit;color:var(--info);text-decoration:underline;cursor:pointer;text-align:left}' +
+  st.textContent = '.pr-calc-rapido{margin:2px 0 6px}.pr-calc-rapido .btn{min-height:44px;width:100%;justify-content:center;gap:8px}.pr-toque{cursor:pointer}.pr-card .pb-l1{align-items:center}.pr-mais{flex:none;width:38px;height:34px;padding:0;justify-content:center;font-size:20px;line-height:1;margin:-4px -6px -4px 0}.pr-cab{padding:2px 2px 8px;display:flex;flex-direction:column;gap:3px}.pr-cab-t{font-size:var(--t6,20px);font-weight:800;line-height:1.2;overflow-wrap:anywhere}.pr-cab-n{display:flex;gap:10px;align-items:center;font-size:var(--t3);color:var(--ink-soft);font-weight:600;overflow-wrap:anywhere}.pr-lk{background:none;border:0;padding:4px 0;font:inherit;color:var(--info);text-decoration:underline;cursor:pointer;text-align:left}' +
     '.pr-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 10px}.pr-kpi{background:var(--surface-2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:1px;min-width:0}.pr-kpi span{font-size:var(--t1);font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--ink-soft)}.pr-kpi b{font-size:var(--t4);white-space:nowrap}.pr-kpi b.urg{color:var(--urgente)}.pr-kpi small{font-size:var(--t2);color:var(--ink-soft)}' +
     '.prp{display:none;flex-direction:column;gap:12px;margin-top:10px}.prp.on{display:flex}#prRodape{display:flex;flex-direction:column;gap:8px;margin-top:12px}#prRodape[hidden]{display:none}.ini-acoes.pr-acoes.md-um{margin:0;flex-wrap:wrap;justify-content:flex-start}.pr-res{display:flex;flex-direction:column;gap:12px}.pr-res-b{display:flex;flex-direction:column;gap:12px}' +
     '@media(min-width:900px){#overlayPr .modal{max-width:760px;width:760px}.pr-res{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}}' +
