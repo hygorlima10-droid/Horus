@@ -25,7 +25,7 @@ Regras:
 
 ## O que ainda falta (fases)
 
-**Fase B: não deixar passar.** Ao tocar em "Gerar PDF" de um contrato sem lançamento, perguntar na hora: "Lançar os honorários em Iniciais depois de gerar?" (um toque), em vez de só mostrar o bloco na ficha. Opção de lançar sozinho com o cadastro padrão (origem pelo cliente, responsáveis pelos advogados do contrato) quando o proprietário preferir, depois de decidirmos como tratar divisão e repasse sem a tela da Inicial.
+**Fase B: a ficha do cliente como central dos honorários (esboço `docs/esboco-central-honorarios-fase-b.png`, aguardando 6 decisões; nada implementado).** Decisões do proprietário em 2/12/2026: (1) ao gerar o PDF de um contrato ainda não cadastrado, o app **pergunta** se quer cadastrar os honorários; o contrato vai direto para a ficha do cliente, que passa a ser o **centro de controle** dos honorários; a Inicial continua cadastrando honorários e mostrando parcelas a receber e recebidas; (2) **sem aditivo por enquanto**: ajuste à mão. Desenho proposto: pergunta com resumo (ação, valor, parcelas, vencimento) e "Quem recebe" (advogado titular 100% por padrão, origem pelo cliente, "Alterar" para a divisão completa), com "Cadastrar e gerar PDF" / "Só gerar o PDF"; seção "Honorários" no topo da ficha do cliente, com cada contrato, parcelas, pagamento, contrato em PDF e Inicial, e "Registrar pagamento" ali mesmo; "Editar honorários" à mão com parcela paga travada e selo "PDF desatualizado"; na Nova inicial, "Usar contrato cadastrado" para não digitar de novo. **Um registro só:** o dinheiro continua guardado onde o Início, as Finanças e os relatórios já leem, sem migrar dados; muda o ponto de entrada e de controle. Entrega em três passos: (1) pergunta ao gerar + cadastro direto; (2) seção "Honorários" na ficha do cliente; (3) "Usar contrato cadastrado" na Inicial e selo "PDF desatualizado".
 
 **Fase C: outras modalidades de honorário no contrato.** Hoje o contrato gerado só tem valor fixo em parcelas. Faltam texto e mapeamento para: fixo + êxito, só êxito (percentual ou valor), honorários por desfecho (acordo × ação) e sem honorários. Cada modalidade precisa de cláusulas próprias (jurídico) e de mapear os campos para os da Inicial.
 
@@ -42,6 +42,4 @@ Regras:
 
 ## Decisões que dependem do proprietário
 
-1. Lançar automaticamente ao gerar o PDF (com cadastro padrão) ou sempre abrir a Inicial para conferir responsáveis e divisão?
-2. Contrato assinado: marcar "assinado em" na minuta (e liberar a cobrança só depois)?
-3. Em caso de divergência com pagamento já registrado, o que o escritório prefere: sempre aditivo, ou ajuste manual na Inicial?
+Respondidas em 2/12/2026: lançar com pergunta (não automático) e sem aditivo (ajuste à mão). Em aberto, no quadro 8 do esboço da Fase B: A) botão principal "Cadastrar e gerar PDF"; B) contrato ainda sem petição aparece na aba Iniciais como "Pendente"?; C) quem recebe e divisão no diálogo (padrão do titular com "Alterar"); D) parcela paga travada na edição à mão; E) selo "PDF desatualizado"; F) permissões (advogado e estagiária cadastram, só o proprietário registra pagamento).
