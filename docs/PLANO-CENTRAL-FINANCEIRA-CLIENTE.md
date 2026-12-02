@@ -29,6 +29,8 @@ Regras:
 
 **Fase C: outras modalidades de honorário no contrato (por último, ordem decidida pelo proprietário em 2/12/2026).** Hoje o contrato gerado só tem valor fixo em parcelas. Faltam texto e mapeamento para: fixo + êxito, só êxito (percentual ou valor), por desfecho (acordo × ação) e sem honorários. Antes de entregar: (1) **comparativo na geração de PDF** para conferir que cada modalidade sai nos conformes (texto, valores por extenso, parcelas, rodapé, paginação); (2) **revisão dos textos** de cada modalidade pelo proprietário, para nada ficar quebrado; (3) junto, avaliar **outros documentos mais simples** que podem entrar na aba Minutas (por exemplo, substabelecimento, notificação extrajudicial simples, termo de ciência, recibo de honorários).
 
+**Esboço da Fase C escrito (2/12/2026):** `docs/ESBOCO-FASE-C-TEXTOS-HONORARIOS.md` (e `.pdf`): texto de cada modalidade (fixo + êxito, só êxito, valor fixo no êxito, por desfecho) combinado só com Pix, cartão e boleto, plano do comparativo de PDFs e lista de documentos simples. **Aguardando revisão do proprietário** antes de implementar.
+
 **Fase D: aditivos e renegociação (adiada por decisão do proprietário: "sem aditivo por enquanto, ajuste à mão").**
 
 **Fase H (futura): guardar documentos assinados na ficha do cliente** (contrato, procuração, petição pronta). Depende do limite de 10 GB gratuitos da nuvem.
@@ -50,4 +52,4 @@ Como ficou: o contrato cadastrado é um registro de honorários (o mesmo `casos`
 
 ## Próximos passos
 
-Só a **Fase C** (por último, com o comparativo de PDFs, a revisão dos textos e a avaliação de outros documentos simples). Fases D e H esperam o proprietário pedir.
+Só a **Fase C** (esboço dos textos pronto; falta a revisão do proprietário; depois implementar, com o comparativo de PDFs, a revisão dos textos e a avaliação de outros documentos simples). Fases D e H esperam o proprietário pedir.
