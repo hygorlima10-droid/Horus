@@ -10,7 +10,8 @@ export const dataExtenso = (x) => `${x.getDate()} de ${MESES[x.getMonth()]} de $
 // Word quebra linha depois de hífen antes de número; o Chrome não -> espaço de largura zero
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/-(?=\d)/g, '-​');
 // versaletes como o Word: maiúscula digitada em corpo cheio; minúscula vira maiúscula a 82%
-export const versaletes = (s) => esc(s).replace(/\p{L}/gu, (c) => (c === c.toUpperCase() ? c : `<span class="vs">${c.toUpperCase()}</span>`));
+/* versaletes: letra por letra (o texto é escapado depois de separar as letras; senão o "amp" de "&amp;" virava letras soltas e o nome "Prado & Prado" saía quebrado) */
+export const versaletes = (s) => { const cs = Array.from(String(s == null ? '' : s)); return cs.map((c, i) => (/\p{L}/u.test(c) ? (c === c.toUpperCase() ? esc(c) : `<span class="vs">${esc(c.toUpperCase())}</span>`) : (c === '-' && /\d/.test(cs[i + 1] || '') ? '-\u200b' : esc(c)))).join(''); };
 export const nome = (s) => `<b class="l">${versaletes(s)}</b>`;      // nome em negrito + versaletes + espaçamento 0,7 pt
 export const nomeSL = (s) => `<b>${versaletes(s)}</b>`;                // nome em negrito + versaletes, sem espaçamento entre letras
 export const b = (s) => `<b>${esc(s)}</b>`;

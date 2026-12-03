@@ -205,12 +205,16 @@ function qlMontarMinuta(modelo, ent){
   /* contrato */
   d.contratantes = pessoas; d.foro = qlTitulo(f.foro) || local; d.acao = qlTitulo(f.acao); d.objetoResumo = qlTitulo(f.objetoResumo); d.pagamento = f.pagamento;
   if (!d.acao) faltando.push('ação'); if (!d.objetoResumo) faltando.push('resumo do objeto');
-  var tit = ent.titular ? qlAdvParaMinuta(ent.titular, firma) : null;
-  if (!tit) faltando.push('advogado titular');
+  var tits = (ent.titulares && ent.titulares.length ? ent.titulares : (ent.titular ? [ent.titular] : []));   /* um ou mais advogados contratados, cada um com a sua sociedade */
+  if (!tits.length) faltando.push('advogado titular');
   else {
-    var t = tit.advogado; if (!t.sociedade) faltando.push('sociedade do titular (nome e CNPJ no cadastro do advogado)');
-    d.contratado = { titular: { nome: t.nome, nacionalidade: t.nacionalidade, estadoCivil: t.estadoCivil, sexo: t.sexo, oab: t.oab, escritorio: t.escritorio }, sociedade: t.sociedade || null };
-    d.assinaturaDe = qlOabNum(t.oab.numero) + '-' + t.oab.uf;
+    d.contratados = tits.map(function(a){
+      var x = qlAdvParaMinuta(a, firma), t = x.advogado, nm = qlTitulo(t.nome || 'advogado');
+      var fa = x.faltando.filter(function(y){ return y !== 'assinatura'; }); if (fa.length) faltando.push(nm + ': ' + fa.join(', '));
+      if (!t.sociedade) faltando.push('sociedade do titular ' + nm + ' (nome e CNPJ no cadastro do advogado)');
+      return { titular: { nome: t.nome, nacionalidade: t.nacionalidade, estadoCivil: t.estadoCivil, sexo: t.sexo, oab: t.oab, escritorio: t.escritorio }, sociedade: t.sociedade || null, assinaturaDe: qlOabNum(t.oab.numero) + '-' + t.oab.uf };
+    });
+    if (tits.length > 1 && f.pagamento === 'pix'){ var px = parseInt(f.pixTitular, 10); d.pixTitular = px >= 0 && px < tits.length ? px : 0; }
   }
   /* honorários: valor fixo em parcelas (boleto, Pix ou cartão) e/ou êxito (a CONTRATADA recebe e destaca; sem boleto, Pix ou cartão) */
   var modal = f.modalidade || 'fixo', fixo = modal === 'fixo' || modal === 'fixo_exito';

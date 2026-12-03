@@ -26,6 +26,15 @@ function desfechoTxt(x) {
 const desfechoResumo = (x) => (x.tipo === 'fixo' ? brl(Number(x.valor)) : `${pctTxt(x.valor)}% do proveito econômico`);
 export const MODALIDADES = ['fixo', 'fixo_exito', 'exito', 'fixo_no_exito', 'desfecho'];
 
+/* vários advogados contratados (cada um com a própria sociedade): "a CONTRATADA" vira "as CONTRATADAS" e os verbos concordam */
+const paraPlural = (h) => h
+  .replace(/A CONTRATADA deverá/g, 'As CONTRATADAS deverão').replace(/A CONTRATADA deve /g, 'As CONTRATADAS devem ')
+  .replace(/a CONTRATADA promova/g, 'as CONTRATADAS promovam').replace(/a CONTRATADA não solicita/g, 'as CONTRATADAS não solicitam')
+  .replace(/e que objetiva/g, 'e que objetivam')
+  .replace(/(?<![\p{L}])A CONTRATADA(?![\p{L}])/gu, 'As CONTRATADAS').replace(/(?<![\p{L}])a CONTRATADA(?![\p{L}])/gu, 'as CONTRATADAS')
+  .replace(/(?<![\p{L}])à CONTRATADA(?![\p{L}])/gu, 'às CONTRATADAS').replace(/(?<![\p{L}])da CONTRATADA(?![\p{L}])/gu, 'das CONTRATADAS')
+  .replace(/(?<![\p{L}])pela CONTRATADA(?![\p{L}])/gu, 'pelas CONTRATADAS').replace(/(?<![\p{L}])CONTRATADA(?![\p{L}])/gu, 'CONTRATADAS');
+
 export function blocosContrato(d, { assinaturaSrc } = {}) {
   const pl = d.contratantes.length > 1;
   const todasF = d.contratantes.every(fem);
@@ -33,8 +42,11 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   const aCTE = pl ? 'as CONTRATANTES' : 'a CONTRATANTE';           // "a CONTRATANTE" (invariável em gênero)
   const ACTE = pl ? 'As CONTRATANTES' : 'A CONTRATANTE';
   const v = (s, p) => (pl ? p : s);                                  // verbo no singular/plural
-  const tit = d.contratado.titular;
-  const soc = d.contratado.sociedade;
+  const contratados = Array.isArray(d.contratados) && d.contratados.length ? d.contratados : [d.contratado];   // um ou mais advogados, cada um com a sua sociedade
+  const pc = contratados.length > 1;
+  const tit = contratados[0].titular;
+  const soc = contratados[0].sociedade;
+  const socPix = (contratados[Number(d.pixTitular) || 0] || contratados[0]).sociedade;   // de quem é a chave Pix
   const hon = d.honorarios;
   const modal = hon.modalidade || 'fixo';
   const temFixo = modal === 'fixo' || modal === 'fixo_exito';   // há parcelas a pagar por Pix, cartão ou boleto
@@ -46,8 +58,10 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   // ---- qualificação das partes ----
   const qual = (p) => nomeSL(p.nome) + R(`, ${[p.nacionalidade, p.estadoCivil, p.profissao].filter(Boolean).join(', ')}, portador${o(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${o(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
   const contratantes = partesTexto(d.contratantes, d.endereco, { nome: nomeSL, txt: R });   // pessoa física ou jurídica (src/minutas/partes.js)
-  const contratado = nomeSL(soc.nome) + R(`, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º ${soc.cnpj}, com sede na ${soc.sede}, representada por seu titular `) + nomeSL(tit.nome) +
-    R(`, ${tit.nacionalidade}, ${tit.estadoCivil}, advogad${o(tit, 'o', 'a')} inscrit${o(tit, 'o', 'a')} na OAB/${tit.oab.uf} n.º ${tit.oab.numero}, com endereço profissional na ${tit.escritorio}.`);
+  const qualContratado = (c, fim) => nomeSL(c.sociedade.nome) + R(`, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º ${c.sociedade.cnpj}, com sede na ${c.sociedade.sede}, representada por seu titular `) + nomeSL(c.titular.nome) +
+    R(`, ${c.titular.nacionalidade}, ${c.titular.estadoCivil}, advogad${o(c.titular, 'o', 'a')} inscrit${o(c.titular, 'o', 'a')} na OAB/${c.titular.oab.uf} n.º ${c.titular.oab.numero}, com endereço profissional na ${c.titular.escritorio}${fim}`);
+  const contratado = qualContratado(contratados[0], '.');   // um só: o texto de sempre
+  const contratadosParas = contratados.map((c, k) => C.par(qualContratado(c, k === contratados.length - 1 ? '.' : (k === contratados.length - 2 ? '; e' : ';')))).join('');
 
   // ---- numeração automática das cláusulas ----
   let n = 0, m = 0; const out = []; const ref = {};
@@ -103,7 +117,7 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   } else if (d.pagamento === 'cartao') {
     c1(R(`${ACTE} ${v('autoriza', 'autorizam')} o lançamento das parcelas em ${pl ? 'seus cartões' : 'seu cartão'} de crédito e ${v('declara', 'declaram')} estar${pl ? 'em' : ''} ciente${pl ? 's' : ''} de que a contestação da compra junto à operadora do cartão, sem motivo legal justificado e sem prévia comunicação ao escritório, configurará inadimplência contratual e má-fé, sujeitando-se à execução imediata ${vtc}, acrescido de multa de 20%.`));
   } else if (d.pagamento === 'pix') {
-    c1(R(`O pagamento será realizado via PIX, na chave ${d.chavePix}, de titularidade de ${soc.nome}.`));
+    c1(R(`O pagamento será realizado via PIX, na chave ${d.chavePix}, de titularidade de ${socPix.nome}.`));
     c1(R('O comprovante de transferência deverá ser enviado obrigatoriamente para o WhatsApp do escritório ou e-mail financeiro para a devida baixa. A ausência de envio do comprovante poderá impedir a identificação do pagamento e gerar cobranças automáticas indevidas, pelas quais o escritório não se responsabiliza.'));
     c1(R(`Em caso de atraso do pagamento de quaisquer parcelas, ocorrerá o vencimento antecipado da obrigação e será cobrada multa de 20% (vinte por cento) ${vtc}, mais correção monetária pelo IGPM/FGV, ou qualquer outro índice oficial que vier a substituí-lo e juros de mora de 1% (um por cento) ao mês.`));
   }
@@ -158,7 +172,7 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   const cab = [
     C.titulo('CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE ADVOCACIA'),
     C.rt(pl ? 'Contratantes' : 'Contratante'), C.par(contratantes),
-    C.rt('Contratada'), C.par(contratado),
+    C.rt(pc ? 'Contratadas' : 'Contratada'), pc ? contratadosParas : C.par(contratado),
     C.na(R(`As partes acima identificadas têm, entre si, justo e acertado o presente Contrato de Honorários Advocatícios, que se regerá pelas cláusulas e pelas condições a seguir descritas`)),
     C.quadro([
       [['Objeto', R(`Serviços advocatícios para ${d.objetoResumo}.`)], ['Natureza', R('É um serviço de meio, não garante resultado.')]],
@@ -169,14 +183,22 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
 
   // ---- fecho e assinaturas ----
   /* o fecho ("E, por estarem justos…", data e assinaturas) é um bloco só: a assinatura nunca fica sozinha numa página */
-  const fecho = '<div data-fecho="1" data-un="1">' + [
+  const partesAss = assinantes(d.contratantes).map((a) => ({ nome: a.nome, rotulo: a.sub ? `${a.sub}, Contratante` : 'Contratante' }));
+  const textoFecho = [
     C.par(R('E, por estarem justos e contratados, assinam o presente instrumento. Este contrato constitui título executivo extrajudicial, independentemente da assinatura de duas testemunhas, conforme dispõe o art. 24, da Lei nº 8.906/94 (Estatuto da Advocacia).')),
     C.par(R(`${d.local}, ${dataExtenso(new Date(d.data))}.`), { align: 'right' }),
-    C.vazio(), assinaturaSrc ? C.vazioImg(assinaturaSrc) : C.vazio(), C.vazio(),
-    C.assinatura({ nome: tit.nome, oab: `OAB/${tit.oab.uf} n.º ${tit.oab.numero}`, partes: assinantes(d.contratantes).map((a) => ({ nome: a.nome, rotulo: a.sub ? `${a.sub}, Contratante` : 'Contratante' })) }),
-  ].join('') + '</div>';
+  ];
+  const imgDe = (c, k) => { const src = c.assinaturaImagem || (k === 0 ? assinaturaSrc : ''); return src ? C.vazioImg(src) : C.vazio(); };
+  const oabDe = (c) => `OAB/${c.titular.oab.uf} n.º ${c.titular.oab.numero}`;
+  const fecho = !pc
+    ? '<div data-fecho="1" data-un="1">' + [...textoFecho, C.vazio(), imgDe(contratados[0], 0), C.vazio(), C.assinatura({ nome: tit.nome, oab: oabDe(contratados[0]), partes: partesAss })].join('') + '</div>'
+    // vários advogados: o 1.º fica junto do texto do fecho; os demais e as partes seguem, cada qual como um bloco que não se parte
+    : '<div data-fecho="1" data-un="1">' + [...textoFecho, C.vazio(), imgDe(contratados[0], 0), C.vazio(), C.assAdv({ nome: tit.nome, oab: oabDe(contratados[0]) })].join('') + '</div>' +
+      contratados.slice(1).map((c, k) => '<div data-un="1">' + [C.vazio(), imgDe(c, k + 1), C.vazio(), C.assAdv({ nome: c.titular.nome, oab: oabDe(c) })].join('') + '</div>').join('') +
+      '<div data-un="1">' + C.vazio() + C.vazio() + C.assPartes(partesAss) + '</div>';
 
-  return (cab + out.join('') + fecho).replaceAll('§DESP§', ordinal(ref.despesas));
+  const html = (cab + out.join('') + fecho).replaceAll('§DESP§', ordinal(ref.despesas));
+  return pc ? paraPlural(html) : html;
 }
 
 function ordinal(n) { const o = ['', 'Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta', 'Sexta', 'Sétima', 'Oitava', 'Nona', 'Décima']; return o[n] || `n.º ${n}`; }

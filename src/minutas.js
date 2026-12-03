@@ -131,9 +131,14 @@ export function validarDados(modelo, d) {
     if (!lista(d.contratantes, 4)) return 'Informe de um a quatro contratantes.';
     if (temPF(d.contratantes) && !txt(d.endereco, 300)) return 'Informe o endereço do contratante.';
     for (const p of d.contratantes) { const e = pessoaOk(p, `${p && p.nome ? p.nome : 'um contratante'}`); if (e) return e; }
-    const c = d.contratado; if (!c || !c.titular || !c.sociedade) return 'O contrato precisa de um advogado titular com sociedade de advogados.';
-    const ea = advOk(c.titular, 'o advogado titular'); if (ea) return ea;
-    if (!(txt(c.sociedade.nome, 160) && txt(c.sociedade.cnpj, 20) && txt(c.sociedade.sede, 300))) return 'Faltam dados da sociedade do advogado titular (nome, CNPJ e sede).';
+    const cs = Array.isArray(d.contratados) ? d.contratados : (d.contratado ? [d.contratado] : []);   // um ou mais advogados contratados, cada um com a sua sociedade
+    if (!lista(cs, 4)) return 'Escolha de um a quatro advogados contratados.';
+    for (const c of cs) {
+      if (!c || !c.titular || !c.sociedade) return 'O contrato precisa de advogados titulares, cada um com a sua sociedade de advogados.';
+      const ea = advOk(c.titular, `o advogado ${c.titular.nome || 'titular'}`); if (ea) return ea;
+      if (!(txt(c.sociedade.nome, 160) && txt(c.sociedade.cnpj, 20) && txt(c.sociedade.sede, 300))) return `Faltam dados da sociedade de ${c.titular.nome || 'um advogado titular'} (nome, CNPJ e sede).`;
+    }
+    if (d.pixTitular != null && !(Number.isInteger(d.pixTitular) && d.pixTitular >= 0 && d.pixTitular < cs.length)) return 'Escolha de quem é a chave Pix.';
     if (!txt(d.acao, 200) || !txt(d.objetoResumo, 300)) return 'Informe a ação e o resumo do objeto.';
     const eh = honorariosOk(d); if (eh) return eh;
     if (!txt(d.foro, 80)) return 'Informe o foro.';
@@ -209,7 +214,12 @@ async function montar(env, modelo, dadosEntrada) {
   if (modelo === 'procuracao') { d.poderes = PODERES_PADRAO.slice(); if (typeof d.especial !== 'string') d.especial = ''; if (typeof d.objeto !== 'string') d.objeto = ''; }
   else delete d.poderes;
   delete d.assinaturaImagem;   // a imagem da assinatura nunca vem do pedido: só do perfil do advogado gravado no servidor
-  if (modelo === 'contrato' && d.assinaturaDe) { const s = await lerAssinatura(env, d.assinaturaDe); if (s) d.assinaturaImagem = s; }
+  if (modelo === 'contrato') {
+    if (!Array.isArray(d.contratados) && d.contratado) d.contratados = [d.contratado];
+    delete d.contratado;
+    if (d.assinaturaDe && d.contratados[0] && !d.contratados[0].assinaturaDe) d.contratados[0].assinaturaDe = d.assinaturaDe;   // contrato com um só advogado, formato antigo
+    for (const c of d.contratados) { delete c.assinaturaImagem; if (c.assinaturaDe) { const img = await lerAssinatura(env, c.assinaturaDe); if (img) c.assinaturaImagem = img; } delete c.assinaturaDe; }
+  }
   delete d.assinaturaDe;
   delete d.poderesHtml; delete d.rotuloAssinatura; delete d.rotuloSingular; delete d.legado;
   const at = await carregarAtivos(env);

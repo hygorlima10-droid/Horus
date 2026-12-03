@@ -23,6 +23,9 @@ export const C = {
   // parágrafo vazio que carrega a imagem da assinatura do advogado (ancorada ao parágrafo, atrás do texto)
   vazioImg: (src) => `<p class="par c vz" style="position:relative"><img class="sig-img" src="${src}"></p>`,
   // bloco do contratado (tabela do modelo): nome, OAB, 2 linhas em branco, linha de assinatura e rótulo
+  // vários advogados contratados: cada um com o seu nome e a sua OAB (a imagem da assinatura vem no parágrafo vazio antes), e as partes depois, em bloco próprio
+  assAdv: (o) => `<div class="sig" data-un="1" style="padding:0"><p class="ass1">${esc(o.nome)}</p><p class="ass2" style="margin-bottom:0">${esc(o.oab)}</p></div>`,
+  assPartes: (partes) => `<div class="sig" data-un="1" style="padding:0">${partes.map((p, k) => `<p class="ass3" style="${k ? 'margin-top:30pt' : ''}">${'_'.repeat(40)}<br>${p.nome ? `${esc(p.nome)}<br><span class="ass4">${esc(p.rotulo)}</span>` : esc(p.rotulo)}</p>`).join('')}</div>`,
   assinatura: (o) => `<div class="sig" data-un="1"><p class="ass1">${esc(o.nome)}</p><p class="ass2">${esc(o.oab)}</p><div class="sig-gap"></div>${o.partes.map((p, k) => `<p class="ass3" style="${k ? 'margin-top:30pt' : ''}">${'_'.repeat(40)}<br>${p.nome ? `${esc(p.nome)}<br><span class="ass4">${esc(p.rotulo)}</span>` : esc(p.rotulo)}</p>`).join('')}</div>`,
 };
 

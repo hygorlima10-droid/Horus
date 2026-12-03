@@ -143,6 +143,38 @@ await page.evaluate((id) => window.__horusTeste.mnNova({ casoId: id, modelo: 'pr
 check(!/não há contrato de honorários/i.test(await txt('#overlayMnC')), 'a procuração do mesmo caso não é bloqueada');
 await fechaTudo();
 
+console.log('\n— Mais de um advogado contratado');
+await api('PUT', '/api/db/escritorio/adv-22222-GO', { tipo: 'advogado', nome: 'Carlos Henrique Prado', sexo: 'M', nacionalidade: 'brasileiro', estadoCivil: 'casado', oab: { numero: '22222', uf: 'GO' }, usaEnderecoDoEscritorio: true, whatsapp: '(64) 91111-1111', sociedade: { nome: 'Prado Advocacia', cnpj: '11.444.777/0001-61' } });
+await page.reload(); await page.waitForTimeout(3800);
+let corpoPdf = null; page.on('request', (rq) => { if (/\/api\/minutas\/pdf/.test(rq.url()) && rq.method() === 'POST') try { corpoPdf = JSON.parse(rq.postData()); } catch (e) { } });
+await abrirContrato(idA);
+const caixas = page.locator('#overlayMn input[data-mna="titular"]');
+check(await caixas.count() >= 2 && await caixas.first().getAttribute('type') === 'checkbox', 'o contrato lista os advogados como caixas de marcar (dá para escolher mais de um)');
+await caixas.nth(0).check(); await caixas.nth(1).check(); await page.waitForTimeout(300);
+check((await T()).titulares.length === 2, 'os dois advogados ficam marcados');
+await modalidade('fixo'); await campo('#mn_acao', 'Ação Dois Advogados'); await campo('#mn_total', '4.000,00'); await campo('#mn_parcelas', '2'); await campo('#mn_primeiroVencimento', '2027-02-10');
+await page.selectOption('#mn_pag', 'pix'); await page.waitForTimeout(400); await campo('#mn_chavePix', '11.222.333/0001-81');
+check(await existe('#mn_pixtit') && (await page.locator('#mn_pixtit option').allInnerTexts()).join('|').includes('Prado Advocacia'), 'com Pix e dois advogados, pergunta de quem é a chave Pix (' + (await page.locator('#mn_pixtit option').allInnerTexts()).join(' | ') + ')');
+await page.selectOption('#mn_pixtit', '1'); await habilitaAdv(); await page.waitForTimeout(300);
+check(/Tudo certo para gerar/.test(await txt('#mn_pend')), 'pronto para gerar com dois advogados');
+await page.click('#mn_gerar'); await page.waitForTimeout(500); await page.click('#mnDlg [data-mna="so-gerar"]'); await page.waitForTimeout(2500);
+check(!!corpoPdf && corpoPdf.dados.contratados.length === 2 && corpoPdf.dados.pixTitular === 1 && !corpoPdf.dados.contratado, 'o pedido ao gerador leva os dois contratados, cada um com a sua sociedade, e a chave Pix do segundo');
+check(corpoPdf && corpoPdf.dados.contratados.every((c) => c.sociedade && c.sociedade.nome && c.sociedade.cnpj) && corpoPdf.dados.contratados[1].sociedade.nome === 'Prado Advocacia', 'cada contratado com a própria sociedade e CNPJ');
+check(/minuta pronta/i.test(await txt('#overlayMnC')), 'o PDF sai');
+const dm = (await api('GET', '/api/db/minutas')).j.docs.find((d) => /Dois Advogados/.test((d.data.f || {}).acao || ''));
+check(!!dm && dm.data.titulares.length === 2 && dm.data.titular === dm.data.titulares[0], 'a minuta guarda os dois advogados');
+await fechaTudo();
+await page.evaluate((id) => window.__horusTeste.mnNova({ doc: null, cid: id, modelo: 'contrato' }), idA);
+await page.waitForTimeout(500); await fechaTudo();
+// reabrir a minuta guardada devolve os dois marcados; minuta antiga (só "titular") abre com um marcado
+await page.evaluate((d) => window.__horusTeste.mnNova({ doc: d }), Object.assign({ id: dm.id }, dm.data)); await page.waitForTimeout(1200);
+check((await T()).titulares.length === 2, 'reabrir a minuta devolve os dois advogados marcados');
+await fechaTudo();
+const antiga = Object.assign({ id: dm.id }, dm.data); delete antiga.titulares;
+await page.evaluate((d) => window.__horusTeste.mnNova({ doc: d }), antiga); await page.waitForTimeout(1200);
+check((await T()).titulares.length === 1, 'minuta antiga (só "titular") abre com o advogado marcado');
+await fechaTudo();
+
 console.log('\n— Servidor');
 const adv = { nome: 'Ana Beatriz Souza Lima', nacionalidade: 'brasileira', estadoCivil: 'solteiro', sexo: 'F', oab: { uf: 'GO', numero: '11111' }, escritorio: 'Rua A, n.º 1, Morrinhos-GO' };
 const pessoa = { nome: 'TESTE-MM Helena Prado', nacionalidade: 'brasileira', estadoCivil: 'casada', profissao: 'comerciante', sexo: 'F', rg: '7654321', cpf: '529.982.247-25' };
@@ -156,5 +188,6 @@ check(await pdf({ total: 5000, parcelas: 2, primeiroVencimento: '2027-01-10' }, 
 
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
 for (const d of (await api('GET', '/api/db/casos')).j.docs || []) if (/TESTE-MM /.test(d.data.cliente || '')) await api('DELETE', '/api/db/casos/' + d.id);
+await api('DELETE', '/api/db/escritorio/adv-22222-GO');
 await limpar(); await br.close();
 if (falhas) { console.log('\n' + falhas + ' falha(s)'); process.exit(1); } console.log('\ntudo certo');
