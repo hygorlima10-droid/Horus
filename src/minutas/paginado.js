@@ -104,6 +104,8 @@ export function paginarNoNavegador({ H }) {
   const primeirasLinhas = (a, n) => (a.lines && a.lines.length ? a.lines[Math.min(n, a.lines.length) - 1].bottom : a.bottom);
   while (i < atoms.length && guarda++ < 5000) {
     const a = atoms[i];
+    // quebra de página depois do quadro-resumo: só quando o quadro ficou na 1.ª página (com as partes muito longas, ele vai para a 2.ª e as cláusulas seguem logo abaixo, sem página quase vazia)
+    if (a.pb && y0 > 0.5) { i++; continue; }
     if (a.pb) { const prox = atoms[i + 1]; if (prox) { y0 = prox.top; quebras.push(y0); } i += 2; continue; }
     if (a.bottom - y0 <= H) {
       if (a.keep && atoms[i + 1]) { const nx = atoms[i + 1]; if (primeirasLinhas(nx, 2) - y0 > H && a.top > y0 + 1) { y0 = a.top; quebras.push(y0); continue; } }

@@ -194,9 +194,7 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
     ? '<div data-fecho="1" data-un="1">' + [...textoFecho, C.vazio(), imgDe(contratados[0], 0), C.vazio(), C.assinatura({ nome: tit.nome, oab: oabDe(contratados[0]), partes: partesAss })].join('') + '</div>'
     // vários advogados: o 1.º fica junto do texto do fecho; os demais e as partes seguem, cada qual como um bloco que não se parte
     : '<div data-fecho="1" data-un="1">' + [...textoFecho, C.vazio(), imgDe(contratados[0], 0), C.vazio(), C.assAdv({ nome: tit.nome, oab: oabDe(contratados[0]) })].join('') + '</div>' +
-      contratados.slice(1).map((c, k) => '<div data-un="1">' + [C.vazio(), imgDe(c, k + 1), C.vazio(), C.assAdv({ nome: c.titular.nome, oab: oabDe(c) })].join('') + '</div>').join('') +
-      '<div data-un="1">' + C.vazio() + C.vazio() + C.assPartes(partesAss) + '</div>';
-
+      contratados.slice(1).map((c, k, arr) => '<div data-un="1">' + [C.vazio(), imgDe(c, k + 1), C.vazio(), C.assAdv({ nome: c.titular.nome, oab: oabDe(c) })].join('') + (k === arr.length - 1 ? C.vazio() + C.vazio() + C.assPartes(partesAss) : '') + '</div>').join('');   // as partes ficam junto do último advogado: nunca sozinhas
   const html = (cab + out.join('') + fecho).replaceAll('§DESP§', ordinal(ref.despesas));
   return pc ? paraPlural(html) : html;
 }

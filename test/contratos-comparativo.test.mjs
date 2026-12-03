@@ -138,6 +138,8 @@ for (const a of amostra) {
   check(hh.percentual == null || /por cento\)/.test(tp), `PDF ${nome}: percentual no PDF`);
   check(hh.valorExito == null || /quinze mil reais/.test(tp), `PDF ${nome}: valor do êxito no PDF`);
   check(hh.total == null || /sete mil reais/.test(tp), `PDF ${nome}: valor fixo no PDF`);
+  const curtas = pags.slice(0, -2).map((x, k) => [k + 1, x.replace(/\s+/g, '').length]).filter(([k, len]) => k > 1 && len < 1200);
+  check(!curtas.length, `PDF ${nome}: nenhuma página do meio fica quase vazia (${JSON.stringify(curtas)})`);
   check(/Do Pagamento/.test(t) && /Canais Oficiais/.test(t) && /Tecnologia e Assinatura Digital/.test(t), `PDF ${nome}: seções principais presentes`);
 }
 console.log(`  ${amostra.length} PDFs de contrato conferidos no navegador${PRANCHAS ? ' (gravados em ' + PRANCHAS + ')' : ''}`);

@@ -155,6 +155,7 @@ var LeitorGeral = (function(){
     var out = [], fimRe = new RegExp('\\s((?:[+-]\\s*)?(?:R\\$\\s*)?(?:[+-]\\s*)?' + NUMRE + '(?:\\s*[CD+-])?)\\s*$');
     cs.forEach(function(c){
       var rest = c.t, x0 = c.x0, m;
+      if (lerValor(c.t)) { out.push({ t: c.t, x0: c.x0, x1: c.x1 }); return; }   /* célula que é só um valor ("R$ 1.234,56", "-R$ 50,00"): fica inteira, com o sinal */
       if ((m = /^(\d{2}\/\d{2}(?:\/\d{2,4})?)\s+(\S.*)$/.exec(rest)) && lerData(m[1])) { out.push({ t: m[1], x0: x0, x1: x0 + 40 }); rest = m[2]; x0 += 40; }
       var fim = [];
       while ((m = fimRe.exec(rest))) { fim.unshift(m[1]); rest = rest.slice(0, m.index); }
@@ -169,12 +170,13 @@ var LeitorGeral = (function(){
   /* quem é: banco, agência, conta, titular; período, ano e data de emissão */
   function lerCabecalho(R){
     var cab = R.slice(0, 30).map(function(r){ return r.t; }).join('\n') + '\n' + R.slice(-4).map(function(r){ return r.t; }).join('\n'), m;
-    var info = { banco: bancoPorTexto(cab), ag: '', cc: '', titular: { nome: '', doc: '' }, de: null, ate: null, anoRef: null, emitido: null };
+    var info = { banco: bancoPorTexto(cab) || bancoPorTexto(R.map(function(r){ return r.t; }).join('\n')), ag: '', cc: '', titular: { nome: '', doc: '' }, de: null, ate: null, anoRef: null, emitido: null };
     if ((m = /Conta:?\s*(\d{4})\s*\/\s*\d{3}\s*\/\s*([\d.-]+)/i.exec(cab))) { info.ag = m[1]; info.cc = m[2]; }
     else { if ((m = /Ag[êe]ncia:?\s*([\d.-]+)/i.exec(cab))) info.ag = m[1]; if ((m = /Conta(?:\s+corrente)?:?\s*(\d[\d.]*-?\d?)/i.exec(cab))) info.cc = m[1]; }
     if ((m = /(?:Cliente|Titular|Nome):\s*([A-Za-zÀ-ÿ' .]{4,60}?)(?:\s{2,}|\n|$)/.exec(cab))) info.titular.nome = m[1].trim();
     if ((m = /(?:CPF|CNPJ)[:\s]*(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/i.exec(cab))) {
       info.titular.doc = m[1];
+      if (!info.titular.nome) { var mt = /(^|\n)\s*([A-ZÀ-Ý][A-ZÀ-Ý0-9' .&-]{4,90}?)\s*[•·|]\s*(?:CPF|CNPJ)\b/.exec(cab); if (mt && mt[2].trim().split(/\s+/).length >= 2) info.titular.nome = mt[2].trim(); }   /* "NOME DA EMPRESA • CNPJ: …" na mesma linha */
       if (!info.titular.nome) for (var i = 0; i < Math.min(R.length, 30); i++) if (R[i].t.indexOf(m[1]) >= 0) { for (var k = i - 1; k >= Math.max(0, i - 2); k--) if (/^[A-Za-zÀ-ÿ' .]{6,60}$/.test(R[k].t) && R[k].t.trim().split(/\s+/).length >= 2 && !/EXTRATO|SALDO|PERIODO|MOVIMENT/.test(R[k].n)) { info.titular.nome = R[k].t.trim(); break; } break; }
     }
     var N = norm(cab);
@@ -203,7 +205,7 @@ var LeitorGeral = (function(){
     return cl;
   }
   function varrer(R, info, cols){
-    var T = { lanc: [], ant: null, saldosDia: {}, resumo: {}, totDia: {}, avisos: [] }, dataAtual = null, ctx = 0, ult = null, viuData = false;
+    var T = { lanc: [], ant: null, saldosDia: {}, marcos: [], resumo: {}, totDia: {}, avisos: [] }, dataAtual = null, ctx = 0, ult = null, viuData = false, pendExp = false;
     var colDe = function(c){ var b = null, d = 9999; cols.forEach(function(k){ var x = Math.abs(k.x - c.x1); if (x < d && x < 30) { d = x; b = k; } }); return b; };
     var resolver = function(d){
       if (d.iso) return d.iso; if (!info.anoRef) return null; var a = info.anoRef;
@@ -213,6 +215,11 @@ var LeitorGeral = (function(){
     R.forEach(function(r){
       var dc = r.cs.filter(function(c){ return c.tipo === 'data'; })[0], vals = r.cs.filter(function(c){ return c.tipo === 'valor'; }), tx = r.cs.filter(function(c){ return c.tipo === 'texto'; });
       var N = norm(tx.map(function(c){ return c.t; }).join(' ')), ultimoVal = vals.length ? vals[vals.length - 1].v : null;
+      /* "Saldo no dia da exportação" / "Saldo na data da consulta": o rótulo vem numa linha e o valor na de baixo (ou na mesma) */
+      if (pendExp) { pendExp = false; if (vals.length && !(dc && tx.length > 1)) { T.resumo.saldoFinal = (ultimoVal.s || 1) * ultimoVal.c; return; } }
+      if (/^SALDO\b.*\b(EXPORTACAO|EMISSAO|CONSULTA)\b|\bSALDO\b.*\b(NO|NA) (DIA|DATA) DA (EXPORTACAO|EMISSAO|CONSULTA)\b/.test(N) && !/\b(ANTERIOR|INICIAL)\b/.test(N)) { if (vals.length) T.resumo.saldoFinal = (ultimoVal.s || 1) * ultimoVal.c; else pendExp = true; return; }
+      /* linha-resumo do mês ("Novembro 2026 …  Entradas: R$ … • Saídas: R$ …"): não é lançamento */
+      if (/\bENTRADAS\b/.test(N) && /\bSAIDAS\b/.test(N) && vals.length >= 1 && !dc) return;
       if (dc) { var di = resolver(dc.d); if (di) { dataAtual = di; viuData = true; } }
       var ent = /TOTAL (DE )?(ENTRADAS|CREDITOS)|ENTRADAS NO (DIA|MES)/.test(N), sai = /TOTAL (DE )?(SAIDAS|DEBITOS)|SAIDAS NO (DIA|MES)/.test(N);
       if (ent || sai) {   /* subtotal: no resumo do topo ou no começo de cada dia (e passa a valer o sinal da seção) */
@@ -224,7 +231,10 @@ var LeitorGeral = (function(){
         var sv = (ultimoVal.s || 1) * ultimoVal.c;
         if (/ANTERIOR|INICIAL/.test(N)) { if (!T.ant) T.ant = { data: dataAtual, valor: sv }; T.resumo.saldoInicial = T.resumo.saldoInicial == null ? sv : T.resumo.saldoInicial; }
         else if (/FINAL/.test(N)) T.resumo.saldoFinal = sv;
-        else if (/DO DIA|\bEM\b/.test(N) && dataAtual) T.saldosDia[dataAtual] = sv;
+        else if (/DO DIA|\bEM\b|CONTABIL/.test(N) && dataAtual) {
+          var dl = /(\d{2})\/(\d{2})\/(\d{2,4})/.exec(N), dm = dl ? dataIso(+dl[3] < 100 ? 2000 + +dl[3] : +dl[3], +dl[2], +dl[1]) : null;   /* a data do próprio rótulo ("Saldo contábil do dia 23/11/26") vale mais que a do último lançamento */
+          T.saldosDia[dm || dataAtual] = sv; T.marcos.push({ saldo: sv, idx: T.lanc.length, data: dm || dataAtual });
+        }
         else if (T.resumo.saldoFinal == null) T.resumo.saldoFinal = sv;
         return;
       }
@@ -254,6 +264,10 @@ var LeitorGeral = (function(){
       if (l.saldo != null && prev != null && l.valor > 0) {
         var dlt = l.saldo - prev;
         if (Math.abs(Math.abs(dlt) - l.valor) <= 1) { var s2 = dlt >= 0 ? 1 : -1; if (l.sinal && l.sinal !== s2) l.corrigido = true; l.sinal = s2; }
+      }
+      if (!l.sinal) {   /* a coluna "Tipo" (primeira palavra) diz se é entrada ou saída: não é palpite */
+        var d0 = norm(l.desc);
+        if (/^(ENTRADAS?|CREDITOS?|DEVOLUCAO|RECEBIMENTOS?)\b/.test(d0)) l.sinal = 1; else if (/^(SAIDAS?|DEBITOS?|PAGAMENTOS?|COMPRAS?|TARIFAS?|SAQUES?|OUTROS GASTOS)\b/.test(d0)) l.sinal = -1;
       }
       if (!l.sinal) { var n = norm(l.desc + ' ' + l.det.join(' ')); l.sinal = /RECEBID|CREDIT|CRED |DEPOSITO|ESTORNO|RENDIMENTO|RESGATE|SALARIO|PROVENTO|REEMBOLSO|DEVOLU/.test(n) ? 1 : -1; l.chute = true; }
       l.v = l.sinal * l.valor;
@@ -293,6 +307,22 @@ var LeitorGeral = (function(){
       if ((tt.e == null || Math.abs(e - tt.e) <= 1) && (tt.s == null || Math.abs(s - tt.s) <= 1)) okD++; else div.push({ de: d, ate: d, esperado: (tt.e || 0) - (tt.s || 0), obtido: e - s });
     });
     if (dias.length) { ok += okD; if (okD) provas.push('total de cada dia: ' + okD + ' de ' + dias.length + ' conferem'); }
+    /* saldo de cada dia: entre dois saldos seguidos, saldo anterior + lançamentos do meio = saldo seguinte (o primeiro saldo não tem anterior no extrato) */
+    if (!comSaldo && T.marcos.length >= 2) {
+      var okM = 0, totM = 0;
+      for (var k = 1; k < T.marcos.length; k++) {
+        var a0 = T.marcos[k - 1], a1 = T.marcos[k], so = 0; for (var q = a0.idx; q < a1.idx; q++) so += T.lanc[q].v; totM++;
+        var dif = a1.saldo - (a0.saldo + so);
+        if (Math.abs(dif) > 1) {   /* um sinal deduzido pela descrição que, invertido, fecha a conta: o saldo corrige */
+          for (var q2 = a0.idx; q2 < a1.idx; q2++) { var lq = T.lanc[q2]; if (lq.chute && Math.abs(dif - 2 * lq.v) <= 1) { lq.v = -lq.v; lq.sinal = -lq.sinal; lq.corrigido = true; lq.chute = false; dif = 0; break; } }
+        }
+        if (Math.abs(dif) <= 1) { okM++; for (var q3 = a0.idx; q3 < a1.idx; q3++) if (T.lanc[q3].chute) { T.lanc[q3].chute = false; T.lanc[q3].confirmado = true; } }
+        else div.push({ de: a0.data, ate: a1.data, esperado: a1.saldo, obtido: a0.saldo + so });
+      }
+      ok += okM; if (okM) provas.push('saldo de cada dia: ' + okM + ' de ' + totM + ' conferem');
+      var ultM = T.marcos[T.marcos.length - 1];
+      if (R.saldoFinal != null && ultM.idx >= T.lanc.length) { if (Math.abs(ultM.saldo - R.saldoFinal) <= 1) { ok++; provas.push('o saldo do cabeçalho é o do último dia'); } else div.push({ de: ultM.data, ate: ultM.data, esperado: R.saldoFinal, obtido: ultM.saldo }); }
+    }
     var chutes = T.lanc.filter(function(l){ return l.chute; }).length, corrigidos = T.lanc.filter(function(l){ return l.corrigido; }).length;
     var selo = div.length ? 'amarelo' : (ok > 0 && !chutes ? 'verde' : 'amarelo');
     if (!ok && !div.length) provas.push('não há saldo nem total para conferir: confira os valores');
@@ -316,6 +346,7 @@ var LeitorGeral = (function(){
       lanc: T.lanc.map(function(l){ return { data: l.data, desc: l.desc, nome: l.nome, doc: l.doc || '', valor: l.v }; }), saldos: saldos,
       saldoAtual: T.resumo.saldoFinal != null ? T.resumo.saldoFinal : ultSaldo, emitido: info.emitido || ((info.ate || datas[datas.length - 1]) + 'T23:59:00'),
       de: info.de || datas[0], ate: info.ate || datas[datas.length - 1], conf: prova.conf, selo: prova.selo, provas: prova.provas, geral: true };
+    if (slug === 'c6bank') slug = 'c6';   /* a mesma chave do leitor do C6, para o extrato cair na conta já cadastrada */
     r.chave = slug + '-' + (info.ag || '?') + '-' + String(info.cc || '?').replace(/[^0-9A-Za-z-]/g, '');
     return r;
   }

@@ -77,4 +77,23 @@ console.log('\n— OFX de outros bancos (tabela do Banco Central: Nubank e Caixa
   check(cx.banco === 'Caixa' && cx.chave === 'caixa-3596-00018498-7', 'OFX da Caixa (104): nome e chave igual à do PDF');
   check(/Banco 999/.test(zz.banco) && zz.chave === 'b999-1-2', 'banco fora da tabela continua com o código (b999)');
 }
+console.log('\n— C6 PJ: layout novo "Extrato da conta" (sem modelo: o saldo é provado pelo "Saldo contábil do dia")');
+{
+  const { linhasC6Conta } = await import('./_c6-extrato-conta.mjs');
+  const r = LeitorGeral.lerExtratoGeral(linhasC6Conta());
+  check(r && r.banco === 'C6 Bank' && r.tipoConta === 'pj' && r.chave === 'c6-1-123456789' && r.titular.nome === 'EMPRESA EXEMPLO ADVOCACIA' && r.titular.doc === '11.222.333/0001-81', 'banco C6, conta e titular lidos; a mesma chave da conta do leitor do C6 (cai na conta já cadastrada)');
+  check(r.lanc.length === 27 && r.de === '2026-11-18' && r.ate === '2026-12-03', '27 lançamentos (os cabeçalhos e o resumo do mês não viram lançamento) e o período');
+  check(r.lanc[0].valor === 900000 && r.lanc[1].valor === -39836 && r.lanc[19].valor === 181550 && r.lanc[26].valor === -150000, 'sinais: "-R$" fica negativo, "R$" positivo, e "RECEBIMENTO DE TED" (tipo "Entradas") é entrada');
+  check(r.selo === 'verde' && r.conf.divergencias.length === 0 && r.conf.conferidos >= 7, 'selo VERDE: o saldo fecha (' + r.provas.join('; ') + ')');
+  check(r.provas.some((p) => /saldo de cada dia: 6 de 6/.test(p)) && r.provas.some((p) => /saldo do cabeçalho/.test(p)), 'provas: saldo de cada dia e saldo do cabeçalho (a data do saldo vem do próprio rótulo)');
+  check(r.saldoAtual === 519490, 'saldo atual da conta = "Saldo no dia da exportação" (R$ 5.194,90), lido do rótulo em uma linha e do valor na de baixo');
+  check(r.saldos['2026-11-23'] === 472811 && r.saldos['2026-12-03'] === 519490, 'saldos por dia guardados com a data do rótulo (23/11 e 03/12)');
+  const semQuebra = LeitorGeral.lerExtratoGeral(linhasC6Conta({ quebraPagina: false }));
+  check(semQuebra.selo === 'verde' && semQuebra.lanc.length === 27, 'sem a quebra de página no meio: continua verde');
+  // saldo que não fecha: o app avisa em amarelo e aponta o trecho
+  const errado = LeitorGeral.lerExtratoGeral(linhasC6Conta({ ultimoDia: 'R$ 5.294,90', saldoFinalCab: 'R$ 5.294,90' }));
+  check(errado.selo === 'amarelo' && errado.conf.divergencias.some((d) => d.ate === '2026-12-03'), 'um saldo que não fecha (R$ 100 a mais no último dia): selo AMARELO apontando o trecho até 03/12');
+  const cabErrado = LeitorGeral.lerExtratoGeral(linhasC6Conta({ saldoFinalCab: 'R$ 9.999,00' }));
+  check(cabErrado.selo === 'amarelo', 'saldo do cabeçalho diferente do último dia: AMARELO');
+}
 console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);

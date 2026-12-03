@@ -63,6 +63,8 @@ for (const a of amostras) {
   check(cs.every((c) => fim.replace(/\s+/g, '').includes(`OAB/GOn.º${c.titular.oab.numero}`)), `PDF ${nome}: as assinaturas dos advogados ficam nas duas últimas páginas`);
   check(/Contratante/.test(ult), `PDF ${nome}: as linhas das partes ficam na última página`);
   check(ult.length > 120, `PDF ${nome}: a última página não fica quase vazia (${ult.length} letras)`);
+  const vazias = pags.slice(0, -2).map((x, k) => [k + 1, x.replace(/\s+/g, '').length]).filter(([k, len]) => k > 1 && len < 1200);
+  check(!vazias.length, `PDF ${nome}: nenhuma página (fora a última) fica quase vazia (${JSON.stringify(vazias)})`);
   check(/Contratadas/.test(t) === (a.n > 1), `PDF ${nome}: título "Contratadas" só no plural`);
 }
 console.log(`  ${amostras.length} PDFs conferidos no navegador`);
