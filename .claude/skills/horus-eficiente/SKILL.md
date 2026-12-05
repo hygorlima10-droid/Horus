@@ -44,7 +44,8 @@ O quê: …   Onde: arquivo:linhas …   Pode quebrar: …
 1. Entrada curta em `docs/DECISOES.md` (anexar por python/`cat >>`; nunca ler o arquivo todo): o quê, onde, por quê, testes.
 2. `python3 cliente/montar.py` final; `git add` só dos arquivos tocados (incluindo `public/index.html` gerado).
 3. Commit com os trailers `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` e `Claude-Session: …`; push na branch de desenvolvimento; **sem PR** a menos que o dono peça.
-4. Resposta ao dono: 3–6 linhas, português simples: o que mudou, como ele vê na tela, o que testei, o que (se algo) ainda falta.
+4. **Retomada:** reescreva `docs/RETOMADA.md` (≤ 60 linhas): acrescente 1 linha no topo de "Últimos chamados" (data, o que, arquivo/função, teste), apague as além das 10 mais novas, ajuste "Pendências". Isso é o que permite começar uma conversa nova sem reler nada. Não duplique o que já está em `DECISOES.md`.
+5. Resposta ao dono: 3–6 linhas, português simples: o que mudou, como ele vê na tela, o que testei, o que (se algo) ainda falta. Se a conversa já tem muitos chamados (mais de ~8) ou o dono vai mudar de assunto grande, termine com 1 linha: "Sugiro iniciar uma conversa nova; já deixei tudo em `docs/RETOMADA.md`." (Eu não consigo executar `/compact` nem encerrar a conversa sozinho; quem inicia a conversa nova é o dono.)
 
 ## 7. Quando gastar MAIS (de propósito)
 Aumente a leitura quando: mudança de regra financeira/contábil, permissões, migração de dados, minutas/contratos, ou quando a janela lida não explicar o comportamento. Qualidade vence economia.

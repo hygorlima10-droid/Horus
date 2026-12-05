@@ -4,3 +4,4 @@
 - Editar `cliente/<modulo>.js` (não a cópia dentro de `index.fonte.html`); rodar `python3 cliente/montar.py`.
 - Testes direcionados no trabalho; grupos completos em segundo plano antes do push; sem PR sem pedido.
 - Dono é advogado, não técnico: responder em português simples.
+- Conversa nova: leia só `docs/RETOMADA.md` (curto) para saber o estado; não leia `docs/CONTINUIDADE.md` (antigo, 44 KB) nem a conversa anterior. Ao fim de cada chamado, reescreva a RETOMADA (ver skill).
