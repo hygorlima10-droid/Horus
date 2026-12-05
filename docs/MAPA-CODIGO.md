@@ -118,7 +118,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/resumo-atendimento.js | 151 | FICHA DE ATENDIMENTO: resumo do caso narrado pelo cliente, feito a partir da transcrição. |
 | src/transcricao.js | 64 | TRANSCRIÇÃO DE ÁUDIO (atendimentos): provedores intercambiáveis. |
 | src/usuarios.js | 117 | Usuários e convites (Fase 5, etapa 5.2): rotas /api/usuarios, só do proprietário. |
-| src/minutas/base.js | 237 | versaletes: letra por letra (o texto é escapado depois de separar as letras; senão o "amp" de "&amp;" virava l |
+| src/minutas/base.js | 244 | versaletes: letra por letra (o texto é escapado depois de separar as letras; senão o "amp" de "&amp;" virava l |
 | src/minutas/contrato.js | 202 | percentual por extenso: 30 → "trinta"; 12,5 → "doze vírgula cinco" */ |
 | src/minutas/extenso.js | 29 | Números e valores por extenso (português do Brasil) |
 | src/minutas/modelos.js | 161 | Declaração de hipossuficiência de pessoa jurídica: a declarante é a empresa, por seus representantes (texto su |
