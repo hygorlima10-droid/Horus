@@ -676,3 +676,6 @@ open(R + 'cliente/index.fonte.html', 'w', encoding='utf-8').write(s)
 # ---------- gera public/index.html (o que vai para o ar) a partir do arquivo legível: sem comentários nem espaços ----------
 import subprocess
 subprocess.run(['node', R + 'cliente/minificar.mjs'], check=True)
+
+# mapa curto do código para consulta barata (docs/MAPA-CODIGO.md)
+subprocess.run(['python3', R + 'cliente/mapa.py'], check=True)
