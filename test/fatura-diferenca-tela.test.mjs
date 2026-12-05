@@ -35,7 +35,7 @@ await page.click('[data-fat="cat"]'); await page.waitForTimeout(400); t = await 
 check(/ · (SUPERMERCADO|FARMACIA) TESTE R\$/i.test(t), 'tocar numa categoria abre só os lançamentos dela');
 // despesa pelo total do banco (padrão)
 await page.fill('#fatCartao input[type=date] >> nth=0', '2026-11-09').catch(() => {});
-await page.click('[data-fat="confirmar"]'); await page.waitForTimeout(2500);
+await page.click('[data-fat="paga"][data-v="nao"]'); await page.waitForTimeout(300); await page.click('[data-fat="confirmar"]'); await page.waitForTimeout(2500);
 const despesas = () => page.evaluate(async () => (await (await fetch('/api/db/despesas')).json()).docs.map((d) => ({ id: d.id, ...d.data })));
 let ds = (await despesas()).filter((d) => d.faturaId);
 check(ds.length === 1 && ds[0].valor === 800, 'por padrão a despesa da fatura é pelo total do banco (R$ 800,00)');
@@ -46,7 +46,7 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="extratos"]'
 await page.evaluate(() => { document.getElementById('impArq').style.display = 'block'; });
 await page.setInputFiles('#impArq', '/tmp/fatura-diferenca.pdf'); await page.waitForTimeout(5000);
 await page.uncheck('[data-fat-dif]'); await page.waitForTimeout(300);
-await page.click('[data-fat="confirmar"]'); await page.waitForTimeout(2500);
+await page.click('[data-fat="paga"][data-v="nao"]'); await page.waitForTimeout(300); await page.click('[data-fat="confirmar"]'); await page.waitForTimeout(2500);
 ds = (await despesas()).filter((d) => d.faturaId);
 check(ds.length === 1 && ds[0].valor === 500, 'com a diferença desmarcada a despesa da fatura fica só com as compras (R$ 500,00)');
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

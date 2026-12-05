@@ -19,7 +19,7 @@ const linhasCartao = () => p.evaluate(async () => (await (await fetch('/api/db/e
 await p.setInputFiles('#impArq', '/tmp/fatura-dupA.csv'); await p.waitForTimeout(3000);
 let t = await cartao(); check(!/Já lançados — não serão lançados de novo/.test(t), '1ª fatura: nada repetido, nada marcado como já lançado');
 await p.fill('#fatCartao input[type=date]', dia(20)); await p.dispatchEvent('#fatCartao input[type=date]', 'change'); await p.waitForTimeout(300);
-await p.click('#fatCartao [data-fat="confirmar"]'); await p.waitForTimeout(2000);
+await p.click('#fatCartao  [data-fat="paga"][data-v="nao"]'); await p.waitForTimeout(300); await p.click('#fatCartao  [data-fat="confirmar"]'); await p.waitForTimeout(2000);
 let l = await linhasCartao(); check(l.length === 3 && l.every((x) => x.h), '1ª fatura lançada: 3 lançamentos, cada um com a impressão digital (dia, nome, valor) guardada');
 // lançamento manual: Netflix R$ 39,90 já pago no dia 6
 check(await api('PUT', '/api/db/despesas/man1', { nome: 'Netflix', coluna: 'pf', tipo: 'unica', categoria: 'outros', valor: 39.9, data: dia(6), mesReferencia: mes, pago: true, dataPagamento: dia(6), pagoEm: new Date().toISOString(), parciais: [], ativa: true, pagamentos: {}, criadoEm: new Date().toISOString() }) === 200, 'despesa manual "Netflix" R$ 39,90 paga no dia 6 criada');
@@ -34,7 +34,7 @@ check(/Já lançados — não serão lançados de novo \(2/i.test(t), '2ª fatur
 check(/Supermercado Central/.test(t) && /mesmo dia, nome e valor/.test(t), 'a compra repetida de outra fatura é apontada ("mesmo dia, nome e valor")');
 check(/Netflix Entretenimento/.test(t) && /despesa paga ou aporte/.test(t), 'a compra que já existe como despesa paga no app (mesmo valor e data) é apontada');
 await p.fill('#fatCartao input[type=date]', dia(21)); await p.dispatchEvent('#fatCartao input[type=date]', 'change'); await p.waitForTimeout(300);
-await p.click('#fatCartao [data-fat="confirmar"]'); await p.waitForTimeout(2200);
+await p.click('#fatCartao  [data-fat="paga"][data-v="nao"]'); await p.waitForTimeout(300); await p.click('#fatCartao  [data-fat="confirmar"]'); await p.waitForTimeout(2200);
 l = await linhasCartao();
 check(l.length === 5 && l.filter((x) => /Supermercado Central/.test(x.t)).length === 1 && !l.some((x) => /Netflix/.test(x.t)) && l.some((x) => /Padaria Nova/.test(x.t)) && l.some((x) => /Lanche Bom/.test(x.t)), 'só as 2 compras novas entraram (total 5 lançamentos): sem Supermercado repetido nem Netflix duplicada (' + l.map((x) => x.t).join(' | ') + ')');
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros.join(' | ') : ''));

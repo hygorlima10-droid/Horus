@@ -2000,6 +2000,7 @@ setTimeout(fechar,20000);})();
     <div class="ext-wrap">
       <div class="ini-card" id="extTopo"></div>
       <div id="extPend"></div>
+      <div id="extTerc"></div>
       <div id="extDia"></div>
       <div id="extJa"></div>
       <div id="extHist"></div>
@@ -13845,6 +13846,12 @@ function extConstruirRevisao(){
     var sug = extObraSugestaoEntrada(v);
     if (sug) decidir(v, 'obraRetirada', sug.motivo);
   });
+  /* 3c) conta de terceiro: o nome de quem aparece na linha é de uma pessoa que já tem conta aberta (e o sentido bate com o saldo) */
+  if (typeof terSugerir === 'function') views.forEach(function(v){
+    if (v.act !== 'pend' || extContaObra(v.chave)) return;
+    var sg = terSugerir(v.l, v.v); if (!sg) return;
+    decidir(v, v.v > 0 ? 'terceRec' : 'terceCompra', sg.motivo, { pessoa: sg.pessoa });
+  });
   /* 4) transferências entre as suas contas: uma linha age, a outra é só a contrapartida */
   function pareavel(w){ return w.alvo && !w.parFeito && (w.act === 'pend' || (w.act === 'par' && w.chain)); }
   views.forEach(function(v){
@@ -13964,6 +13971,8 @@ function extAplicarLinha(v, acum){
     }
     case 'despNova':
       return Promise.resolve(persistNovaDespesa({ nome: sel.nome || v.l.n || v.l.s, coluna: v.coluna, tipo: 'unica', categoria: 'outros', valor: valor, data: data, mesReferencia: data.slice(0, 7), pago: true, dataPagamento: data, pagoEm: new Date().toISOString(), valorPadrao: null, diaVencimento: null, ativa: true, pausadaAPartirDeMes: null, pagamentos: {}, origemExtrato: true }));
+    case 'terceCompra': case 'terceRec':   /* conta corrente da pessoa: paguei por ela (saída) ou ela me pagou (entrada); não é despesa nem receita */
+      return terAdd(sel.pessoa, { tipo: v.act === 'terceCompra' ? 'saida' : 'entrada', via: 'conta', valor: valor, data: data, desc: String(sel.descr || v.l.n || v.l.s || '').trim().slice(0, 80), h: v.l.h || '', chave: v.chave, contra: v.l.n || v.l.s || '' });
     case 'obraAporte': case 'obraGasto': case 'obraRetirada': return extObraAplicar(v);
     case 'reserva': {
       var meta = metas.filter(function(m){ return m.tipo === 'reserva'; })[0];
@@ -13983,6 +13992,7 @@ function extValidar(rev){
   var erros = [];
   rev.views.forEach(function(v){
     var s = v.sel || {};
+    if ((v.act === 'terceCompra' || v.act === 'terceRec') && !String(s.pessoa || '').trim()) erros.push(fmtData(v.d) + ' · ' + (v.l.n || v.l.s) + ': diga de quem é a compra (nome da pessoa).');
     if (v.act === 'rec' && !s.unit) erros.push(fmtData(v.d) + ' · ' + (v.l.n || v.l.s) + ': escolha a cobrança.');
     if ((v.act === 'desp' || v.act === 'fatura') && !s.desp) erros.push(fmtData(v.d) + ' · ' + (v.l.n || v.l.s) + ': escolha a despesa.');
     if (v.act === 'reserva' && !metas.some(function(m){ return m.tipo === 'reserva'; })) erros.push('Não há meta de reserva cadastrada para o aporte de ' + fmtData(v.d) + '.');
@@ -14047,6 +14057,10 @@ function extConfirmar(){
     if (falhou) return;
     var c4 = Promise.resolve();
     saldos.forEach(function(s){
+      if (s.coluna === 'obra'){   /* conta da obra: o saldo do extrato vira um ajuste na aba Construção */
+        c4 = c4.then(function(){ return obraAjustarSaldo(s.valor / 100, new Date(s.emitido).toISOString().slice(0, 10), 'extrato', 'saldo do extrato'); });
+        return;
+      }
       c4 = c4.then(function(){
         var atual = getSaldo(s.coluna), hist = (atual.historico || []).slice();
         hist.push({ valor: s.valor / 100, data: new Date(s.emitido).toISOString(), origem: 'extrato' });
@@ -14108,13 +14122,13 @@ function extConfirmar(){
 var EXT_ACT_ROTULO = {
   pend: 'Decidir depois', ja: 'Já está lançado no app', par: 'Contrapartida de outra linha', dia: 'Gasto do dia a dia', rec: 'Recebimento de cobrança',
   recNova: 'Receita avulsa', transf: 'Transferência da PJ para a PF', pfpj: 'Aporte ou retorno da PF para a PJ', desp: 'Pagamento de despesa cadastrada',
-  despNova: 'Nova despesa paga', fatura: 'Pagamento da fatura do cartão', reserva: 'Aporte na reserva', reservaResgate: 'Retirada da reserva (resgate)', obraAporte: 'Aporte na obra (PF/PJ → conta da obra)', obraGasto: 'Gasto da obra pago direto da conta', obraRetirada: 'Devolução da obra (conta da obra → PF/PJ)', terceiros: 'Dinheiro de terceiros (não é receita nem despesa)', ignorar: 'Ignorar'
+  despNova: 'Nova despesa paga', fatura: 'Pagamento da fatura do cartão', reserva: 'Aporte na reserva', reservaResgate: 'Retirada da reserva (resgate)', obraAporte: 'Aporte na obra (PF/PJ → conta da obra)', obraGasto: 'Gasto da obra pago direto da conta', obraRetirada: 'Devolução da obra (conta da obra → PF/PJ)', terceiros: 'Dinheiro de terceiros (não é receita nem despesa)', terceCompra: 'Paguei por outra pessoa (a conta dela fica com você)', terceRec: 'Pix de quem pediu a compra (a conta dela)', ignorar: 'Ignorar'
 };
 /* familiar: só categorizar. Gasto → "gasto do dia a dia" com categoria; entrada → receita de outra origem ou da construção (devolução da obra) */
 function extOpcoesFam(v){
   var o = ['pend', 'ja'], temRes = metas.some(function(m){ return m.tipo === 'reserva'; });
-  if (v.v > 0){ o.push('recNova'); if (temRes) o.push('reservaResgate'); if (obraCfg().criada) o.push('obraRetirada'); }
-  else { o.push('dia', 'fatura'); if (temRes) o.push('reserva'); if (obraCfg().criada) o.push('obraAporte', 'obraGasto'); }
+  if (v.v > 0){ o.push('recNova'); if (temRes) o.push('reservaResgate'); if (obraCfg().criada) o.push('obraRetirada'); o.push('terceRec'); }
+  else { o.push('dia', 'fatura', 'terceCompra'); if (temRes) o.push('reserva'); if (obraCfg().criada) o.push('obraAporte', 'obraGasto'); }
   o.push('par', 'ignorar');
   return o;
 }
@@ -14122,8 +14136,8 @@ function extOpcoes(v){
   if (ppFamiliar() && !extContaObra(v.chave)){ var fo = extOpcoesFam(v); if (v.act && fo.indexOf(v.act) < 0) fo.push(v.act); return fo; }
   if (extContaObra(v.chave)){ var oo = ['pend', 'ja', 'ignorar']; if (v.act && oo.indexOf(v.act) < 0) oo.push(v.act); return oo; }
   var o = ['pend', 'ja'];
-  if (v.v > 0) o.push('rec', 'recNova', 'reservaResgate', 'transf', 'pfpj', 'terceiros');
-  else o.push('dia', 'desp', 'despNova', 'fatura', 'reserva', 'transf', 'pfpj', 'terceiros');
+  if (v.v > 0) o.push('rec', 'recNova', 'reservaResgate', 'transf', 'pfpj', 'terceRec', 'terceiros');
+  else o.push('dia', 'desp', 'despNova', 'fatura', 'reserva', 'transf', 'pfpj', 'terceCompra', 'terceiros');
   if (v.v < 0 && obraCfg().criada) o.push('obraAporte', 'obraGasto');
   if (v.v > 0 && obraCfg().criada) o.push('obraRetirada');
   o.push('par', 'ignorar');
@@ -14158,7 +14172,10 @@ function extMontarSaldos(){
     out.push(g);
   });
   var cmp = extObraComparacao(extPendentes());
-  if (cmp) out.push({ coluna: 'obra', obra: cmp, naoOferece: true, marcado: false, partes: [], docIds: [], valor: cmp.extrato, emitido: cmp.emitido, aviso: '' });
+  if (cmp){   /* conta da obra: o saldo do extrato também pode ajustar o saldo da obra no app (como na PF e na PJ); só oferece se há obra cadastrada e a diferença é maior que centavos */
+    var difObra = cmp.app === null ? 0 : cmp.dif, ofer = cmp.app !== null && Math.abs(difObra) > 0.10;
+    out.push({ coluna: 'obra', obra: cmp, naoOferece: !ofer, marcado: ofer, partes: [], docIds: [], valor: cmp.extrato, emitido: cmp.emitido, aviso: '' });
+  }
   return out;
 }
 /* saldo das contas marcadas como "dinheiro da obra" (último extrato lido) comparado com o saldo da aba Construção; docs = extratos ainda pendentes (valem mais que o guardado, se forem mais novos) */
@@ -14223,6 +14240,8 @@ function extLinhaExtra(v, i){
     html = extSelectHtml('data-i="' + i + '" data-campo="tipo"', [['prolabore', 'Pró-labore'], ['distribuicao', 'Distribuição de lucros']], s.tipo || 'prolabore');
   } else if (v.act === 'obraGasto'){
     html = extSelectHtml('data-i="' + i + '" data-campo="etapa"', obraEtapasVisiveis(null, s.etapa).map(function(e){ return [e.id, 'Etapa: ' + e.nome]; }), s.etapa || extObraEtapaPadrao());
+  } else if (v.act === 'terceCompra' || v.act === 'terceRec'){
+    html = '<input type="text" class="ext-sel" list="terLista" data-i="' + i + '" data-campo="pessoa" value="' + escapeHtml(s.pessoa || '') + '" placeholder="' + (v.act === 'terceCompra' ? 'Por quem você pagou (nome)' : 'Quem pagou (nome)') + '" autocomplete="off"><input type="text" class="ext-sel" data-i="' + i + '" data-campo="descr" value="' + escapeHtml(s.descr || '') + '" placeholder="O que foi (opcional)">' + (typeof terDatalistHtml === 'function' ? terDatalistHtml() : '');
   } else if (v.act === 'recNova'){
     html = '<input type="text" class="ext-sel" data-i="' + i + '" data-campo="descr" value="' + escapeHtml(s.descr || '') + '" placeholder="Descrição da receita">';
   } else if (v.act === 'despNova'){
@@ -14265,7 +14284,9 @@ function extDesenharConferencia(){
   rev.saldos.forEach(function(sg){
     if (sg.coluna === 'obra'){
       var cb = sg.obra, dif = cb.dif;
-      html += '<div class="ext-arq"><b>Saldo da conta da obra</b><div class="saldo-data">Extrato (' + escapeHtml(extFmtQuando(cb.emitido)) + '): <b>' + extMoeda(cb.extrato) + '</b>' + (cb.app === null ? '<br>Cadastre a obra na aba Construção para comparar.' : '<br>Aba Construção: <b>' + fmtMoeda(cb.app) + '</b><br>' + (Math.abs(dif) <= 0.10 ? '<b>Bate.</b>' + (Math.abs(dif) >= 0.005 ? ' <span class="saldo-data">(diferença de centavos)</span>' : '') : '<span style="color:var(--danger)">Diferença de <b>' + fmtMoeda(Math.abs(dif)) + '</b> (' + (dif > 0 ? 'o extrato tem mais dinheiro que o app' : 'o app tem mais dinheiro que o extrato') + '). Falta lançar gasto, aporte ou liberação na aba Construção, ou conferir um valor.</span>')) + '</div><div class="saldo-data">Este saldo não altera a PF nem a PJ.</div></div>';
+      html += '<div class="ext-arq"><b>Saldo da conta da obra</b><div class="saldo-data">Extrato (' + escapeHtml(extFmtQuando(cb.emitido)) + '): <b>' + extMoeda(cb.extrato) + '</b>' + (cb.app === null ? '<br>Cadastre a obra na aba Construção para comparar.' : '<br>Aba Construção: <b>' + fmtMoeda(cb.app) + '</b><br>' + (Math.abs(dif) <= 0.10 ? '<b>Bate.</b>' + (Math.abs(dif) >= 0.005 ? ' <span class="saldo-data">(diferença de centavos)</span>' : '') : '<span style="color:var(--danger)">Diferença de <b>' + fmtMoeda(Math.abs(dif)) + '</b> (' + (dif > 0 ? 'o extrato tem mais dinheiro que o app' : 'o app tem mais dinheiro que o extrato') + '). Falta lançar gasto, aporte ou liberação na aba Construção, ou conferir um valor — ou ajustar o saldo do app pelo extrato, abaixo.</span>')) + '</div><div class="saldo-data">Este saldo não altera a PF nem a PJ.</div>';
+      if (!sg.naoOferece) html += '<label class="ext-saldo-lab"><input type="checkbox" data-saldo="obra"' + (sg.marcado ? ' checked' : '') + '><span>Atualizar o saldo da conta da obra no app para <b>' + extMoeda(sg.valor) + '</b> <small>(entra um “ajuste de saldo” de ' + (dif > 0 ? '+ ' : '− ') + fmtMoeda(Math.abs(dif)) + ' na lista Dinheiro da obra)</small></span></label>';
+      html += '</div>';
       return;
     }
     var nome = sg.coluna === 'pj' ? 'PJ' : 'PF';
@@ -14333,6 +14354,7 @@ document.addEventListener('change', function(ev){
     if (v.act === 'rec' && !v.sel.unit && v.cand && v.cand.unidades && v.cand.unidades[0]) v.sel.unit = v.cand.unidades[0].u.chave;
     if ((v.act === 'desp' || v.act === 'fatura') && !v.sel.desp && v.cand && v.cand.despesas && v.cand.despesas[0]) v.sel.desp = v.cand.despesas[0].d.id + '|' + v.cand.despesas[0].mes;
     if (v.act === 'recNova') v.sel.descr = v.sel.descr || v.l.n || v.l.s;
+    if (v.act === 'terceCompra' || v.act === 'terceRec'){ var sg = (typeof terSugerir === 'function') ? terSugerir(v.l, v.v) : null; if (sg && !v.sel.pessoa) v.sel.pessoa = sg.pessoa; v.sel.descr = v.sel.descr || ''; }
     if (v.act === 'obraGasto') v.sel.etapa = v.sel.etapa || extObraEtapaPadrao();
     if (v.act === 'despNova') v.sel.nome = v.sel.nome || v.l.n || v.l.s;
     var el = qs('extLinhas').querySelector('[data-lin="' + i + '"]');
@@ -14345,7 +14367,7 @@ document.addEventListener('input', function(ev){
   var t = ev.target;
   if (!extRev || !t || !t.getAttribute || !qs('overlayExt').contains(t)) return;
   var i = t.getAttribute('data-i'), campo = t.getAttribute('data-campo');
-  if (i !== null && (campo === 'descr' || campo === 'nome')) extRev.views[Number(i)].sel[campo] = t.value;
+  if (i !== null && (campo === 'descr' || campo === 'nome' || campo === 'pessoa')) extRev.views[Number(i)].sel[campo] = t.value;
 });
 document.addEventListener('click', function(ev){
   var t = ev.target.closest ? ev.target.closest('#overlayExt [data-filtro], #extTudoDia') : null;
@@ -14663,6 +14685,7 @@ function renderExtratos(){
     p = '<div class="financeiro-vazio">Nada para conferir agora. ' + (window.__SERVIDOR ? 'Escolha extratos acima ou envie pelo Compartilhar do iPhone.' : 'Quando você salvar extratos novos na pasta, eles aparecem aqui.') + '</div>';
   }
   qs('extPend').innerHTML = p;
+  try{ terRender(); }catch(e){ console.error('terceiros', e); }
   /* dia a dia por mês */
   var dd = extratos.filter(function(d){ return d.tipo === 'diaadia'; }), porMes = {};
   dd.forEach(function(d){ var m = porMes[d.mes] = porMes[d.mes] || { pf: {}, pj: {} }; var alvo = d.coluna === 'pj' ? m.pj : m.pf; Object.keys(d.cats || {}).forEach(function(k0){ var k = (typeof catNomeNovo === 'function') ? catNomeNovo(k0) : k0; var x = alvo[k] = alvo[k] || { v: 0, n: 0 }; x.v = r2(x.v + d.cats[k0].v); x.n += d.cats[k0].n; }); });
@@ -16240,6 +16263,26 @@ function obraGravar(id, dados){
   if (storageMode === 'db' && obraMovRef) return Promise.resolve(obraMovRef.doc(id).set(novo));
   return Promise.resolve();
 }
+/* ajusta o saldo da conta da obra para o que o BANCO mostra (digitado ou lido do extrato): entra um lançamento "ajuste" com a diferença; o histórico fica na lista "Dinheiro da obra" */
+function obraAjustarSaldo(valorReal, dataISO, origem, obs){
+  var data = /^\d{4}-\d{2}-\d{2}$/.test(dataISO || '') ? dataISO : todayISO(), antes = obraSaldoEm(data), dif = r2(valorReal - antes);
+  if (Math.abs(dif) < 0.005) return Promise.resolve({ dif: 0, antes: antes });
+  return obraGravar(uid(), { tipo: 'ajuste', data: data, valor: dif, origem: origem || 'manual', saldoInformado: r2(valorReal), saldoAntes: antes, obs: obs || '', criadoEm: new Date().toISOString() }).then(function(){ return { dif: dif, antes: antes }; });
+}
+function obraAbrirSaldo(){
+  var r = obraResumo(), hoje = todayISO();
+  var html = '<div class="parcela-sum">Saldo da conta da obra no app: <b>' + fmtMoedaReal(r.saldo) + '</b>. Digite o saldo que o banco mostra agora (Sicoob): o app lança a diferença como <b>ajuste de saldo</b>, que aparece na lista “Dinheiro da obra” e não é aporte, gasto nem receita.</div>' +
+    obCampo('Saldo real na conta da obra (R$)', obInput('valor', 'number', '', 'step="0.01" inputmode="decimal" placeholder="Ex.: 12.345,67"')) +
+    obCampo('Data do saldo', obInput('data', 'date', hoje), 'O saldo do banco vale para esta data (lançamentos depois dela continuam somando).') +
+    obCampo('Observação (opcional)', obInput('obs', 'text', '', 'placeholder="Ex.: conferi no aplicativo do Sicoob"')) + '<div class="saldo-data" id="of_aviso"></div>';
+  obraAbrirForm('Atualizar saldo da obra', html, function(){
+    var vv = obFid('valor').value; if (vv === '' || isNaN(Number(vv))) return 'Informe o saldo que o banco mostra.';
+    var valor = r2(Number(vv)), data = obFid('data').value; if (!data) return 'Informe a data do saldo.';
+    return obraAjustarSaldo(valor, data, 'manual', obFid('obs').value.trim()).then(function(x){ toast(x.dif === 0 ? 'O saldo já bate com o banco.' : 'Saldo da obra ajustado em ' + (x.dif > 0 ? '+ ' : '− ') + fmtMoedaReal(Math.abs(x.dif)) + '.'); });
+  }, 'Atualizar saldo');
+  var atualizar = function(){ var vv = obFid('valor').value, av = qs('of_aviso'); if (!av) return; if (vv === '' || isNaN(Number(vv))){ av.textContent = ''; return; } var d = r2(Number(vv) - obraSaldoEm(obFid('data').value || hoje)); av.innerHTML = Math.abs(d) < 0.005 ? 'Já bate: nada a ajustar.' : 'Vai lançar um ajuste de <b>' + (d > 0 ? '+ ' : '− ') + fmtMoedaReal(Math.abs(d)) + '</b>.'; };
+  Array.prototype.forEach.call(qs('obraFormCorpo').querySelectorAll('input'), function(el){ el.addEventListener('input', atualizar); el.addEventListener('change', atualizar); });
+}
 function obraApagar(id){
   obraMov = obraMov.filter(function(x){ return x.id !== id; });
   if (storageMode === 'db' && obraMovRef) return Promise.resolve(obraMovRef.doc(id).delete());
@@ -16263,6 +16306,7 @@ function obraSaldoEm(fim){
     var v = Number(m.valor) || 0;
     if (m.tipo === 'aporte' || m.tipo === 'liberacao'){ if (!fim || String(m.data || '').slice(0, 10) <= fim) t += v; }
     else if (m.tipo === 'retirada'){ if (!fim || String(m.data || '').slice(0, 10) <= fim) t -= v; }
+    else if (m.tipo === 'ajuste'){ if (!fim || String(m.data || '').slice(0, 10) <= fim) t += v; }   /* ajuste para o saldo real do banco: pode ser positivo ou negativo */
     else if (obraGastoPago(m)){ if (!fim || obraDataPag(m) <= fim) t -= v; }
   });
   return r2(t);
@@ -16283,13 +16327,14 @@ function obraAportesMes(mes, origem){
 function obraGastoPagoMes(mes){ var t = 0; obraMov.forEach(function(m){ if (obraGastoPago(m) && obraDataPag(m).slice(0, 7) === mes) t += Number(m.valor) || 0; }); return r2(t); }
 function obraLiberadoMes(mes){ var t = 0; obraMov.forEach(function(m){ if (m.tipo === 'liberacao' && String(m.data || '').slice(0, 7) === mes) t += Number(m.valor) || 0; }); return r2(t); }
 function obraResumo(){
-  var cfg = obraCfg(), porId = {}, aportes = { pf: 0, pj: 0, externo: 0, terceiro: 0 }, retirado = 0, liberado = 0, pago = 0, aPagar = 0, sem = { pago: 0, aPagar: 0 };
+  var cfg = obraCfg(), porId = {}, aportes = { pf: 0, pj: 0, externo: 0, terceiro: 0 }, retirado = 0, liberado = 0, ajustes = 0, pago = 0, aPagar = 0, sem = { pago: 0, aPagar: 0 };
   var etapas = cfg.etapas.map(function(e){ var x = { e: e, orcado: Number(e.orcado) || 0, pago: 0, aPagar: 0 }; porId[e.id] = x; return x; });
   obraMovTodos().forEach(function(m){
     var v = Number(m.valor) || 0;
     if (m.tipo === 'aporte') aportes[m.origem === 'pj' ? 'pj' : (m.origem === 'pf' ? 'pf' : (m.origem === 'terceiro' ? 'terceiro' : 'externo'))] += v;
     else if (m.tipo === 'liberacao') liberado += v;
     else if (m.tipo === 'retirada') retirado += v;
+    else if (m.tipo === 'ajuste') ajustes += v;
     else if (m.tipo === 'gasto'){
       var x = porId[m.etapaId], pg = obraGastoPago(m);
       if (pg){ pago += v; if (x) x.pago += v; else sem.pago += v; } else { aPagar += v; if (x) x.aPagar += v; else sem.aPagar += v; }
@@ -16299,8 +16344,8 @@ function obraResumo(){
   etapas.forEach(function(x){ x.pago = r2(x.pago); x.aPagar = r2(x.aPagar); x.saldo = r2(x.orcado - x.pago - x.aPagar); });
   var aportado = aportes.pf + aportes.pj + aportes.externo + aportes.terceiro;
   var faltaGastar = etapas.reduce(function(t, x){ return t + Math.max(0, x.orcado - x.pago); }, 0);
-  return { faltaGastar: r2(faltaGastar), cfg: cfg, etapas: etapas, sem: { pago: r2(sem.pago), aPagar: r2(sem.aPagar) }, pago: r2(pago), aPagar: r2(aPagar), aportes: { pf: r2(aportes.pf), pj: r2(aportes.pj), externo: r2(aportes.externo), terceiro: r2(aportes.terceiro) }, retirado: r2(retirado), sobra: r2(Math.max(0, aportado + liberado - retirado - pago - faltaGastar)), aportado: r2(aportado),
-           liberado: r2(liberado), saldo: r2(aportado + liberado - retirado - pago), detalhado: r2(detalhado), orcamento: cfg.orcamentoTotal > 0 ? cfg.orcamentoTotal : r2(detalhado),
+  return { faltaGastar: r2(faltaGastar), cfg: cfg, etapas: etapas, sem: { pago: r2(sem.pago), aPagar: r2(sem.aPagar) }, pago: r2(pago), aPagar: r2(aPagar), aportes: { pf: r2(aportes.pf), pj: r2(aportes.pj), externo: r2(aportes.externo), terceiro: r2(aportes.terceiro) }, retirado: r2(retirado), sobra: r2(Math.max(0, aportado + liberado + ajustes - retirado - pago - faltaGastar)), aportado: r2(aportado), ajustes: r2(ajustes),
+           liberado: r2(liberado), saldo: r2(aportado + liberado + ajustes - retirado - pago), detalhado: r2(detalhado), orcamento: cfg.orcamentoTotal > 0 ? cfg.orcamentoTotal : r2(detalhado),
            semDetalhar: cfg.orcamentoTotal > 0 ? Math.max(0, r2(cfg.orcamentoTotal - detalhado)) : 0 };
 }
 
@@ -26401,7 +26446,7 @@ document.addEventListener('change', function(ev){ var t = ev.target; if (t && t.
    - a compra entra pela data da compra; parcela que não é a primeira cai no mês em que a fatura fecha; mostra o que falta das parcelas;
    - o vencimento vem do campo "Vencimento" do documento; se não houver, o app pergunta (nunca pelo nome do arquivo).
    ============================================================ */
-var fatS = { aba: 'conta', origem: 'tudo', sel: {}, lembrar: {}, troca: {}, rev: {}, forcar: {}, catAb: {}, difInclui: {}, info: '', erro: '' };
+var fatS = { aba: 'conta', origem: 'tudo', sel: {}, lembrar: {}, troca: {}, rev: {}, forcar: {}, catAb: {}, paga: {}, terc: {}, ultPessoa: '', difInclui: {}, info: '', erro: '' };
 function fatM(c){ return fmtMoeda(c / 100); }
 function fatOrigemOk(d){ var o = fatS.origem; if (o === 'tudo') return true; return o === 'cartao' ? d.origem === 'cartao' : d.origem !== 'cartao'; }
 function fatIc(label, t){ var v = (typeof catVisualDe === 'function') ? catVisualDe(label) : null; return '<span class="cat-ic" style="background:' + (v ? v.cor : '#8A93AD') + '">' + (typeof catSvg === 'function' ? catSvg(v ? v.lu : 'tag', t || 16) : '') + '</span>'; }
@@ -26428,6 +26473,7 @@ function fatChaveFatura(x, venc){ return (venc || x.vencimento || '') + '|' + (x
 function fatDuplicados(d){
   var x = d.dados, id = d.id, coluna = dcmColunaDe(d), ja = {}, hashes = [], ocorr = {}, dup = {};
   extratos.forEach(function(e){ if (e.tipo === 'diaadia' && e.origem === 'cartao' && e.fatura !== id) (e.linhas || []).forEach(function(l){ if (l.h) ja[l.h] = 1; }); });
+  if (typeof terDocs === 'function') terDocs().forEach(function(t){ (t.movs || []).forEach(function(m){ if (m.h && m.fatura !== id) ja[m.h] = 1; }); });
   var movs = []; try{ movs = extMovsApp(coluna); }catch(e){}
   x.itens.forEach(function(it, i){
     var h0 = fatHash(it); ocorr[h0] = (ocorr[h0] || 0) + 1; hashes[i] = h0 + '#' + ocorr[h0];
@@ -26439,14 +26485,26 @@ function fatDuplicados(d){
   return { dup: dup, hashes: hashes, mesma: mesma };
 }
 function fatCats(d){
-  var x = d.dados, sel = fatS.sel[d.id] || {}, grupos = {}, pend = {}, cats = {}, dd = fatDuplicados(d).dup, fc = fatS.forcar[d.id] || {};
+  var x = d.dados, sel = fatS.sel[d.id] || {}, grupos = {}, pend = {}, cats = {}, dd = fatDuplicados(d).dup, fc = fatS.forcar[d.id] || {}, tc = fatS.terc[d.id] || {};
   x.itens.forEach(function(it, i){
     if (dd[i] && !fc[i]) return;   /* duplicado: fora das categorias, a menos que ele mande lançar mesmo assim */
+    if (tc[i]) return;             /* compra de terceiro: não é gasto seu */
     var k = fatChave(it.t), esc = sel[k], auto = esc || fatCatAuto(it);
     if (auto){ var c = cats[auto] = cats[auto] || { n: 0, v: 0, idx: [] }; c.n++; c.v += it.v; c.idx.push(i); }
     else { var p = pend[k] = pend[k] || { k: k, t: it.t, n: 0, v: 0, idx: [] }; p.n++; p.v += it.v; p.idx.push(i); }
   });
   return { cats: cats, pend: pend };
+}
+/* despesas de cartão cadastradas à mão (não são faturas lidas): a fatura lida passa a ser a única despesa de cartão */
+function fatDespesasCadastradas(){
+  return despesas.filter(function(d){ return !window.despEhFatura(d) && !d.transferenciaId && (d.categoria === 'cartao' || /^\s*(CART[AÃ]O|FATURA)/i.test(String(d.nome || ''))); });
+}
+function fatExcluirCadastradas(){
+  var lista = fatDespesasCadastradas(); if (!lista.length) return Promise.resolve();
+  if (!confirm('Excluir ' + lista.length + ' despesa(s) de cartão cadastrada(s) à mão?\n\n' + lista.slice(0, 12).map(function(d){ return '• ' + d.nome + (d.tipo === 'unica' ? '' : ' (recorrente)'); }).join('\n') + '\n\nA fatura lida passa a ser a despesa de cartão. As excluídas ficam na lixeira por 30 dias.')) return Promise.resolve();
+  var cadeia = Promise.resolve();
+  lista.forEach(function(d){ cadeia = cadeia.then(function(){ return persistExcluiDespesaSimples(d.id); }); });
+  return cadeia.then(function(){ toast(lista.length + ' despesa(s) de cartão cadastrada(s) excluída(s).'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} });
 }
 function fatDespesasCartao(d){
   var x = d.dados, venc = (qs('fat_' + d.id + '_venc') || {}).value || x.vencimento; if (!venc) return [];
@@ -26472,7 +26530,7 @@ function fatCatLinhas(id, x, c, o){
   var h = '<button type="button" class="fat-cat fat-cat-b" data-fat="cat" data-id="' + escapeHtml(id) + '" data-c="' + escapeHtml(c) + '" aria-expanded="' + (ab ? 'true' : 'false') + '">' + fatIc(c) + '<span class="fat-cn">' + escapeHtml(c) + '<small>' + o.n + (o.n === 1 ? ' lançamento' : ' lançamentos') + ' · ' + (ab ? 'toque para fechar' : 'toque para ver') + '</small></span><b>' + fatM(o.v) + '</b><span class="fat-chev">' + (ab ? '▾' : '▸') + '</span></button>';
   if (!ab) return h;
   return h + '<div class="fat-linhas">' + o.idx.slice().sort(function(a, b){ return String(x.itens[b].dc || '').localeCompare(String(x.itens[a].dc || '')); }).map(function(i){
-    var it = x.itens[i]; return '<div class="fat-lin"><span>' + escapeHtml(fmtData(it.dc)) + ' · ' + escapeHtml(it.t) + (it.parcela ? ' <small>(' + it.parcela.n + '/' + it.parcela.m + ')</small>' : '') + (it.v < 0 ? ' <small>crédito</small>' : '') + '</span><b>' + fatM(it.v) + '</b></div>'; }).join('') + '</div>';
+    var it = x.itens[i]; return '<div class="fat-lin"><span>' + escapeHtml(fmtData(it.dc)) + ' · ' + escapeHtml(it.t) + (it.parcela ? ' <small>(' + it.parcela.n + '/' + it.parcela.m + ')</small>' : '') + (it.v < 0 ? ' <small>crédito</small>' : '') + '</span><b>' + fatM(it.v) + '</b>' + (it.v > 0 ? '<button type="button" class="btn-text fat-terc" data-fat="terc" data-id="' + escapeHtml(id) + '" data-i="' + i + '">É de terceiro</button>' : '') + '</div>'; }).join('') + '</div>';
 }
 /* o gasto do cartão conta no mês da FATURA (o mesmo mês da despesa "Fatura …", o do fechamento): quem paga a fatura quer ver as compras que entraram nela.
    Vale também para o que já estava lançado: o mês vem do fechamento guardado na fatura confirmada; a data de cada compra continua a verdadeira */
@@ -26509,6 +26567,11 @@ function fatCard(d){
     h += x.fechamentoLido ? '<div class="saldo-data">Dia de fechamento lido no arquivo: <b>' + escapeHtml(fmtData(x.fechamentoLido)) + '</b>. A fatura e as compras entram em <b>' + escapeHtml(mesLabel(fechaV.slice(0, 7))) + '</b>. O vencimento (acima) não muda isso: serve para a Central de atenção avisar e prever o pagamento.</div>'
       : '<div class="av">Não achei o dia de fechamento no arquivo. <b>Informe o dia em que o cartão fechou</b> (muda de mês a mês: 25 ou 26). Sugeri o dia 26 anterior ao vencimento' + (fechaV ? ': a fatura e as compras entram em <b>' + escapeHtml(mesLabel(fechaV.slice(0, 7))) + '</b>' : '') + '.</div>';
   }
+  /* a fatura lida é a despesa de cartão (a única): está paga ou não? Paga: entra na despesa já paga, na data informada; não paga: fica pendente até o vencimento */
+  var pg = fatS.paga[id] || '';
+  h += '<div class="fat-t">Esta fatura já foi paga?</div><div class="segmented fat-paga" role="group" aria-label="Fatura paga?"><button type="button" class="seg-btn' + (pg === 'sim' ? ' active' : '') + '" data-fat="paga" data-v="sim" data-id="' + escapeHtml(id) + '">Já paguei</button><button type="button" class="seg-btn' + (pg === 'nao' ? ' active' : '') + '" data-fat="paga" data-v="nao" data-id="' + escapeHtml(id) + '">Ainda não paguei</button></div>' +
+    (pg === 'sim' ? dcmCampo(id, 'pagaem', 'Data em que foi paga', 'date', (qs('dcm_' + id + '_pagaem') && qs('dcm_' + id + '_pagaem').value) || ((vencUsado && vencUsado <= todayISO()) ? vencUsado : todayISO())) : '') +
+    '<div class="saldo-data">' + (pg === 'sim' ? 'Vai para as despesas ' + (fam ? '' : 'da conta escolhida ') + 'como <b>despesa de cartão já paga</b>.' : (pg === 'nao' ? 'Vai para as despesas ' + (fam ? '' : 'da conta escolhida ') + 'como <b>despesa de cartão a pagar</b>, com o vencimento acima.' : '<b>Diga se já foi paga</b> para confirmar. A fatura lida vira a despesa de cartão (não precisa cadastrar a mesma despesa à mão).')) + '</div>';
   var nd = Object.keys(dupInfo.dup).length;
   if (dupInfo.mesma) h += '<div class="av">Esta fatura parece ser <b>a mesma já lançada</b> (vence ' + escapeHtml(fmtData(dupInfo.mesma.dados.vencimento)) + ', ' + fatM(dupInfo.mesma.dados.soma) + '). Os lançamentos repetidos não serão lançados de novo e a despesa da fatura não será duplicada.</div>';
   if (nd){
@@ -26519,6 +26582,11 @@ function fatCard(d){
   }
   var todasAb = cats.length && cats.every(function(c){ return fatS.catAb[id + '|' + c]; });
   h += '<div class="fat-t">Compras por categoria <button type="button" class="btn-text" data-fat="cats-todas" data-id="' + escapeHtml(id) + '">' + (todasAb ? 'Fechar todas' : 'Ver todos os lançamentos') + '</button></div>' + cats.map(function(c){ return fatCatLinhas(id, x, c, g.cats[c]); }).join('');
+  var tcx = fatS.terc[id] || {}, tcIdx = Object.keys(tcx).filter(function(i){ return x.itens[i]; });
+  if (tcIdx.length){
+    var totT = tcIdx.reduce(function(t, i){ return t + x.itens[i].v; }, 0);
+    h += '<div class="fat-t fat-pt">Compras de terceiros — não contam como gasto seu (' + tcIdx.length + ' · ' + fatM(totT) + ')</div>' + tcIdx.map(function(i){ var it = x.itens[i]; return '<div class="fat-lin"><span>' + escapeHtml(fmtData(it.dc)) + ' · ' + escapeHtml(it.t) + ' <small>(' + escapeHtml(tcx[i]) + ' te deve)</small></span><b>' + fatM(it.v) + '</b><button type="button" class="btn-text fat-terc" data-fat="terc-des" data-id="' + escapeHtml(id) + '" data-i="' + i + '">Desfazer</button></div>'; }).join('') + '<div class="saldo-data">Ao confirmar a fatura, essas compras vão para a conta de cada pessoa em “Compras para terceiros” (no Extratos). Quando ela te pagar por Pix, escolha “Pix de quem pediu a compra” na conferência do extrato.</div>';
+  }
   if (pends.length){
     h += '<div class="fat-t fat-pt">Sem categoria — escolha (' + nPend + ' lançamentos · ' + fatM(soPend) + ')</div>' + pends.map(function(p){
       return '<div class="fat-cat">' + '<span class="fat-cn">' + escapeHtml(p.t) + '<small>' + p.n + (p.n === 1 ? ' lançamento' : ' lançamentos') + '</small></span><b>' + fatM(p.v) + '</b>' + catSelectHtml('data-fat-cat="' + escapeHtml(id) + '" data-fat-k="' + escapeHtml(p.k) + '"', 'Outros') + '</div>';
@@ -26535,8 +26603,8 @@ function fatCard(d){
       '<div class="saldo-data">Comprometido nas próximas faturas: <b>' + fatM(x.futuras && x.futuras.total > 0 ? x.futuras.total : falta) + '</b>' + (parc.length > 8 ? ' (mostrando 8 de ' + parc.length + ' parceladas)' : '') + '</div>';
   }
   if ((x.ignorados || []).length) h += '<div class="saldo-data">Não contam como gasto: ' + x.ignorados.map(function(i){ return escapeHtml(i.t) + ' (' + escapeHtml(i.motivo) + ')'; }).join('; ') + '.</div>';
-  var desp = fatDespesasCartao(d);
-  if (desp.length) h += '<label class="fat-lembrar"><input type="checkbox" data-fat-troca="' + escapeHtml(id) + '"' + (fatS.troca[id] === false ? '' : ' checked') + '> Trocar a despesa “' + escapeHtml(desp[0].d.nome) + '”' + (desp[0].v != null ? ' (' + fatM(desp[0].v * 100) + ')' : '') + ' pelo detalhe desta fatura <small>(recomendado: não conta duas vezes)</small></label>';
+  var cad = fatDespesasCadastradas();
+  if (cad.length) h += '<div class="av">Há <b>' + cad.length + '</b> despesa(s) de cartão cadastrada(s) à mão (' + escapeHtml(cad.slice(0, 3).map(function(c){ return c.nome; }).join(', ')) + (cad.length > 3 ? '…' : '') + '). A fatura lida já vira a despesa de cartão: <button type="button" class="btn-text" data-fat="excl-cad">excluir as cadastradas à mão</button> para não duplicar.</div>';
   h += '<div class="ext-acoes"><button type="button" class="btn btn-primary" data-fat="confirmar" data-id="' + escapeHtml(id) + '">Confirmar a fatura</button><button type="button" class="btn-text" data-fat="ignorar" data-id="' + escapeHtml(id) + '">Ignorar</button></div></div>';
   return h;
 }
@@ -26554,22 +26622,26 @@ function fatFechamento(venc){
 /* data sugerida para o mês da fatura: no familiar, a de fechamento lida no PDF (ou a regra do dia 26); nos outros perfis, o vencimento */
 function fatFechaPadrao(x, venc){ return (typeof ppFamiliar === 'function' && ppFamiliar() && x && x.fechamentoLido) ? x.fechamentoLido : fatFechamento(venc); }
 /* a fatura como DESPESA no mês da fatura (o do vencimento), pelo total; o detalhe por categoria entra no mesmo mês e não conta de novo nas análises */
-function fatCriarDespesa(id, x, fecha, coluna){
+function fatCriarDespesa(id, x, fecha, coluna, pagamento){
   var venc = x.vencimento || '';
   var chave = fatChaveFatura(x, x.vencimento);
   if (typeof despesaPorFatura === 'function' && despesaPorFatura(id, chave)) return Promise.resolve();
   var tot = x.totalDespesa != null ? x.totalDespesa : (x.total != null ? x.total : x.soma), nome = 'Fatura ' + (x.banco || 'cartão') + (x.cartao ? ' final ' + x.cartao : '');
-  return Promise.resolve(persistNovaDespesa({ nome: nome, coluna: coluna, tipo: 'unica', categoria: 'cartao', valor: r2(tot / 100), data: venc || fecha, mesReferencia: fecha.slice(0, 7), pago: false, dataPagamento: null, pagoEm: null, parciais: [], valorPadrao: null, diaVencimento: null, ativa: true, pausadaAPartirDeMes: null, pagamentos: {}, faturaId: id, faturaChave: chave, observacoes: 'Fatura do cartão (' + (fecha && venc && fecha !== venc ? 'fecha em ' + fmtData(fecha) + ', ' : '') + (venc ? 'vence em ' + fmtData(venc) : 'sem vencimento') + '). Compras por categoria em Extratos › Cartão de crédito', origemDocumento: true }));
+  return Promise.resolve(persistNovaDespesa({ nome: nome, coluna: coluna, tipo: 'unica', categoria: 'cartao', valor: r2(tot / 100), data: venc || fecha, mesReferencia: fecha.slice(0, 7), pago: !!(pagamento && pagamento.pago), dataPagamento: (pagamento && pagamento.pago) ? pagamento.data : null, pagoEm: (pagamento && pagamento.pago) ? new Date().toISOString() : null, parciais: [], valorPadrao: null, diaVencimento: null, ativa: true, pausadaAPartirDeMes: null, pagamentos: {}, faturaId: id, faturaChave: chave, observacoes: 'Fatura do cartão (' + (fecha && venc && fecha !== venc ? 'fecha em ' + fmtData(fecha) + ', ' : '') + (venc ? 'vence em ' + fmtData(venc) : 'sem vencimento') + '). Compras por categoria em Extratos › Cartão de crédito', origemDocumento: true }));
 }
 function fatConfirmar(id){
   var d = extDocPorId(id); if (!d) return Promise.resolve();
   var x = d.dados, venc = dcmLer(id, 'venc') || x.vencimento || '';
   if (!venc){ toast('Informe o vencimento da fatura.'); return Promise.resolve(); }
+  var pagaR = fatS.paga[id], pagaEmR = dcmLer(id, 'pagaem') || '';
+  if (pagaR !== 'sim' && pagaR !== 'nao'){ toast('Diga se a fatura já foi paga.'); return Promise.resolve(); }
+  if (pagaR === 'sim' && !/^\d{4}-\d{2}-\d{2}$/.test(pagaEmR)){ toast('Informe a data em que a fatura foi paga.'); return Promise.resolve(); }
   var coluna = dcmColunaDe(d), sel = fatS.sel[id] || {}, cfg = extCfg(), regras = Object.assign({}, cfg.regras || {}), mudouRegra = false, porMes = {};
   var fecha = dcmLer(id, 'fecha') || fatFechaPadrao(x, venc), mesF = fecha.slice(0, 7);
-  var dupC = fatDuplicados(d), fcC = fatS.forcar[id] || {}, nLanc = 0;
+  var dupC = fatDuplicados(d), fcC = fatS.forcar[id] || {}, nLanc = 0, tcC = fatS.terc[id] || {}, tercLista = [];
   x.itens.forEach(function(it, i){
     if (dupC.dup[i] && !fcC[i]) return;   /* já estava lançado: não lança de novo */
+    if (tcC[i]){ tercLista.push({ it: it, i: i, pessoa: tcC[i] }); return; }   /* compra de terceiro: vai para a conta da pessoa, não para os gastos */
     nLanc++;
     var k = fatChave(it.t), esc = sel[k], cat = esc || fatCatAuto(it) || 'Outros';
     if (esc && fatS.lembrar[id] !== false && k){ regras[k] = esc; mudouRegra = true; }
@@ -26578,19 +26650,21 @@ function fatConfirmar(id){
     doc.linhas.push({ id: uid(), d: it.d, t: String(it.t).slice(0, 80) + (it.parcela ? ' (' + it.parcela.n + '/' + it.parcela.m + ')' : ''), v: v, c: cat, h: dupC.hashes[i] || '' });
   });
   var meses = Object.keys(porMes), cadeia = Promise.resolve();
+  tercLista.forEach(function(t){ cadeia = cadeia.then(function(){ return terAdd(t.pessoa, { tipo: 'saida', via: 'cartao', valor: r2(t.it.v / 100), data: t.it.dc || t.it.d, desc: String(t.it.t).slice(0, 80) + (t.it.parcela ? ' (' + t.it.parcela.n + '/' + t.it.parcela.m + ')' : ''), h: dupC.hashes[t.i] || '', fatura: id, fk: id + '|' + t.i }); }); });
   meses.forEach(function(m){ var o = porMes[m]; cadeia = cadeia.then(function(){ return extGravar(o.id, { tipo: 'diaadia', mes: o.mes, conta: 'cartao:' + id, coluna: coluna, origem: 'cartao', fatura: id, cats: o.cats, linhas: o.linhas, atualizadoEm: new Date().toISOString() }); }); });
   cadeia = cadeia.then(function(){ return mudouRegra ? persistExtCfg({ regras: regras }) : null; });
-  cadeia = cadeia.then(function(){ return fatCriarDespesa(id, Object.assign({}, x, { vencimento: venc, totalDespesa: (x.diferenca && fatS.difInclui[id] === false) ? x.soma : x.total }), fecha, coluna); });   /* não duplica a despesa se a mesma fatura (mesmo vencimento e total) já tem uma */
+  cadeia = cadeia.then(function(){ return fatCriarDespesa(id, Object.assign({}, x, { vencimento: venc, totalDespesa: (x.diferenca && fatS.difInclui[id] === false) ? x.soma : x.total }), fecha, coluna, { pago: pagaR === 'sim', data: pagaEmR }); });   /* não duplica a despesa se a mesma fatura (mesmo vencimento e total) já tem uma */
   var tr = fatS.troca[id] !== false ? fatDespesasCartao(d).filter(function(c){ return !window.despEhFatura(c.d); })[0] : null;
   if (tr && typeof persistPatchDespesa === 'function') cadeia = cadeia.then(function(){ return persistPatchDespesa(tr.d, { faturaMeses: (tr.d.faturaMeses || []).concat([tr.mes]) }); });
   return cadeia.then(function(){ return extGravar(d.id, Object.assign({}, d, { status: 'concluido', concluidoEm: new Date().toISOString(), coluna: coluna, docsDD: meses.map(function(m){ return porMes[m].id; }), dados: Object.assign({}, x, { vencimento: venc, fechamento: fecha }) })); })
-    .then(function(){ toast('Fatura lançada: ' + nLanc + ' lançamentos' + (nLanc < x.itens.length ? ' (' + (x.itens.length - nLanc) + ' já estavam lançados e foram ignorados)' : '') + ' em ' + meses.length + (meses.length === 1 ? ' mês' : ' meses') + '.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} })
+    .then(function(){ if (tercLista.length) fatS.terc[id] = {}; toast('Fatura lançada: ' + nLanc + ' lançamentos' + (tercLista.length ? ' + ' + tercLista.length + ' compra(s) de terceiros na conta de quem pediu' : '') + (nLanc < x.itens.length - tercLista.length ? ' (' + (x.itens.length - nLanc - tercLista.length) + ' já estavam lançados e foram ignorados)' : '') + ' em ' + meses.length + (meses.length === 1 ? ' mês' : ' meses') + '.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} })
     .catch(function(e){ console.error('fatura', e); toast('Não consegui lançar a fatura. Tente de novo.'); });
 }
 function fatDesfazer(id){
   var d = extDocPorId(id); if (!d) return Promise.resolve();
   var ids = d.docsDD || [], cadeia = Promise.resolve();
   ids.forEach(function(i){ cadeia = cadeia.then(function(){ return extApagar(i); }); });
+  if (typeof terRemoverFatura === 'function') cadeia = cadeia.then(function(){ return terRemoverFatura(id); });
   var dp = (typeof despesaPorFatura === 'function') ? despesaPorFatura(id) : null;
   if (dp && typeof persistExcluiDespesaSimples === 'function') cadeia = cadeia.then(function(){ return persistExcluiDespesaSimples(dp.id); });
   return cadeia.then(function(){ return extGravar(d.id, Object.assign({}, d, { status: 'pendente', concluidoEm: null, docsDD: [] })); }).then(function(){ toast('Fatura desfeita: voltou para conferir.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} });
@@ -26638,7 +26712,7 @@ function fatOrigemSegHtml(){
         if (!barra){ wrap.insertAdjacentHTML('afterbegin', nova); } else if (barra.outerHTML !== nova){ barra.outerHTML = nova; }
         var cart = qs('fatCartao'); if (!cart){ cart = document.createElement('div'); cart.id = 'fatCartao'; wrap.appendChild(cart); }
         var isC = fatS.aba === 'cartao';
-        ['extTopo', 'extPend', 'extDia', 'extJa', 'extHist'].forEach(function(i){ var e = qs(i); if (e) e.style.display = isC ? 'none' : ''; });
+        ['extTopo', 'extPend', 'extTerc', 'extDia', 'extJa', 'extHist'].forEach(function(i){ var e = qs(i); if (e) e.style.display = isC ? 'none' : ''; });
         cart.style.display = isC ? '' : 'none';
         if (isC){ try{ fatS.info = (impEstado && impEstado.info) || ''; fatS.erro = (impEstado && impEstado.erro) || ''; }catch(e){} var h = fatAbaHtml(); if (cart.getAttribute('data-h') !== h){ cart.innerHTML = h; cart.setAttribute('data-h', h); } }
       }catch(e){ console.error('fatura', e); }
@@ -26655,6 +26729,10 @@ function fatOrigemSegHtml(){
     if (a === 'revisar'){ fatS.rev[id] = !fatS.rev[id]; return renderExtratos(); }
     if (a === 'cat'){ var kc = id + '|' + b.getAttribute('data-c'); fatS.catAb[kc] = !fatS.catAb[kc]; return renderExtratos(); }
     if (a === 'cats-todas'){ var dx = extDocPorId(id); if (dx){ var gx = fatCats(dx), cs = Object.keys(gx.cats), todas = cs.length && cs.every(function(c){ return fatS.catAb[id + '|' + c]; }); cs.forEach(function(c){ fatS.catAb[id + '|' + c] = !todas; }); } return renderExtratos(); }
+    if (a === 'terc'){ var ii = b.getAttribute('data-i'), nomeT = prompt('Compra de quem? Escreva o nome de quem pediu e vai te pagar (a compra sai dos seus gastos e vai para a conta dessa pessoa):', fatS.ultPessoa || ''); if (!nomeT || !nomeT.trim()) return; fatS.ultPessoa = nomeT.trim(); (fatS.terc[id] = fatS.terc[id] || {})[ii] = nomeT.trim(); return renderExtratos(); }
+    if (a === 'terc-des'){ if (fatS.terc[id]) delete fatS.terc[id][b.getAttribute('data-i')]; return renderExtratos(); }
+    if (a === 'paga'){ fatS.paga[id] = b.getAttribute('data-v'); return renderExtratos(); }
+    if (a === 'excl-cad') return fatExcluirCadastradas();
     if (a === 'confirmar') return fatConfirmar(id);
     if (a === 'ignorar'){ var d = extDocPorId(id); if (d) return extGravar(d.id, Object.assign({}, d, { status: 'ignorado' })).then(function(){ renderExtratos(); }); }
     if (a === 'desfazer') return fatDesfazer(id);
@@ -26670,6 +26748,104 @@ function fatOrigemSegHtml(){
     if (t.id && /^dcm_.+_venc$/.test(t.id)) renderExtratos();   /* mudou o vencimento: refaz a procura da despesa "Cartão" do mês */
   });
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { fatFaturas: fatFaturas, fatS: fatS, despesaVenc: function(id){ var d = despesas.filter(function(x){ return x.id === id; })[0]; return d ? d.data : null; } });
+})();
+
+/* ============================================================
+   COMPRAS PARA TERCEIROS (prefixo ter) — "alguém me pede para comprar alguma coisa e me paga por Pix"
+   Dinheiro de terceiro puro ("terceiros" na conferência) não registra nada. Aqui cada pessoa tem uma CONTA CORRENTE:
+   - saída: o que EU paguei por ela (Pix, débito, ou compra no meu cartão de crédito);
+   - entrada: o que ELA me pagou (Pix), antes ou depois da compra.
+   Saldo = entradas − saídas: negativo = ela me deve; positivo = eu devo a ela (ela pagou antes e eu ainda não comprei); zero = quitado.
+   Nada disso é despesa nem receita minha: não entra nos gastos do dia a dia, nas receitas, nas análises nem no orçamento.
+   Guardado na coleção de extratos (tipo "terceiro", um documento por pessoa), então vai junto do backup.
+   ============================================================ */
+function terChave(nome){ return EX.norm(String(nome || '')).replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'SEM-NOME'; }
+function terId(nome){ return 'ter_' + terChave(nome); }
+function terDocs(){ return extratos.filter(function(d){ return d.tipo === 'terceiro'; }); }
+function terSaldo(d){ return r2((d.movs || []).reduce(function(t, m){ return t + (m.tipo === 'entrada' ? 1 : -1) * (Number(m.valor) || 0); }, 0)); }
+function terTotais(d){ var e = 0, s = 0; (d.movs || []).forEach(function(m){ if (m.tipo === 'entrada') e += Number(m.valor) || 0; else s += Number(m.valor) || 0; }); return { entrou: r2(e), saiu: r2(s) }; }
+function terSituacao(d){
+  var s = terSaldo(d);
+  if (Math.abs(s) < 0.005) return { cls: 'ok', txt: 'quitado' };
+  return s < 0 ? { cls: 'dev', txt: 'te deve ' + fmtMoeda(-s) } : { cls: 'cre', txt: 'você deve ' + fmtMoeda(s) + ' (ele pagou antes)' };
+}
+function terAdd(nome, mov){
+  nome = String(nome || '').trim().replace(/\s+/g, ' ');
+  if (!nome) return Promise.reject(new Error('Informe o nome da pessoa.'));
+  var id = terId(nome), d = extDocPorId(id), movs = d ? (d.movs || []).slice() : [], apelidos = d ? (d.apelidos || []).slice() : [];
+  if (mov.h && movs.some(function(m){ return m.h === mov.h && m.tipo === mov.tipo; })) return Promise.resolve();   /* a mesma linha do extrato não entra duas vezes */
+  if (mov.fk && movs.some(function(m){ return m.fk === mov.fk; })) return Promise.resolve();
+  movs.push(Object.assign({ id: uid() }, mov));
+  var ap = EX.norm(mov.contra || '').replace(/[^A-Z0-9 ]/g, ' ').split(' ').filter(Boolean).slice(0, 3).join(' ');
+  if (ap && ap.length >= 5 && apelidos.indexOf(ap) < 0) apelidos.push(ap);   /* "quem aparece no extrato" aprendido: o nome da conta de onde veio o Pix */
+  return extGravar(id, { tipo: 'terceiro', pessoa: d ? d.pessoa : nome, apelidos: apelidos, movs: movs, atualizadoEm: new Date().toISOString() });
+}
+function terRemoverMov(id, movId){
+  var d = extDocPorId(id); if (!d) return Promise.resolve();
+  var movs = (d.movs || []).filter(function(m){ return m.id !== movId; });
+  return extGravar(id, Object.assign({}, d, { movs: movs, atualizadoEm: new Date().toISOString() }));
+}
+function terRemoverFatura(faturaId){   /* desfazer a fatura: as compras de terceiros dela saem das contas */
+  var cadeia = Promise.resolve();
+  terDocs().forEach(function(d){
+    if (!(d.movs || []).some(function(m){ return m.fatura === faturaId; })) return;
+    cadeia = cadeia.then(function(){ return extGravar(d.id, Object.assign({}, d, { movs: d.movs.filter(function(m){ return m.fatura !== faturaId; }), atualizadoEm: new Date().toISOString() })); });
+  });
+  return cadeia;
+}
+function terPessoasOpcoes(){ return terDocs().map(function(d){ return d.pessoa; }).sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); }); }
+function terDatalistHtml(){ return '<datalist id="terLista">' + terPessoasOpcoes().map(function(p){ return '<option value="' + escapeHtml(p) + '">'; }).join('') + '</datalist>'; }
+/* sugestão para uma linha do extrato: o nome de quem aparece nela é de uma pessoa que já tem conta, e o sentido bate com o saldo
+   (entrada de quem me deve; saída para quem pagou antes de mim). Só sugere; o Confirmar é seu. */
+function terSugerir(l, valor){
+  var txt = ' ' + EX.norm(String(l.n || '') + ' ' + String(l.s || '')).replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ', achou = null;
+  terDocs().forEach(function(d){
+    var s = terSaldo(d); if (valor > 0 && s >= -0.005) return; if (valor < 0 && s <= 0.005) return;
+    var nomes = (d.apelidos || []).slice(); var toks = EX.norm(d.pessoa).replace(/[^A-Z0-9 ]/g, ' ').split(' ').filter(function(t){ return t.length >= 3; });
+    var bate = nomes.some(function(a){ return txt.indexOf(' ' + a + ' ') >= 0 || txt.indexOf(' ' + a) >= 0; }) || (toks.length >= 2 && toks.every(function(t){ return txt.indexOf(' ' + t) >= 0; }));
+    if (bate && !achou) achou = d;
+  });
+  return achou ? { pessoa: achou.pessoa, motivo: 'conta de terceiro de ' + achou.pessoa + ' (' + terSituacao(achou).txt + '): confirme' } : null;
+}
+function terCardHtml(d){
+  var sit = terSituacao(d), t = terTotais(d), aberto = !!terS.ab[d.id];
+  var movs = (d.movs || []).slice().sort(function(a, b){ return String(b.data || '').localeCompare(String(a.data || '')); });
+  var via = { pix: 'Pix', cartao: 'cartão de crédito', conta: 'conta', ajuste: 'acerto' };
+  var h = '<div class="ter-card"><button type="button" class="ter-top" data-ter="abrir" data-id="' + escapeHtml(d.id) + '" aria-expanded="' + (aberto ? 'true' : 'false') + '"><span class="ter-nome"><b>' + escapeHtml(d.pessoa) + '</b><small>você pagou ' + fmtMoeda(t.saiu) + ' · recebeu ' + fmtMoeda(t.entrou) + '</small></span><span class="ter-sit ' + sit.cls + '">' + escapeHtml(sit.txt) + '</span><span class="ter-chev">' + (aberto ? '▾' : '▸') + '</span></button>';
+  if (aberto){
+    h += '<div class="ter-movs">' + (movs.length ? movs.map(function(m){ return '<div class="ter-mov"><span>' + escapeHtml(fmtData(m.data || '')) + ' · ' + (m.tipo === 'entrada' ? 'recebi' : 'paguei') + ' (' + escapeHtml(via[m.via] || 'conta') + ')' + (m.desc ? ' · ' + escapeHtml(m.desc) : '') + '</span><b class="' + (m.tipo === 'entrada' ? 'pos' : 'neg') + '">' + fmtMoeda(m.valor) + '</b><button type="button" class="btn-text ter-x" data-ter="del" data-id="' + escapeHtml(d.id) + '" data-m="' + escapeHtml(m.id) + '" aria-label="Tirar este lançamento">Tirar</button></div>'; }).join('') : '<div class="saldo-data">Sem lançamentos.</div>') +
+      '<div class="ter-acoes">' + (Math.abs(terSaldo(d)) >= 0.005 ? '<button type="button" class="btn btn-ghost" data-ter="quitar" data-id="' + escapeHtml(d.id) + '">Acertar (dar por quitado)</button>' : '') + '<button type="button" class="btn-text" data-ter="apagar" data-id="' + escapeHtml(d.id) + '">Apagar a conta</button></div></div>';
+  }
+  return h + '</div>';
+}
+var terS = { ab: {} };
+function terHtml(){
+  var ds = terDocs().sort(function(a, b){ var sa = Math.abs(terSaldo(a)) < 0.005 ? 1 : 0, sb = Math.abs(terSaldo(b)) < 0.005 ? 1 : 0; return sa - sb || a.pessoa.localeCompare(b.pessoa, 'pt-BR'); });
+  if (!ds.length) return '';
+  var deve = 0, devo = 0; ds.forEach(function(d){ var s = terSaldo(d); if (s < 0) deve += -s; else devo += s; });
+  return '<div class="financeiro-secao-head"><h4>Compras para terceiros</h4></div><div class="saldo-data" style="margin-bottom:6px">Compras que você pagou por outras pessoas (Pix, débito ou cartão) e o que elas já te pagaram. <b>Não é despesa nem receita sua.</b>' + (deve > 0.004 ? ' Te devem <b>' + fmtMoeda(deve) + '</b>.' : '') + (devo > 0.004 ? ' Você deve <b>' + fmtMoeda(devo) + '</b> a quem pagou antes.' : '') + '</div>' + ds.map(terCardHtml).join('');
+}
+function terRender(){ var el = qs('extTerc'); if (el) el.innerHTML = terHtml() + terDatalistHtml(); }
+function terQuitar(id){
+  var d = extDocPorId(id); if (!d) return Promise.resolve();
+  var s = terSaldo(d); if (Math.abs(s) < 0.005) return Promise.resolve();
+  if (!confirm('Dar por quitada a conta de ' + d.pessoa + '? Vai entrar um acerto de ' + fmtMoeda(Math.abs(s)) + ' para o saldo ficar zerado.')) return Promise.resolve();
+  var hoje = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
+  return terAdd(d.pessoa, { tipo: s < 0 ? 'entrada' : 'saida', via: 'ajuste', valor: Math.abs(s), data: hoje, desc: 'Acerto manual' }).then(function(){ terRender(); toast('Conta quitada.'); });
+}
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-ter]') : null; if (!b) return;
+  var a = b.getAttribute('data-ter'), id = b.getAttribute('data-id');
+  if (a === 'abrir'){ terS.ab[id] = !terS.ab[id]; return terRender(); }
+  if (a === 'del'){ if (!confirm('Tirar este lançamento da conta? O saldo da pessoa muda.')) return; return terRemoverMov(id, b.getAttribute('data-m')).then(function(){ terRender(); }); }
+  if (a === 'quitar') return terQuitar(id);
+  if (a === 'apagar'){ var d = extDocPorId(id); if (d && confirm('Apagar a conta de ' + d.pessoa + ' e todos os lançamentos dela?')) return extApagar(id).then(function(){ terRender(); }); }
+});
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.ter-card{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;margin:0 0 8px;overflow:hidden}.ter-top{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 12px;background:transparent;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}.ter-nome{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ter-nome small{color:var(--ink-soft);font-size:var(--t1)}.ter-sit{font-size:var(--t2);font-weight:700;border-radius:99px;padding:3px 10px;white-space:normal;text-align:right}.ter-sit.dev{background:#fdf1d8;color:#7a4a00}.ter-sit.cre{background:#e3efff;color:#1b4f95}.ter-sit.ok{background:#e6f4ec;color:#1F8A4C}.ter-movs{padding:0 12px 10px}.ter-mov{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border);padding:6px 0;font-size:var(--t3)}.ter-mov span{flex:1;min-width:0;overflow-wrap:anywhere}.ter-x{min-height:44px;padding:0 8px;color:var(--urgente,#b42318)}.ter-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}';
+  document.head.appendChild(st);
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { terAdd: terAdd, terSaldo: terSaldo, terSugerir: terSugerir, terDocs: terDocs, terRender: terRender, fatExcluirCadastradas: function(){ return fatExcluirCadastradas(); } });
 })();
 
 /* ============================================================
@@ -37694,7 +37870,7 @@ function obraAbrirRetirada(){
 function obraConfirmarExcluir(id){
   var m = obraMov.filter(function(x){ return x.id === id; })[0]; if (!m) return;
   var par = m.grupo ? obraMov.filter(function(x){ return x.grupo === m.grupo && x.id !== id; }).length : 0;
-  var rot = m.tipo === 'gasto' ? 'o gasto "' + (m.descricao || '') + '"' : (m.tipo === 'liberacao' ? 'esta liberação' : (m.tipo === 'retirada' ? (obSoObra() ? 'esta devolução' : 'esta devolução à PF/PJ') : 'este aporte'));
+  var rot = m.tipo === 'gasto' ? 'o gasto "' + (m.descricao || '') + '"' : (m.tipo === 'liberacao' ? 'esta liberação' : (m.tipo === 'ajuste' ? 'este ajuste de saldo' : (m.tipo === 'retirada' ? (obSoObra() ? 'esta devolução' : 'esta devolução à PF/PJ') : 'este aporte')));
   obraAbrirForm('Excluir lançamento', '<div class="parcela-sum">Excluir ' + escapeHtml(rot) + ' de ' + fmtMoedaReal(m.valor) + '?' + (par ? ' Como foi lançado "pago direto da conta", o aporte (ou o gasto) ligado a ele também será excluído.' : '') + '</div>', function(){ return obraExcluirGrupo(id); }, 'Excluir', true);
 }
 
@@ -37755,14 +37931,14 @@ function renderObra(){
   var r = obraResumo(), h = '';
   var perc = r.orcamento > 0 ? r.pago / r.orcamento * 100 : 0, fin = cfg.financiamento;
   var folga = (fin.valor > 0 && cfg.orcamentoTotal > 0) ? r2(fin.valor - cfg.orcamentoTotal) : null;
-  var notaSaldo = 'aportes ' + fmtMoeda(r.aportado) + (r.liberado > 0.004 ? ' + liberações ' + fmtMoeda(r.liberado) : '') + (r.retirado > 0.004 ? (obSoObra() ? ' − devolvido a você ' : ' − devolvido à PF/PJ ') + fmtMoeda(r.retirado) : '') + ' − gastos pagos' + (r.sobra > 0.004 && r.etapas.length ? '<br>Sobra acima do que falta gastar nas etapas: <b id="obSobra">' + fmtMoeda(r.sobra) + '</b>' : '') + (r.faltaGastar > 0.004 ? '<br>Ainda a gastar nas etapas: ' + fmtMoeda(r.faltaGastar) + (r.saldo < r.faltaGastar - 0.004 ? ' · <b id="obFaltaDinheiro">faltam ' + fmtMoeda(r2(r.faltaGastar - r.saldo)) + ' de dinheiro</b>' : ' · o dinheiro cobre') : '');
+  var notaSaldo = 'aportes ' + fmtMoeda(r.aportado) + (r.liberado > 0.004 ? ' + liberações ' + fmtMoeda(r.liberado) : '') + (r.retirado > 0.004 ? (obSoObra() ? ' − devolvido a você ' : ' − devolvido à PF/PJ ') + fmtMoeda(r.retirado) : '') + ' − gastos pagos' + (Math.abs(r.ajustes) > 0.004 ? ' ' + (r.ajustes > 0 ? '+' : '−') + ' ajustes de saldo ' + fmtMoeda(Math.abs(r.ajustes)) : '') + (r.sobra > 0.004 && r.etapas.length ? '<br>Sobra acima do que falta gastar nas etapas: <b id="obSobra">' + fmtMoeda(r.sobra) + '</b>' : '') + (r.faltaGastar > 0.004 ? '<br>Ainda a gastar nas etapas: ' + fmtMoeda(r.faltaGastar) + (r.saldo < r.faltaGastar - 0.004 ? ' · <b id="obFaltaDinheiro">faltam ' + fmtMoeda(r2(r.faltaGastar - r.saldo)) + ' de dinheiro</b>' : ' · o dinheiro cobre') : '');
   var chipGasto = '<span class="fv-chip ' + (r.pago > 0.004 ? 'pend' : '') + '">Gasto ' + fmtMoeda(r.pago) + ' · ' + fmtPerc(perc) + ' do orçamento</span>' + (r.aPagar > 0.004 ? ' <span class="fv-chip neg">a pagar ' + fmtMoeda(r.aPagar) + '</span>' : '');
   h += '<div class="ob-cards ob-novo"><div class="financeiro-bloco rs-hero"><span class="fv-k">Dinheiro na conta da obra</span><button type="button" class="info-btn" data-ob-info="1" aria-expanded="false" aria-label="Mais informações"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".16"/><path d="M12 11v6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.4" fill="currentColor"/></svg></button><div class="fv-big' + (r.saldo < -0.004 ? ' neg' : '') + '">' + fmtMoeda(r.saldo) + '</div><div class="fv-pat-l"><span>' + chipGasto + '</span></div>' +
     obBarra(r.pago, r.aPagar, r.orcamento) + '<div class="info-nota fp-nota" data-ob-nota="1"><div>Escuro = pago · claro = a pagar</div><div style="margin-top:6px;">' + notaSaldo + '</div></div></div>' +
     '<div class="rs-tiles"><div class="fv-tile"><span class="fv-tl">' + fvIc('hammer', '#B7791E') + 'Orçamento</span><b>' + fmtMoeda(r.orcamento) + '</b><small>' + (r.orcamento > 0 ? fmtPerc(r.detalhado / r.orcamento * 100) + ' detalhado em etapas' : 'sem orçamento') + '</small></div>' +
     '<div class="fv-tile"><span class="fv-tl">' + fvIc('bank', '#2A78D6') + obRotCred(fin.tipo) + '</span><b>' + (fin.valor > 0 ? fmtMoeda(fin.valor) : '—') + '</b><small>' + obSitCred(fin) + (fin.banco ? ' · ' + escapeHtml(fin.banco) : '') + '</small></div></div>' +
     '<div class="fp-nota ob-notas">' + (extObraComparacaoHtml() ? extObraComparacaoHtml() + '<br>' : '') + 'Detalhado em etapas: ' + fmtMoeda(r.detalhado) + (r.semDetalhar > 0.004 ? ' · falta detalhar ' + fmtMoeda(r.semDetalhar) : '') + (folga !== null ? '<br>Financiamento: ' + (folga >= 0 ? 'folga de ' + fmtMoeda(folga) + ' sobre o orçamento' : 'faltam ' + fmtMoeda(-folga) + ' para o orçamento') : '') + '</div></div>';
-  h = '<div class="ini-acoes ob-tiles"><button type="button" class="acao acao-ouro" id="obraGastoBtn" title="Lançar gasto"><svg><use href="#ic-receipt"/></svg><span>Gasto</span></button><button type="button" class="acao" id="obraAporteBtn"><svg><use href="#ic-plus"/></svg><span>Aporte</span></button><button type="button" class="acao" id="obraLiberacaoBtn"><svg><use href="#ic-bank"/></svg><span>Liberação</span></button><button type="button" class="acao" id="obraRetiradaBtn" title="Devolver sobra à PF/PJ"><svg><use href="#ic-undo"/></svg><span>Devolver</span></button></div><div class="ob-edit"><button type="button" class="btn-text" id="obraEditarBtn">Editar a obra</button></div>' + h;
+  h = '<div class="ini-acoes ob-tiles"><button type="button" class="acao acao-ouro" id="obraGastoBtn" title="Lançar gasto"><svg><use href="#ic-receipt"/></svg><span>Gasto</span></button><button type="button" class="acao" id="obraAporteBtn"><svg><use href="#ic-plus"/></svg><span>Aporte</span></button><button type="button" class="acao" id="obraLiberacaoBtn"><svg><use href="#ic-bank"/></svg><span>Liberação</span></button><button type="button" class="acao" id="obraRetiradaBtn" title="Devolver sobra à PF/PJ"><svg><use href="#ic-undo"/></svg><span>Devolver</span></button><button type="button" class="acao" id="obraSaldoBtn" title="Atualizar o saldo da conta da obra para o que o banco mostra"><svg><use href="#ic-coin"/></svg><span>Saldo</span></button></div><div class="ob-edit"><button type="button" class="btn-text" id="obraEditarBtn">Editar a obra</button></div>' + h;
 
   h += obraContratosHtml(r, cfg);
 
@@ -37798,13 +37974,13 @@ function renderObra(){
   h += '</div>';
 
   /* dinheiro da obra */
-  var din = obraMovTodos().filter(function(m){ return m.tipo === 'aporte' || m.tipo === 'liberacao' || m.tipo === 'retirada'; }).sort(function(a, b){ return String(b.data || '').localeCompare(String(a.data || '')) || String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')); });
+  var din = obraMovTodos().filter(function(m){ return m.tipo === 'aporte' || m.tipo === 'liberacao' || m.tipo === 'retirada' || m.tipo === 'ajuste'; }).sort(function(a, b){ return String(b.data || '').localeCompare(String(a.data || '')) || String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')); });
   var origemTxt = { pf: obSoPF() ? (ffnAtivo() ? 'aporte da minha conta' : 'aporte de recursos próprios') : 'aporte da conta PF', pj: 'aporte da conta PJ', externo: 'já estava na conta da obra', terceiro: 'aporte de terceiro' };
   h += '<div class="ini-card"><div class="financeiro-secao-head"><h4>Dinheiro da obra</h4></div><div class="saldo-data" style="margin-bottom:6px;">' + (obSoObra() ? 'Aportes: recursos próprios ' + fmtMoeda(r.aportes.pf) : 'Aportes: PF ' + fmtMoeda(r.aportes.pf) + ' · PJ ' + fmtMoeda(r.aportes.pj)) + ' · direto na conta da obra ' + fmtMoeda(r.aportes.externo) + (r.aportes.terceiro > 0.004 ? ' · terceiros ' + fmtMoeda(r.aportes.terceiro) : '') + (r.liberado > 0.004 ? ' · liberações ' + fmtMoeda(r.liberado) : '') + (r.retirado > 0.004 ? (obSoObra() ? ' · devolvido a você ' : ' · devolvido à PF/PJ ') + fmtMoeda(r.retirado) : '') + '</div>';
   if (!din.length) h += '<div class="financeiro-vazio">Nenhum aporte ou liberação ainda.</div>';
   din.forEach(function(m){
-    h += '<div class="ob-gasto">' + fvIc(m.tipo === 'retirada' ? 'arrows' : (m.tipo === 'liberacao' ? 'bank' : 'wallet'), m.tipo === 'retirada' ? '#D93B3B' : (m.tipo === 'liberacao' ? '#2A78D6' : '#17895A')) + '<div class="ob-gasto-info"><b>' + (m.tipo === 'liberacao' ? 'Liberação do financiamento' : (m.tipo === 'retirada' ? 'Devolução à conta ' + (m.destino === 'pj' ? 'PJ' : 'PF') : (m.origem === 'terceiro' ? 'Aporte de ' + escapeHtml(m.pessoa || 'terceiro') : 'Aporte'))) + '</b><span class="saldo-data">' + escapeHtml(fmtData(String(m.data || '').slice(0, 10))) + (m.tipo === 'aporte' && m.origem !== 'terceiro' ? ' · ' + (origemTxt[m.origem] || '') : '') + (m.obs ? ' · ' + escapeHtml(m.obs) : '') + '</span></div>' +
-      '<div class="ob-gasto-val"><strong>' + (m.tipo === 'retirada' ? '− ' : '+ ') + fmtMoeda(m.valor) + '</strong><span>' + (m.virtual ? '<span class="saldo-data">veio de um recebimento: para desfazer, desfaça o recebimento</span>' : '<button type="button" class="btn-text" data-ob-del="' + escapeHtml(m.id) + '">Excluir</button>') + '</span></div></div>';
+    h += '<div class="ob-gasto">' + fvIc(m.tipo === 'retirada' ? 'arrows' : (m.tipo === 'liberacao' ? 'bank' : 'wallet'), (m.tipo === 'retirada' || (m.tipo === 'ajuste' && m.valor < 0)) ? '#D93B3B' : (m.tipo === 'liberacao' ? '#2A78D6' : (m.tipo === 'ajuste' ? '#B7791E' : '#17895A'))) + '<div class="ob-gasto-info"><b>' + (m.tipo === 'ajuste' ? 'Ajuste de saldo' + (m.origem === 'extrato' ? ' (extrato)' : '') : m.tipo === 'liberacao' ? 'Liberação do financiamento' : (m.tipo === 'retirada' ? 'Devolução à conta ' + (m.destino === 'pj' ? 'PJ' : 'PF') : (m.origem === 'terceiro' ? 'Aporte de ' + escapeHtml(m.pessoa || 'terceiro') : 'Aporte'))) + '</b><span class="saldo-data">' + escapeHtml(fmtData(String(m.data || '').slice(0, 10))) + (m.tipo === 'aporte' && m.origem !== 'terceiro' ? ' · ' + (origemTxt[m.origem] || '') : '') + (m.tipo === 'ajuste' ? ' · o banco mostrava ' + fmtMoeda(m.saldoInformado) + ', o app tinha ' + fmtMoeda(m.saldoAntes) : '') + (m.obs ? ' · ' + escapeHtml(m.obs) : '') + '</span></div>' +
+      '<div class="ob-gasto-val"><strong>' + ((m.tipo === 'retirada' || (m.tipo === 'ajuste' && m.valor < 0)) ? '− ' : '+ ') + fmtMoeda(Math.abs(m.valor)) + '</strong><span>' + (m.virtual ? '<span class="saldo-data">veio de um recebimento: para desfazer, desfaça o recebimento</span>' : '<button type="button" class="btn-text" data-ob-del="' + escapeHtml(m.id) + '">Excluir</button>') + '</span></div></div>';
   });
   h += '</div>';
   el.innerHTML = h;
@@ -37818,6 +37994,7 @@ function renderObra(){
     else if (t.id === 'obraAporteBtn') obraAbrirAporte();
     else if (t.id === 'obraLiberacaoBtn') obraAbrirLiberacao();
     else if (t.id === 'obraRetiradaBtn') obraAbrirRetirada();
+    else if (t.id === 'obraSaldoBtn') obraAbrirSaldo();
     else if (t.id === 'obraEtapaBtn') obraAbrirEtapa();
     else if (t.id === 'obraMOCriar') obraAbrirContrato();
     else if (t.hasAttribute('data-mo-editar')) obraAbrirContrato(t.getAttribute('data-mo-editar'));

@@ -33,7 +33,7 @@ check(await page.evaluate(() => document.querySelectorAll('.ob-etapa .ob-nm .ct-
 const cores = await page.evaluate(() => Array.from(document.querySelectorAll('.ob-etapa .ob-nm')).map(e => e.innerText.trim() + '=' + e.querySelector('.ct-ic').style.backgroundColor + '/' + e.querySelector('svg').innerHTML.length));
 check(new Set(cores.map(c => c.split('=')[1])).size >= 4, 'cada tipo de etapa tem ícone/cor própria (terraplanagem, fundação, elétrica, pintura, cobertura): ' + cores.join(' | '));
 check(await page.evaluate(() => document.querySelectorAll('.ob-mo .ob-mo-top .ct-ic').length) >= 1, 'os contratos de mão de obra têm ícone do tipo (pedreiro, eletricista…)');
-check(await page.evaluate(() => document.querySelectorAll('.ob-tiles .acao').length) === 4 && await page.evaluate(() => !!document.querySelector('.ob-tiles .acao-ouro#obraGastoBtn svg')), 'botões de ação no modelo do Início (ícone em cima, texto embaixo; "Lançar gasto" em dourado)');
+check(await page.evaluate(() => document.querySelectorAll('.ob-tiles .acao').length) === 5 && await page.evaluate(() => !!document.querySelector('.ob-tiles .acao-ouro#obraGastoBtn svg')), 'botões de ação no modelo do Início (ícone em cima, texto embaixo; "Lançar gasto" em dourado)');
 check(await page.evaluate(() => document.querySelectorAll('#obraWrap .ob-gasto > .ct-ic').length) >= 3, 'gastos e movimentos com ícone');
 check(await page.evaluate(() => document.querySelectorAll('[data-ob7-sec] > summary .ct-ic').length) === 5, 'as 5 seções recolhidas têm ícone');
 await page.click('#obraGastoBtn'); await page.waitForTimeout(500);

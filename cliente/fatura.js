@@ -6,7 +6,7 @@
    - a compra entra pela data da compra; parcela que não é a primeira cai no mês em que a fatura fecha; mostra o que falta das parcelas;
    - o vencimento vem do campo "Vencimento" do documento; se não houver, o app pergunta (nunca pelo nome do arquivo).
    ============================================================ */
-var fatS = { aba: 'conta', origem: 'tudo', sel: {}, lembrar: {}, troca: {}, rev: {}, forcar: {}, catAb: {}, difInclui: {}, info: '', erro: '' };
+var fatS = { aba: 'conta', origem: 'tudo', sel: {}, lembrar: {}, troca: {}, rev: {}, forcar: {}, catAb: {}, paga: {}, terc: {}, ultPessoa: '', difInclui: {}, info: '', erro: '' };
 function fatM(c){ return fmtMoeda(c / 100); }
 function fatOrigemOk(d){ var o = fatS.origem; if (o === 'tudo') return true; return o === 'cartao' ? d.origem === 'cartao' : d.origem !== 'cartao'; }
 function fatIc(label, t){ var v = (typeof catVisualDe === 'function') ? catVisualDe(label) : null; return '<span class="cat-ic" style="background:' + (v ? v.cor : '#8A93AD') + '">' + (typeof catSvg === 'function' ? catSvg(v ? v.lu : 'tag', t || 16) : '') + '</span>'; }
@@ -33,6 +33,7 @@ function fatChaveFatura(x, venc){ return (venc || x.vencimento || '') + '|' + (x
 function fatDuplicados(d){
   var x = d.dados, id = d.id, coluna = dcmColunaDe(d), ja = {}, hashes = [], ocorr = {}, dup = {};
   extratos.forEach(function(e){ if (e.tipo === 'diaadia' && e.origem === 'cartao' && e.fatura !== id) (e.linhas || []).forEach(function(l){ if (l.h) ja[l.h] = 1; }); });
+  if (typeof terDocs === 'function') terDocs().forEach(function(t){ (t.movs || []).forEach(function(m){ if (m.h && m.fatura !== id) ja[m.h] = 1; }); });
   var movs = []; try{ movs = extMovsApp(coluna); }catch(e){}
   x.itens.forEach(function(it, i){
     var h0 = fatHash(it); ocorr[h0] = (ocorr[h0] || 0) + 1; hashes[i] = h0 + '#' + ocorr[h0];
@@ -44,14 +45,26 @@ function fatDuplicados(d){
   return { dup: dup, hashes: hashes, mesma: mesma };
 }
 function fatCats(d){
-  var x = d.dados, sel = fatS.sel[d.id] || {}, grupos = {}, pend = {}, cats = {}, dd = fatDuplicados(d).dup, fc = fatS.forcar[d.id] || {};
+  var x = d.dados, sel = fatS.sel[d.id] || {}, grupos = {}, pend = {}, cats = {}, dd = fatDuplicados(d).dup, fc = fatS.forcar[d.id] || {}, tc = fatS.terc[d.id] || {};
   x.itens.forEach(function(it, i){
     if (dd[i] && !fc[i]) return;   /* duplicado: fora das categorias, a menos que ele mande lançar mesmo assim */
+    if (tc[i]) return;             /* compra de terceiro: não é gasto seu */
     var k = fatChave(it.t), esc = sel[k], auto = esc || fatCatAuto(it);
     if (auto){ var c = cats[auto] = cats[auto] || { n: 0, v: 0, idx: [] }; c.n++; c.v += it.v; c.idx.push(i); }
     else { var p = pend[k] = pend[k] || { k: k, t: it.t, n: 0, v: 0, idx: [] }; p.n++; p.v += it.v; p.idx.push(i); }
   });
   return { cats: cats, pend: pend };
+}
+/* despesas de cartão cadastradas à mão (não são faturas lidas): a fatura lida passa a ser a única despesa de cartão */
+function fatDespesasCadastradas(){
+  return despesas.filter(function(d){ return !window.despEhFatura(d) && !d.transferenciaId && (d.categoria === 'cartao' || /^\s*(CART[AÃ]O|FATURA)/i.test(String(d.nome || ''))); });
+}
+function fatExcluirCadastradas(){
+  var lista = fatDespesasCadastradas(); if (!lista.length) return Promise.resolve();
+  if (!confirm('Excluir ' + lista.length + ' despesa(s) de cartão cadastrada(s) à mão?\n\n' + lista.slice(0, 12).map(function(d){ return '• ' + d.nome + (d.tipo === 'unica' ? '' : ' (recorrente)'); }).join('\n') + '\n\nA fatura lida passa a ser a despesa de cartão. As excluídas ficam na lixeira por 30 dias.')) return Promise.resolve();
+  var cadeia = Promise.resolve();
+  lista.forEach(function(d){ cadeia = cadeia.then(function(){ return persistExcluiDespesaSimples(d.id); }); });
+  return cadeia.then(function(){ toast(lista.length + ' despesa(s) de cartão cadastrada(s) excluída(s).'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} });
 }
 function fatDespesasCartao(d){
   var x = d.dados, venc = (qs('fat_' + d.id + '_venc') || {}).value || x.vencimento; if (!venc) return [];
@@ -77,7 +90,7 @@ function fatCatLinhas(id, x, c, o){
   var h = '<button type="button" class="fat-cat fat-cat-b" data-fat="cat" data-id="' + escapeHtml(id) + '" data-c="' + escapeHtml(c) + '" aria-expanded="' + (ab ? 'true' : 'false') + '">' + fatIc(c) + '<span class="fat-cn">' + escapeHtml(c) + '<small>' + o.n + (o.n === 1 ? ' lançamento' : ' lançamentos') + ' · ' + (ab ? 'toque para fechar' : 'toque para ver') + '</small></span><b>' + fatM(o.v) + '</b><span class="fat-chev">' + (ab ? '▾' : '▸') + '</span></button>';
   if (!ab) return h;
   return h + '<div class="fat-linhas">' + o.idx.slice().sort(function(a, b){ return String(x.itens[b].dc || '').localeCompare(String(x.itens[a].dc || '')); }).map(function(i){
-    var it = x.itens[i]; return '<div class="fat-lin"><span>' + escapeHtml(fmtData(it.dc)) + ' · ' + escapeHtml(it.t) + (it.parcela ? ' <small>(' + it.parcela.n + '/' + it.parcela.m + ')</small>' : '') + (it.v < 0 ? ' <small>crédito</small>' : '') + '</span><b>' + fatM(it.v) + '</b></div>'; }).join('') + '</div>';
+    var it = x.itens[i]; return '<div class="fat-lin"><span>' + escapeHtml(fmtData(it.dc)) + ' · ' + escapeHtml(it.t) + (it.parcela ? ' <small>(' + it.parcela.n + '/' + it.parcela.m + ')</small>' : '') + (it.v < 0 ? ' <small>crédito</small>' : '') + '</span><b>' + fatM(it.v) + '</b>' + (it.v > 0 ? '<button type="button" class="btn-text fat-terc" data-fat="terc" data-id="' + escapeHtml(id) + '" data-i="' + i + '">É de terceiro</button>' : '') + '</div>'; }).join('') + '</div>';
 }
 /* o gasto do cartão conta no mês da FATURA (o mesmo mês da despesa "Fatura …", o do fechamento): quem paga a fatura quer ver as compras que entraram nela.
    Vale também para o que já estava lançado: o mês vem do fechamento guardado na fatura confirmada; a data de cada compra continua a verdadeira */
@@ -114,6 +127,11 @@ function fatCard(d){
     h += x.fechamentoLido ? '<div class="saldo-data">Dia de fechamento lido no arquivo: <b>' + escapeHtml(fmtData(x.fechamentoLido)) + '</b>. A fatura e as compras entram em <b>' + escapeHtml(mesLabel(fechaV.slice(0, 7))) + '</b>. O vencimento (acima) não muda isso: serve para a Central de atenção avisar e prever o pagamento.</div>'
       : '<div class="av">Não achei o dia de fechamento no arquivo. <b>Informe o dia em que o cartão fechou</b> (muda de mês a mês: 25 ou 26). Sugeri o dia 26 anterior ao vencimento' + (fechaV ? ': a fatura e as compras entram em <b>' + escapeHtml(mesLabel(fechaV.slice(0, 7))) + '</b>' : '') + '.</div>';
   }
+  /* a fatura lida é a despesa de cartão (a única): está paga ou não? Paga: entra na despesa já paga, na data informada; não paga: fica pendente até o vencimento */
+  var pg = fatS.paga[id] || '';
+  h += '<div class="fat-t">Esta fatura já foi paga?</div><div class="segmented fat-paga" role="group" aria-label="Fatura paga?"><button type="button" class="seg-btn' + (pg === 'sim' ? ' active' : '') + '" data-fat="paga" data-v="sim" data-id="' + escapeHtml(id) + '">Já paguei</button><button type="button" class="seg-btn' + (pg === 'nao' ? ' active' : '') + '" data-fat="paga" data-v="nao" data-id="' + escapeHtml(id) + '">Ainda não paguei</button></div>' +
+    (pg === 'sim' ? dcmCampo(id, 'pagaem', 'Data em que foi paga', 'date', (qs('dcm_' + id + '_pagaem') && qs('dcm_' + id + '_pagaem').value) || ((vencUsado && vencUsado <= todayISO()) ? vencUsado : todayISO())) : '') +
+    '<div class="saldo-data">' + (pg === 'sim' ? 'Vai para as despesas ' + (fam ? '' : 'da conta escolhida ') + 'como <b>despesa de cartão já paga</b>.' : (pg === 'nao' ? 'Vai para as despesas ' + (fam ? '' : 'da conta escolhida ') + 'como <b>despesa de cartão a pagar</b>, com o vencimento acima.' : '<b>Diga se já foi paga</b> para confirmar. A fatura lida vira a despesa de cartão (não precisa cadastrar a mesma despesa à mão).')) + '</div>';
   var nd = Object.keys(dupInfo.dup).length;
   if (dupInfo.mesma) h += '<div class="av">Esta fatura parece ser <b>a mesma já lançada</b> (vence ' + escapeHtml(fmtData(dupInfo.mesma.dados.vencimento)) + ', ' + fatM(dupInfo.mesma.dados.soma) + '). Os lançamentos repetidos não serão lançados de novo e a despesa da fatura não será duplicada.</div>';
   if (nd){
@@ -124,6 +142,11 @@ function fatCard(d){
   }
   var todasAb = cats.length && cats.every(function(c){ return fatS.catAb[id + '|' + c]; });
   h += '<div class="fat-t">Compras por categoria <button type="button" class="btn-text" data-fat="cats-todas" data-id="' + escapeHtml(id) + '">' + (todasAb ? 'Fechar todas' : 'Ver todos os lançamentos') + '</button></div>' + cats.map(function(c){ return fatCatLinhas(id, x, c, g.cats[c]); }).join('');
+  var tcx = fatS.terc[id] || {}, tcIdx = Object.keys(tcx).filter(function(i){ return x.itens[i]; });
+  if (tcIdx.length){
+    var totT = tcIdx.reduce(function(t, i){ return t + x.itens[i].v; }, 0);
+    h += '<div class="fat-t fat-pt">Compras de terceiros — não contam como gasto seu (' + tcIdx.length + ' · ' + fatM(totT) + ')</div>' + tcIdx.map(function(i){ var it = x.itens[i]; return '<div class="fat-lin"><span>' + escapeHtml(fmtData(it.dc)) + ' · ' + escapeHtml(it.t) + ' <small>(' + escapeHtml(tcx[i]) + ' te deve)</small></span><b>' + fatM(it.v) + '</b><button type="button" class="btn-text fat-terc" data-fat="terc-des" data-id="' + escapeHtml(id) + '" data-i="' + i + '">Desfazer</button></div>'; }).join('') + '<div class="saldo-data">Ao confirmar a fatura, essas compras vão para a conta de cada pessoa em “Compras para terceiros” (no Extratos). Quando ela te pagar por Pix, escolha “Pix de quem pediu a compra” na conferência do extrato.</div>';
+  }
   if (pends.length){
     h += '<div class="fat-t fat-pt">Sem categoria — escolha (' + nPend + ' lançamentos · ' + fatM(soPend) + ')</div>' + pends.map(function(p){
       return '<div class="fat-cat">' + '<span class="fat-cn">' + escapeHtml(p.t) + '<small>' + p.n + (p.n === 1 ? ' lançamento' : ' lançamentos') + '</small></span><b>' + fatM(p.v) + '</b>' + catSelectHtml('data-fat-cat="' + escapeHtml(id) + '" data-fat-k="' + escapeHtml(p.k) + '"', 'Outros') + '</div>';
@@ -140,8 +163,8 @@ function fatCard(d){
       '<div class="saldo-data">Comprometido nas próximas faturas: <b>' + fatM(x.futuras && x.futuras.total > 0 ? x.futuras.total : falta) + '</b>' + (parc.length > 8 ? ' (mostrando 8 de ' + parc.length + ' parceladas)' : '') + '</div>';
   }
   if ((x.ignorados || []).length) h += '<div class="saldo-data">Não contam como gasto: ' + x.ignorados.map(function(i){ return escapeHtml(i.t) + ' (' + escapeHtml(i.motivo) + ')'; }).join('; ') + '.</div>';
-  var desp = fatDespesasCartao(d);
-  if (desp.length) h += '<label class="fat-lembrar"><input type="checkbox" data-fat-troca="' + escapeHtml(id) + '"' + (fatS.troca[id] === false ? '' : ' checked') + '> Trocar a despesa “' + escapeHtml(desp[0].d.nome) + '”' + (desp[0].v != null ? ' (' + fatM(desp[0].v * 100) + ')' : '') + ' pelo detalhe desta fatura <small>(recomendado: não conta duas vezes)</small></label>';
+  var cad = fatDespesasCadastradas();
+  if (cad.length) h += '<div class="av">Há <b>' + cad.length + '</b> despesa(s) de cartão cadastrada(s) à mão (' + escapeHtml(cad.slice(0, 3).map(function(c){ return c.nome; }).join(', ')) + (cad.length > 3 ? '…' : '') + '). A fatura lida já vira a despesa de cartão: <button type="button" class="btn-text" data-fat="excl-cad">excluir as cadastradas à mão</button> para não duplicar.</div>';
   h += '<div class="ext-acoes"><button type="button" class="btn btn-primary" data-fat="confirmar" data-id="' + escapeHtml(id) + '">Confirmar a fatura</button><button type="button" class="btn-text" data-fat="ignorar" data-id="' + escapeHtml(id) + '">Ignorar</button></div></div>';
   return h;
 }
@@ -159,22 +182,26 @@ function fatFechamento(venc){
 /* data sugerida para o mês da fatura: no familiar, a de fechamento lida no PDF (ou a regra do dia 26); nos outros perfis, o vencimento */
 function fatFechaPadrao(x, venc){ return (typeof ppFamiliar === 'function' && ppFamiliar() && x && x.fechamentoLido) ? x.fechamentoLido : fatFechamento(venc); }
 /* a fatura como DESPESA no mês da fatura (o do vencimento), pelo total; o detalhe por categoria entra no mesmo mês e não conta de novo nas análises */
-function fatCriarDespesa(id, x, fecha, coluna){
+function fatCriarDespesa(id, x, fecha, coluna, pagamento){
   var venc = x.vencimento || '';
   var chave = fatChaveFatura(x, x.vencimento);
   if (typeof despesaPorFatura === 'function' && despesaPorFatura(id, chave)) return Promise.resolve();
   var tot = x.totalDespesa != null ? x.totalDespesa : (x.total != null ? x.total : x.soma), nome = 'Fatura ' + (x.banco || 'cartão') + (x.cartao ? ' final ' + x.cartao : '');
-  return Promise.resolve(persistNovaDespesa({ nome: nome, coluna: coluna, tipo: 'unica', categoria: 'cartao', valor: r2(tot / 100), data: venc || fecha, mesReferencia: fecha.slice(0, 7), pago: false, dataPagamento: null, pagoEm: null, parciais: [], valorPadrao: null, diaVencimento: null, ativa: true, pausadaAPartirDeMes: null, pagamentos: {}, faturaId: id, faturaChave: chave, observacoes: 'Fatura do cartão (' + (fecha && venc && fecha !== venc ? 'fecha em ' + fmtData(fecha) + ', ' : '') + (venc ? 'vence em ' + fmtData(venc) : 'sem vencimento') + '). Compras por categoria em Extratos › Cartão de crédito', origemDocumento: true }));
+  return Promise.resolve(persistNovaDespesa({ nome: nome, coluna: coluna, tipo: 'unica', categoria: 'cartao', valor: r2(tot / 100), data: venc || fecha, mesReferencia: fecha.slice(0, 7), pago: !!(pagamento && pagamento.pago), dataPagamento: (pagamento && pagamento.pago) ? pagamento.data : null, pagoEm: (pagamento && pagamento.pago) ? new Date().toISOString() : null, parciais: [], valorPadrao: null, diaVencimento: null, ativa: true, pausadaAPartirDeMes: null, pagamentos: {}, faturaId: id, faturaChave: chave, observacoes: 'Fatura do cartão (' + (fecha && venc && fecha !== venc ? 'fecha em ' + fmtData(fecha) + ', ' : '') + (venc ? 'vence em ' + fmtData(venc) : 'sem vencimento') + '). Compras por categoria em Extratos › Cartão de crédito', origemDocumento: true }));
 }
 function fatConfirmar(id){
   var d = extDocPorId(id); if (!d) return Promise.resolve();
   var x = d.dados, venc = dcmLer(id, 'venc') || x.vencimento || '';
   if (!venc){ toast('Informe o vencimento da fatura.'); return Promise.resolve(); }
+  var pagaR = fatS.paga[id], pagaEmR = dcmLer(id, 'pagaem') || '';
+  if (pagaR !== 'sim' && pagaR !== 'nao'){ toast('Diga se a fatura já foi paga.'); return Promise.resolve(); }
+  if (pagaR === 'sim' && !/^\d{4}-\d{2}-\d{2}$/.test(pagaEmR)){ toast('Informe a data em que a fatura foi paga.'); return Promise.resolve(); }
   var coluna = dcmColunaDe(d), sel = fatS.sel[id] || {}, cfg = extCfg(), regras = Object.assign({}, cfg.regras || {}), mudouRegra = false, porMes = {};
   var fecha = dcmLer(id, 'fecha') || fatFechaPadrao(x, venc), mesF = fecha.slice(0, 7);
-  var dupC = fatDuplicados(d), fcC = fatS.forcar[id] || {}, nLanc = 0;
+  var dupC = fatDuplicados(d), fcC = fatS.forcar[id] || {}, nLanc = 0, tcC = fatS.terc[id] || {}, tercLista = [];
   x.itens.forEach(function(it, i){
     if (dupC.dup[i] && !fcC[i]) return;   /* já estava lançado: não lança de novo */
+    if (tcC[i]){ tercLista.push({ it: it, i: i, pessoa: tcC[i] }); return; }   /* compra de terceiro: vai para a conta da pessoa, não para os gastos */
     nLanc++;
     var k = fatChave(it.t), esc = sel[k], cat = esc || fatCatAuto(it) || 'Outros';
     if (esc && fatS.lembrar[id] !== false && k){ regras[k] = esc; mudouRegra = true; }
@@ -183,19 +210,21 @@ function fatConfirmar(id){
     doc.linhas.push({ id: uid(), d: it.d, t: String(it.t).slice(0, 80) + (it.parcela ? ' (' + it.parcela.n + '/' + it.parcela.m + ')' : ''), v: v, c: cat, h: dupC.hashes[i] || '' });
   });
   var meses = Object.keys(porMes), cadeia = Promise.resolve();
+  tercLista.forEach(function(t){ cadeia = cadeia.then(function(){ return terAdd(t.pessoa, { tipo: 'saida', via: 'cartao', valor: r2(t.it.v / 100), data: t.it.dc || t.it.d, desc: String(t.it.t).slice(0, 80) + (t.it.parcela ? ' (' + t.it.parcela.n + '/' + t.it.parcela.m + ')' : ''), h: dupC.hashes[t.i] || '', fatura: id, fk: id + '|' + t.i }); }); });
   meses.forEach(function(m){ var o = porMes[m]; cadeia = cadeia.then(function(){ return extGravar(o.id, { tipo: 'diaadia', mes: o.mes, conta: 'cartao:' + id, coluna: coluna, origem: 'cartao', fatura: id, cats: o.cats, linhas: o.linhas, atualizadoEm: new Date().toISOString() }); }); });
   cadeia = cadeia.then(function(){ return mudouRegra ? persistExtCfg({ regras: regras }) : null; });
-  cadeia = cadeia.then(function(){ return fatCriarDespesa(id, Object.assign({}, x, { vencimento: venc, totalDespesa: (x.diferenca && fatS.difInclui[id] === false) ? x.soma : x.total }), fecha, coluna); });   /* não duplica a despesa se a mesma fatura (mesmo vencimento e total) já tem uma */
+  cadeia = cadeia.then(function(){ return fatCriarDespesa(id, Object.assign({}, x, { vencimento: venc, totalDespesa: (x.diferenca && fatS.difInclui[id] === false) ? x.soma : x.total }), fecha, coluna, { pago: pagaR === 'sim', data: pagaEmR }); });   /* não duplica a despesa se a mesma fatura (mesmo vencimento e total) já tem uma */
   var tr = fatS.troca[id] !== false ? fatDespesasCartao(d).filter(function(c){ return !window.despEhFatura(c.d); })[0] : null;
   if (tr && typeof persistPatchDespesa === 'function') cadeia = cadeia.then(function(){ return persistPatchDespesa(tr.d, { faturaMeses: (tr.d.faturaMeses || []).concat([tr.mes]) }); });
   return cadeia.then(function(){ return extGravar(d.id, Object.assign({}, d, { status: 'concluido', concluidoEm: new Date().toISOString(), coluna: coluna, docsDD: meses.map(function(m){ return porMes[m].id; }), dados: Object.assign({}, x, { vencimento: venc, fechamento: fecha }) })); })
-    .then(function(){ toast('Fatura lançada: ' + nLanc + ' lançamentos' + (nLanc < x.itens.length ? ' (' + (x.itens.length - nLanc) + ' já estavam lançados e foram ignorados)' : '') + ' em ' + meses.length + (meses.length === 1 ? ' mês' : ' meses') + '.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} })
+    .then(function(){ if (tercLista.length) fatS.terc[id] = {}; toast('Fatura lançada: ' + nLanc + ' lançamentos' + (tercLista.length ? ' + ' + tercLista.length + ' compra(s) de terceiros na conta de quem pediu' : '') + (nLanc < x.itens.length - tercLista.length ? ' (' + (x.itens.length - nLanc - tercLista.length) + ' já estavam lançados e foram ignorados)' : '') + ' em ' + meses.length + (meses.length === 1 ? ' mês' : ' meses') + '.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} })
     .catch(function(e){ console.error('fatura', e); toast('Não consegui lançar a fatura. Tente de novo.'); });
 }
 function fatDesfazer(id){
   var d = extDocPorId(id); if (!d) return Promise.resolve();
   var ids = d.docsDD || [], cadeia = Promise.resolve();
   ids.forEach(function(i){ cadeia = cadeia.then(function(){ return extApagar(i); }); });
+  if (typeof terRemoverFatura === 'function') cadeia = cadeia.then(function(){ return terRemoverFatura(id); });
   var dp = (typeof despesaPorFatura === 'function') ? despesaPorFatura(id) : null;
   if (dp && typeof persistExcluiDespesaSimples === 'function') cadeia = cadeia.then(function(){ return persistExcluiDespesaSimples(dp.id); });
   return cadeia.then(function(){ return extGravar(d.id, Object.assign({}, d, { status: 'pendente', concluidoEm: null, docsDD: [] })); }).then(function(){ toast('Fatura desfeita: voltou para conferir.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} });
@@ -243,7 +272,7 @@ function fatOrigemSegHtml(){
         if (!barra){ wrap.insertAdjacentHTML('afterbegin', nova); } else if (barra.outerHTML !== nova){ barra.outerHTML = nova; }
         var cart = qs('fatCartao'); if (!cart){ cart = document.createElement('div'); cart.id = 'fatCartao'; wrap.appendChild(cart); }
         var isC = fatS.aba === 'cartao';
-        ['extTopo', 'extPend', 'extDia', 'extJa', 'extHist'].forEach(function(i){ var e = qs(i); if (e) e.style.display = isC ? 'none' : ''; });
+        ['extTopo', 'extPend', 'extTerc', 'extDia', 'extJa', 'extHist'].forEach(function(i){ var e = qs(i); if (e) e.style.display = isC ? 'none' : ''; });
         cart.style.display = isC ? '' : 'none';
         if (isC){ try{ fatS.info = (impEstado && impEstado.info) || ''; fatS.erro = (impEstado && impEstado.erro) || ''; }catch(e){} var h = fatAbaHtml(); if (cart.getAttribute('data-h') !== h){ cart.innerHTML = h; cart.setAttribute('data-h', h); } }
       }catch(e){ console.error('fatura', e); }
@@ -260,6 +289,10 @@ function fatOrigemSegHtml(){
     if (a === 'revisar'){ fatS.rev[id] = !fatS.rev[id]; return renderExtratos(); }
     if (a === 'cat'){ var kc = id + '|' + b.getAttribute('data-c'); fatS.catAb[kc] = !fatS.catAb[kc]; return renderExtratos(); }
     if (a === 'cats-todas'){ var dx = extDocPorId(id); if (dx){ var gx = fatCats(dx), cs = Object.keys(gx.cats), todas = cs.length && cs.every(function(c){ return fatS.catAb[id + '|' + c]; }); cs.forEach(function(c){ fatS.catAb[id + '|' + c] = !todas; }); } return renderExtratos(); }
+    if (a === 'terc'){ var ii = b.getAttribute('data-i'), nomeT = prompt('Compra de quem? Escreva o nome de quem pediu e vai te pagar (a compra sai dos seus gastos e vai para a conta dessa pessoa):', fatS.ultPessoa || ''); if (!nomeT || !nomeT.trim()) return; fatS.ultPessoa = nomeT.trim(); (fatS.terc[id] = fatS.terc[id] || {})[ii] = nomeT.trim(); return renderExtratos(); }
+    if (a === 'terc-des'){ if (fatS.terc[id]) delete fatS.terc[id][b.getAttribute('data-i')]; return renderExtratos(); }
+    if (a === 'paga'){ fatS.paga[id] = b.getAttribute('data-v'); return renderExtratos(); }
+    if (a === 'excl-cad') return fatExcluirCadastradas();
     if (a === 'confirmar') return fatConfirmar(id);
     if (a === 'ignorar'){ var d = extDocPorId(id); if (d) return extGravar(d.id, Object.assign({}, d, { status: 'ignorado' })).then(function(){ renderExtratos(); }); }
     if (a === 'desfazer') return fatDesfazer(id);

@@ -27,7 +27,7 @@ if (process.env.DEBUG_FT) console.log('DEBUG', t.slice(0, 900));
 check(/Dia de fechamento lido no arquivo: 25\/11\/2026/.test(t) && /novembro de 2026/.test(t), 'PDF: o dia de fechamento (25/11/2026) é lido e a fatura entra em novembro');
 check(await page.evaluate(() => document.querySelectorAll('#fatCartao input[type=date]')[1].value) === '2026-11-25', 'o campo do dia de fechamento já vem preenchido com 25/11/2026 (e não com o do próximo fechamento)');
 check(/Dia em que o cartão fechou/.test(t), 'no familiar o campo se chama "Dia em que o cartão fechou"');
-await page.click('#fatCartao [data-fat="confirmar"]'); await page.waitForTimeout(2500);
+await page.click('#fatCartao  [data-fat="paga"][data-v="nao"]'); await page.waitForTimeout(300); await page.click('#fatCartao  [data-fat="confirmar"]'); await page.waitForTimeout(2500);
 let D = await dados();
 check(D.desp.length === 1 && D.desp[0].mesReferencia === '2026-11' && D.desp[0].data === '2026-12-02', 'a despesa da fatura entra no mês do fechamento (novembro) e guarda o VENCIMENTO (02/12) como data, para a Central de atenção');
 check(D.dd.length === 1 && D.dd[0].mes === '2026-11' && D.dd[0].linhas.length === 3 && D.dd[0].linhas.some((l) => l.d === '2026-10-18'), 'as compras ficam no mês do fechamento (inclusive a de 18/10), cada uma com a data verdadeira');
@@ -41,7 +41,7 @@ check(/Não achei o dia de fechamento no arquivo/.test(t) && /Informe o dia em q
 await page.fill('#fatCartao input[type=date] >> nth=0', '2026-12-02'); await page.dispatchEvent('#fatCartao input[type=date] >> nth=0', 'change'); await page.waitForTimeout(500);
 check(await page.evaluate(() => document.querySelectorAll('#fatCartao input[type=date]')[1].value) === '2026-11-26', 'sem a data no arquivo, sugere o dia 26 anterior ao vencimento (26/11/2026)');
 await page.fill('#fatCartao input[type=date] >> nth=1', '2026-11-25'); await page.dispatchEvent('#fatCartao input[type=date] >> nth=1', 'change'); await page.waitForTimeout(400);
-await page.click('#fatCartao [data-fat="confirmar"]'); await page.waitForTimeout(2500); D = await dados();
+await page.click('#fatCartao  [data-fat="paga"][data-v="nao"]'); await page.waitForTimeout(300); await page.click('#fatCartao  [data-fat="confirmar"]'); await page.waitForTimeout(2500); D = await dados();
 if (process.env.DEBUG_FT) console.log('DEBUG-D', JSON.stringify({ d: D.desp.map((x) => [x.mesReferencia, x.data, x.valor]), dd: D.dd.map((x) => [x.id, x.mes]) }));
 check(D.desp.length === 1 && D.desp[0].mesReferencia === '2026-11' && D.desp[0].data === '2026-12-02' && D.dd.every((d) => d.mes === '2026-11'), 'a pessoa informou o fechamento 25/11 e o vencimento 02/12: despesa e compras em novembro, vencimento guardado');
 // (C) lançamentos de cartão que JÁ existiam: seguem a regra do fechamento sozinhos (sem reenviar nada)

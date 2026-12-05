@@ -31,7 +31,7 @@ await p.evaluate(() => { const s = [...document.querySelectorAll('#fatCartao sel
 await p.waitForTimeout(500);
 if (process.env.DEBUG_FT) console.log('DEBUG-SEL', await p.evaluate(() => JSON.stringify(window.__horusTeste.fatS.sel) + ' | ' + [...document.querySelectorAll('#fatCartao select[data-fat-k]')].map((e) => e.getAttribute('data-fat-k') + '=' + e.value).join(';')));
 await p.fill('#fatCartao input[type=date]', dia(20)); await p.dispatchEvent('#fatCartao input[type=date]', 'change'); await p.waitForTimeout(400);
-await p.click('#fatCartao [data-fat="confirmar"]'); await p.waitForTimeout(2200);
+await p.click('#fatCartao  [data-fat="paga"][data-v="nao"]'); await p.waitForTimeout(300); await p.click('#fatCartao  [data-fat="confirmar"]'); await p.waitForTimeout(2200);
 const docs = await p.evaluate(async () => (await (await fetch('/api/db/extratos')).json()).docs.map((d) => d.data).filter((d) => d.tipo === 'diaadia' && d.origem === 'cartao'));
 const soma = docs.reduce((t, d) => t + Object.values(d.cats).reduce((a, c) => a + c.v, 0), 0), nLin = docs.reduce((t, d) => t + d.linhas.length, 0);
 check(docs.length >= 1 && Math.abs(soma - 357) < 0.005 && nLin === 8, 'a fatura vira dia a dia do cartão: ' + nLin + ' lançamentos, R$ ' + soma.toFixed(2) + ' (esperado 8 e R$ 357,00 = 100+50+30+54+8+90+10+15)');
