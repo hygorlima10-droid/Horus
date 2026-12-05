@@ -200,10 +200,11 @@ export function posProcessarNoNavegador({ dic, zona, maxSeg }) {
 
 /* roda no navegador: procuração numa página só. Se o texto não cabe, a letra diminui aos poucos (de 11 pt até no mínimo `minPt`, 9 pt como no Word); nada abaixo de `minPt`
    (o que já era menor, como o rodapé das assinaturas, não muda). Formatação, cores, filetes e proporções continuam as mesmas; só o tamanho do texto muda.
-   Último recurso, se nem em 9 pt couber: os espaços entre os blocos diminuem até a metade; se ainda assim não couber, a procuração segue em mais de uma página (paginarSeExceder).
+   Último recurso, se nem em 9 pt couber: os espaços entre os blocos diminuem até 25%; depois, excepcionalmente, a letra desce até 8 pt (extrPt); se ainda assim não couber, a procuração segue em mais de uma página com 9 pt (paginarSeExceder).
    A hifenização e o acerto das últimas linhas (posProcessar) mudam a altura do texto, então cada tentativa de tamanho passa por eles e se mede o resultado de verdade. */
 export function ajustarEPosProcessar(cfg, posProcessar) {
-  const { H, minPt } = cfg;
+  const { H, minPt } = cfg, extrPt = cfg.extrPt || minPt;   // extrPt: último recurso, só quando nem em 9 pt com os espaços no mínimo cabe
+  let piso = minPt;   // menor tamanho que a tentativa atual pode usar
   const corpo = document.querySelector('.corpo');
   if (!corpo) { posProcessar(cfg); return; }
   const alvo = H / 0.75;   // altura útil em px
@@ -216,10 +217,10 @@ export function ajustarEPosProcessar(cfg, posProcessar) {
   const espOrig = [...corpo.querySelectorAll('p, .sigt')].map((e) => { const c = getComputedStyle(e); return { mt: parseFloat(c.marginTop), mb: parseFloat(c.marginBottom), h: e.classList.contains('vaz') ? parseFloat(c.height) : null, pt: parseFloat(c.paddingTop), pb: parseFloat(c.paddingBottom) }; });
   const tentar = (k, f) => {
     corpo.innerHTML = html0;
-    if (k < 1) [...corpo.querySelectorAll(sel)].forEach((e, i) => { e.style.fontSize = Math.max(Math.min(orig[i], minPt), orig[i] * k).toFixed(3) + 'pt'; });
+    if (k < 1) [...corpo.querySelectorAll(sel)].forEach((e, i) => { e.style.fontSize = Math.max(Math.min(orig[i], piso), orig[i] * k).toFixed(3) + 'pt'; });
     if (f < 1) [...corpo.querySelectorAll('p, .sigt')].forEach((e, i) => { const x = espOrig[i]; e.style.marginTop = (x.mt * f) + 'px'; e.style.marginBottom = (x.mb * f) + 'px'; if (x.h != null) e.style.height = (x.h * f) + 'px'; if (e.classList.contains('sigt')) { e.style.paddingTop = (x.pt * f) + 'px'; e.style.paddingBottom = (x.pb * f) + 'px'; } });
     posProcessar(cfg);
-    document.body.setAttribute('data-fonte-pt', (corpoPt * k > minPt ? corpoPt * k : Math.max(minPt, corpoPt * k)).toFixed(2));
+    document.body.setAttribute('data-fonte-pt', (corpoPt * k > piso ? corpoPt * k : Math.max(piso, corpoPt * k)).toFixed(2));
     return cabe();
   };
   if (tentar(1, 1)) { document.body.setAttribute('data-fonte-pt', '11'); return; }
@@ -227,11 +228,17 @@ export function ajustarEPosProcessar(cfg, posProcessar) {
   const busca = (a, b, f2) => { let lo = a, hi = b; for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (f2(mid)) lo = mid; else hi = mid; } return lo; };
   if (tentar(kmin, 1)) { const k = busca(kmin, 1, (m) => tentar(m, 1)); tentar(k, 1); if (!cabe()) tentar(kmin, 1); return; }
   document.body.setAttribute('data-fonte-pt', String(minPt));
-  if (!tentar(kmin, 0.25)) return;   // continua em mais de uma página
-  const f = busca(0.25, 1, (m) => tentar(kmin, m)); tentar(kmin, f); if (!cabe()) tentar(kmin, 0.25);
+  if (tentar(kmin, 0.25)) { const f = busca(0.25, 1, (m) => tentar(kmin, m)); tentar(kmin, f); if (!cabe()) tentar(kmin, 0.25); return; }
+  // exceção (pedido do proprietário, 5/12/2026): a letra pode ir abaixo de 9 pt, até no mínimo extrPt (8 pt), com os espaços já no mínimo; depois os espaços voltam a crescer até onde couber
+  if (extrPt < minPt) {
+    piso = extrPt; const k8 = extrPt / corpoPt;
+    if (tentar(k8, 0.25)) { const k = busca(k8, kmin, (m) => tentar(m, 0.25)); const f = busca(0.25, 1, (m) => tentar(k, m)); tentar(k, f); if (!cabe()) tentar(k, 0.25); return; }
+  }
+  // nem em 8 pt cabe: segue para a página seguinte, com a letra normal de 9 pt e os espaços de sempre
+  piso = minPt; tentar(kmin, 1); document.body.setAttribute('data-fonte-pt', String(minPt));
 }
 
 // o script que roda na página: espera as fontes, pós-processa e avisa que está pronto
 /* o empacotador do Worker (esbuild) injeta __name(...) nas funções; na página ele não existe, então os scripts embutidos definem um neutro */
 export const NOME_NEUTRO = 'var __name=function(t){return t};';
-export const scriptUnica = (dic, deco, H, umaPagina = false) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;${umaPagina ? `(${ajustarEPosProcessar.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3, H, minPt: 9 })}, ${posProcessarNoNavegador.toString()});` : `(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});`}(${paginarSeExceder.toString()})(${JSON.stringify({ H, deco })});(${ajustarRodape.toString()})();document.body.setAttribute('data-pronto','1');})();`;
+export const scriptUnica = (dic, deco, H, umaPagina = false) => `${NOME_NEUTRO}(async()=>{await document.fonts.ready;${umaPagina ? `(${ajustarEPosProcessar.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3, H, minPt: 9, extrPt: 8 })}, ${posProcessarNoNavegador.toString()});` : `(${posProcessarNoNavegador.toString()})(${JSON.stringify({ dic, zona: 30, maxSeg: 3 })});`}(${paginarSeExceder.toString()})(${JSON.stringify({ H, deco })});(${ajustarRodape.toString()})();document.body.setAttribute('data-pronto','1');})();`;

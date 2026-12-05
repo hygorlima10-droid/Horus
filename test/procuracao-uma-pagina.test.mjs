@@ -1,5 +1,5 @@
-// Procuração (e procuração para vistas) sempre numa página só: o texto diminui sozinho (de 11 pt até no mínimo 9 pt) para caber; a formatação não muda.
-// Procuração curta continua em 11 pt. Se nem em 9 pt couber, os espaços entre os blocos diminuem até a metade; só depois disso a procuração segue em mais de uma página.
+// Procuração (e procuração para vistas) sempre numa página só: o texto diminui sozinho (de 11 pt até 9 pt) para caber; excepcionalmente desce até 8 pt; a formatação não muda.
+// Procuração curta continua em 11 pt. Se nem em 9 pt couber, os espaços diminuem até 25%; depois a letra pode descer até 8 pt; só se nem assim couber a procuração segue para a página seguinte (com 9 pt).
 // Use: node test/rodar.mjs procuracao-uma-pagina   (grupo unitários; Chromium e pdftotext)
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const pj = (n, k) => ({ tipo: 'pj', nome: n, cnpj: '00.000.000/0001-91', sede: '
 const advs = (n) => [ADV1(), ADV2(), EXTERNO(), { ...ADV1(), nome: 'Roberto de Fora Neto', oab: { uf: 'GO', numero: '55555' } }, { ...ADV2(), nome: 'Luciana Prado Rocha', oab: { uf: 'GO', numero: '66666' } }, { ...ADV1(), nome: 'Marcos Antônio Rezende', oab: { uf: 'GO', numero: '77777' } }].slice(0, n);
 const base = { data: '2026-12-05', local: 'Rio Verde', endereco: 'Fazenda Exemplo, n.º 10, Zona Rural, Rio Verde-GO, CEP 75900-000', poderes: PODERES_PADRAO.slice(), especial: '' };
 const longo = 'poderes especiais para desistir, transigir, firmar compromisso, receber e dar quitação, prestar declarações, requerer a gratuidade da justiça, levantar alvarás, RPVs e precatórios, firmar acordos judiciais e extrajudiciais e praticar todos os demais atos necessários ao fiel cumprimento deste mandato, em qualquer juízo, instância ou tribunal, inclusive para os fins de cumprimento de sentença, execução, liquidação e recursos';
-// { fonte: 11 } = tem que ficar em 11 pt; { extremo: true } = tanta gente que nem em 9 pt cabe numa folha: só se confere que o texto nunca passa de 9 pt para baixo e que segue em poucas páginas
+// { fonte: 11 } = tem que ficar em 11 pt; { extremo: true } = tanta gente que nem em 8 pt cabe numa folha: segue para a página seguinte, com 9 pt; abaixo9 = só cabe entre 8 e 9 pt
 const CASOS = {
   'curta-1-pf': ['procuracao', { ...base, outorgantes: [pf('Maria Aparecida dos Santos')], outorgados: advs(1), objeto: '' }, { fonte: 11 }],
   'media-casal-3-adv': ['procuracao', { ...base, outorgantes: [pf('Maria Aparecida dos Santos'), pf('João Carlos da Silva', 'M')], outorgados: advs(3), objeto: 'Ação Anulatória de Leilão Extrajudicial com pedido de tutela de urgência' }, {}],
@@ -27,6 +27,7 @@ const CASOS = {
   'pj-3-reps-3-adv': ['procuracao', { ...base, outorgantes: [pj('A CONSTRUTORA E MULT CASA MATERIAIS PARA CONSTRUCAO LTDA.', 3)], outorgados: advs(3), objeto: 'Ação de Cobrança contra o Banco Exemplo S.A.' }, {}],
   'vistas-4-pf-3-adv': ['vistas', { ...base, outorgantes: [pf('Maria Aparecida dos Santos'), pf('João Carlos da Silva', 'M'), pf('Ana Clara Ribeiro'), pf('Pedro Henrique Alves', 'M')], outorgados: advs(3), autos: '0000123-45.2026.8.09.0004' }, {}],
   'vistas-curta': ['vistas', { ...base, outorgantes: [pf('Maria Aparecida dos Santos')], outorgados: advs(1), autos: '0000123-45.2026.8.09.0004' }, { fonte: 11 }],
+  'abaixo-9-4-pf-4-adv-especial': ['procuracao', { ...base, outorgantes: [pf('Maria Aparecida dos Santos'), pf('João Carlos da Silva', 'M'), pf('Ana Clara Ribeiro'), pf('Pedro Henrique Alves', 'M')], outorgados: advs(4), objeto: 'Ação de Inventário e Partilha de bens deixados por Antônio Carlos da Silva', especial: longo }, { abaixo9: true }],
   'extremo-4-pf-6-adv-especial-longo': ['procuracao', { ...base, outorgantes: [pf('Maria Aparecida dos Santos'), pf('João Carlos da Silva', 'M'), pf('Ana Clara Ribeiro'), pf('Pedro Henrique Alves', 'M')], outorgados: advs(6), objeto: 'Ação de Inventário e Partilha de bens deixados por Antônio Carlos da Silva', especial: longo }, { extremo: true }],
   'extremo-pj-dupla-4-reps-6-adv': ['procuracao', { ...base, outorgantes: [pj('A CONSTRUTORA E MULT CASA MATERIAIS PARA CONSTRUCAO LTDA.', 4), pj('COOPERATIVA AGROPECUARIA DO SUDOESTE GOIANO LTDA.', 4)], outorgados: advs(6), objeto: 'Ação de Cobrança contra o Banco Exemplo S.A.', especial: longo }, { extremo: true }],
 };
@@ -45,8 +46,11 @@ for (const [nome, [modelo, dados, esp]] of Object.entries(CASOS)) {
   const f = join(dir, nome + '.pdf'); writeFileSync(f, await p.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })); await p.close();
   const pags = execFileSync('pdfinfo', [f], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)[1];
   console.log(`  ${nome}: ${pags} página(s), texto de ${info.corpo.toFixed(2)} pt${info.fonte && info.fonte < 11 ? '' : ''}, ocupa ${info.altura.toFixed(0)} de 686 pt`);
-  if (esp.extremo) check(Number(pags) <= 3, `${nome}: caso extremo (nem em 9 pt cabe em uma folha): segue em poucas páginas (${pags})`); else check(pags === '1' && info.paginas === 1, `${nome}: a procuração fica em UMA página (${pags})`);
-  check(info.corpo >= 8.99, `${nome}: o texto nunca fica abaixo de 9 pt (${info.corpo.toFixed(2)})`);
+  if (esp.extremo) { check(Number(pags) >= 2 && Number(pags) <= 3, `${nome}: caso extremo (nem em 8 pt cabe em uma folha): segue para a página seguinte (${pags})`); check(info.corpo >= 8.99, `${nome}: e então volta à letra de 9 pt (${info.corpo.toFixed(2)})`); }
+  else check(pags === '1' && info.paginas === 1, `${nome}: a procuração fica em UMA página (${pags})`);
+  check(info.corpo >= 7.99, `${nome}: o texto nunca fica abaixo de 8 pt (${info.corpo.toFixed(2)})`);
+  if (!esp.extremo && !esp.abaixo9) check(info.corpo >= 8.99, `${nome}: só desce de 9 pt quando é preciso (${info.corpo.toFixed(2)})`);
+  if (esp.abaixo9) check(info.corpo < 8.99, `${nome}: exceção: só cabe numa folha entre 8 e 9 pt (${info.corpo.toFixed(2)})`);
   if (!esp.extremo) check(info.altura <= 686, `${nome}: o conteúdo cabe na altura útil (${info.altura.toFixed(1)} pt)`);
   if (esp.fonte) check(Math.abs(info.corpo - esp.fonte) < 0.01, `${nome}: procuração curta continua em ${esp.fonte} pt (${info.corpo.toFixed(2)})`);
   else check(info.corpo < 11, `${nome}: o texto diminuiu para caber (${info.corpo.toFixed(2)} pt)`);
