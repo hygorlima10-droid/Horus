@@ -27,5 +27,5 @@ export function montarHtml(modelo, dadosBrutos, ativos, hifenizar, rodape) {   /
   if (modelo === 'contrato') return htmlPaginado(blocosContrato(d, { assinaturaSrc: d.assinaturaImagem || '' }), A, rodape || '');
   const corpo = modelos[modelo](d);
   const deco = decoracao('{{K}}', '{{N}}', A, rodape || '', TITULO_FOLHA[modelo] || 'Minuta');   // papel timbrado da 2ª página em diante, se o texto não couber numa só
-  return paginaUnica(corpo, A, scriptUnica(dicionarioHifen(corpo, hifenizar), deco, PAG.alturaUtil), rodape || '');
+  return paginaUnica(corpo, A, scriptUnica(dicionarioHifen(corpo, hifenizar), deco, PAG.alturaUtil, modelo === 'procuracao' || modelo === 'vistas'), rodape || '');
 }

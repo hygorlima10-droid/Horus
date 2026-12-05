@@ -122,7 +122,14 @@ r = await dono('POST', '/api/minutas/html', { modelo: 'contrato', dados: { ...da
   check(r.s === 200, 'procuração longa: o servidor aceita (' + r.s + ')'); erros.length = 0; await pg.setContent(r.t); let pronto2 = true; try { await pg.waitForSelector('body[data-pronto="1"]', { timeout: 20000 }); } catch (e) { pronto2 = false; }
   if (!pronto2) check(false, 'procuração longa: a página não ficou pronta — ' + erros.join(' | '));
   const q = pronto2 ? await pg.evaluate(() => { const ps = [...document.querySelectorAll('.pag')]; return { n: ps.length, sigsPorPagina: ps.map((p) => p.querySelectorAll('.sigt').length), rotulo: ps.length > 1 ? ps[1].textContent.includes('Procuração') : false, foraDaPagina: ps.some((p) => { const lim = p.getBoundingClientRect().top + 771 / 0.75; return [...p.querySelectorAll('.corpo > *')].some((e) => e.getBoundingClientRect().bottom > lim + 1); }) }; }) : {};
-  if (pronto2) check(q.n === 2 && q.sigsPorPagina[0] === 0 && q.sigsPorPagina[1] === 3 && !q.foraDaPagina && q.rotulo, 'procuração longa: continua na 2ª página com as 3 linhas de assinatura juntas e nada passa do rodapé ' + JSON.stringify(q));
+  // procuração de pessoa jurídica com mais texto: agora a letra diminui (até 9 pt) e ela fica numa página só, com as 3 assinaturas e nada além do rodapé
+  const fonte = pronto2 ? await pg.evaluate(() => Number(document.body.getAttribute('data-fonte-pt'))) : 0;
+  if (pronto2) check(q.n === 1 && q.sigsPorPagina[0] === 3 && !q.foraDaPagina && fonte >= 9 && fonte <= 11, 'procuração longa: cabe numa página só (texto de ' + fonte + ' pt), com as 3 linhas de assinatura e nada passa do rodapé ' + JSON.stringify(q));
+  // caso extremo (nem em 9 pt cabe): continua na 2ª página com as assinaturas juntas
+  r = await dono('POST', '/api/minutas/html', { modelo: 'procuracao', dados: { ...longa, especial: 'Poderes especiais para vários atos do processo. '.repeat(70) } });
+  await pg.setContent(r.t); let pronto3 = true; try { await pg.waitForSelector('body[data-pronto="1"]', { timeout: 20000 }); } catch (e) { pronto3 = false; }
+  const q3 = pronto3 ? await pg.evaluate(() => { const ps = [...document.querySelectorAll('.pag')]; return { n: ps.length, sigsPorPagina: ps.map((p) => p.querySelectorAll('.sigt').length), rotulo: ps.length > 1 ? ps[1].textContent.includes('Procuração') : false, fonte: Number(document.body.getAttribute('data-fonte-pt')) }; }) : null;
+  check(!!q3 && q3.n >= 2 && q3.sigsPorPagina[0] === 0 && q3.sigsPorPagina[q3.n - 1] === 3 && q3.rotulo && q3.fonte === 9, 'procuração absurdamente longa: nem em 9 pt cabe; continua na 2ª página com as 3 assinaturas juntas ' + JSON.stringify(q3));
   await br.close(); }
 
 console.log('\n— validação');

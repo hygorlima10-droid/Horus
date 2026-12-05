@@ -1091,6 +1091,7 @@
   .ext-topo-tit{font-size:var(--t5);margin-bottom:4px;}
   .ext-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
   .ext-card-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;}
+  .ext-card-pe{display:flex;justify-content:space-between;align-items:center;gap:10px}.ext-card-pe .saldo-data{min-width:0;overflow-wrap:anywhere}.ext-excluir{min-height:44px;padding:0 10px;color:var(--urgente,#b42318);font-weight:700;flex-shrink:0}
   .ext-card{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;}
   .ext-dd summary{cursor:pointer;}
   .ext-dd-tit{margin-top:10px;font-size:var(--t2);color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;}
@@ -14656,7 +14657,7 @@ function renderExtratos(){
     p = '<div class="financeiro-secao-head"><h4>Para conferir</h4></div>' + pend.map(function(d){
       return '<div class="ini-card ext-card"><div class="ext-card-top"><b>' + escapeHtml(extRotuloConta(d.chave)) + '</b><span class="saldo-data">' + escapeHtml(fmtData(d.de || '')) + ' a ' + escapeHtml(fmtData(d.ate || '')) + '</span></div>' +
         '<div class="ext-chips"><span class="ext-chip">' + (d.lanc || []).length + ' linha(s) nova(s)</span>' + (d.nRep ? '<span class="ext-chip">' + d.nRep + ' já importada(s)</span>' : '') + (d.nDescartadas ? '<span class="ext-chip">' + d.nDescartadas + ' anterior(es) ao corte, descartada(s)</span>' : '') + extChipSaldo(d, false) + (d.saldoNovo ? '<span class="ext-chip">saldo mais novo que o do app</span>' : '') + '</div>' +
-        '<div class="saldo-data">' + escapeHtml(d.titulo || '') + '</div></div>';
+        '<div class="ext-card-pe"><span class="saldo-data">' + escapeHtml(d.titulo || '') + '</span><button type="button" class="btn-text ext-excluir" data-ext-excluir="' + escapeHtml(d.id) + '">Excluir</button></div></div>';
     }).join('') + '<div class="ext-acoes"><button type="button" class="btn btn-primary" id="extConferir"' + (extSync.rodando ? ' disabled' : '') + '>' + (extSync.rodando ? 'Lendo os extratos…' : 'Conferir ' + pend.length + ' extrato(s)') + '</button></div>';
   } else if (cfg.pastaId || window.__SERVIDOR){
     p = '<div class="financeiro-vazio">Nada para conferir agora. ' + (window.__SERVIDOR ? 'Escolha extratos acima ou envie pelo Compartilhar do iPhone.' : 'Quando você salvar extratos novos na pasta, eles aparecem aqui.') + '</div>';
@@ -14702,15 +14703,26 @@ function extAvisoQuinzenal(){
   return dias;
 }
 document.addEventListener('click', function(ev){
-  var b = ev.target.closest ? ev.target.closest('#extEscolher, #extBuscar, #extConferir, #extContas, #inicioAbrirExtratos, [data-ext-reler]') : null;
+  var b = ev.target.closest ? ev.target.closest('#extEscolher, #extBuscar, #extConferir, #extContas, #inicioAbrirExtratos, [data-ext-reler], [data-ext-excluir]') : null;
   if (!b) return;
   if (b.id === 'extEscolher') extEscolherPasta();
   else if (b.id === 'extBuscar') extSincronizar({ manual: true });
   else if (b.id === 'extConferir'){ extFiltro = 'todas'; extAbrirConferencia(); }
   else if (b.id === 'extContas') extAbrirContas();
   else if (b.id === 'inicioAbrirExtratos') setActiveTab('extratos');
+  else if (b.hasAttribute('data-ext-excluir')) extExcluirPendente(b.getAttribute('data-ext-excluir'));
   else if (b.hasAttribute('data-ext-reler')){ extApagar(b.getAttribute('data-ext-reler')).then(function(){ extSincronizar({ manual: true }); }); }
 });
+/* excluir um extrato já enviado ao app e ainda não conferido: nada foi lançado, então nada se desfaz. O arquivo fica no histórico como "excluído" (e o Drive não o lê de novo sozinho); "Ler de novo" traz de volta. */
+function extExcluirPendente(id){
+  var d = extDocPorId(id); if (!d || d.status !== 'pendente') return Promise.resolve();
+  var n = (d.lanc || []).length;
+  if (!confirm('Excluir este extrato (' + (d.titulo || 'arquivo') + ')?\n\n' + (n ? 'As ' + n + ' linha(s) nova(s) dele não serão lançadas. ' : '') + 'Nada do que já foi conferido muda. Ele fica no histórico, e você pode ler de novo se precisar.')) return Promise.resolve();
+  return extGravar(d.id, Object.assign({}, d, { status: 'ignorado', motivo: 'Excluído por você antes de conferir', excluidoEm: new Date().toISOString(), lanc: [], todas: null })).then(function(){
+    try{ renderExtratos(); }catch(e){} try{ renderInicioExtratos(); }catch(e){} try{ renderPainelAtencao(); }catch(e){} try{ atualizarContagensMenu(); }catch(e){}
+    toast('Extrato excluído. Ele está no Histórico de arquivos.');
+  });
+}
 function extAbrirContas(){ excAbrirContas(); }
 qs('extFechar').addEventListener('click', extFecharGen);
 qs('overlayExt').addEventListener('click', function(e){ if (e.target === qs('overlayExt')) extFecharGen(); });
