@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (38152 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (38164 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -82,7 +82,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |
 | seguranca.js | 178 | sg | LIXEIRA E REGISTRO DE AÇÕES — telas de Configurações |
-| simulador.js | 214 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; só o proprietário) |
+| simulador.js | 226 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; proprietário, advogado e familiar) |
 | tela-iphone.js | 19 |  | TELA DO IPHONE (app na tela de início, 1/12): depois de fechar o teclado, o Safari às vezes deixa a "área da p |
 | terceiros.js | 97 | ter | COMPRAS PARA TERCEIROS — "alguém me pede para comprar alguma coisa e me paga por Pix" |
 | usuarios.js | 191 | us | USUÁRIOS E CONVITES: Configurações › Usuários (só o proprietário) |

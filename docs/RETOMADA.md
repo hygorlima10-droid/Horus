@@ -5,9 +5,10 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Dono: Hygor, advogado, não técnico (responder em português simples). Perfis: proprietario/advogado/estagiario/familiar.
 - Repo `Controle-de-Iniciais`, branch `claude/legal-financial-control-review-l0hqsr`. Commit só com testes passando, trailers `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` e `Claude-Session: …`; **sem PR sem pedido**.
 - Método: skill `horus-eficiente`. Mapa: `docs/MAPA-CODIGO.md`. Busca: `npm run achar -- "termo"`.
-- Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`.
+- Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
+- 6/12 Simulador também no perfil familiar (só conta pessoal, sem PJ/transferência/Pergunte): `simFam()` em `cliente/simulador.js`, botão liberado em `anSegBotoes`; teste `familiar-simulador-tela`. Pergunte ao app segue fora do familiar.
 - 6/12 Simulador: padrão "Este mês e o próximo" com PF e PJ separadas (hoje, depois do gasto, fecha o mês) + 6/12 meses; conta em cada evento. `cliente/simulador.js` (`simPainel`, `simVeredito`), `anProjecao` (`iniC`, `pc`), teste `simulador`.
 - 6/12 Pergunte ao app deu "chave do Claude recusada": é o segredo `ANTHROPIC_API_KEY` no Cloudflare (401/403 da Anthropic, `src/index.js:162`); dono precisa conferir a chave. Oferta aberta: mostrar o motivo exato na tela.
 - 5/12 Compactação: skill/CLAUDE.md pedem RETOMADA em dia e leitura dela após compactar.
@@ -17,7 +18,6 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 4/12 Obra: saldo manual (`obraAjustarSaldo`, botão `#obraSaldoBtn`, movimentos `ajuste`).
 - 4/12 Compras para terceiros (extratos `tipo:'terceiro'`, `cliente/terceiros.js`).
 - 4/12 Procuração em 1 folha; excluir extrato não conferido; quadro-resumo dos contratos; extrato C6.
-- 3-4/12 Contrato com vários advogados; documentos simples (recibo, substabelecimento, declaração, notificação); Fase C (modalidades de honorário).
 
 ## Pendências / ofertas abertas
 - Fase D (aditivos) e Fase H (documentos assinados): só quando o dono pedir.
