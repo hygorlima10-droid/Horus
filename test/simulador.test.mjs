@@ -21,6 +21,21 @@ await page.evaluate(() => document.querySelector('[data-tab="analises"]').click(
 check(await page.evaluate(() => Array.from(document.querySelectorAll('#anPeriodoSeg button')).map(b => b.textContent).join('|')) === 'Último mês|Histórico|Semanas|Simulador|Futuro', 'o seletor de Análises ganhou o botão "Simulador"');
 await page.evaluate(() => document.querySelector('[data-an-periodo="sim"]').click()); await page.waitForTimeout(600);
 let t = await txt();
+// ---- padrão: este mês e o próximo, PF e PJ separadas ----
+check(await page.evaluate(() => document.querySelector('#anWrap .sim-hor .seg-btn.active').textContent) === 'Este mês e o próximo' && !/Caixa livre em/i.test(t), 'abre no curto prazo ("Este mês e o próximo"), sem o gráfico de 6/12 meses');
+check(/Este mês · /.test(t) && /Mês que vem · /.test(t) && /Minha PF/.test(t) && /Hoje no caixa/.test(t) && /PF \+ PJ fecham/.test(t), 'mostra este mês e o próximo, com PF e PJ separadas');
+check(await page.evaluate(() => { const c = document.querySelectorAll('#anWrap .sim-conta')[1]; return !!c && /PJ[\s\S]*Hoje no caixa[\s\S]*5\.000,00/.test(c.innerText); }), 'a PJ começa com o caixa de hoje (R$ 5.000)');
+await page.click('[data-sim="novo:despesa"]'); await page.waitForTimeout(200);
+await page.fill('#simV', '411'); await page.fill('#simD', 'Presente'); await page.click('[data-sim="salvar"]'); await page.waitForTimeout(400); t = await txt();
+check(/Logo depois do gasto/.test(t) && /− R\$\s*411,00/.test(t) && /Presente/.test(t) && /Presente[\s\S]*· PF/.test(t), 'gasto de R$ 411 na PF: mostra "logo depois do gasto" e a conta PF');
+check(/Minha PF[\s\S]*Fecha [a-zç]{3}\/\d\d[\s\S]*− R\$\s*411,00/.test(t) && /a PF em [a-zç]{3}\/\d\d \(−R\$\s*411,00/.test(t) && /passar R\$\s*411,00 da PJ para a PF resolve/.test(t), 'PF sem dinheiro fecha negativa; o aviso diz que a PJ tem folga e quanto transferir');
+await page.evaluate(() => Array.from(document.querySelectorAll('#anWrap .sim-ev')).find(e => /Presente/.test(e.innerText)).querySelector('[data-sim^="editar"]').click()); await page.waitForTimeout(250);
+await page.selectOption('#simC', 'pj'); await page.click('[data-sim="salvar"]'); await page.waitForTimeout(400); t = await txt();
+check(/Presente[\s\S]*· PJ/.test(t) && /fecham este mês e o próximo no positivo/.test(t), 'mesmo gasto saindo da PJ: PF intacta e o aviso fica verde');
+await page.evaluate(() => Array.from(document.querySelectorAll('#anWrap .sim-ev')).find(e => /Presente/.test(e.innerText)).querySelector('[data-sim^="editar"]').click()); await page.waitForTimeout(250);
+await page.click('[data-sim="excluir"]'); await page.waitForTimeout(300);
+await page.click('[data-sim="n:6"]'); await page.waitForTimeout(500); t = await txt();
+check(await page.evaluate(() => document.querySelector('#anWrap .sim-hor .seg-btn.active').textContent) === '6 meses' && /Caixa livre em/i.test(t), 'o botão "6 meses" mostra o gráfico e os indicadores de longo prazo');
 check(/Aqui nada é gravado/.test(t) && /Nenhum evento ainda/.test(t) && /Caixa livre em[\s\S]*R\$\s*5\.000,00/i.test(t), 'abre vazio, explica que nada é gravado e mostra o caixa de hoje (R$ 5.000) sem evento');
 const add = async (tipo, valor, m, rep, desc = '', n = '') => {
   await page.click('[data-sim="novo:' + tipo + '"]'); await page.waitForTimeout(200);
