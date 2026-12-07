@@ -590,3 +590,9 @@ Análise em `docs/INTEGRACAO-PLANILHA-ANALISE.md`; esboço em `docs/esboco-plani
 - Pedido: lista da Atualização ainda mostrava "Sem cliente" (cálculos salvos antes da correção do PDF, com `clienteId` vazio).
 - `cliente/atualizacao.js`: `auClienteDoCalc(x)` (gravado → cadastro do processo → nome das partes); usado em lista, busca, agrupamento "Por cliente", `auDoCliente` (ficha do cliente) e ao abrir o cálculo. `auGravarVinculosAntigos()` grava em segundo plano só o vínculo certo (cadastro); o deduzido pelo nome fica só na tela, com aviso. Sem cliente: a linha diz o motivo (processo fora do cadastro / sem cliente ligado / vários clientes).
 - Teste: `atualizacao-tela` (3 cálculos antigos: cadastro, nome, fora do cadastro).
+
+## 2026-12-07 — Atualização: cliente achado por palavras do nome + sugestões com um toque
+- Pedido (foto): processo cadastrado só com as partes (VICENTINA ETERNA DE SOUSA SILVA CHAGAS) não puxava o cliente.
+- `cliente/atualizacao.js`: `auClientesPorPartes(texto)` compara palavra por palavra (sem acento, sem de/da/do; exato = todas as palavras do nome do cliente, ≥2; parecido = ≥ metade e ≥2). Único exato → liga e pede conferência; senão mostra até 5 "clientes parecidos" como botões (`cli-sug`, `auVincHtml`); sem nenhum, diz que não achou. Usado também em `auClienteDoCalc`.
+- Defeito achado no teste: o aviso era reescrito quando o campo perdia o foco e o 1º toque no botão se perdia; `auVincNoLugar` só reescreve se o texto mudou (`data-h`).
+- Teste: `atualizacao-tela` (cliente com nome de palavra a mais → sugestão → toque escolhe).

@@ -33,6 +33,9 @@ await api('dono', 'POST', 'db/processos', { numero: '0005555-11.2026.8.09.0003',
 await api('dono', 'POST', 'db/processos', { numero: '0005556-22.2026.8.09.0003', partes: 'Pereira x Construtora', orgao: 'TJGO · 3ª Vara Cível', clienteIds: ['au-c2'], honorarios: 'sem', arquivado: false, origem: 'manual' });
 await api('dono', 'POST', 'db/processos', { numero: '0004444-55.2026.8.09.0005', partes: 'JOÃO PEREIRA x Banco Z', orgao: 'TJGO · 5ª Vara Cível', clienteIds: [], honorarios: 'sem', arquivado: false, origem: 'manual' });   // cadastrado só com o nome das partes
 
+await api('dono', 'PUT', 'db/clientes/au-c4', { nome: 'VICENTINA ETERNA SOUSA SILVA CHAGAS NUNES', pagador: 'cliente', criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), notas: [], cobrancas: [], promessas: [] });
+await api('dono', 'POST', 'db/processos', { numero: '0008888-77.2026.8.09.0006', partes: 'VICENTINA ETERNA DE SOUSA SILVA CHAGAS', orgao: 'TJGO · 6ª Vara Cível', clienteIds: [], honorarios: 'sem', arquivado: false, origem: 'manual' });   // nome do cliente com palavra a mais: só "parecido"
+
 const br = await chromium.launch(); const erros = [];
 async function abrir(q, w, h) {
   const ctx = await br.newContext({ viewport: { width: w, height: h }, acceptDownloads: true }); await ctx.addCookies([{ name: 'sessao', value: TOK[q], url: B }]);
@@ -320,6 +323,12 @@ if (process.env.FOTOS) { await cel.screenshot({ path: process.env.FOTOS + '/atua
   check(/Sem cliente/i.test(t3) && /não está no cadastro/i.test(t3), 'processo fora do cadastro continua "Sem cliente", agora dizendo o motivo');
   await itemDe('00044445520268090005').first().locator('[data-au-a="abrir"]').click(); await pv2.waitForTimeout(600);
   check(await pv2.locator('select[data-au="clienteId"]').inputValue().then((v) => /./.test(v)), 'ao abrir o cálculo antigo o cliente deduzido já vem escolhido');
+  // cálculo novo com processo cadastrado só pelas partes e cliente de nome "parecido": o app sugere o cliente com um toque
+  await pv2.click('[data-au-a="lista"]'); await pv2.click('[data-au-a="novo"]'); await pv2.click('[data-au-a="cenario"][data-v="execucao"]'); await pv2.waitForTimeout(600);
+  await pv2.fill('[data-au="processo"]', '00088887720268090006'); await pv2.waitForTimeout(600);
+  check(await pv2.inputValue('[data-au="clienteId"]') === '' && await pv2.locator('#auVinc [data-au-a="cli-sug"][data-id="au-c4"]').count() === 1, 'processo só com as partes e nome de cliente parecido: o app sugere o cliente (botão)');
+  await pv2.click('#auVinc [data-au-a="cli-sug"][data-id="au-c4"]'); await pv2.waitForTimeout(400);
+  check(await pv2.inputValue('[data-au="clienteId"]') === 'au-c4' && await pv2.locator('#auVinc [data-au-a="cli-sug"]').count() === 0, 'tocar na sugestão escolhe o cliente e tira os botões');
 }
 check(!erros.length, 'sem erros de script na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); bcb.close(); process.exit(falhas ? 1 : 0);

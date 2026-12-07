@@ -65,7 +65,7 @@ function auClienteDoCalc(x){
   var ids = prClienteIds(r).filter(function(i){ return !!auCliNome(i); });
   if (ids.length === 1) return { id: ids[0], via: 'cadastro' };
   if (ids.length > 1) return { id: '', via: '', varios: true };
-  var pt = auNorm(prPartes(r)), nomes = pt ? auClientesAtivos().filter(function(c){ var nm = auNorm(c.nome); return nm.length >= 4 && pt.indexOf(nm) >= 0; }) : [];
+  var nomes = auClientesPorPartes(prPartes(r)).exatos;
   return nomes.length === 1 ? { id: nomes[0].id, via: 'nome' } : { id: '', via: '' };
 }
 /* cálculos antigos sem cliente gravado: quando o cadastro do processo já diz quem é o cliente, grava o vínculo (uma vez, em segundo plano) */
@@ -82,6 +82,22 @@ function auGravarVinculosAntigos(){
 /* ---------- processo e cliente: vínculo pelo número ou pelo nome ---------- */
 function auNorm(t){ return String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function auClientesAtivos(){ return (typeof clientes !== 'undefined' ? clientes : []).filter(function(x){ return !x.arquivado; }).sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }); }
+/* clientes parecidos com um texto de partes: compara palavra por palavra (sem acento, sem "de/da/do"), em qualquer ordem.
+   exato = todas as palavras do nome do cliente aparecem no texto (pelo menos 2); parecido = pelo menos metade e 2 palavras */
+var AU_LIGA = { de: 1, da: 1, do: 1, das: 1, dos: 1, e: 1, x: 1, vs: 1, a: 1, o: 1 };
+function auPalavras(t){ return auNorm(t).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(function(w){ return w.length >= 2 && !AU_LIGA[w]; }); }
+function auClientesPorPartes(texto){
+  var pal = {}; auPalavras(texto).forEach(function(w){ pal[w] = 1; });
+  var exatos = [], parecidos = [];
+  auClientesAtivos().forEach(function(c){
+    var ws = auPalavras(c.nome); if (!ws.length) return;
+    var ach = ws.filter(function(w){ return pal[w]; }).length;
+    if (ws.length >= 2 && ach === ws.length) exatos.push(c);
+    else if (ach >= 2 && ach / ws.length >= 0.5) parecidos.push({ c: c, p: ach / ws.length });
+  });
+  parecidos.sort(function(a, b){ return b.p - a.p; });
+  return { exatos: exatos, parecidos: parecidos.map(function(x){ return x.c; }) };
+}
 function auTodosProcessos(){ try{ var mp = prMapa(); return mp.ordem.map(function(n){ return mp.m[n]; }); }catch(e){ return []; } }
 function auProcsDoCliente(cid){ return cid ? auTodosProcessos().filter(function(r){ return prClienteIds(r).indexOf(cid) >= 0; }) : []; }
 /* acha processos do cadastro pelo número (com ou sem pontos) ou por um pedaço do nome das partes/do cliente */
@@ -93,7 +109,7 @@ function auAcharProc(txt){
   return todos.filter(function(r){ return auNorm([r.numero, prPartes(r), prClienteIds(r).map(auCliNome).join(' ')].join(' ')).indexOf(q) >= 0; });
 }
 function auPreencherPorProcesso(c, saindo){
-  var t = String(c.processo || '').trim();
+  var t = String(c.processo || '').trim(); auS.vincSug = [];
   if (!t){ auS.vinc = ''; return false; }
   if (!saindo && t.replace(/\D/g, '').length < 15) return false;   /* digitando um nome: só liga ao sair do campo, para não trocar o texto no meio da digitação */
   var ach = auAcharProc(t);
@@ -103,9 +119,12 @@ function auPreencherPorProcesso(c, saindo){
     if (ids.length === 1){ c.clienteId = ids[0]; auS.vinc = 'Processo do cadastro, ligado a ' + auCliNome(ids[0]) + '.'; }
     else if (ids.length > 1){ if (ids.indexOf(c.clienteId) < 0) c.clienteId = ''; auS.vinc = 'Este processo tem ' + ids.length + ' clientes: escolha o cliente deste cálculo.'; }
     else {   /* processo cadastrado só com o nome das partes (sem cliente ligado): tenta achar o cliente pelo nome */
-      var pt = auNorm(prPartes(r)), nomes = pt ? auClientesAtivos().filter(function(x){ var n = auNorm(x.nome); return n.length >= 4 && pt.indexOf(n) >= 0; }) : [];
+      var ac = auClientesPorPartes(prPartes(r)), nomes = ac.exatos; auS.vincSug = [];
       if (nomes.length === 1){ c.clienteId = nomes[0].id; auS.vinc = 'Processo do cadastro (' + prPartes(r) + '); cliente achado pelo nome: ' + nomes[0].nome + '. Confira se está certo.'; }
-      else auS.vinc = 'Processo do cadastro' + (prPartes(r) ? ' (' + prPartes(r) + ')' : '') + ', ainda sem cliente ligado: escolha o cliente ao lado.';
+      else {
+        auS.vincSug = (nomes.length ? nomes : ac.parecidos).slice(0, 5).map(function(x){ return x.id; });
+        auS.vinc = 'Processo do cadastro' + (prPartes(r) ? ' (' + prPartes(r) + ')' : '') + ', ainda sem cliente ligado.' + (auS.vincSug.length ? ' Clientes parecidos (toque para escolher):' : ' Não achei cliente com esse nome: escolha ao lado ou cadastre o cliente.');
+      }
     }
     return true;
   }
@@ -131,12 +150,16 @@ function auOpcoesProcs(c){
   var doCli = c.clienteId ? auProcsDoCliente(c.clienteId) : [], procs = doCli.length ? doCli : auTodosProcessos();
   return procs.map(function(r){ return '<option value="' + escapeHtml(r.numero) + '" label="' + escapeHtml(prTitulo(r)) + '"></option>'; }).join('');
 }
+function auVincHtml(c){
+  var sug = (auS.vincSug || []).filter(function(id){ return auCliNome(id); });
+  return escapeHtml(auS.vinc) + (!c.clienteId && sug.length ? '<div class="au-acts" style="margin:6px 0 0">' + sug.map(function(id){ return '<button type="button" class="btn btn-ghost au-sm" data-au-a="cli-sug" data-id="' + escapeHtml(id) + '">' + escapeHtml(auCliNome(id)) + '</button>'; }).join('') + '</div>' : '');
+}
 function auProcCliHtml(c, titulo){
   return '<div class="au-sec"><h3>' + titulo + '</h3><div class="au-g">' +
     '<div class="au-f"><label>Processo (número ou nome da parte)</label><input type="text" list="auProcs" data-au="processo" data-t="s" value="' + escapeHtml(c.processo) + '" placeholder="Número ou nome" autocomplete="off"><datalist id="auProcs">' + auOpcoesProcs(c) + '</datalist></div>' +
     '<div class="au-f"><label>Cliente (digite o nome para buscar)</label><input type="search" data-au="_buscaCli" data-t="s" value="' + escapeHtml(auS.buscaCli) + '" placeholder="Buscar cliente pelo nome" autocomplete="off">' +
     '<select data-au="clienteId" data-t="s">' + auOpcoesCli(c) + '</select></div></div>' +
-    (auS.vinc ? '<div class="au-nota" id="auVinc">' + escapeHtml(auS.vinc) + '</div>' : '') + '</div>';
+    (auS.vinc ? (function(h){ return '<div class="au-nota" id="auVinc" data-h="' + escapeHtml(h) + '">' + h + '</div>'; })(auVincHtml(c)) : '') + '</div>';
 }
 /* atualiza só os campos do vínculo, sem redesenhar a tela (redesenhar no meio da digitação/saída de campo derruba o foco) */
 function auVincNoLugar(){
@@ -145,7 +168,7 @@ function auVincNoLugar(){
   if (pi && pi.value !== c.processo) pi.value = c.processo;
   if (si){ si.innerHTML = auOpcoesCli(c); si.value = c.clienteId || ''; }
   if (dl) dl.innerHTML = auOpcoesProcs(c);
-  if (auS.vinc){ if (!nota && pi){ var sec = pi.closest('.au-sec'); if (sec){ nota = document.createElement('div'); nota.className = 'au-nota'; nota.id = 'auVinc'; sec.appendChild(nota); } } if (nota) nota.textContent = auS.vinc; }
+  if (auS.vinc){ if (!nota && pi){ var sec = pi.closest('.au-sec'); if (sec){ nota = document.createElement('div'); nota.className = 'au-nota'; nota.id = 'auVinc'; sec.appendChild(nota); } } if (nota){ var hv = auVincHtml(c); if (nota.getAttribute('data-h') !== hv){ nota.innerHTML = hv; nota.setAttribute('data-h', hv); } } }   /* só reescreve se mudou: trocar o botão no meio do toque (o campo perde o foco) faria o toque se perder */
   else if (nota) nota.remove();
 }
 
@@ -443,6 +466,7 @@ function auAcao(a, b){
   else if (a === 'apagar'){ if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Toque de novo'; return; } var id = b.getAttribute('data-id'); auApi('/api/db/calculos/' + encodeURIComponent(id), 'DELETE').then(function(){ auS.itens = auS.itens.filter(function(i){ return i.id !== id; }); auAtualizar(); toast('Cálculo apagado.'); }).catch(function(e){ toast(e.message || 'Não consegui apagar.'); }); }
   else if (a === 'filtro'){ auS.filtro = b.getAttribute('data-v'); auS.limite = AU_PAG; auS.menu = ''; auRender(); }
   else if (a === 'visao'){ auS.visao = b.getAttribute('data-v'); auS.limite = AU_PAG; auS.menu = ''; auRender(); }
+  else if (a === 'cli-sug'){ if (!c) return; var sid = b.getAttribute('data-id'); c.clienteId = sid; auS.sujo = true; auS.vincSug = []; auS.vinc = 'Cliente escolhido: ' + auCliNome(sid) + '. Salve o cálculo para guardar a ligação.'; auVincNoLugar(); auSoResultado(); }
   else if (a === 'mais'){ auS.limite += AU_PAG; auCorpoNoLugar(); }
   else if (a === 'grupo'){ var gk = b.getAttribute('data-k'); auS.abertos[gk] = !auS.abertos[gk]; auCorpoNoLugar(); }
   else if (a === 'menu'){ var mid = b.getAttribute('data-id'); auS.menu = auS.menu === mid ? '' : mid; auCorpoNoLugar(); }

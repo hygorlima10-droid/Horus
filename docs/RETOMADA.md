@@ -8,6 +8,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
+- 7/12 Atualização (3): cliente achado por palavras do nome (`auClientesPorPartes`) e botões "clientes parecidos" quando o processo cadastrado não tem cliente ligado; aviso só reescreve se mudou (`auVincNoLugar`); teste `atualizacao-tela`.
 - 7/12 Atualização (2): cálculos antigos "Sem cliente" acham o cliente pelo processo (`auClienteDoCalc`, `auGravarVinculosAntigos` em `cliente/atualizacao.js`); sem cliente, a linha diz o motivo; teste `atualizacao-tela`.
 - 7/12 Atualização: "Gerar PDF" agora também salva o cálculo (`auGerarPdf`→`auSalvar`); processo cadastrado só com nome das partes acha o cliente pelo nome (`auPreencherPorProcesso`); teste `atualizacao-tela`. Vínculo por número já funcionava (reproduzido); dono não mandou a ficha do processo que falhou.
 - 6/12 Simulador também no perfil familiar (só conta pessoal, sem PJ/transferência/Pergunte): `simFam()` em `cliente/simulador.js`, botão liberado em `anSegBotoes`; teste `familiar-simulador-tela`. Pergunte ao app segue fora do familiar.
@@ -17,13 +18,12 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 5/12 Procuração: letra 11→9 pt, espaços até 25%, exceção até 8 pt, senão 2ª página com 9 pt. `src/minutas/base.js` (`ajustarEPosProcessar`), teste `procuracao-uma-pagina`.
 - 5/12 Skill `horus-eficiente` + `CLAUDE.md` + `cliente/mapa.py` + `test/achar.mjs` instalados.
 - 4/12 Fatura do cartão unificada: pergunta "paga?" (`fatS.paga`, `cliente/fatura.js`); despesa de cartão cadastrada some.
-- 4/12 Obra: saldo manual (`obraAjustarSaldo`, botão `#obraSaldoBtn`, movimentos `ajuste`).
 
 ## Pendências / ofertas abertas
 - Fase D (aditivos) e Fase H (documentos assinados): só quando o dono pedir.
 - Dono deve reler o extrato do C6 depois de atualizar o app (tela ainda mostrava "lido sem modelo").
 - Medir tokens reais de 2-3 tarefas com a skill e informar ao dono.
-- Atualização: se o vínculo do processo ainda falhar, pedir foto da ficha do processo em Processos (cliente ligado? número igual?).
+- Atualização: processo cadastrado sem cliente ligado só acha cliente pelo nome/sugestão; ligar o processo ao cliente em Processos resolve de vez.
 - Dono: conferir `ANTHROPIC_API_KEY` (Console da Anthropic × segredo do Cloudflare); depois testar "Pergunte ao app".
 - Leitura de RG/CNH/comprovante de endereço sem IA (OCR no aparelho + CEP): proposta feita; dono pode enviar 3-4 exemplos para medir o acerto.
 
