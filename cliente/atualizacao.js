@@ -80,7 +80,11 @@ function auPreencherPorProcesso(c, saindo){
     c.processo = r.numero;
     if (ids.length === 1){ c.clienteId = ids[0]; auS.vinc = 'Processo do cadastro, ligado a ' + auCliNome(ids[0]) + '.'; }
     else if (ids.length > 1){ if (ids.indexOf(c.clienteId) < 0) c.clienteId = ''; auS.vinc = 'Este processo tem ' + ids.length + ' clientes: escolha o cliente deste cálculo.'; }
-    else auS.vinc = 'Processo do cadastro, ainda sem cliente ligado.';
+    else {   /* processo cadastrado só com o nome das partes (sem cliente ligado): tenta achar o cliente pelo nome */
+      var pt = auNorm(prPartes(r)), nomes = pt ? auClientesAtivos().filter(function(x){ var n = auNorm(x.nome); return n.length >= 4 && pt.indexOf(n) >= 0; }) : [];
+      if (nomes.length === 1){ c.clienteId = nomes[0].id; auS.vinc = 'Processo do cadastro (' + prPartes(r) + '); cliente achado pelo nome: ' + nomes[0].nome + '. Confira se está certo.'; }
+      else auS.vinc = 'Processo do cadastro' + (prPartes(r) ? ' (' + prPartes(r) + ')' : '') + ', ainda sem cliente ligado: escolha o cliente ao lado.';
+    }
     return true;
   }
   if (ach.length > 1){ auS.vinc = ach.length + ' processos combinam com “' + t + '”: escolha um da lista ou digite o número completo.'; return saindo; }
@@ -603,9 +607,12 @@ function auGerarPdf(compartilhar){
   var bytes; try{ bytes = auPdfBytes(c, r, ev); }catch(e){ console.error('pdf', e); toast('Não consegui gerar o PDF.'); return; }
   var blob = new Blob([bytes], { type: 'application/pdf' }), nome = auNomeArquivo(c);
   auS.ultimoPdf = { nome: nome, bytes: bytes.length };
-  try{ if (compartilhar && navigator.canShare && navigator.share){ var f = new File([blob], nome, { type: 'application/pdf' }); if (navigator.canShare({ files: [f] })){ navigator.share({ files: [f], title: nome }).catch(function(){}); return; } } }catch(e){}
+  /* gerar o PDF também guarda o cálculo (antes só o botão Salvar guardava e o demonstrativo ficava sem registro) */
+  var precisaSalvar = !c.id || auS.sujo, salvando = precisaSalvar ? auSalvar(true).then(function(){ return !!c.id && !auS.sujo; }) : Promise.resolve(true);
+  var avisa = function(txt){ salvando.then(function(ok){ toast(txt + (precisaSalvar ? (ok ? ' O cálculo foi salvo.' : ' Atenção: não consegui salvar o cálculo; toque em Salvar.') : '')); }); };
+  try{ if (compartilhar && navigator.canShare && navigator.share){ var f = new File([blob], nome, { type: 'application/pdf' }); if (navigator.canShare({ files: [f] })){ navigator.share({ files: [f], title: nome }).catch(function(){}); avisa('Demonstrativo pronto para compartilhar.'); return; } } }catch(e){}
   var url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome; a.rel = 'noopener'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000); toast('PDF gerado: ' + nome);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000); avisa('PDF gerado: ' + nome + '.');
 }
 
 /* ---------- blocos nas fichas do cliente e do processo ---------- */

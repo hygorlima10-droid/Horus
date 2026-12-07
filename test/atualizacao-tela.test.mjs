@@ -31,6 +31,7 @@ await api('dono', 'PUT', 'db/clientes/au-c3', { nome: 'ANA CLARA LIMA', pagador:
 await api('dono', 'POST', 'db/processos', { numero: '0003333-44.2026.8.09.0004', partes: 'Ana Clara Lima x Plano Z', orgao: 'TJGO · 4ª Vara Cível', clienteIds: ['au-c3'], honorarios: 'sem', arquivado: false, origem: 'manual' });
 await api('dono', 'POST', 'db/processos', { numero: '0005555-11.2026.8.09.0003', partes: 'Casal Pereira x Seguradora', orgao: 'TJGO · 3ª Vara Cível', clienteIds: ['au-c2'], honorarios: 'sem', arquivado: false, origem: 'manual' });
 await api('dono', 'POST', 'db/processos', { numero: '0005556-22.2026.8.09.0003', partes: 'Pereira x Construtora', orgao: 'TJGO · 3ª Vara Cível', clienteIds: ['au-c2'], honorarios: 'sem', arquivado: false, origem: 'manual' });
+await api('dono', 'POST', 'db/processos', { numero: '0004444-55.2026.8.09.0005', partes: 'JOÃO PEREIRA x Banco Z', orgao: 'TJGO · 5ª Vara Cível', clienteIds: [], honorarios: 'sem', arquivado: false, origem: 'manual' });   // cadastrado só com o nome das partes
 
 const br = await chromium.launch(); const erros = [];
 async function abrir(q, w, h) {
@@ -219,6 +220,20 @@ await pv.click('[data-au-a="salvar"]'); await pv.waitForTimeout(1200);
 const salvosV = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.processo === '0007777-88.2026.8.09.0002' && d.data.principais && d.data.principais.length === 1 && d.data.principais[0].data === '2024-06-10');
 check(salvosV.length === 1 && salvosV[0].data.perfil === 'selic' && salvosV[0].data.clienteId === 'au-c1', 'o cálculo novo é salvo com a regra automática, ligado ao processo e ao cliente');
 
+// processo cadastrado só com o nome das partes (sem cliente ligado): acha o cliente pelo nome
+await pv.click('[data-au-a="lista"]'); await pv.click('[data-au-a="novo"]'); await pv.click('[data-au-a="cenario"][data-v="execucao"]'); await pv.waitForTimeout(600);
+await pv.fill('[data-au="processo"]', '00044445520268090005'); await pv.waitForTimeout(500);
+check(await pv.inputValue('[data-au="clienteId"]') === 'au-c2' && /achado pelo nome/.test(await txt(pv, '#auWrap')), 'processo só com o nome das partes: o cliente é achado pelo nome e o app pede conferência (' + await pv.inputValue('[data-au="clienteId"]') + ')');
+// gerar o PDF também guarda o cálculo (sem precisar tocar em Salvar)
+await pv.fill('[data-au="dataFinal"]', '2026-11-30'); await pv.click('[data-au-a="add"][data-l="principais"]'); await pv.fill('[data-au-l="principais"][data-i="0"][data-c="data"]', '2024-06-10'); await pv.fill('[data-au-l="principais"][data-i="0"][data-c="valor"]', '2000'); await pv.waitForTimeout(500);
+const antes = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.processo === '0004444-55.2026.8.09.0005').length;
+await Promise.all([pv.waitForEvent('download', { timeout: 15000 }), pv.click('[data-au-a="pdf"]')]); await pv.waitForTimeout(1500);
+const depois = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.processo === '0004444-55.2026.8.09.0005');
+check(antes === 0 && depois.length === 1 && depois[0].data.clienteId === 'au-c2' && depois[0].data.resumo && depois[0].data.resumo.total > 0, 'gerar o PDF também salva o cálculo (ligado ao processo e ao cliente)');
+check(/Salvo às/.test(await txt(pv, '#auMsg')), 'a tela mostra "Salvo às hh:mm" depois de gerar o PDF');
+await Promise.all([pv.waitForEvent('download', { timeout: 15000 }), pv.click('[data-au-a="pdf"]')]); await pv.waitForTimeout(1000);
+check(((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((d) => d.data.processo === '0004444-55.2026.8.09.0005').length === 1, 'gerar o PDF de novo não duplica o cálculo');
+
 // ---- lista de cálculos: busca, filtros, por cliente, páginas e arquivar ----
 const hojeL = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
 const velha = '2026-01-15';
@@ -239,7 +254,7 @@ check(await nItens() === 1, 'busca pelo número só com dígitos também acha');
 await pl.fill('#auBusca', 'clara lima'); await pl.waitForTimeout(400);
 check(await nItens() === 7 && (await txt(pl, '#auListaCorpo')).includes('ANA CLARA LIMA'), 'busca pelo nome do cliente (várias palavras): 7 cálculos da Ana Clara (' + await nItens() + ')');
 await pl.fill('#auBusca', 'JOAO'); await pl.waitForTimeout(400);
-check(await nItens() === 5 && /JOÃO PEREIRA/.test(await txt(pl, '#auListaCorpo')), 'a busca ignora acento e maiúsculas (' + await nItens() + ' do João)');
+check(await nItens() === 6 && /JOÃO PEREIRA/.test(await txt(pl, '#auListaCorpo')), 'a busca ignora acento e maiúsculas (' + await nItens() + ' do João)');
 await pl.fill('#auBusca', 'zzzz'); await pl.waitForTimeout(300);
 check(/Nenhum cálculo com/.test(await txt(pl, '#auListaCorpo')), 'sem resultado: mensagem clara');
 await pl.fill('#auBusca', ''); await pl.waitForTimeout(300);
