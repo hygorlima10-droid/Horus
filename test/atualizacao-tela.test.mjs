@@ -299,5 +299,27 @@ if (process.env.FOTOS) { await cel.screenshot({ path: process.env.FOTOS + '/atua
   const lg = await p.evaluate(() => { const w = document.getElementById('auWrap').getBoundingClientRect(), c = document.querySelector('#auWrap .au-wrap').getBoundingClientRect(), outra = document.querySelector('#bodyAtendimentos .ob-wrap'); return { aba: Math.round(w.width), conteudo: Math.round(c.width) }; });
   check(lg.aba >= 800 && lg.conteudo >= lg.aba - 2, 'desktop: o conteúdo da Atualização ocupa a largura da aba (' + lg.conteudo + ' de ' + lg.aba + ' px), como as outras abas');
 }
+{ // cálculos ANTIGOS salvos sem cliente (foto do dono: "Sem cliente"): a lista acha o cliente pelo processo
+  const velho = (proc) => ({ cenario: 'cumprimento', titulo: 'Cumprimento de sentença', clienteId: '', processo: proc, principais: [], custas: [], abatimentos: [], dataFinal: velha, perfil: 'selic', indice: 'ipca', resumo: { total: 4321, dataFinal: velha }, atualizadoEm: '2026-12-31T10:00:00.000Z', criadoEm: '2026-12-31T10:00:00.000Z' });
+  const a1 = (await api('dono', 'POST', 'db/calculos', velho('0007777-88.2026.8.09.0002'))).j.id;   // processo com cliente ligado no cadastro
+  const a2 = (await api('dono', 'POST', 'db/calculos', velho('00044445520268090005'))).j.id;       // processo só com nome das partes
+  const a3 = (await api('dono', 'POST', 'db/calculos', velho('9999999-99.2026.8.09.0999'))).j.id;  // processo que não está no cadastro
+  const pv2 = await abrir('dono', 390, 900);
+  await pv2.evaluate(() => document.querySelector('#drawer [data-tab="atualizacao"]').click()); await pv2.waitForTimeout(2200);
+  const itemDe = (num) => pv2.locator('#auListaCorpo .au-it2', { hasText: num });
+  const t1 = (await itemDe('0007777-88').first().innerText()).replace(/\s+/g, ' ');
+  check(/MARIA SOUZA/i.test(t1) && !/Sem cliente/i.test(t1), 'cálculo antigo sem cliente mostra o cliente do processo cadastrado (' + t1.slice(0, 60) + ')');
+  const doc = async (id) => { const d = ((await api('dono', 'GET', 'db/calculos')).j.docs || []).filter((x) => x.id === id)[0]; return d ? d.data : null; };
+  let g1 = await doc(a1); for (let i = 0; i < 10 && !(g1 && g1.clienteId); i++) { await pv2.waitForTimeout(500); g1 = await doc(a1); }
+  check(g1 && g1.clienteId === 'au-c1', 'e o vínculo do cálculo antigo é gravado (cadastro do processo)' + (g1 ? '' : ' [cálculo não achado]'));
+  const t2 = (await itemDe('00044445520268090005').first().innerText()).replace(/\s+/g, ' ');
+  check(/JO[ÃA]O PEREIRA/i.test(t2) && /pelo nome/i.test(t2), 'processo só com nome das partes: cliente achado pelo nome, com aviso para confirmar (' + t2.slice(0, 90) + ')');
+  const g2 = await doc(a2);
+  check(g2 && !g2.clienteId, 'o cliente deduzido só pelo nome NÃO é gravado sozinho');
+  const t3 = (await itemDe('9999999-99').first().innerText()).replace(/\s+/g, ' ');
+  check(/Sem cliente/i.test(t3) && /não está no cadastro/i.test(t3), 'processo fora do cadastro continua "Sem cliente", agora dizendo o motivo');
+  await itemDe('00044445520268090005').first().locator('[data-au-a="abrir"]').click(); await pv2.waitForTimeout(600);
+  check(await pv2.locator('select[data-au="clienteId"]').inputValue().then((v) => /./.test(v)), 'ao abrir o cálculo antigo o cliente deduzido já vem escolhido');
+}
 check(!erros.length, 'sem erros de script na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); bcb.close(); process.exit(falhas ? 1 : 0);

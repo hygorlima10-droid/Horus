@@ -8,6 +8,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
+- 7/12 Atualização (2): cálculos antigos "Sem cliente" acham o cliente pelo processo (`auClienteDoCalc`, `auGravarVinculosAntigos` em `cliente/atualizacao.js`); sem cliente, a linha diz o motivo; teste `atualizacao-tela`.
 - 7/12 Atualização: "Gerar PDF" agora também salva o cálculo (`auGerarPdf`→`auSalvar`); processo cadastrado só com nome das partes acha o cliente pelo nome (`auPreencherPorProcesso`); teste `atualizacao-tela`. Vínculo por número já funcionava (reproduzido); dono não mandou a ficha do processo que falhou.
 - 6/12 Simulador também no perfil familiar (só conta pessoal, sem PJ/transferência/Pergunte): `simFam()` em `cliente/simulador.js`, botão liberado em `anSegBotoes`; teste `familiar-simulador-tela`. Pergunte ao app segue fora do familiar.
 - 6/12 Simulador: padrão "Este mês e o próximo" com PF e PJ separadas (hoje, depois do gasto, fecha o mês) + 6/12 meses; conta em cada evento. `cliente/simulador.js` (`simPainel`, `simVeredito`), `anProjecao` (`iniC`, `pc`), teste `simulador`.
@@ -17,7 +18,6 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 5/12 Skill `horus-eficiente` + `CLAUDE.md` + `cliente/mapa.py` + `test/achar.mjs` instalados.
 - 4/12 Fatura do cartão unificada: pergunta "paga?" (`fatS.paga`, `cliente/fatura.js`); despesa de cartão cadastrada some.
 - 4/12 Obra: saldo manual (`obraAjustarSaldo`, botão `#obraSaldoBtn`, movimentos `ajuste`).
-- 4/12 Compras para terceiros (extratos `tipo:'terceiro'`, `cliente/terceiros.js`).
 
 ## Pendências / ofertas abertas
 - Fase D (aditivos) e Fase H (documentos assinados): só quando o dono pedir.

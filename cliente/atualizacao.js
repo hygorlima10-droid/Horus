@@ -51,10 +51,32 @@ function auCarregarLista(forcar){
   if (auS.carregando || (auS.ok && !forcar)) return Promise.resolve();
   auS.carregando = true;
   return auApi('/api/db/calculos').then(function(r){ auS.itens = (r.docs || []).map(function(d){ var x = d.data || {}; x.id = d.id; return x; }).sort(function(a, b){ return String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')); }); auS.ok = true; auS.erro = ''; })
-    .catch(function(e){ auS.erro = e.message || 'Não consegui carregar os cálculos.'; auS.ok = true; }).then(function(){ auS.carregando = false; auAtualizar(); });
+    .catch(function(e){ auS.erro = e.message || 'Não consegui carregar os cálculos.'; auS.ok = true; }).then(function(){ auS.carregando = false; auAtualizar(); try{ auGravarVinculosAntigos(); }catch(e){} });
 }
 function auDoProcesso(num){ var d = String(num || '').replace(/\D/g, ''); return d ? auS.itens.filter(function(x){ return String(x.processo || '').replace(/\D/g, '') === d; }) : []; }
-function auDoCliente(cid){ return cid ? auS.itens.filter(function(x){ return x.clienteId === cid; }) : []; }
+function auDoCliente(cid){ return cid ? auS.itens.filter(function(x){ return auClienteDoCalc(x).id === cid; }) : []; }
+/* cliente de um cálculo: o gravado; se não houver (cálculo antigo), o do processo no cadastro; por último, o achado pelo nome das partes.
+   via: 'gravado' | 'cadastro' (ligado no cadastro do processo) | 'nome' (só deduzido pelo nome, a confirmar) | '' (nenhum) */
+function auClienteDoCalc(x){
+  if (x.clienteId && auCliNome(x.clienteId)) return { id: x.clienteId, via: 'gravado' };
+  var n = prNum(x.processo || ''); if (!n) return { id: '', via: '' };
+  var r; try{ r = prMapa().m[n]; }catch(e){ r = null; }
+  if (!r) return { id: '', via: '', foraCadastro: true };
+  var ids = prClienteIds(r).filter(function(i){ return !!auCliNome(i); });
+  if (ids.length === 1) return { id: ids[0], via: 'cadastro' };
+  if (ids.length > 1) return { id: '', via: '', varios: true };
+  var pt = auNorm(prPartes(r)), nomes = pt ? auClientesAtivos().filter(function(c){ var nm = auNorm(c.nome); return nm.length >= 4 && pt.indexOf(nm) >= 0; }) : [];
+  return nomes.length === 1 ? { id: nomes[0].id, via: 'nome' } : { id: '', via: '' };
+}
+/* cálculos antigos sem cliente gravado: quando o cadastro do processo já diz quem é o cliente, grava o vínculo (uma vez, em segundo plano) */
+function auGravarVinculosAntigos(){
+  if (auS.gravandoVinc) return; var pend = auS.itens.filter(function(x){ return !x.clienteId && auClienteDoCalc(x).via === 'cadastro'; });
+  if (!pend.length) return; auS.gravandoVinc = true;
+  Promise.all(pend.map(function(x){
+    var cid = auClienteDoCalc(x).id, corpo = JSON.parse(JSON.stringify(x)); delete corpo.id; corpo.clienteId = cid;
+    return auApi('/api/db/calculos/' + encodeURIComponent(x.id), 'PUT', corpo).then(function(){ x.clienteId = cid; }).catch(function(){});
+  })).then(function(){ auS.gravandoVinc = false; auAtualizar(); });
+}
 
 
 /* ---------- processo e cliente: vínculo pelo número ou pelo nome ---------- */
@@ -164,7 +186,7 @@ function auDefasagem(x){
 /* a busca vale para o nome do cliente, o número do processo (com ou sem pontos e traços), o título e o tipo de cálculo; todas as palavras digitadas precisam aparecer */
 function auCombina(x, q){
   if (!q) return true;
-  var texto = auNorm([auCliNome(x.clienteId), x.titulo, x.processo, x.resumo && x.resumo.rotulo, auNomeCenario(x.cenario)].join(' ')), dig = String(x.processo || '').replace(/\D/g, '');
+  var texto = auNorm([auCliNome(auClienteDoCalc(x).id), x.titulo, x.processo, x.resumo && x.resumo.rotulo, auNomeCenario(x.cenario)].join(' ')), dig = String(x.processo || '').replace(/\D/g, '');
   return auNorm(q).split(' ').every(function(t){ var d = t.replace(/\D/g, ''); if (d.length >= 3 && /^[\d.\-\/]+$/.test(t)) return dig.indexOf(d) >= 0; return texto.indexOf(t) >= 0; });
 }
 function auContagens(){
@@ -182,16 +204,16 @@ function auFiltrados(){
   return auS.q ? l.filter(function(x){ return auCombina(x, auS.q); }) : l;
 }
 function auItemHtml(x){
-  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), nome = auCliNome(x.clienteId) || (x.processo ? '' : x.titulo) || 'Sem cliente';
+  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), cl = auClienteDoCalc(x), nome = auCliNome(cl.id) || (x.processo ? '' : x.titulo) || 'Sem cliente';
   var sel = d == null ? '' : (d <= 0 ? '<span class="au-bd ok">em dia</span>' : '<span class="au-bd">' + (d === 1 ? 'há 1 dia' : 'há ' + d + ' dias') + '</span>');
-  var sub = [x.processo ? escapeHtml(x.processo) : '', escapeHtml(auNomeCenario(x.cenario)), r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal))].filter(Boolean).join(' · ');
+  var sub = [x.processo ? escapeHtml(x.processo) : '', escapeHtml(auNomeCenario(x.cenario)), r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal)), cl.via === 'nome' ? 'cliente achado pelo nome; abra e salve para confirmar' : (!cl.id && x.processo ? (cl.foraCadastro ? 'processo não está no cadastro' : (cl.varios ? 'processo com mais de um cliente' : 'processo sem cliente ligado')) : '')].filter(Boolean).join(' · ');
   return '<div class="au-it au-it2"><div class="au-it-l"><div class="au-it-t"><b>' + escapeHtml(nome) + '</b><span class="v">' + auRs(r.total) + '</span></div><small>' + sub + ' ' + sel + '</small>' +
     '<div class="au-acts" style="margin:6px 0 0"><button type="button" class="btn btn-primary au-sm" data-au-a="refazer" data-id="' + id + '">Refazer até hoje</button><button type="button" class="btn btn-ghost au-sm" data-au-a="abrir" data-id="' + id + '">Abrir</button><button type="button" class="btn btn-ghost au-sm" data-au-a="menu" data-id="' + id + '" aria-label="Mais opções" title="Mais opções">⋯</button></div>' +
     (auS.menu === x.id ? '<div class="au-acts au-mn"><button type="button" class="btn btn-ghost au-sm" data-au-a="arquivar" data-id="' + id + '">' + (x.arquivado ? 'Tirar dos arquivados' : 'Arquivar') + '</button><button type="button" class="btn btn-ghost au-sm" data-au-a="apagar" data-id="' + id + '">Apagar</button></div>' : '') + '</div></div>';
 }
 function auGruposHtml(l){
   var m = {}, ordem = [];
-  l.forEach(function(x){ var k = x.clienteId || ''; if (!m[k]){ m[k] = []; ordem.push(k); } m[k].push(x); });
+  l.forEach(function(x){ var k = auClienteDoCalc(x).id || ''; if (!m[k]){ m[k] = []; ordem.push(k); } m[k].push(x); });
   ordem.sort(function(a, b){ return (auCliNome(a) || 'zzz').localeCompare(auCliNome(b) || 'zzz', 'pt-BR'); });
   var vis = ordem.slice(0, auS.limite), h = vis.map(function(k){
     var itens = m[k], aberto = !!auS.abertos[k], def = itens.filter(function(x){ var d = auDefasagem(x); return d != null && d > 0; }).length;
@@ -455,7 +477,7 @@ function auAcao(a, b){
   else if (a === 'compartilhar') auGerarPdf(true);
 }
 function auAbrirCalc(x, hoje){
-  var base = auNovoCalc(x.cenario || 'cumprimento'); auS.calc = Object.assign(base, JSON.parse(JSON.stringify(x))); delete auS.calc.resumo; auS.calc.pensao = Object.assign(base.pensao, auS.calc.pensao || {}); auS.calc.juros = Object.assign(base.juros, auS.calc.juros || {}); if (hoje){ auS.calc.dataFinal = todayISO(); auS.sujo = true; } else auS.sujo = false;
+  var base = auNovoCalc(x.cenario || 'cumprimento'); auS.calc = Object.assign(base, JSON.parse(JSON.stringify(x))); delete auS.calc.resumo; if (!auS.calc.clienteId){ var dc = auClienteDoCalc(x); if (dc.id){ auS.calc.clienteId = dc.id; } } auS.calc.pensao = Object.assign(base.pensao, auS.calc.pensao || {}); auS.calc.juros = Object.assign(base.juros, auS.calc.juros || {}); if (hoje){ auS.calc.dataFinal = todayISO(); auS.sujo = true; } else auS.sujo = false;
   auS.view = 'calc'; auS.evol = false; auS.msg = ''; auS.vinc = ''; auS.buscaCli = ''; try{ if (activeTab !== 'atualizacao') setActiveTab('atualizacao'); }catch(e){} auCarregarSeries(); auRender();
   if (hoje) toast('Cálculo refeito até hoje. Salve para guardar a nova versão.');
 }
