@@ -600,3 +600,6 @@ Análise em `docs/INTEGRACAO-PLANILHA-ANALISE.md`; esboço em `docs/esboco-plani
 ## 2026-12-08 — Estudo: Revisões de peças, Próximos passos e Conversa (só estudo)
 - Pedido: estudar correção de peças diversas, cadastro de próximos passos (relatório das estagiárias) e conversa registrada; nada foi alterado no código.
 - Resultado: `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md` + página com esboços (artifact privado). Recomendado: módulo irmão "Revisões", "Próximos passos" na ficha do processo + tela de conferência, conversa ligada a cada item; Inicial intacta.
+
+## 2026-12-08 — Plano revisado de Revisões/Próximos passos/Conversa (só estudo)
+- Dono respondeu as 7 decisões e pediu: Iniciais também na aba Revisões, nada passar batido, app não ficar mais complexo. Plano reescrito: aba Revisões lê a lista de Iniciais já carregada (sem mexer no código das iniciais), Central de atenção do Início como caixa única, regras de simplicidade, menu em grupos opcional, etapas reordenadas (etapa 1 = só leitura das Iniciais). Detalhes em `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md`.

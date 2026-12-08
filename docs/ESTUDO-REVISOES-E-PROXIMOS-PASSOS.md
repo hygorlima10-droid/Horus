@@ -17,3 +17,18 @@ Página com esboços: https://claude.ai/artifact/XR59dqA9syTcxKz66mSw3c (privada
 
 ## Decisões pendentes do dono
 Nomes dos menus; quem revisa peças diversas; quem confere passos (qualquer advogado do processo ou só Hygor/Murilo); visibilidade das conversas; relatório digitado no app ou Word lido pelo app; como entra o arquivo de quem faz peça fora do sistema; regra de dados da pesquisa patrimonial.
+
+---
+# PLANO REVISADO (8/12, após as respostas do dono) — vale mais que a seção "Proposta" acima
+Página: https://claude.ai/artifact/XR59dqA9syTcxKz66mSw3c (versão 2).
+## Decisões já tomadas pelo dono
+Nomes "Revisões" e "Próximos passos" mantidos; só advogados e proprietário revisam peças; qualquer advogado do processo confere próximos passos; advogados/Murilo veem as conversas dos seus processos; a estagiária DIGITA o relatório no app (some a leitura de Word/PDF); peça delegada: quem faz precisa de acesso próprio (nenhum externo); pesquisa patrimonial: sistema privado ainda a escolher, advogados do processo + TODAS as estagiárias leem.
+## Pedido novo do dono e resposta
+1. As revisões de iniciais também constam na aba Revisões, sem mudar o código das iniciais: a aba lê `ptS.itens` (já carregado pelo app para a Central de atenção) e abre a mesma tela por `ptAbrir(casoId)`; etiqueta "Inicial"; sem cópia de dados. O envio de peça pergunta o tipo ("Petição inicial" leva à Inicial e ao fluxo atual).
+2. Nada passa batido: tudo cai na Central de atenção do Início (novas origens 'rev', 'passo', 'conv' em `renderPainelAtencao`, `cliente/index.fonte.html`), número no menu, resumo das 10h, item parado > 2 dias úteis fica vermelho e vai ao proprietário.
+3. Simplicidade: 8 regras de entrega (um assunto uma porta; uma caixa de entrada; mesmos botões De acordo/Ajustar/Dúvida e Aprovar/Devolver; só 3 campos para registrar um passo (processo, o que fazer, prazo); conversa dentro do item, sem menu; ajuda de 3 linhas e "?" em cada tela; liberar só ao proprietário, depois advogados, depois estagiárias; roteiro de 5 tarefas no celular, máx. 3 toques). Cadeia única: Publicações → Próximos passos → Agenda/Delegadas → Revisões → Protocolo.
+4. Menu opcional em grupos (Dia a dia / Peças e conferência / Ferramentas), `dr-grp` já existe; hoje são 13 itens seguidos.
+## Etapas (ordem de menor risco)
+1 aba Revisões só com Iniciais + Início mostrando "Revisar" (risco nenhum); 2 menu em grupos (se aprovado); 3 Próximos passos digitado + conferência + tarefa/prazo; 4 Conversa; 5 Revisões de outras peças (única que mexe no leitor: base parametrizável); 6 PDF do relatório; 7 pesquisa patrimonial.
+## Perguntas que restam ao dono
+Menu em grupos sim/não; estagiárias veem só as conversas em que participam (recomendado) ou todas; "parado" = 2 dias úteis; começar pela etapa 1.

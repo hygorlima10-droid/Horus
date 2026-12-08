@@ -8,7 +8,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
-- 8/12 ESTUDO (sem código): Revisões de peças diversas + Próximos passos + Conversa registrada; recomendação e 7 decisões pendentes em `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md` (esboços: https://claude.ai/artifact/XR59dqA9syTcxKz66mSw3c).
+- 8/12 ESTUDO (sem código): Revisões de peças diversas + Próximos passos + Conversa registrada; PLANO REVISADO com as respostas do dono (Iniciais dentro da aba Revisões, uma caixa de entrada no Início, regras de simplicidade) em `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md` (seção final) e https://claude.ai/artifact/XR59dqA9syTcxKz66mSw3c.
 - 7/12 Atualização (3): cliente achado por palavras do nome (`auClientesPorPartes`) e botões "clientes parecidos" quando o processo cadastrado não tem cliente ligado; aviso só reescreve se mudou (`auVincNoLugar`); teste `atualizacao-tela`.
 - 7/12 Atualização (2): cálculos antigos "Sem cliente" acham o cliente pelo processo (`auClienteDoCalc`, `auGravarVinculosAntigos` em `cliente/atualizacao.js`); sem cliente, a linha diz o motivo; teste `atualizacao-tela`.
 - 7/12 Atualização: "Gerar PDF" agora também salva o cálculo (`auGerarPdf`→`auSalvar`); processo cadastrado só com nome das partes acha o cliente pelo nome (`auPreencherPorProcesso`); teste `atualizacao-tela`. Vínculo por número já funcionava (reproduzido); dono não mandou a ficha do processo que falhou.
@@ -20,7 +20,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 5/12 Skill `horus-eficiente` + `CLAUDE.md` + `cliente/mapa.py` + `test/achar.mjs` instalados.
 
 ## Pendências / ofertas abertas
-- Estudo de Revisões/Próximos passos/Conversa: aguardando o dono responder as decisões do estudo antes de implementar (ordem sugerida: Próximos passos → Conversa → Revisões).
+- Estudo de Revisões/Próximos passos/Conversa: aguardando 4 respostas do dono (menu em grupos; estagiárias × conversas; prazo de "parado"; começar pela etapa 1 = aba Revisões só com Iniciais). Nada implementado.
 - Fase D (aditivos) e Fase H (documentos assinados): só quando o dono pedir.
 - Dono deve reler o extrato do C6 depois de atualizar o app (tela ainda mostrava "lido sem modelo").
 - Medir tokens reais de 2-3 tarefas com a skill e informar ao dono.
