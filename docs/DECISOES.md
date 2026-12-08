@@ -596,3 +596,7 @@ Análise em `docs/INTEGRACAO-PLANILHA-ANALISE.md`; esboço em `docs/esboco-plani
 - `cliente/atualizacao.js`: `auClientesPorPartes(texto)` compara palavra por palavra (sem acento, sem de/da/do; exato = todas as palavras do nome do cliente, ≥2; parecido = ≥ metade e ≥2). Único exato → liga e pede conferência; senão mostra até 5 "clientes parecidos" como botões (`cli-sug`, `auVincHtml`); sem nenhum, diz que não achou. Usado também em `auClienteDoCalc`.
 - Defeito achado no teste: o aviso era reescrito quando o campo perdia o foco e o 1º toque no botão se perdia; `auVincNoLugar` só reescreve se o texto mudou (`data-h`).
 - Teste: `atualizacao-tela` (cliente com nome de palavra a mais → sugestão → toque escolhe).
+
+## 2026-12-08 — Estudo: Revisões de peças, Próximos passos e Conversa (só estudo)
+- Pedido: estudar correção de peças diversas, cadastro de próximos passos (relatório das estagiárias) e conversa registrada; nada foi alterado no código.
+- Resultado: `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md` + página com esboços (artifact privado). Recomendado: módulo irmão "Revisões", "Próximos passos" na ficha do processo + tela de conferência, conversa ligada a cada item; Inicial intacta.
