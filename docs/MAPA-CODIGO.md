@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (38936 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39034 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -30,7 +30,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | configuracoes.js | 56 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
 | conflito.js | 68 | cfl | CONFLITO DE EDIÇÃO E CARGA SEM TETO — Fase 3, etapa 3.10 |
 | contracheque.js | 324 | ccq | CONTRACHEQUE — perfil familiar com Finanças: salário de servidor com descontos em folha, serviços extras e con |
-| conversa.js | 223 |  | CONVERSA: dentro de um item (botão "Conversa" no cartão do Próximo passo e da Revisão) e na aba CONVERSAS (lis |
+| conversa.js | 320 |  | CONVERSA: botão flutuante 💬 (folha compacta com "Ampliar"), dentro de um item (botão "Conversa" no cartão do P |
 | delegada-agenda.js | 83 |  | Tarefa delegada criada de dentro de uma tarefa (ou prazo) da Agenda: serve para a tarefa COMPLEMENTAR (ex.: ti |
 | delegada-pecas.js | 137 |  | Sugestões de peças e prazos para a TAREFA DELEGADA (publicação, Agenda e a ficha da aba Delegadas). |
 | delegada-pub.js | 83 |  | Tarefa delegada criada de dentro da publicação (terceiro botão ao lado de "Criar audiência" e "Criar tarefa"). |
@@ -102,7 +102,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/avisos.js | 168 | Avisos no celular de cada pessoa e rastro da equipe (Fase 5, etapa 5.8). |
 | src/calendario.js | 121 | Audiências no calendário do iPhone (e Google Agenda / Outlook): um link de calendário (.ics) só de leitura, po |
 | src/colecoes.js | 51 | Tabela de coleções do banco: quem pode abrir cada uma pela API /api/db (e /api/lote). |
-| src/conversa.js | 120 | Conversa dentro de um item (próximo passo ou revisão de Inicial): uma conversa por item, com mensagens, partic |
+| src/conversa.js | 128 | Conversa dentro de um item (próximo passo ou revisão de Inicial): uma conversa por item, com mensagens, partic |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
 | src/index.js | 803 | Servidor do Horus (Cloudflare Worker + banco D1). |

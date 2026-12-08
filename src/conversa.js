@@ -4,6 +4,7 @@
      POST /api/conversa/msg     { tipo, ref, txt, chamar? }   escreve (cria a conversa na primeira mensagem)
      POST /api/conversa/add     { id, uid }                    chama outra pessoa para a conversa (qualquer participante pode)
      POST /api/conversa/lido    { id }                         marca como lida para quem pede
+     POST /api/conversa/arquivar { id, arquivar }               arquiva (ou tira do arquivo) só para quem pede; mensagem nova de outra pessoa a traz de volta
    Quem vê (ver podeVer('conversas') em politica.js): o proprietário, quem participa e, para o advogado, quem tem o processo.
    A estagiária só vê as conversas de que participa. Mensagens só se escrevem por aqui (a rota genérica /api/db/conversas é só leitura para quem não é proprietário):
    o servidor carimba autor e hora, e nunca apaga mensagem. A gravação confere a versão lida (sem perder mensagem de quem escreveu junto). */
@@ -86,6 +87,7 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
       poe(ator.id, ator.nome); chamar.forEach((c) => poe(c));
       doc.msgs = (doc.msgs || []).concat([msg]).slice(-MAX_MSG);
       doc.lido = { ...(doc.lido || {}), [ator.id]: em };
+      if (doc.arq && doc.arq[ator.id]){ doc.arq = { ...doc.arq }; delete doc.arq[ator.id]; }   // quem escreve numa conversa arquivada a traz de volta
       return doc;
     });
     if (r instanceof Response) return r;
@@ -94,7 +96,7 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
     return json({ ok: true, conversa: { id, ...depois } });
   }
 
-  if (acao === 'add' || acao === 'lido') {
+  if (acao === 'add' || acao === 'lido' || acao === 'arquivar') {
     const id = String(b.id || ''); if (!/^(passo|rev)-[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/.test(id)) return erro(400, 'invalid', 'Conversa inválida.');
     const us = await usuariosAtivos(env);
     if (acao === 'add') {
@@ -111,7 +113,13 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
     }
     const r = await atualizar(env, id, async (antes) => {
       if (!antes || (!ehDono(auth) && !podeVer(COL_CONVERSA, { ...antes, id }, auth, esc))) return erro(404, 'not_found', 'Conversa não encontrada.');
-      return { ...antes, lido: { ...(antes.lido || {}), [ator.id]: new Date().toISOString() } };
+      const agora = new Date().toISOString();
+      if (acao === 'arquivar') {   // arquivo é de cada pessoa: arquivar também marca como lida; desarquivar só tira do arquivo
+        const arq = { ...(antes.arq || {}) };
+        if (b.arquivar === false) delete arq[ator.id]; else arq[ator.id] = agora;
+        return { ...antes, arq, lido: b.arquivar === false ? (antes.lido || {}) : { ...(antes.lido || {}), [ator.id]: agora } };
+      }
+      return { ...antes, lido: { ...(antes.lido || {}), [ator.id]: agora } };
     });
     if (r instanceof Response) return r;
     return json({ ok: true, conversa: { id, ...r.depois } });

@@ -10066,6 +10066,7 @@ setTimeout(fechar,20000);})();
     qs('fabNew').style.display = (tab === 'arquivados' || tab === 'extratos' || tab === 'analises' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'revisoes' || tab === 'passos' || tab === 'conversas' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';
     if (tab !== 'financeiro') qs('finFabMenu').style.display = 'none';
     qs('fabNew').title = (tab === 'inicio') ? 'Novo' : (tab === 'peticoes') ? 'Nova inicial' : (tab === 'acordos' ? 'Novo termo de acordo' : (tab === 'alvaras' ? 'Novo alvará' : (tab === 'clientes' ? 'Novo cliente' : 'Lançar')));
+    try{ cvFabAtualizar(); }catch(e){}
     atualizarMenuAtivo();
     atualizarTituloTela();
     try{ window.scrollTo(0, 0); }catch(e){}
@@ -34922,28 +34923,35 @@ document.addEventListener('click', function(e){
 /* para os testes (o código do app roda dentro de um fechamento) */
 window.ppTeste = { classe: ppClasse, comigo: ppComigoN, atencao: ppAtencao };
 
-/* CONVERSA: dentro de um item (botão "Conversa" no cartão do Próximo passo e da Revisão) e na aba CONVERSAS (lista de todas as minhas conversas + a conversa ao lado). Uma conversa por item (id "passo-<id>" ou "rev-<casoId>").
+/* CONVERSA: botão flutuante 💬 (folha compacta com "Ampliar"), dentro de um item (botão "Conversa" no cartão do Próximo passo e da Revisão) e na aba CONVERSAS (lista de todas as minhas conversas + a conversa ao lado). Uma conversa por item (id "passo-<id>" ou "rev-<casoId>").
    Quem vê: o proprietário, quem participa e o advogado do processo; a estagiária só as suas. Qualquer participante pode chamar outra pessoa.
    Mensagens só pelo servidor (POST /api/conversa/msg): ele carimba autor e hora e avisa os outros no celular. Coleção `conversas` (leitura em /api/db/conversas).
-   Mensagem nova para mim = escrita por outra pessoa depois do meu "lido até". Número no botão, ponto vermelho no cartão e número no menu (mensagens não lidas). Não aparece na Central de atenção (decisão de 8/12). Prefixo cv. */
-var cvS = { docs: [], ok: false, aberta: null, pessoas: null, chamando: false, envio: false, rasc: '', timer: null, modo: 'overlay', q: '', filtro: 'todas' };
+   Mensagem nova para mim = escrita por outra pessoa depois do meu "lido até". Número no botão, ponto vermelho no cartão e número no menu (mensagens não lidas). Não aparece na Central de atenção (decisão de 8/12). Arquivar é de cada pessoa (doc.arq[id] = quando arquivou); mensagem nova de outra pessoa, ou uma minha, traz a conversa de volta. Prefixo cv. */
+var cvS = { docs: [], ok: false, aberta: null, pessoas: null, chamando: false, envio: false, rasc: '', timer: null, modo: 'overlay', q: '', filtro: 'todas', sub: 'ativas' };
 
 function cvEu(){ var e = (typeof ppEu === 'function' ? ppEu() : {}) || {}; return { id: e.id || (e.papel === 'proprietario' ? 'dono' : ''), papel: e.papel || '', nome: e.nome || '' }; }
 function cvId(tipo, ref){ return tipo + '-' + ref; }
 function cvDoc(tipo, ref){ var id = cvId(tipo, ref); for (var i = 0; i < cvS.docs.length; i++) if (cvS.docs[i].id === id) return cvS.docs[i]; return null; }
+/* arquivada para mim: arquivei e ninguém mais escreveu depois (mensagem nova de outra pessoa traz de volta) */
+function cvArq(d){
+  var eu = cvEu(); if (!d || !eu.id || !d.arq || !d.arq[eu.id]) return false;
+  var q = String(d.arq[eu.id]); return !(d.msgs || []).some(function(m){ return !m.sis && m.de !== eu.id && String(m.em) > q; });
+}
 function cvNovasDe(d){
-  var eu = cvEu(); if (!d || !eu.id) return 0;
+  var eu = cvEu(); if (!d || !eu.id || cvArq(d)) return 0;
   var lido = (d.lido && d.lido[eu.id]) || '';
   return (d.msgs || []).filter(function(m){ return !m.sis && m.de !== eu.id && String(m.em) > lido; }).length;
 }
 function cvConversasNovasN(){ return cvS.docs.filter(function(d){ return cvNovasDe(d) > 0; }).length; }
 function cvMsgsNovasN(){ var n = 0; cvS.docs.forEach(function(d){ n += cvNovasDe(d); }); return n; }
 /* número vermelho no menu: mensagens ainda não lidas (conta mensagens, não conversas) */
-function cvBadge(){ var e = qs('menuNConversas'); if (!e) return; var n = cvMsgsNovasN(); e.textContent = n > 99 ? '99+' : (n > 0 ? String(n) : ''); e.className = 'dr-n' + (n > 0 ? ' red' : ''); }
+function cvBadge(){ try{ cvFabAtualizar(); }catch(x){} var e = qs('menuNConversas'); if (!e) return; var n = cvMsgsNovasN(); e.textContent = n > 99 ? '99+' : (n > 0 ? String(n) : ''); e.className = 'dr-n' + (n > 0 ? ' red' : ''); }
+
 /* o lugar onde a conversa está desenhada agora: a folha (botão Conversa) ou o painel da aba Conversas */
-function cvRaiz(){ return cvS.modo === 'aba' ? qs('cvPainel') : qs('overlayCvC'); }
+function cvRaiz(){ return cvS.modo === 'aba' ? qs('cvPainel') : (cvS.modo === 'fab' ? qs('cvFabCorpo') : qs('overlayCvC')); }
 function cvEl(id){ var r = cvRaiz(); return r ? r.querySelector('#' + id) : null; }
 function cvVisivel(){
+  if (cvS.modo === 'fab'){ var f = qs('cvFolha'); return !!(f && !f.hidden); }
   if (cvS.modo === 'aba') return typeof activeTab !== 'undefined' && activeTab === 'conversas' && !!qs('cvPainel');
   var ov = qs('overlayCv'); return !!(ov && ov.classList.contains('show'));
 }
@@ -34958,7 +34966,9 @@ function cvCarregar(){
   }).catch(function(){ cvS.ok = true; });
 }
 function cvIniciar(){
-  if (!window.__SERVIDOR || cvS.timer) return;
+  if (!window.__SERVIDOR) return;
+  try{ cvFabMontar(); }catch(e){}
+  if (cvS.timer) return;
   cvS.timer = setInterval(function(){ if (!document.hidden) cvCarregar(); }, 60000);
   cvCarregar();
 }
@@ -34980,7 +34990,7 @@ function cvBotao(tipo, ref, titulo){
 }
 
 function cvAbrir(tipo, ref, titulo){
-  cvCss();
+  cvCss(); cvFabFechar();
   cvS.modo = 'overlay'; cvS.aberta = { tipo: tipo, ref: ref, titulo: titulo || '' }; cvS.chamando = false; cvS.rasc = '';
   var ov = sgMontar('overlayCv', 'Conversa'); ov.classList.add('show');
   cvDesenhar(); cvMarcarLido();
@@ -34998,9 +35008,12 @@ function cvAtualizarSemRedesenhar(){
 function cvDesenhar(){
   var a = cvS.aberta, c = cvRaiz(); if (!a || !c) return;
   var d = cvDoc(a.tipo, a.ref), eu = cvEu(), tit = (d && d.titulo) || a.titulo || 'Conversa';
-  var gente = d ? (d.participantes || []) : [], aba = cvS.modo === 'aba';
-  var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button><button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : 'Abrir o passo') + '</button></div>' : '') + '<div class="cv-tit">' + (aba ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
-  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button></div>';
+  var gente = d ? (d.participantes || []) : [], aba = cvS.modo === 'aba', fab = cvS.modo === 'fab';
+  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : 'Abrir o passo') + '</button>';
+  var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
+    : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
+    '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
+  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
   if (cvS.chamando) h += cvPickHtml(d);
   h += '<div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
   h += '</div><div class="cv-env"><textarea id="cvTexto" rows="2" maxlength="2000" placeholder="Escreva a sua mensagem">' + escapeHtml(cvS.rasc || '') + '</textarea>' +
@@ -35033,6 +35046,18 @@ function cvAdd(uid){
   var a = cvS.aberta, d = a && cvDoc(a.tipo, a.ref); if (!d) return;
   pbApi('/api/conversa/add', 'POST', { id: d.id, uid: uid }).then(function(r){ cvS.chamando = false; if (r && r.conversa) cvPoe(r.conversa); cvDesenhar(); toast('Pessoa chamada para a conversa.'); }).catch(function(e){ toast('Não consegui chamar: ' + e.message); });
 }
+function cvArquivar(){
+  var a = cvS.aberta, d = a && cvDoc(a.tipo, a.ref); if (!d) return;
+  var arq = !cvArq(d);
+  pbApi('/api/conversa/arquivar', 'POST', { id: d.id, arquivar: arq }).then(function(r){
+    if (r && r.conversa) cvPoe(r.conversa);
+    toast(arq ? 'Conversa arquivada. Ela fica na subaba Arquivadas.' : 'Conversa de volta para as ativas.');
+    if (cvS.modo === 'aba'){ cvS.aberta = null; cvTabRender(); }
+    else if (cvS.modo === 'fab'){ cvS.aberta = null; cvFabDesenhar(); }
+    else cvDesenhar();
+    cvAtualizarSemRedesenhar();
+  }).catch(function(e){ toast('Não consegui arquivar: ' + e.message); });
+}
 function cvEnviar(){
   var a = cvS.aberta, ta = cvEl('cvTexto'); if (!a || cvS.envio) return;
   var txt = ta ? ta.value.trim() : ''; if (!txt){ toast('Escreva a mensagem.'); return; }
@@ -35048,6 +35073,7 @@ document.addEventListener('click', function(e){
   else if (a === 'enviar') cvEnviar();
   else if (a === 'chamar') cvChamar();
   else if (a === 'add') cvAdd(b.getAttribute('data-u'));
+  else if (a === 'arquivar') cvArquivar();
 });
 function cvCss(){
   if (qs('cvCss')) return;
@@ -35067,6 +35093,13 @@ function cvCss(){
     '.cvt-ti{font-weight:700;overflow-wrap:anywhere}.cvt-pr{font-size:var(--t2);color:var(--ink-soft);overflow-wrap:anywhere}.cv-tp{font-size:var(--t1);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#8a5a0e}' +
     '.cv-topo{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}.cv-volta{display:none}.cvt-painel .cv-msgs{max-height:52vh}' +
     '@media (max-width:899px){.cvt-grid{display:block}.cvt-grid.sel .cvt-lista{display:none}.cvt-grid:not(.sel) .cvt-painel{display:none}.cv-volta{display:inline-flex}.cvt-painel .cv-msgs{max-height:48vh}}' +
+    '.cvt-sub{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:12px}.cvt-st{border:none;border-bottom:3px solid transparent;background:transparent;color:var(--ink-soft);font:inherit;font-weight:700;padding:8px 14px;min-height:44px;cursor:pointer}.cvt-st.on{color:inherit;border-bottom-color:#CB863F}' +
+    '#cvFabBtn{position:fixed;right:88px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:40;width:56px;height:56px;border-radius:50%;border:1.5px solid #d9d4c8;background:#fff;color:#4a4a4a;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 10px 26px rgba(0,0,0,.22)}#cvFabBtn:hover{filter:brightness(.97)}' +
+    '#fabNew[style*="none"] + #cvFabBtn{right:20px}#cvFabBtn.cvf-nova{background:#E8892B;border-color:#E8892B;color:#fff}.cvf-n{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;box-sizing:border-box;border:2px solid #fff;background:#c0392b;color:#fff;font:700 12px/18px var(--font-sans,sans-serif);text-align:center;padding:0 4px}' +
+    '#cvFolha{position:fixed;right:20px;bottom:calc(92px + env(safe-area-inset-bottom));width:400px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 130px));display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:18px;box-shadow:0 18px 48px rgba(0,0,0,.3);z-index:41;overflow:hidden}#cvFolha[hidden]{display:none}' +
+    '.cvf-cab{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}.cvf-t{flex:1;font-weight:700}.cvf-bt{border:1px solid var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:40px;cursor:pointer}.cvf-corpo{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}#cvFolha .cv-msgs{max-height:34vh}' +
+    '@media (max-width:999.98px){#cvFabBtn{right:72px;bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:46px;height:46px}#fabNew[style*="none"] + #cvFabBtn{right:16px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
+    '.papel-familiar #cvFabBtn,.papel-familiar #cvFolha{display:none!important}' +
     '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}';
   document.head.appendChild(st);
 }
@@ -35082,14 +35115,15 @@ function cvListaFiltrada(){
   var q = cvNorm(cvS.q).trim();
   return cvS.docs.filter(function(d){
     if (!(d.msgs || []).length) return false;
-    if (cvS.filtro === 'novas' && !cvNovasDe(d)) return false;
+    if (cvArq(d) !== (cvS.sub === 'arq')) return false;
+    if (cvS.sub !== 'arq' && cvS.filtro === 'novas' && !cvNovasDe(d)) return false;
     if (!q) return true;
     return cvNorm((d.titulo || '') + ' ' + (d.participantes || []).map(function(p){ return p.nome; }).join(' ') + ' ' + d.msgs.map(function(m){ return m.txt; }).join(' ')).indexOf(q) >= 0;
   }).sort(cvOrdem);
 }
-function cvLinhaHtml(d){
+function cvLinhaHtml(d, acao){
   var eu = cvEu(), u = cvUlt(d), nv = cvNovasDe(d), sel = cvS.aberta && cvS.aberta.tipo === d.tipo && cvS.aberta.ref === d.ref;
-  return '<button type="button" class="cvt-li' + (nv ? ' cvt-nova' : '') + (sel ? ' cvt-sel' : '') + '" data-cv="sel" data-id="' + escapeHtml(d.id) + '">' +
+  return '<button type="button" class="cvt-li' + (nv ? ' cvt-nova' : '') + (sel ? ' cvt-sel' : '') + '" data-cv="' + (acao || 'sel') + '" data-id="' + escapeHtml(d.id) + '">' +
     '<span class="cvt-l1"><span class="cv-tp">' + escapeHtml(cvTipoRot(d.tipo)) + '</span>' + (u ? '<span class="cvt-qd">' + escapeHtml(cvQuando(u.em)) + '</span>' : '') + (nv ? '<span class="cv-pt">' + nv + '</span>' : '') + '</span>' +
     '<span class="cvt-ti">' + escapeHtml(d.titulo || 'Conversa') + '</span>' +
     (u ? '<span class="cvt-pr">' + escapeHtml(u.de === eu.id ? 'Você' : cvPrim(u.nome)) + ': ' + escapeHtml(String(u.txt || '').slice(0, 90)) + '</span>' : '') + '</button>';
@@ -35097,27 +35131,30 @@ function cvLinhaHtml(d){
 function cvListaHtml(){
   if (!cvS.ok) return '<div class="cv-vazio">Carregando as conversas…</div>';
   var l = cvListaFiltrada();
-  if (!l.length) return '<div class="cv-vazio">' + (cvS.q || cvS.filtro === 'novas' ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda. Ela nasce dentro de um Próximo passo ou de uma Revisão, no botão “Conversa” do cartão.') + '</div>';
-  return l.map(cvLinhaHtml).join('');
+  if (!l.length) return '<div class="cv-vazio">' + (cvS.q || (cvS.sub !== 'arq' && cvS.filtro === 'novas') ? 'Nenhuma conversa encontrada.' : (cvS.sub === 'arq' ? 'Nenhuma conversa arquivada. Dentro de uma conversa, o botão “Arquivar” guarda ela aqui; se alguém escrever de novo, ela volta para as ativas.' : 'Nenhuma conversa ainda. Ela nasce dentro de um Próximo passo ou de uma Revisão, no botão “Conversa” do cartão.')) + '</div>';
+  return l.map(function(d){ return cvLinhaHtml(d); }).join('');
 }
 /* só a lista é redesenhada nas atualizações (a busca digitada e a mensagem em escrita não são mexidas) */
 function cvTabLista(){
   if (typeof activeTab === 'undefined' || activeTab !== 'conversas') return;
   var el = qs('cvtLista'); if (el) el.innerHTML = cvListaHtml();
   var ch = qs('cvtChipN'); if (ch){ var n = cvConversasNovasN(); ch.textContent = n ? ' (' + n + ')' : ''; }
+  var ca = qs('cvtArqN'); if (ca){ var na = cvS.docs.filter(function(d){ return (d.msgs || []).length && cvArq(d); }).length; ca.textContent = na ? ' (' + na + ')' : ''; }
 }
 function cvTabRender(){
   var w = qs('cvWrap'); if (!w) return; cvCss();
   var n = cvConversasNovasN();
-  w.innerHTML = '<div class="cvt-barra"><input type="search" id="cvtBusca" class="cvt-busca" placeholder="Buscar por cliente, processo ou texto" autocomplete="off" value="' + escapeHtml(cvS.q) + '"><div class="cvt-chips">' +
+  var na = cvS.docs.filter(function(d){ return (d.msgs || []).length && cvArq(d); }).length, arq = cvS.sub === 'arq';
+  w.innerHTML = '<div class="cvt-sub" role="tablist"><button type="button" role="tab" class="cvt-st' + (arq ? '' : ' on') + '" data-cv="sub" data-v="ativas">Conversas</button><button type="button" role="tab" class="cvt-st' + (arq ? ' on' : '') + '" data-cv="sub" data-v="arq">Arquivadas<span id="cvtArqN">' + (na ? ' (' + na + ')' : '') + '</span></button></div>' +
+    '<div class="cvt-barra"><input type="search" id="cvtBusca" class="cvt-busca" placeholder="Buscar por cliente, processo ou texto" autocomplete="off" value="' + escapeHtml(cvS.q) + '">' + (arq ? '' : '<div class="cvt-chips">' +
     '<button type="button" class="cvt-chip' + (cvS.filtro === 'todas' ? ' on' : '') + '" data-cv="filtro" data-v="todas">Todas</button>' +
-    '<button type="button" class="cvt-chip' + (cvS.filtro === 'novas' ? ' on' : '') + '" data-cv="filtro" data-v="novas">Com mensagem nova<span id="cvtChipN">' + (n ? ' (' + n + ')' : '') + '</span></button></div></div>' +
+    '<button type="button" class="cvt-chip' + (cvS.filtro === 'novas' ? ' on' : '') + '" data-cv="filtro" data-v="novas">Com mensagem nova<span id="cvtChipN">' + (n ? ' (' + n + ')' : '') + '</span></button></div>') + '</div>' +
     '<div class="cvt-grid' + (cvS.aberta ? ' sel' : '') + '" id="cvtGrid"><div class="cvt-lista" id="cvtLista">' + cvListaHtml() + '</div><div class="cvt-painel" id="cvPainel"></div></div>';
   if (cvS.aberta) cvDesenhar(); else cvPainelVazio();
 }
 function cvPainelVazio(){ var p = qs('cvPainel'); if (p) p.innerHTML = '<div class="cv-vazio cvt-escolha">Escolha uma conversa na lista para ler e responder.</div>'; }
 function cvTabAbrir(){
-  cvCss(); cvS.modo = 'aba'; if (cvS.aberta && cvS.aberta.__aba !== true) cvS.aberta = null;
+  cvCss(); cvFabFechar(); cvS.modo = 'aba'; if (cvS.aberta && cvS.aberta.__aba !== true) cvS.aberta = null;
   cvTabRender(); cvBadge(); cvCarregar();
 }
 function cvTabSair(){
@@ -35125,7 +35162,9 @@ function cvTabSair(){
 }
 function cvSelecionar(id){
   var d = cvS.docs.filter(function(x){ return x.id === id; })[0]; if (!d) return;
+  var sub = cvArq(d) ? 'arq' : 'ativas';
   cvS.modo = 'aba'; cvS.aberta = { tipo: d.tipo, ref: d.ref, titulo: d.titulo || '', __aba: true }; cvS.chamando = false; cvS.rasc = '';
+  if (cvS.sub !== sub){ cvS.sub = sub; cvTabRender(); cvMarcarLido(); return; }
   var g = qs('cvtGrid'); if (g) g.classList.add('sel');
   cvTabLista(); cvDesenhar(); cvMarcarLido();
 }
@@ -35135,16 +35174,75 @@ function cvIrPara(tipo, ref){
   if (typeof setActiveTab === 'function') setActiveTab('conversas');
   cvCarregar().then(function(){ cvSelecionar(id); });
 }
+/* ---------- botão flutuante 💬 (ao lado do +): folha compacta com a lista e a conversa; "Ampliar" vai para a aba Conversas ---------- */
+var CV_ICONE = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></svg>';
+function cvFabMontar(){
+  if (qs('cvFabBtn') || !window.__SERVIDOR) return;
+  cvCss();
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'cvFabBtn'; b.setAttribute('data-cv', 'fabrir'); b.title = 'Conversas'; b.setAttribute('aria-label', 'Conversas');
+  b.innerHTML = CV_ICONE + '<span class="cvf-n" style="display:none"></span>';
+  var ref = qs('fabNew'); if (ref && ref.parentNode) ref.parentNode.insertBefore(b, ref.nextSibling); else document.body.appendChild(b);
+  var f = document.createElement('div'); f.id = 'cvFolha'; f.hidden = true; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Conversas');
+  f.innerHTML = '<div class="cvf-cab"><span class="cvf-t" id="cvFabTit">Conversas</span><button type="button" class="cvf-bt" data-cv="fababa">Abrir a aba</button><button type="button" class="cvf-bt" data-cv="ffechar" aria-label="Fechar">✕</button></div><div class="cvf-corpo" id="cvFabCorpo"></div>';
+  document.body.appendChild(f);
+  cvFabAtualizar();
+}
+function cvFabAberta(){ var f = qs('cvFolha'); return !!(f && !f.hidden); }
+/* cor e número do botão (branco; laranja com número vermelho quando há mensagem não lida) e a lista da folha, se aberta */
+function cvFabAtualizar(){
+  var b = qs('cvFabBtn'); if (!b) return;
+  var n = cvMsgsNovasN(), oculto = typeof activeTab !== 'undefined' && activeTab === 'conversas';
+  b.classList.toggle('cvf-nova', n > 0);
+  var sp = b.querySelector('.cvf-n'); if (sp){ sp.textContent = n > 99 ? '99+' : String(n); sp.style.display = n > 0 ? '' : 'none'; }
+  b.setAttribute('aria-label', n ? 'Conversas: ' + n + (n > 1 ? ' mensagens não lidas' : ' mensagem não lida') : 'Conversas');
+  b.style.display = oculto ? 'none' : '';
+  if (oculto) cvFabFechar();
+  else if (cvFabAberta() && cvS.modo === 'fab' && !cvS.aberta) cvFabDesenhar();
+}
+function cvFabDesenhar(){
+  var c = qs('cvFabCorpo'); if (!c) return;
+  var t = qs('cvFabTit'); if (t) t.textContent = 'Conversas';
+  var ativas = cvS.docs.filter(function(d){ return (d.msgs || []).length && !cvArq(d); }).sort(cvOrdem);
+  if (!cvS.ok) c.innerHTML = '<div class="cv-vazio">Carregando as conversas…</div>';
+  else c.innerHTML = ativas.length ? ativas.map(function(d){ return cvLinhaHtml(d, 'fsel'); }).join('') : '<div class="cv-vazio">Nenhuma conversa ativa. Ela nasce dentro de um Próximo passo ou de uma Revisão, no botão “Conversa” do cartão.</div>';
+}
+function cvFabAbrir(){
+  cvFabMontar(); var f = qs('cvFolha'); if (!f) return;
+  cvCss(); cvS.modo = 'fab'; cvS.aberta = null; cvS.chamando = false; cvS.rasc = '';
+  f.hidden = false; cvFabDesenhar(); cvCarregar();
+}
+function cvFabFechar(){
+  var f = qs('cvFolha'); if (!f || f.hidden) return;
+  f.hidden = true; var c = qs('cvFabCorpo'); if (c) c.innerHTML = '';
+  if (cvS.modo === 'fab'){ cvS.aberta = null; cvS.chamando = false; cvS.rasc = ''; }
+}
+function cvFabSel(id){
+  var d = cvS.docs.filter(function(x){ return x.id === id; })[0]; if (!d) return;
+  cvS.modo = 'fab'; cvS.aberta = { tipo: d.tipo, ref: d.ref, titulo: d.titulo || '' }; cvS.chamando = false; cvS.rasc = '';
+  var t = qs('cvFabTit'); if (t) t.textContent = cvTipoRot(d.tipo);
+  cvDesenhar(); cvMarcarLido();
+}
+function cvFabAmpliar(){
+  var a = cvS.aberta; cvFabFechar();
+  if (a) cvIrPara(a.tipo, a.ref); else if (typeof setActiveTab === 'function') setActiveTab('conversas');
+}
 document.addEventListener('click', function(e){
   var b = e.target.closest ? e.target.closest('[data-cv]') : null; if (!b) return;
   var a = b.getAttribute('data-cv');
-  if (a === 'sel') cvSelecionar(b.getAttribute('data-id'));
+  if (a === 'fabrir'){ if (cvFabAberta()) cvFabFechar(); else cvFabAbrir(); }
+  else if (a === 'ffechar') cvFabFechar();
+  else if (a === 'fababa'){ cvFabFechar(); if (typeof setActiveTab === 'function') setActiveTab('conversas'); }
+  else if (a === 'fsel') cvFabSel(b.getAttribute('data-id'));
+  else if (a === 'fvolta'){ cvS.aberta = null; cvFabDesenhar(); }
+  else if (a === 'ampliar') cvFabAmpliar();
+  else if (a === 'sel') cvSelecionar(b.getAttribute('data-id'));
   else if (a === 'voltar'){ cvS.aberta = null; var g = qs('cvtGrid'); if (g) g.classList.remove('sel'); cvPainelVazio(); cvTabLista(); }
   else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
+  else if (a === 'sub'){ cvS.sub = b.getAttribute('data-v') === 'arq' ? 'arq' : 'ativas'; cvS.aberta = null; cvTabRender(); }
   else if (a === 'filtro'){ cvS.filtro = b.getAttribute('data-v') || 'todas'; cvTabRender(); }
 });
 document.addEventListener('input', function(e){ if (e.target && e.target.id === 'cvtBusca'){ cvS.q = e.target.value; var el = qs('cvtLista'); if (el) el.innerHTML = cvListaHtml(); } });
-window.cvTeste = { novas: cvConversasNovasN, msgs: cvMsgsNovasN, doc: cvDoc };
+window.cvTeste = { novas: cvConversasNovasN, msgs: cvMsgsNovasN, doc: cvDoc, arq: cvArq, carregar: cvCarregar };
 
 /*CQ-FIM*/
 /*SD-INICIO*/
