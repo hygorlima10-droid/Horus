@@ -1560,6 +1560,8 @@ setTimeout(fechar,20000);})();
 <symbol id="ic-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
 <symbol id="ic-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/></symbol>
 <symbol id="ic-stamp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M8 14v-2a4 4 0 118 0v2M12 8V4"/></symbol>
+<symbol id="ic-revisoes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M13 3l5 5v2"/><path d="M13 3v5h5"/><path d="M8 12h2"/><circle cx="15.5" cy="16" r="4"/><path d="m14 16 1.1 1.2 2-2.3"/><path d="m18.5 19 2.7 2.7"/></symbol>
+<symbol id="ic-passos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.2 5.2 1.5 1.5 2.8-3"/><path d="M11 5h8"/><path d="m16.8 2.8 2.4 2.2-2.4 2.2"/><path d="m3.2 12.2 1.5 1.5 2.8-3"/><path d="M11 12h8"/><path d="m16.8 9.8 2.4 2.2-2.4 2.2"/><path d="m3.2 19.2 1.5 1.5 2.8-3"/><path d="M11 19h8"/><path d="m16.8 16.8 2.4 2.2-2.4 2.2"/></symbol>
 <symbol id="ic-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></symbol>
 <symbol id="ic-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
 <symbol id="ic-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2 .6 3.3 2.3 3.6 5.2"/></symbol>
@@ -1635,17 +1637,21 @@ setTimeout(fechar,20000);})();
     <div class="dr-brand"><div class="dr-logo"><img src="/logo/logo-transparent.png?v=1" alt="Horus"></div><div class="dr-name">Horus</div></div>
     <nav class="dr-nav" id="mainTabs">
       <button type="button" class="dr-it" data-tab="inicio" title="Início"><svg><use href="#ic-lc-house"/></svg><span class="lab">Início</span><span class="dr-n red" id="menuBadgeInicio"></span></button>
-      <button type="button" class="dr-it" data-tab="peticoes" title="Iniciais"><svg><use href="#ic-lc-file-pen-line"/></svg><span class="lab">Iniciais</span><span class="dr-n" id="menuNPeticoes"></span></button>
-      <button type="button" class="dr-it" data-tab="acordos" title="Termos de Acordo"><svg><use href="#ic-lc-handshake"/></svg><span class="lab">Termos de Acordo</span><span class="dr-n" id="menuNAcordos"></span></button>
-      <button type="button" class="dr-it" data-tab="alvaras" title="Alvarás"><svg><use href="#ic-lc-stamp"/></svg><span class="lab">Alvarás</span><span class="dr-n" id="menuNAlvaras"></span></button>
+      <div class="dr-grp">Dia a dia</div>
       <button type="button" class="dr-it" data-tab="agenda" title="Agenda de prazos"><svg><use href="#ic-lc-calendar-clock"/></svg><span class="lab">Agenda</span><span class="dr-n red" id="menuNAgenda"></span></button>
       <button type="button" class="dr-it" data-tab="processos" title="Processos"><svg><use href="#ic-lc-folders"/></svg><span class="lab">Processos</span></button>
       <button type="button" class="dr-it" data-tab="delegadas" title="Tarefas delegadas da equipe"><svg><use href="#ic-lc-list-checks"/></svg><span class="lab">Delegadas</span><span class="dr-n red" id="menuNDelegadas"></span></button>
       <button type="button" class="dr-it" data-tab="publicacoes" title="Publicações do Diário Oficial"><svg><use href="#ic-lc-newspaper"/></svg><span class="lab">Publicações</span><span class="dr-n red" id="menuNPub"></span></button>
       <button type="button" class="dr-it" data-tab="clientes" title="Clientes"><svg><use href="#ic-lc-contact-round"/></svg><span class="lab">Clientes</span></button>
-      <button type="button" class="dr-it" data-tab="atendimentos" title="Atendimentos gravados e transcritos"><svg><use href="#ic-lc-headset"/></svg><span class="lab">Atendimentos</span><span class="dr-n amber" id="menuNAtend"></span></button>
-      <button type="button" class="dr-it" data-tab="atualizacao" title="Atualização monetária e demonstrativo de débito em PDF"><svg><use href="#ic-calc"/></svg><span class="lab">Atualização</span></button>
+      <div class="dr-grp">Peças e conferência</div>
+      <button type="button" class="dr-it" data-tab="peticoes" title="Iniciais"><svg><use href="#ic-lc-file-pen-line"/></svg><span class="lab">Iniciais</span><span class="dr-n" id="menuNPeticoes"></span></button>
+      <button type="button" class="dr-it" data-tab="revisoes" title="Petições em conferência: o que revisar e o que foi devolvido"><svg><use href="#ic-revisoes"/></svg><span class="lab">Revisões</span><span class="dr-n" id="menuNRevisoes"></span></button>
+      <div class="dr-grp">Ferramentas</div>
+      <button type="button" class="dr-it" data-tab="acordos" title="Termos de Acordo"><svg><use href="#ic-lc-handshake"/></svg><span class="lab">Termos de Acordo</span><span class="dr-n" id="menuNAcordos"></span></button>
+      <button type="button" class="dr-it" data-tab="alvaras" title="Alvarás"><svg><use href="#ic-lc-stamp"/></svg><span class="lab">Alvarás</span><span class="dr-n" id="menuNAlvaras"></span></button>
       <button type="button" class="dr-it" data-tab="minutas" title="Procurações, declarações e contratos em PDF"><svg><use href="#ic-lc-scroll-text"/></svg><span class="lab">Minutas</span></button>
+      <button type="button" class="dr-it" data-tab="atualizacao" title="Atualização monetária e demonstrativo de débito em PDF"><svg><use href="#ic-calc"/></svg><span class="lab">Atualização</span></button>
+      <button type="button" class="dr-it" data-tab="atendimentos" title="Atendimentos gravados e transcritos"><svg><use href="#ic-lc-headset"/></svg><span class="lab">Atendimentos</span><span class="dr-n amber" id="menuNAtend"></span></button>
       <button type="button" class="dr-it" data-tab="arquivados" title="Arquivados"><svg><use href="#ic-lc-archive"/></svg><span class="lab">Arquivados</span></button>
       <button type="button" class="dr-it" id="abrirCobrancaMenuBtn" title="Cobrar clientes inadimplentes"><svg><use href="#ic-lc-receipt-text"/></svg><span class="lab">Cobrança de clientes</span></button>
       <div class="dr-grp" id="drGrpFin">Financeiro</div>
@@ -1958,6 +1964,10 @@ setTimeout(fechar,20000);})();
 
   <div id="bodyAtualizacao" style="display:none;">
     <div class="ob-wrap" id="auWrap"></div>
+  </div>
+
+  <div id="bodyRevisoes" style="display:none;">
+    <div class="ob-wrap" id="rwWrap"></div>
   </div>
 
   <div id="bodyMinutas" style="display:none;">
@@ -10027,6 +10037,7 @@ setTimeout(fechar,20000);})();
     qs('bodyAtendimentos').style.display = (tab === 'atendimentos') ? '' : 'none';
     qs('bodyAtualizacao').style.display = (tab === 'atualizacao') ? '' : 'none';
     qs('bodyMinutas').style.display = (tab === 'minutas') ? '' : 'none';
+    qs('bodyRevisoes').style.display = (tab === 'revisoes') ? '' : 'none';
     qs('bodyProcessos').style.display = (tab === 'processos') ? '' : 'none';
     qs('bodyConfig').style.display = (tab === 'configuracoes') ? '' : 'none';
     qs('headFinanceiro').style.display = (tab === 'financeiro') ? '' : 'none';
@@ -10035,8 +10046,8 @@ setTimeout(fechar,20000);})();
     qs('bodyAlvaras').style.display = (tab === 'alvaras') ? '' : 'none';
     qs('bodyClientes').style.display = (tab === 'clientes') ? '' : 'none';
     qs('bodyFinanceiro').style.display = (tab === 'financeiro') ? '' : 'none';
-    qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';   /* essas telas não dependem do mês escolhido: sobra espaço para o título */
-    qs('fabNew').style.display = (tab === 'arquivados' || tab === 'extratos' || tab === 'analises' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';
+    qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'revisoes' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';   /* essas telas não dependem do mês escolhido: sobra espaço para o título */
+    qs('fabNew').style.display = (tab === 'arquivados' || tab === 'extratos' || tab === 'analises' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'revisoes' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';
     if (tab !== 'financeiro') qs('finFabMenu').style.display = 'none';
     qs('fabNew').title = (tab === 'inicio') ? 'Novo' : (tab === 'peticoes') ? 'Nova inicial' : (tab === 'acordos' ? 'Novo termo de acordo' : (tab === 'alvaras' ? 'Novo alvará' : (tab === 'clientes' ? 'Novo cliente' : 'Lançar')));
     atualizarMenuAtivo();
@@ -10061,6 +10072,7 @@ setTimeout(fechar,20000);})();
     else if (tab === 'atendimentos') atTabAbrir();
     else if (tab === 'atualizacao') auTabAbrir();
     else if (tab === 'minutas') mnTabAbrir();
+    else if (tab === 'revisoes') rwTabAbrir();
     else if (tab === 'processos') prRender();
     else if (tab === 'configuracoes') cfRender();
     else renderFinanceiro();
@@ -10069,7 +10081,7 @@ setTimeout(fechar,20000);})();
   /* ============================================================
      MENU LATERAL, TELA INÍCIO E FILTROS RECOLHIDOS
      ============================================================ */
-  var TITULOS_TELA = { inicio:'Início', peticoes:'Iniciais', acordos:'Acordos', alvaras:'Alvarás', clientes:'Clientes', arquivados:'Arquivados', extratos:'Extratos', analises:'Análises', obra:'Construção', publicacoes:'Publicações', agenda:'Agenda', delegadas:'Delegadas', processos:'Processos', delegadas:'Delegadas', processos:'Processos', atendimentos:'Atendimentos', atualizacao:'Atualização', minutas:'Minutas', configuracoes:'Configurações', financeiro:'Financeiro' };
+  var TITULOS_TELA = { inicio:'Início', peticoes:'Iniciais', acordos:'Acordos', alvaras:'Alvarás', clientes:'Clientes', arquivados:'Arquivados', extratos:'Extratos', analises:'Análises', obra:'Construção', publicacoes:'Publicações', agenda:'Agenda', delegadas:'Delegadas', processos:'Processos', delegadas:'Delegadas', processos:'Processos', atendimentos:'Atendimentos', atualizacao:'Atualização', minutas:'Minutas', revisoes:'Revisões', configuracoes:'Configurações', financeiro:'Financeiro' };
   var FIN_NOMES = { resumo:'Finanças', geral:'Divisão do mês', get pj(){ return ppNomePj(); }, pf:'Minha PF', despesas:'Despesas', patrimonio:'Patrimônio', orcamento:'Orçamento' };
   var atencaoExpandida = false;
   var menuAberto = false;
@@ -10088,6 +10100,7 @@ setTimeout(fechar,20000);})();
     else if (activeTab === 'configuracoes') qs('subtitle').textContent = 'Notificações, backup e exportações';
     else if (activeTab === 'atendimentos') qs('subtitle').textContent = 'Reuniões gravadas e transcritas · ligadas aos clientes e às Iniciais';
     else if (activeTab === 'atualizacao') qs('subtitle').textContent = 'Débito atualizado com índices oficiais · demonstrativo em PDF para juntar no processo';
+    else if (activeTab === 'revisoes') qs('subtitle').textContent = 'Petições em conferência · o que está com você, o que está com outra pessoa e o que já foi protocolado';
     else if (activeTab === 'minutas') qs('subtitle').textContent = 'Procurações, declarações e contratos em PDF · a partir do cadastro do cliente e dos advogados';
     else if (activeTab === 'configuracoes') qs('subtitle').textContent = ppDono() ? 'Notificações, backup e exportações' : 'Senha, aparelhos e avisos neste celular';
   }
@@ -10115,6 +10128,7 @@ setTimeout(fechar,20000);})();
     def('menuBadgeInicio', nAtencao);
     def('btBadgeInicio', nAtencao);
     def('menuNPeticoes', casoAtivos().length);
+    try{ rwBadge(); }catch(e){}
     def('menuNAcordos', acordos.filter(function(a){ return !a.arquivado; }).length);
     def('menuNAlvaras', alvaras.filter(function(a){ return !a.arquivado; }).length);
     def('menuNExtratos', extPendentes().length + ((typeof impEstado !== 'undefined' && impEstado.recebidos) ? impEstado.recebidos.length : 0));
@@ -24650,6 +24664,7 @@ function ptCarregar(){
     ptRelerCasos(j.itens.length && !STATUS_LABEL['a_corrigir']);
     try{ renderKanbanPeticoes(); }catch(e){}
     try{ renderPainelAtencao(); }catch(e){}
+    try{ rwAtualizar(); }catch(e){}
     if (ptS.casoId && qs('overlayPet') && qs('overlayPet').classList.contains('show')) ptDesenhar();
   }).catch(function(){});
 }
@@ -34426,6 +34441,170 @@ function cfAbrir(){
   ov.classList.add('show');
 }
 document.addEventListener('click', function(ev){ var b = ev.target.closest ? ev.target.closest('[data-mnt-conf]') : null; if (b){ ev.preventDefault(); cfAbrir(); } });
+
+/* Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência.
+   ETAPA 1: lista apenas as petições INICIAIS que já estão em revisão (as mesmas de cliente/peticoes.js: ptS.itens).
+   Não cria dado novo nem muda o servidor: é uma visão da mesma lista, organizada em "Comigo" (preciso agir), "Em andamento" (está com outra pessoa)
+   e "Concluídas". Os botões abrem as mesmas telas de sempre (ptAbrir = ficha da Inicial; leiAbrir = leitor com comentários).
+   Marca como "parada" a revisão sem andamento há 2 dias úteis ou mais (feriados do TJGO contam como dia não útil).
+   Etapas seguintes (outras peças: contestação, apelação, embargos…; usarão a mesma lista de peças das Publicações) entram nesta mesma aba. Prefixo rw. */
+var rwS = { filtro: 'comigo', q: '', ajuda: false, pickQ: '' };
+var RW_PARADA_DIAS = 2;
+var RW_ROTULO = { a_corrigir: 'Com o revisor', devolvida: 'Devolvida para ajustes', aprovada: 'Aprovada', protocolada: 'Protocolada' };
+
+function rwItens(){ return (typeof ptS !== 'undefined' && ptS.itens) ? ptS.itens : []; }
+function rwEu(){ return (typeof ptEu === 'function') ? ptEu() : {}; }
+/* 'comigo' = a próxima ação é minha; 'andamento' = está com outra pessoa; 'concluida' = já protocolada */
+function rwClasse(p){
+  if (p.estado === 'protocolada') return 'concluida';
+  var eu = rwEu(); if (!eu.id) return 'andamento';
+  if (p.estado === 'a_corrigir' && p.revisor && p.revisor.id === eu.id) return 'comigo';
+  if ((p.estado === 'devolvida' || p.estado === 'aprovada') && p.criadoPor && p.criadoPor.id === eu.id) return 'comigo';
+  return 'andamento';
+}
+function rwComigoN(){ return rwItens().filter(function(p){ return rwClasse(p) === 'comigo'; }).length; }
+function rwHojeISO(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+/* dias úteis desde a data (0 = hoje ou fim de semana/feriado seguido) */
+function rwDiasUteis(de){
+  var ini = String(de || '').slice(0, 10), hoje = rwHojeISO(); if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || ini >= hoje) return 0;
+  var n = 0, d = ini, guarda = 0;
+  while (d < hoje && guarda++ < 400){ d = pbSoma(d, 1); if (!pbNaoUtil(d)) n++; }
+  return n;
+}
+function rwParadaDias(p){ if (p.estado === 'protocolada') return 0; var n = rwDiasUteis(p.atualizadoEm); return n >= RW_PARADA_DIAS ? n : 0; }
+function rwPrim(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
+function rwQuem(p){
+  var rev = rwPrim(p.revisor && p.revisor.nome), aut = rwPrim(p.criadoPor && p.criadoPor.nome);
+  if (p.estado === 'a_corrigir') return 'Com ' + (rev || 'o revisor') + ' · enviada por ' + (aut || '—');
+  if (p.estado === 'devolvida') return 'Devolvida por ' + (rev || 'o revisor') + ' · ajustes com ' + (aut || '—');
+  if (p.estado === 'aprovada') return 'Aprovada por ' + (rev || 'o revisor') + ' · protocolo com ' + (aut || '—');
+  return 'Protocolada';
+}
+function rwAcao(p){
+  var eu = rwEu();
+  if (p.estado === 'a_corrigir' && eu.id && p.revisor && p.revisor.id === eu.id) return 'Revisar';
+  if (p.estado === 'devolvida' && eu.id && p.criadoPor && p.criadoPor.id === eu.id) return 'Ajustar';
+  if (p.estado === 'aprovada' && eu.id && p.criadoPor && p.criadoPor.id === eu.id) return 'Protocolar';
+  return 'Abrir';
+}
+function rwOrdem(classe, l){
+  var chave = function(p){ return String(p.atualizadoEm || ''); };
+  if (classe === 'concluida') return l.sort(function(a, b){ return chave(b).localeCompare(chave(a)); });
+  return l.sort(function(a, b){
+    var pa = a.prazo || '9999', pb = b.prazo || '9999';
+    return pa !== pb ? pa.localeCompare(pb) : chave(a).localeCompare(chave(b));
+  });
+}
+function rwLista(){
+  var q = (typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); })(rwS.q || '');
+  var todos = rwItens().filter(function(p){
+    if (!q) return true;
+    return (typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); })([p.cliente, p.titulo, p.revisor && p.revisor.nome, p.criadoPor && p.criadoPor.nome].join(' ')).indexOf(q) >= 0;
+  });
+  var por = { comigo: [], andamento: [], concluida: [] };
+  todos.forEach(function(p){ por[rwClasse(p)].push(p); });
+  Object.keys(por).forEach(function(k){ rwOrdem(k, por[k]); });
+  return por;
+}
+function rwCartao(p){
+  var ult = p.versoes && p.versoes.length ? p.versoes[p.versoes.length - 1].n : 0, par = rwParadaDias(p), ac = rwAcao(p), cls = rwClasse(p);
+  var meta = '<span class="rw-est rw-e-' + p.estado + '">' + escapeHtml(RW_ROTULO[p.estado] || p.estado) + '</span>' +
+    (p.prazo ? '<span class="rw-pz">prazo ' + escapeHtml(fmtData(p.prazo)) + '</span>' : '') +
+    (par ? '<span class="rw-par">parada há ' + par + ' dias úteis</span>' : '');
+  return '<div class="rw-card rw-c-' + cls + (par ? ' rw-parada' : '') + '"><div class="rw-t"><b>' + escapeHtml(p.cliente || 'Sem nome') + '</b><span class="rw-tag">Inicial</span></div>' +
+    '<div class="rw-s">' + escapeHtml(p.titulo || 'Petição') + (ult ? ' · v' + ult : '') + '</div>' +
+    '<div class="rw-q">' + escapeHtml(rwQuem(p)) + '</div><div class="rw-m">' + meta + '</div>' +
+    '<div class="rw-b"><button type="button" class="btn ' + (cls === 'comigo' ? 'btn-primary' : '') + '" data-rw="abrir" data-id="' + escapeHtml(p.casoId) + '">' + ac + '</button>' +
+    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + '</div></div>';
+}
+function rwVazio(f){
+  var t = { comigo: ['Nada para você agora', 'Quando alguém enviar uma petição para você revisar, ou devolver uma sua para ajustes, ela aparece aqui.'],
+    andamento: ['Nenhuma revisão em andamento', 'As petições que você enviou e estão com outra pessoa aparecem aqui.'],
+    concluida: ['Nenhuma petição protocolada ainda', 'Depois de protocolada, a petição fica guardada aqui para consulta.'] }[f];
+  return '<div class="rw-vazio"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>';
+}
+function rwAjudaHtml(){
+  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Na ficha da Inicial, “Petição para revisão…” envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
+    '<span>Tudo o que está em revisão aparece nesta tela, também quando for outro tipo de peça (em breve). “Parada” = 2 dias úteis sem andamento.</span></div>';
+}
+function rwRender(){
+  var w = qs('rwWrap'); if (!w) return; rwCss();
+  var por = rwLista(), foco = document.activeElement && document.activeElement.id === 'rwBusca', total = rwItens().length;
+  var chips = [['comigo', 'Comigo'], ['andamento', 'Em andamento'], ['concluida', 'Concluídas']].map(function(f){
+    return '<button type="button" class="rw-chip' + (rwS.filtro === f[0] ? ' on' : '') + (f[0] === 'comigo' && por.comigo.length ? ' rw-pede' : '') + '" data-rw="filtro" data-v="' + f[0] + '">' + f[1] + ' (' + por[f[0]].length + ')</button>';
+  }).join('');
+  var lista = por[rwS.filtro];
+  w.innerHTML = '<div class="rw-wrap"><div class="rw-h"><div><b>Revisões</b><span>' + total + (total === 1 ? ' petição' : ' petições') + ' · só Iniciais por enquanto</span></div>' +
+    '<div class="rw-hb"><button type="button" class="btn" data-rw="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-rw="nova">＋ Enviar para revisão</button></div></div>' +
+    (rwS.ajuda ? rwAjudaHtml() : '') +
+    '<div class="rw-barra"><input type="text" id="rwBusca" placeholder="Buscar por cliente, arquivo ou pessoa" autocomplete="off" value="' + escapeHtml(rwS.q) + '"></div>' +
+    '<div class="rw-chips">' + chips + '</div>' +
+    '<div id="rwCorpo" class="rw-lista">' + (lista.length ? lista.map(rwCartao).join('') : rwVazio(rwS.filtro)) + '</div></div>';
+  if (foco){ var b = qs('rwBusca'); if (b){ b.focus(); var n = b.value.length; try{ b.setSelectionRange(n, n); }catch(e){} } }
+}
+function rwBadge(){
+  var e = qs('menuNRevisoes'); if (!e) return; var n = rwComigoN();
+  e.textContent = n > 0 ? String(n) : '';
+  e.className = 'dr-n' + (n > 0 ? ' red' : '');
+}
+/* chamada quando a lista de petições muda (cliente/peticoes.js) e ao abrir a aba */
+function rwAtualizar(){ rwBadge(); if (typeof activeTab !== 'undefined' && activeTab === 'revisoes') rwRender(); }
+function rwTabAbrir(){
+  rwCss(); rwRender();
+  if (typeof ptCarregar === 'function') Promise.resolve(ptCarregar()).then(rwAtualizar, rwAtualizar);
+}
+/* ---------- escolher a Inicial para enviar à revisão ---------- */
+function rwPickAbrir(){
+  rwS.pickQ = '';
+  var ov = sgMontar('overlayRwNova', 'Enviar para revisão');
+  if (!ov.getAttribute('data-rwov')){
+    ov.setAttribute('data-rwov', '1');
+    ov.addEventListener('input', function(e){ if (e.target && e.target.id === 'rwPickBusca'){ rwS.pickQ = e.target.value; rwPickLista(); } });
+  }
+  ov.classList.add('show');
+  qs('overlayRwNovaC').innerHTML = '<div class="rw-pick"><p class="rw-s">Escolha a Inicial. Você anexa o arquivo na tela seguinte.</p><input type="text" id="rwPickBusca" placeholder="Buscar por cliente ou número do processo" autocomplete="off"><div id="rwPickLista" class="rw-pick-l"></div></div>';
+  rwPickLista();
+}
+function rwPickLista(){
+  var el = qs('rwPickLista'); if (!el) return;
+  var nn = typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); }, q = nn(rwS.pickQ || '');
+  var l = casoAtivos().filter(function(c){ return !q || nn([c.cliente, c.numeroProcesso].join(' ')).indexOf(q) >= 0; })
+    .sort(function(a, b){ return String(a.cliente || '').localeCompare(String(b.cliente || ''), 'pt-BR'); });
+  var corte = l.slice(0, 30);
+  el.innerHTML = corte.length ? corte.map(function(c){
+    var p = typeof ptDoCaso === 'function' ? ptDoCaso(c.id) : null, sub = [c.numeroProcesso, STATUS_LABEL[statusDe(c)]].filter(Boolean).join(' · ');
+    return '<button type="button" class="rw-pick-i" data-rw="pick" data-id="' + escapeHtml(c.id) + '"><span><b>' + escapeHtml(c.cliente || 'Sem nome') + '</b><small>' + escapeHtml(sub) + '</small></span>' +
+      (p && p.estado !== 'protocolada' ? '<span class="rw-est rw-e-' + p.estado + '">' + escapeHtml(RW_ROTULO[p.estado]) + '</span>' : '<span class="rw-ir">Enviar ›</span>') + '</button>';
+  }).join('') + (l.length > corte.length ? '<p class="rw-s">Mostrando 30 de ' + l.length + '. Digite para filtrar.</p>' : '') : '<p class="rw-s">Nenhuma Inicial encontrada. Cadastre a Inicial na aba Iniciais primeiro.</p>';
+}
+/* ---------- cliques e busca ---------- */
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-rw]') : null; if (!b) return;
+  var a = b.getAttribute('data-rw'), id = b.getAttribute('data-id');
+  if (a === 'filtro'){ rwS.filtro = b.getAttribute('data-v'); rwRender(); }
+  else if (a === 'ajuda'){ rwS.ajuda = !rwS.ajuda; rwRender(); }
+  else if (a === 'abrir') ptAbrir(id);
+  else if (a === 'leitor') leiAbrir(id);
+  else if (a === 'nova') rwPickAbrir();
+  else if (a === 'pick'){ var ov = qs('overlayRwNova'); if (ov) ov.classList.remove('show'); ptAbrir(id); }
+});
+document.addEventListener('input', function(e){ if (e.target && e.target.id === 'rwBusca'){ rwS.q = e.target.value; rwRender(); } });
+function rwCss(){
+  if (qs('rwCss')) return;
+  var st = document.createElement('style'); st.id = 'rwCss';
+  st.textContent = '.rw-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.rw-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.rw-h>div:first-child{display:flex;flex-direction:column}.rw-h b{font-size:var(--t5,18px)}.rw-h span{font-size:var(--t2);color:var(--ink-soft)}.rw-hb{display:flex;gap:8px;align-items:center}' +
+    '.rw-barra input,.rw-pick input{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.rw-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
+    '.rw-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.rw-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}.rw-chip.rw-pede:not(.on){border-color:#c0392b;color:#c0392b;font-weight:700}' +
+    '.rw-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.rw-card{border:1px solid var(--border);border-left:5px solid #CB863F;border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}.rw-c-comigo{border-left-color:#c0392b}.rw-c-concluida{border-left-color:#1F8A4C}.rw-parada{background:rgba(192,57,43,.07)}' +
+    '.rw-t{display:flex;gap:8px;align-items:center;justify-content:space-between}.rw-t b{overflow-wrap:anywhere}.rw-tag{font-size:var(--t1);font-weight:700;background:var(--surface-2);border-radius:8px;padding:2px 8px;white-space:nowrap}.rw-s{font-size:var(--t2);color:var(--ink-soft);overflow-wrap:anywhere}.rw-q{font-size:var(--t2)}' +
+    '.rw-m{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}.rw-est{display:inline-block;border-radius:999px;padding:3px 10px;font-size:var(--t1);font-weight:700;background:var(--surface-2);white-space:nowrap}.rw-e-a_corrigir{background:#FBEFD2;color:#8A5A0B}.rw-e-devolvida{background:#FDE3E3;color:#B42323}.rw-e-aprovada{background:#DDF3E5;color:#16683A}.rw-e-protocolada{background:#E3E8FB;color:#2F3E9E}' +
+    '.rw-pz{font-size:var(--t2);color:var(--ink-soft)}.rw-par{font-size:var(--t1);font-weight:700;color:#c0392b}.rw-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rw-b .btn{min-height:40px}' +
+    '.rw-vazio,.rw-ajuda{display:flex;flex-direction:column;gap:4px;border:1px dashed var(--border);border-radius:12px;padding:16px;color:var(--ink-soft);grid-column:1/-1}.rw-vazio b,.rw-ajuda b{color:var(--ink)}.rw-ajuda{margin:0 0 10px}.rw-ajuda ol{margin:4px 0 4px 18px;padding:0}' +
+    '.rw-pick{display:flex;flex-direction:column;gap:8px}.rw-pick-l{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}.rw-pick-i{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:inherit;font:inherit;padding:10px 12px;min-height:48px;cursor:pointer}.rw-pick-i span:first-child{display:flex;flex-direction:column;min-width:0}.rw-pick-i b,.rw-pick-i small{overflow-wrap:anywhere}.rw-pick-i small{color:var(--ink-soft)}.rw-ir{font-weight:700;color:var(--accent)}';
+  document.head.appendChild(st);
+}
+/* para os testes (o código do app roda dentro de um fechamento) */
+window.rwTeste = { diasUteis: rwDiasUteis, parada: rwParadaDias, hoje: rwHojeISO };
 
 /*CQ-FIM*/
 /*SD-INICIO*/

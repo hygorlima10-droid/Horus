@@ -32,3 +32,16 @@ Nomes "Revisões" e "Próximos passos" mantidos; só advogados e proprietário r
 1 aba Revisões só com Iniciais + Início mostrando "Revisar" (risco nenhum); 2 menu em grupos (se aprovado); 3 Próximos passos digitado + conferência + tarefa/prazo; 4 Conversa; 5 Revisões de outras peças (única que mexe no leitor: base parametrizável); 6 PDF do relatório; 7 pesquisa patrimonial.
 ## Perguntas que restam ao dono
 Menu em grupos sim/não; estagiárias veem só as conversas em que participam (recomendado) ou todas; "parado" = 2 dias úteis; começar pela etapa 1.
+
+# RESPOSTAS DO DONO (8/12, 2ª rodada) — valem mais que o texto acima
+1. **Menu em grupos: aprovado.** Dia a dia / Peças e conferência / Ferramentas (feito na etapa 1).
+2. **Conversas:** estagiárias só veem as conversas de que participam, mas **qualquer pessoa pode chamar outra para a conversa** (ex.: o proprietário, falando com um advogado, inclui uma estagiária para explicar). Etapa 4 precisa de "Adicionar participante".
+3. **"Parado" = 2 dias úteis sem andamento** (feito na etapa 1: `RW_PARADA_DIAS` em `cliente/revisoes.js`, usa feriados do TJGO).
+4. **Começar pela etapa 1** (aba Revisões só com as Iniciais): feita em 8/12.
+5. **Sem "tipos de peça" próprios nas Revisões.** Reaproveitar a lista de peças processuais já cadastrada (a das Publicações/Configurações que gera as tarefas na Agenda e em Delegadas: `src/pecas.js`, `cliente/delegada-pecas.js`, coleção `pecasAprendidas`). Ela precisa cobrir contestação, manifestação simples, embargos à execução etc.; a ficha de "peça a corrigir" usa essa lista (campo livre quando a peça não estiver nela).
+6. **Ícones:** Revisões = folha com lupa e check (`#ic-revisoes`); Próximos passos = três setas enfileiradas, cada uma com um check (`#ic-passos`, já no conjunto de ícones, ainda sem uso). Nenhum ícone se repete no menu (conferido por teste).
+
+# ETAPA 1 FEITA (8/12): aba Revisões só com as Iniciais
+- `cliente/revisoes.js` (prefixo `rw`): lê `ptS.itens` (as mesmas petições da aba Iniciais; nada novo no servidor). Listas "Comigo / Em andamento / Concluídas", busca, etiqueta "Inicial", "parada há N dias úteis", botão "＋ Enviar para revisão" (escolhe a Inicial e abre `ptAbrir`), botões Revisar/Ajustar/Protocolar/Abrir e "Abrir leitor" (`leiAbrir`).
+- Número vermelho no menu = quantas estão "comigo" (`rwBadge`, `menuNRevisoes`).
+- Teste: `test/revisoes-tela.test.mjs` (grupo `peticoes`).

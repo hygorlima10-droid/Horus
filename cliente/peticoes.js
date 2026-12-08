@@ -27,6 +27,7 @@ function ptCarregar(){
     ptRelerCasos(j.itens.length && !STATUS_LABEL['a_corrigir']);
     try{ renderKanbanPeticoes(); }catch(e){}
     try{ renderPainelAtencao(); }catch(e){}
+    try{ rwAtualizar(); }catch(e){}
     if (ptS.casoId && qs('overlayPet') && qs('overlayPet').classList.contains('show')) ptDesenhar();
   }).catch(function(){});
 }

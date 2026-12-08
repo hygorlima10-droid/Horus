@@ -603,3 +603,11 @@ Análise em `docs/INTEGRACAO-PLANILHA-ANALISE.md`; esboço em `docs/esboco-plani
 
 ## 2026-12-08 — Plano revisado de Revisões/Próximos passos/Conversa (só estudo)
 - Dono respondeu as 7 decisões e pediu: Iniciais também na aba Revisões, nada passar batido, app não ficar mais complexo. Plano reescrito: aba Revisões lê a lista de Iniciais já carregada (sem mexer no código das iniciais), Central de atenção do Início como caixa única, regras de simplicidade, menu em grupos opcional, etapas reordenadas (etapa 1 = só leitura das Iniciais). Detalhes em `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md`.
+
+## 2026-12-08 — Etapa 1 das Revisões: aba nova só com as Iniciais + menu em grupos + ícones novos
+- Pedido do dono: começar pela aba "Revisões" listando as revisões das Iniciais (sem mexer no fluxo da Inicial), menu em grupos aprovado, ícones novos (folha com lupa e check para Revisões; três setas com check para Próximos passos), sem repetir ícone de outras abas.
+- Onde: `cliente/revisoes.js` (novo; entra no bloco CQ do `montar.py`), `cliente/peticoes.js` (`ptCarregar` chama `rwAtualizar`), `cliente/index.fonte.html` (menu com `dr-grp` "Dia a dia / Peças e conferência / Ferramentas", item `data-tab="revisoes"`, `bodyRevisoes`/`rwWrap`, `setActiveTab`, `TITULOS_TELA`, subtítulo, `mesNav`/`fabNew`, `atualizarContagensMenu`→`rwBadge`, símbolos `ic-revisoes` e `ic-passos`).
+- Regras: "comigo" = revisor com petição `a_corrigir`, ou autor com `devolvida`/`aprovada`; "parada" = 2 dias úteis sem andamento (`pbSoma`/`pbNaoUtil`, feriados do TJGO); estagiário enxerga o que o servidor já entrega a ele em `/api/peticoes`. Familiar não vê o menu (regra existente `.papel-familiar #drawer .dr-it`).
+- Sem coleção nova, sem rota nova, sem mudança no servidor: nada a registrar em `politica.js`/`restauracao.js`/`auditoria.js`.
+- Decisões do dono registradas em `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md` (reuso da lista de peças das Publicações; conversa com "adicionar participante"; estagiárias só nas conversas de que participam).
+- Testes: `revisoes-tela` (menu em grupos, ícone único, listas, busca, seletor, parada, celular 390 px, papéis).

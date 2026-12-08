@@ -38,9 +38,9 @@ const geometria = async (rot) => {
   if (process.env.FOTOS) await p.screenshot({ path: process.env.FOTOS + '/aba-' + rot.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.png' });
 };
 // 1) menu e número
-check(await p.locator('#drawer [data-tab="atendimentos"]').count() === 1 && /Atendimentos/.test(await txt('#drawer [data-tab="atendimentos"]')), 'o menu tem "Atendimentos" (depois de Clientes)');
+check(await p.locator('#drawer [data-tab="atendimentos"]').count() === 1 && /Atendimentos/.test(await txt('#drawer [data-tab="atendimentos"]')), 'o menu tem "Atendimentos" (grupo Ferramentas)');
 const ordem = await p.evaluate(() => [...document.querySelectorAll('#drawer .dr-it[data-tab]')].map((b) => b.getAttribute('data-tab')));
-check(ordem.indexOf('atendimentos') === ordem.indexOf('clientes') + 1, 'a aba vem logo depois de Clientes');
+check(ordem.indexOf('atendimentos') > ordem.indexOf('revisoes') && ordem.indexOf('atendimentos') > ordem.indexOf('clientes'), 'a aba fica no grupo Ferramentas, depois de Clientes e Revisões');
 check((await txt('#menuNAtend')) === '1', 'o número no menu conta o atendimento sem cliente (1)');
 // 2) a lista
 await p.evaluate(() => document.querySelector('#drawer [data-tab="atendimentos"]').click()); await p.waitForTimeout(1500);

@@ -8,6 +8,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
+- 8/12 ETAPA 1 das Revisões: aba **Revisões** só com as Iniciais (`cliente/revisoes.js`, prefixo `rw`, lê `ptS.itens`), menu em grupos (Dia a dia / Peças e conferência / Ferramentas), ícones `#ic-revisoes` e `#ic-passos` (este ainda sem uso); teste `revisoes-tela` (grupo `peticoes`).
 - 8/12 ESTUDO (sem código): Revisões de peças diversas + Próximos passos + Conversa registrada; PLANO REVISADO com as respostas do dono (Iniciais dentro da aba Revisões, uma caixa de entrada no Início, regras de simplicidade) em `docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md` (seção final) e https://claude.ai/artifact/XR59dqA9syTcxKz66mSw3c.
 - 7/12 Atualização (3): cliente achado por palavras do nome (`auClientesPorPartes`) e botões "clientes parecidos" quando o processo cadastrado não tem cliente ligado; aviso só reescreve se mudou (`auVincNoLugar`); teste `atualizacao-tela`.
 - 7/12 Atualização (2): cálculos antigos "Sem cliente" acham o cliente pelo processo (`auClienteDoCalc`, `auGravarVinculosAntigos` em `cliente/atualizacao.js`); sem cliente, a linha diz o motivo; teste `atualizacao-tela`.
@@ -17,10 +18,9 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 6/12 Pergunte ao app deu "chave do Claude recusada": é o segredo `ANTHROPIC_API_KEY` no Cloudflare (401/403 da Anthropic, `src/index.js:162`); dono precisa conferir a chave. Oferta aberta: mostrar o motivo exato na tela.
 - 5/12 Compactação: skill/CLAUDE.md pedem RETOMADA em dia e leitura dela após compactar.
 - 5/12 Procuração: letra 11→9 pt, espaços até 25%, exceção até 8 pt, senão 2ª página com 9 pt. `src/minutas/base.js` (`ajustarEPosProcessar`), teste `procuracao-uma-pagina`.
-- 5/12 Skill `horus-eficiente` + `CLAUDE.md` + `cliente/mapa.py` + `test/achar.mjs` instalados.
 
 ## Pendências / ofertas abertas
-- Estudo de Revisões/Próximos passos/Conversa: aguardando 4 respostas do dono (menu em grupos; estagiárias × conversas; prazo de "parado"; começar pela etapa 1 = aba Revisões só com Iniciais). Nada implementado.
+- Plano Revisões/Próximos passos/Conversa (`docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md`, seção "RESPOSTAS DO DONO"): etapa 1 feita. **Próxima, se o dono pedir: etapa 3 = Próximos passos** (usa `#ic-passos`; digitado no app; conferência; vira tarefa/prazo). Depois: 4 Conversa (estagiárias só nas suas; qualquer um adiciona participante), 5 Revisões de outras peças (usa a lista de peças das Publicações, não tipos novos), 6 PDF, 7 pesquisa patrimonial. Origens novas na Central de atenção ('rev','passo','conv') ainda não feitas.
 - Fase D (aditivos) e Fase H (documentos assinados): só quando o dono pedir.
 - Dono deve reler o extrato do C6 depois de atualizar o app (tela ainda mostrava "lido sem modelo").
 - Medir tokens reais de 2-3 tarefas com a skill e informar ao dono.
