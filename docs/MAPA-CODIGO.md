@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (38845 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (38936 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -30,7 +30,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | configuracoes.js | 56 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
 | conflito.js | 68 | cfl | CONFLITO DE EDIÇÃO E CARGA SEM TETO — Fase 3, etapa 3.10 |
 | contracheque.js | 324 | ccq | CONTRACHEQUE — perfil familiar com Finanças: salário de servidor com descontos em folha, serviços extras e con |
-| conversa.js | 139 |  | CONVERSA dentro de um item: botão "Conversa" no cartão do Próximo passo e da Revisão (Inicial). Uma conversa p |
+| conversa.js | 223 |  | CONVERSA: dentro de um item (botão "Conversa" no cartão do Próximo passo e da Revisão) e na aba CONVERSAS (lis |
 | delegada-agenda.js | 83 |  | Tarefa delegada criada de dentro de uma tarefa (ou prazo) da Agenda: serve para a tarefa COMPLEMENTAR (ex.: ti |
 | delegada-pecas.js | 137 |  | Sugestões de peças e prazos para a TAREFA DELEGADA (publicação, Agenda e a ficha da aba Delegadas). |
 | delegada-pub.js | 83 |  | Tarefa delegada criada de dentro da publicação (terceiro botão ao lado de "Criar audiência" e "Criar tarefa"). |
