@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (38667 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (38845 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -30,6 +30,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | configuracoes.js | 56 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
 | conflito.js | 68 | cfl | CONFLITO DE EDIÇÃO E CARGA SEM TETO — Fase 3, etapa 3.10 |
 | contracheque.js | 324 | ccq | CONTRACHEQUE — perfil familiar com Finanças: salário de servidor com descontos em folha, serviços extras e con |
+| conversa.js | 139 |  | CONVERSA dentro de um item: botão "Conversa" no cartão do Próximo passo e da Revisão (Inicial). Uma conversa p |
 | delegada-agenda.js | 83 |  | Tarefa delegada criada de dentro de uma tarefa (ou prazo) da Agenda: serve para a tarefa COMPLEMENTAR (ex.: ti |
 | delegada-pecas.js | 137 |  | Sugestões de peças e prazos para a TAREFA DELEGADA (publicação, Agenda e a ficha da aba Delegadas). |
 | delegada-pub.js | 83 |  | Tarefa delegada criada de dentro da publicação (terceiro botão ao lado de "Criar audiência" e "Criar tarefa"). |
@@ -57,7 +58,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | modulo-financeiro.js | 436 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 232 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 387 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
-| notificacoes.js | 166 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
+| notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 155 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
 | padrao-visual.js | 28 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
@@ -71,7 +72,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | planilha.js | 123 | pl | PLANILHA DE TAREFAS — Controle de Petições e Tarefas (Google Sheets) ⇄ Agenda, nos dois sentidos |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1164 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
-| proximos-passos.js | 262 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
+| proximos-passos.js | 279 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
 | publicacoes.js | 989 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
 | quadros.js | 108 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 305 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
@@ -81,7 +82,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | repetir.js | 133 | rp | TAREFAS QUE SE REPETEM |
 | responsaveis.js | 225 | es | ADVOGADOS RESPONSÁVEIS E ESCOPO "MEUS / ESCRITÓRIO" — Fase 5, etapa 5.4 |
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
-| revisoes.js | 163 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
+| revisoes.js | 173 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |
 | seguranca.js | 178 | sg | LIXEIRA E REGISTRO DE AÇÕES — telas de Configurações |
 | simulador.js | 226 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; proprietário, advogado e familiar) |
@@ -98,12 +99,13 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/atalho.js | 97 | Atalho do iPhone: extrato do banco enviado pelo celular, com código e caixa de entrada por pessoa. |
 | src/atendimentos.js | 215 | ATENDIMENTOS: gravação da reunião com o cliente (áudio no R2) + transcrição (src/transcricao.js). |
 | src/auditoria.js | 134 | Registro de ações (rotas /api/auditoria) e a lixeira de 30 dias (rotas /api/lixeira). |
-| src/avisos.js | 145 | Avisos no celular de cada pessoa e rastro da equipe (Fase 5, etapa 5.8). |
+| src/avisos.js | 168 | Avisos no celular de cada pessoa e rastro da equipe (Fase 5, etapa 5.8). |
 | src/calendario.js | 121 | Audiências no calendário do iPhone (e Google Agenda / Outlook): um link de calendário (.ics) só de leitura, po |
 | src/colecoes.js | 51 | Tabela de coleções do banco: quem pode abrir cada uma pela API /api/db (e /api/lote). |
+| src/conversa.js | 120 | Conversa dentro de um item (próximo passo ou revisão de Inicial): uma conversa por item, com mensagens, partic |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
-| src/index.js | 793 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/index.js | 803 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
@@ -113,7 +115,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
 | src/peticoes.js | 368 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
 | src/planilha.js | 479 | Planilha "Controle de Petições e Tarefas" (Google Sheets) ⇄ Agenda do Horus, nos dois sentidos. |
-| src/politica.js | 272 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
+| src/politica.js | 274 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |
 | src/responsaveis.js | 156 | Advogados responsáveis (Fase 5, etapa 5.4): |
 | src/restauracao.js | 178 | Restauração segura de backup (rotas /api/restaurar/...). |

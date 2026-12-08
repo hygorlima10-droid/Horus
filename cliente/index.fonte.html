@@ -4711,6 +4711,9 @@ setTimeout(fechar,20000);})();
     try{ if (typeof ptAtencao === 'function'){ ptAtencao().forEach(function(p){ itens.push({ origem:'pet', ordem:0, dataOrdenacao:0, p: p }); }); var ua = ptUsoAlerta(); if (ua) itens.push({ origem:'petuso', ordem:0, dataOrdenacao:0, u: ua }); } }catch(e){ console.error('petições', e); }
     try{ if (typeof atAtencao === 'function') atAtencao().forEach(function(a){ itens.push({ origem:'atend', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('atendimentos', e); }
     try{ if (typeof cfAtencao === 'function') cfAtencao().forEach(function(a){ itens.push({ origem:'conf', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('conferencia', e); }
+    try{ if (typeof ppAtencao === 'function') ppAtencao().forEach(function(x){ itens.push({ origem:'passo', ordem:0, dataOrdenacao:0, x: x }); }); }catch(e){ console.error('passos', e); }
+    try{ if (typeof rwAtencao === 'function') rwAtencao().forEach(function(x){ itens.push({ origem:'revpar', ordem:0, dataOrdenacao:0, x: x }); }); }catch(e){ console.error('revisoes paradas', e); }
+    try{ if (typeof cvAtencao === 'function') cvAtencao().forEach(function(d){ itens.push({ origem:'conv', ordem:0, dataOrdenacao:0, d: d }); }); }catch(e){ console.error('conversas', e); }
     try{ itens = itens.filter(ppItemAtencaoOk); }catch(e){}
     itens.sort(function(a,b){
       if (a.ordem !== b.ordem) return a.ordem - b.ordem;
@@ -4977,6 +4980,9 @@ setTimeout(fechar,20000);})();
       if (x.origem === 'pet') return ptCentralChip(x.p);
       if (x.origem === 'atend') return atCentralChip(x.a);
       if (x.origem === 'conf') return cfCentralChip(x.a);
+      if (x.origem === 'passo') return ppCentralChip(x.x);
+      if (x.origem === 'revpar') return rwCentralChip(x.x);
+      if (x.origem === 'conv') return cvCentralChip(x.d);
       if (x.origem === 'petuso') return ptUsoChip(x.u);
       if (x.origem === 'fixa') return dgFixaChip(x.it, x.atrasado);
       if (x.origem === 'obra') return ob7LinhaAviso(x.a);
@@ -10137,6 +10143,7 @@ setTimeout(fechar,20000);})();
     def('menuNPeticoes', casoAtivos().length);
     try{ rwBadge(); }catch(e){}
     try{ ppBadge(); ppIniciar(); }catch(e){}
+    try{ cvIniciar(); }catch(e){}
     def('menuNAcordos', acordos.filter(function(a){ return !a.arquivado; }).length);
     def('menuNAlvaras', alvaras.filter(function(a){ return !a.arquivado; }).length);
     def('menuNExtratos', extPendentes().length + ((typeof impEstado !== 'undefined' && impEstado.recebidos) ? impEstado.recebidos.length : 0));
@@ -17270,9 +17277,11 @@ var NT_AVISOS = [
   ['prazos', 'Prazo ou audiência chegando', 'na véspera e na manhã do dia'],
   ['indicado', 'Fui indicado como responsável', 'quando alguém me coloca num prazo, tarefa ou registro'],
   ['publicacoes', 'Publicações novas', 'quando chega publicação no Diário Oficial'],
+  ['passos', 'Próximos passos e conversas', 'passo para conferir, aprovado ou devolvido, e mensagem nova numa conversa'],
   ['repasses', 'Repasses', 'quando alguém diz que repassou, ou há repasse a receber']
 ];
 var NT_EQUIPE = [
+  ['passos', 'Passo esperando conferência', 'escrito por alguém da equipe'],
   ['convite', 'Alguém aceitar um convite', 'e criar o acesso'],
   ['aparelho', 'Entrar em aparelho novo', 'qualquer pessoa da equipe'],
   ['recebeu', 'Outro advogado receber honorários', 'e o meu repasse ficar a receber'],
@@ -17326,7 +17335,9 @@ function ntResumo(){
   try{ if (!fam) prazos = agPrazosResumo(hoje, somarDias(hoje, 10)); }catch(e){ console.error('prazos', e); }
   /* tarefas delegadas a mim com data fatal nos próximos 10 dias entram no mesmo aviso (o dinheiro continua só dentro do app) */
   try{ if (!fam && typeof dgTarefas === 'function' && dgS.ok){ var meusDg = dgMeus(), limDg = somarDias(hoje, 10); dgTarefas().forEach(function(d){ if (dgFeita(d) || dgEhFixaT(d) || !d.fatal || d.fatal < hoje || d.fatal > limDg || !(d.resp && meusDg.indexOf(d.resp) >= 0)) return; prazos.push({ d: d.fatal, h: '', n: d.cliente || 'Sem nome', l: d.titulo || 'Tarefa delegada', t: 'tarefa', a: [1, 0] }); }); } }catch(e){ console.error('delegadas no aviso', e); }
-  return { itens: itens, alertas: alertas, prazos: prazos };
+  var pend = { passos: 0, parados: 0, conversas: 0 };   /* o que espera a pessoa nos Próximos passos e nas conversas: vira uma linha no resumo das 10h */
+  try{ if (!fam){ var ax = (typeof ppAtencao === 'function') ? ppAtencao()[0] : null; if (ax){ pend.passos = ax.n; pend.parados = ax.par; } if (typeof cvConversasNovasN === 'function') pend.conversas = cvConversasNovasN(); } }catch(e){}
+  return { itens: itens, alertas: alertas, prazos: prazos, pend: pend };
 }
 var ntAtraso = null, ntUltimo = '';
 function ntAgendarEnvio(){
@@ -24708,7 +24719,7 @@ function ptCentralChip(p){
   var q = p.comentarios.filter(function(c){ return c.v === p.versoes[p.versoes.length - 1].n && c.papel === 'revisor'; }).length;
   var sub = p.estado === 'a_corrigir' ? ptPrimeiro(p.criadoPor.nome) + ' enviou a v' + p.versoes[p.versoes.length - 1].n : (p.estado === 'devolvida' ? q + (q === 1 ? ' comentário' : ' comentários') + ' de ' + ptPrimeiro(p.revisor.nome) : 'aprovada por ' + ptPrimeiro(p.revisor.nome) + ': protocole ou delegue');
   return '<div class="stall-chip pt-central" data-pt-abrir="' + escapeHtml(p.casoId) + '">' + upData(String(p.atualizadoEm).slice(0, 10), '') +
-    '<div class="up-top"><span>Petição de ' + escapeHtml(p.cliente || 'Sem nome') + ' <span class="est est-breve">' + t + '</span></span></div>' +
+    '<div class="up-top"><span>Petição de ' + escapeHtml(p.cliente || 'Sem nome') + ' <span class="est est-breve">' + t + '</span>' + (typeof rwParadaDias === 'function' && rwParadaDias(p) ? ' <span class="est est-atraso">parada há ' + rwParadaDias(p) + ' dias úteis</span>' : '') + '</span></div>' +
     '<div class="up-when">' + escapeHtml(sub) + (p.prazo ? ' · prazo ' + fmtData(p.prazo) : '') + ' · toque para abrir</div></div>';
 }
 function ptUsoAlerta(){
@@ -34523,7 +34534,7 @@ function rwCartao(p){
     '<div class="rw-s">' + escapeHtml(p.titulo || 'Petição') + (ult ? ' · v' + ult : '') + '</div>' +
     '<div class="rw-q">' + escapeHtml(rwQuem(p)) + '</div><div class="rw-m">' + meta + '</div>' +
     '<div class="rw-b"><button type="button" class="btn ' + (cls === 'comigo' ? 'btn-primary' : '') + '" data-rw="abrir" data-id="' + escapeHtml(p.casoId) + '">' + ac + '</button>' +
-    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + '</div></div>';
+    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + (typeof cvBotao === 'function' ? cvBotao('rev', p.casoId, 'Petição de ' + (p.cliente || '')) : '') + '</div></div>';
 }
 function rwVazio(f){
   var t = { comigo: ['Nada para você agora', 'Quando alguém enviar uma petição para você revisar, ou devolver uma sua para ajustes, ela aparece aqui.'],
@@ -34597,6 +34608,16 @@ document.addEventListener('click', function(e){
   else if (a === 'pick'){ var ov = qs('overlayRwNova'); if (ov) ov.classList.remove('show'); ptAbrir(id); }
 });
 document.addEventListener('input', function(e){ if (e.target && e.target.id === 'rwBusca'){ rwS.q = e.target.value; rwRender(); } });
+/* Central de atenção: o proprietário vê as revisões paradas de outras pessoas (as dele já aparecem como "Revisar/Ajustar/Protocolar") */
+function rwAtencao(){
+  if (rwEu().papel !== 'proprietario') return [];
+  var l = rwItens().filter(function(p){ return rwClasse(p) !== 'comigo' && rwClasse(p) !== 'concluida' && rwParadaDias(p) > 0; }); return l.length ? [{ n: l.length, dias: Math.max.apply(null, l.map(rwParadaDias)) }] : [];
+}
+function rwCentralChip(x){
+  return '<div class="stall-chip pt-central" data-ir-aba="revisoes"><div class="up-data"><b>' + x.n + '</b><span>revisões</span></div>' +
+    '<div class="up-top"><span>Revisões paradas <span class="est est-atraso">' + (x.n === 1 ? '1 parada' : x.n + ' paradas') + ' há ' + x.dias + ' dias úteis ou mais</span></span></div>' +
+    '<div class="up-when">Sem andamento há mais de 2 dias úteis · toque para abrir</div></div>';
+}
 function rwCss(){
   if (qs('rwCss')) return;
   var st = document.createElement('style'); st.id = 'rwCss';
@@ -34684,6 +34705,7 @@ function ppCartao(p){
   if (p.status === 'de_acordo' && (meu || ppConfere())) b += '<button type="button" class="btn ' + (meu ? 'btn-primary' : '') + '" data-pp="feito" data-id="' + escapeHtml(p.id) + '">Marcar como feito</button>';
   if (p.status === 'a_conferir' && meu) b += '<button type="button" class="btn" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Editar</button>';
   if (p.status !== 'de_acordo' && p.status !== 'feito' && (meu || eu.papel === 'proprietario')) b += '<button type="button" class="btn" data-pp="excluir" data-id="' + escapeHtml(p.id) + '">Excluir</button>';
+  if (typeof cvBotao === 'function') b += cvBotao('passo', p.id, p.titulo || '');
   var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
@@ -34779,7 +34801,7 @@ function ppEnviar(){
   if (!String(f.titulo).trim()){ toast('Escreva o que fazer.'); var t = qs('ppTitulo'); if (t) t.focus(); return; }
   var eu = ppEu(), agora = new Date().toISOString();
   var base = f.id ? Object.assign({}, ppDoc(f.id)) : { criadoEm: agora, criadoPor: eu.id || '', autorNome: eu.nome || '', autorChave: (typeof dgMe === 'function' ? dgMe() : '') };
-  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), status: 'a_conferir' });
+  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), status: 'a_conferir', reenviadoEm: agora });
   ppGravar(d).then(function(){
     var ov = qs('overlayPpNovo'); if (ov) ov.classList.remove('show');
     ppS.filtro = 'andamento'; if (ppConfere()) ppS.filtro = 'comigo'; ppAtualizar(); ppRender(); toast('Enviado para conferência.');
@@ -34874,8 +34896,164 @@ function ppCss(){
     '.pp-pick-l{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}.pp-pick-i{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:inherit;font:inherit;padding:10px 12px;min-height:44px;cursor:pointer}';
   document.head.appendChild(st);
 }
+/* ---------- Central de atenção (tela Início): um aviso só, "N passos esperando você", vermelho se algum está parado ---------- */
+function ppAtencao(){
+  var l = ppS.docs.filter(function(p){ return ppClasse(p) === 'comigo'; }); if (!l.length) return [];
+  var conf = l.filter(function(p){ return p.status === 'a_conferir'; }), par = conf.filter(function(p){ return ppParadaDias(p) > 0; }).length;
+  return [{ n: l.length, conf: conf.length, par: par, dev: l.length - conf.length }];
+}
+function ppCentralChip(x){
+  var sub = [x.conf ? x.conf + (x.conf === 1 ? ' para conferir' : ' para conferir') : '', x.dev ? x.dev + (x.dev === 1 ? ' devolvido ou aprovado' : ' devolvidos ou aprovados') : ''].filter(Boolean).join(' · ');
+  return '<div class="stall-chip pp-central" data-ir-aba="passos"><div class="up-data"><b>' + x.n + '</b><span>passos</span></div>' +
+    '<div class="up-top"><span>Próximos passos' + (x.par ? ' <span class="est est-atraso">' + x.par + (x.par === 1 ? ' parado' : ' parados') + ' há mais de 2 dias úteis</span>' : '') + '</span></div>' +
+    '<div class="up-when">' + escapeHtml(sub) + ' · toque para abrir</div></div>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-ir-aba]') : null; if (!b) return;
+  try{ setActiveTab(b.getAttribute('data-ir-aba')); }catch(x){}
+});
 /* para os testes (o código do app roda dentro de um fechamento) */
-window.ppTeste = { classe: ppClasse, comigo: ppComigoN };
+window.ppTeste = { classe: ppClasse, comigo: ppComigoN, atencao: ppAtencao };
+
+/* CONVERSA dentro de um item: botão "Conversa" no cartão do Próximo passo e da Revisão (Inicial). Uma conversa por item (id "passo-<id>" ou "rev-<casoId>").
+   Quem vê: o proprietário, quem participa e o advogado do processo; a estagiária só as suas. Qualquer participante pode chamar outra pessoa.
+   Mensagens só pelo servidor (POST /api/conversa/msg): ele carimba autor e hora e avisa os outros no celular. Coleção `conversas` (leitura em /api/db/conversas).
+   Mensagem nova para mim = escrita por outra pessoa depois do meu "lido até". Número no botão, ponto vermelho no cartão e chip na Central de atenção. Prefixo cv. */
+var cvS = { docs: [], ok: false, aberta: null, pessoas: null, chamando: false, envio: false, rasc: '', timer: null };
+
+function cvEu(){ var e = (typeof ppEu === 'function' ? ppEu() : {}) || {}; return { id: e.id || (e.papel === 'proprietario' ? 'dono' : ''), papel: e.papel || '', nome: e.nome || '' }; }
+function cvId(tipo, ref){ return tipo + '-' + ref; }
+function cvDoc(tipo, ref){ var id = cvId(tipo, ref); for (var i = 0; i < cvS.docs.length; i++) if (cvS.docs[i].id === id) return cvS.docs[i]; return null; }
+function cvNovasDe(d){
+  var eu = cvEu(); if (!d || !eu.id) return 0;
+  var lido = (d.lido && d.lido[eu.id]) || '';
+  return (d.msgs || []).filter(function(m){ return !m.sis && m.de !== eu.id && String(m.em) > lido; }).length;
+}
+function cvConversasNovasN(){ return cvS.docs.filter(function(d){ return cvNovasDe(d) > 0; }).length; }
+function cvQuando(iso){ var d = new Date(iso); if (isNaN(d)) return ''; var p = function(n){ return ('0' + n).slice(-2); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function cvPrim(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
+function cvPoe(c){ var ok = false; cvS.docs = cvS.docs.map(function(d){ if (d.id === c.id){ ok = true; return c; } return d; }); if (!ok) cvS.docs.push(c); }
+
+function cvCarregar(){
+  if (!window.__SERVIDOR){ cvS.ok = true; return Promise.resolve(); }
+  return (window.__horusListarTudo ? window.__horusListarTudo('conversas') : pbApi('/api/db/conversas')).then(function(r){
+    cvS.docs = (r.docs || []).map(function(d){ var x = d.data || {}; x.id = d.id; return x; }); cvS.ok = true; cvAtualizar();
+  }).catch(function(){ cvS.ok = true; });
+}
+function cvIniciar(){
+  if (!window.__SERVIDOR || cvS.timer) return;
+  cvS.timer = setInterval(function(){ if (!document.hidden) cvCarregar(); }, 60000);
+  cvCarregar();
+}
+/* depois de carregar ou escrever: atualiza o que mostra o número (abas, Central de atenção e a própria conversa aberta) */
+function cvAtualizar(){
+  try{ if (typeof ppAtualizar === 'function') ppAtualizar(); }catch(e){}
+  try{ if (typeof rwAtualizar === 'function') rwAtualizar(); }catch(e){}
+  try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
+  if (cvS.aberta){   /* conversa aberta: só a lista de mensagens muda (o que a pessoa está digitando não é mexido) */
+    var ov = qs('overlayCv'), ms = qs('cvMsgs'), d = cvDoc(cvS.aberta.tipo, cvS.aberta.ref);
+    if (ov && ov.classList.contains('show') && !cvS.envio && ms && d){ var fim = ms.scrollTop + ms.clientHeight >= ms.scrollHeight - 30; ms.innerHTML = cvMsgsHtml(d); if (fim) ms.scrollTop = ms.scrollHeight; cvMarcarLido(); }
+  }
+}
+
+/* botão que vai dentro do cartão do passo ou da revisão */
+function cvBotao(tipo, ref, titulo){
+  var d = cvDoc(tipo, ref), n = d ? (d.msgs || []).filter(function(m){ return !m.sis; }).length : 0, nv = cvNovasDe(d);
+  return '<button type="button" class="btn cv-bt' + (nv ? ' cv-tem-nova' : '') + '" data-cv="abrir" data-t="' + escapeHtml(tipo) + '" data-r="' + escapeHtml(ref) + '" data-ti="' + escapeHtml(titulo || '') + '">Conversa' + (n ? ' · ' + n : '') + (nv ? ' <span class="cv-pt" aria-label="mensagem nova">' + nv + ' nova' + (nv > 1 ? 's' : '') + '</span>' : '') + '</button>';
+}
+
+function cvAbrir(tipo, ref, titulo){
+  cvCss();
+  cvS.aberta = { tipo: tipo, ref: ref, titulo: titulo || '' }; cvS.chamando = false; cvS.rasc = '';
+  var ov = sgMontar('overlayCv', 'Conversa'); ov.classList.add('show');
+  cvDesenhar(); cvMarcarLido();
+}
+function cvMarcarLido(){
+  var a = cvS.aberta; if (!a) return; var d = cvDoc(a.tipo, a.ref); if (!d || !cvNovasDe(d)) return;
+  pbApi('/api/conversa/lido', 'POST', { id: d.id }).then(function(r){ if (r && r.conversa){ cvPoe(r.conversa); cvAtualizarSemRedesenhar(); } }).catch(function(){});
+}
+function cvAtualizarSemRedesenhar(){
+  try{ if (typeof ppBadge === 'function') ppBadge(); }catch(e){}
+  try{ if (typeof rwBadge === 'function') rwBadge(); }catch(e){}
+  try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
+  try{ if (typeof activeTab !== 'undefined'){ if (activeTab === 'passos' && typeof ppRender === 'function') ppRender(); if (activeTab === 'revisoes' && typeof rwRender === 'function') rwRender(); } }catch(e){}
+}
+function cvDesenhar(){
+  var a = cvS.aberta, c = qs('overlayCvC'); if (!a || !c) return;
+  var d = cvDoc(a.tipo, a.ref), eu = cvEu(), tit = (d && d.titulo) || a.titulo || 'Conversa';
+  var gente = d ? (d.participantes || []) : [];
+  var h = '<div class="cv-wrap"><div class="cv-tit">' + escapeHtml(tit) + '</div>';
+  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button></div>';
+  if (cvS.chamando) h += cvPickHtml(d);
+  h += '<div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
+  h += '</div><div class="cv-env"><textarea id="cvTexto" rows="2" maxlength="2000" placeholder="Escreva a sua mensagem">' + escapeHtml(cvS.rasc || '') + '</textarea>' +
+    '<button type="button" class="btn btn-primary" data-cv="enviar"' + (cvS.envio ? ' disabled' : '') + '>' + (cvS.envio ? 'Enviando…' : 'Enviar') + '</button></div></div>';
+  c.innerHTML = h;
+  var m = qs('cvMsgs'); if (m) m.scrollTop = m.scrollHeight;
+}
+function cvMsgsHtml(d){
+  var eu = cvEu();
+  if (!d || !(d.msgs || []).length) return '<div class="cv-vazio">Nenhuma mensagem ainda. Escreva abaixo; quem confere este item recebe o aviso no celular.' + (d ? '' : ' Depois da primeira mensagem você pode chamar mais alguém.') + '</div>';
+  return d.msgs.map(function(m){
+    if (m.sis) return '<div class="cv-sis">' + escapeHtml(m.txt) + '</div>';
+    var meu = m.de === eu.id;
+    return '<div class="cv-m' + (meu ? ' cv-meu' : '') + '"><div class="cv-mq">' + escapeHtml(meu ? 'Você' : cvPrim(m.nome)) + ' · ' + escapeHtml(cvQuando(m.em)) + '</div><div class="cv-mt">' + escapeHtml(m.txt) + '</div></div>';
+  }).join('');
+}
+function cvPickHtml(d){
+  if (!cvS.pessoas) return '<div class="cv-pick"><div class="cv-vazio">Procurando a equipe…</div></div>';
+  var ja = {}; (d.participantes || []).forEach(function(p){ ja[p.id] = 1; });
+  var l = cvS.pessoas.filter(function(p){ return !ja[p.id]; });
+  var rot = { proprietario: 'proprietário', advogado: 'advogado(a)', estagiario: 'estagiário(a)' };
+  return '<div class="cv-pick">' + (l.length ? l.map(function(p){ return '<button type="button" class="cv-pi" data-cv="add" data-u="' + escapeHtml(p.id) + '"><b>' + escapeHtml(p.nome) + '</b><span>' + escapeHtml(rot[p.papel] || '') + '</span></button>'; }).join('') : '<div class="cv-vazio">Todos da equipe já estão na conversa.</div>') + '</div>';
+}
+function cvChamar(){
+  cvS.chamando = !cvS.chamando; var ta = qs('cvTexto'); if (ta) cvS.rasc = ta.value;
+  if (cvS.chamando && !cvS.pessoas){ pbApi('/api/conversa/pessoas').then(function(r){ cvS.pessoas = r.pessoas || []; cvDesenhar(); }).catch(function(){ cvS.chamando = false; toast('Não consegui ver a equipe agora.'); cvDesenhar(); }); }
+  cvDesenhar();
+}
+function cvAdd(uid){
+  var a = cvS.aberta, d = a && cvDoc(a.tipo, a.ref); if (!d) return;
+  pbApi('/api/conversa/add', 'POST', { id: d.id, uid: uid }).then(function(r){ cvS.chamando = false; if (r && r.conversa) cvPoe(r.conversa); cvDesenhar(); toast('Pessoa chamada para a conversa.'); }).catch(function(e){ toast('Não consegui chamar: ' + e.message); });
+}
+function cvEnviar(){
+  var a = cvS.aberta, ta = qs('cvTexto'); if (!a || cvS.envio) return;
+  var txt = ta ? ta.value.trim() : ''; if (!txt){ toast('Escreva a mensagem.'); return; }
+  cvS.envio = true; cvS.rasc = txt; cvDesenhar();
+  pbApi('/api/conversa/msg', 'POST', { tipo: a.tipo, ref: a.ref, txt: txt }).then(function(r){
+    cvS.envio = false; cvS.rasc = ''; if (r && r.conversa) cvPoe(r.conversa); cvDesenhar(); cvAtualizarSemRedesenhar();
+  }).catch(function(e){ cvS.envio = false; cvDesenhar(); toast('Não enviei: ' + e.message); });
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-cv]') : null; if (!b) return;
+  var a = b.getAttribute('data-cv');
+  if (a === 'abrir') cvAbrir(b.getAttribute('data-t'), b.getAttribute('data-r'), b.getAttribute('data-ti') || '');
+  else if (a === 'enviar') cvEnviar();
+  else if (a === 'chamar') cvChamar();
+  else if (a === 'add') cvAdd(b.getAttribute('data-u'));
+});
+function cvCss(){
+  if (qs('cvCss')) return;
+  var st = document.createElement('style'); st.id = 'cvCss';
+  st.textContent = '.cv-wrap{display:flex;flex-direction:column;gap:10px}.cv-tit{font-weight:700;overflow-wrap:anywhere}.cv-gente{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cv-gl{font-size:var(--t2);color:var(--ink-soft)}' +
+    '.cv-pe{border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:var(--t2)}.cv-chamar{border:1.5px dashed var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:36px;cursor:pointer}' +
+    '.cv-msgs{display:flex;flex-direction:column;gap:8px;max-height:46vh;min-height:90px;overflow:auto;padding:4px 2px}.cv-m{align-self:flex-start;max-width:88%;border:1px solid var(--border);border-radius:14px;padding:8px 12px;background:var(--card,transparent)}' +
+    '.cv-m.cv-meu{align-self:flex-end;border-color:#CB863F;background:rgba(203,134,63,.12)}.cv-mq{font-size:var(--t1);color:var(--ink-soft);margin-bottom:2px}.cv-mt{white-space:pre-wrap;overflow-wrap:anywhere}' +
+    '.cv-sis{align-self:center;text-align:center;font-size:var(--t1);color:var(--ink-soft)}.cv-vazio{border:1px dashed var(--border);border-radius:12px;padding:14px;color:var(--ink-soft);font-size:var(--t2)}' +
+    '.cv-env{display:flex;flex-direction:column;gap:8px}.cv-env textarea{width:100%;box-sizing:border-box;min-height:64px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:transparent;color:inherit;resize:vertical}.cv-env .btn{min-height:44px}' +
+    '.cv-pick{display:flex;flex-direction:column;gap:6px;max-height:30vh;overflow:auto}.cv-pi{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--border);border-radius:10px;background:transparent;color:inherit;font:inherit;padding:8px 12px;min-height:44px;cursor:pointer}.cv-pi span{font-size:var(--t1);color:var(--ink-soft)}' +
+    '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}';
+  document.head.appendChild(st);
+}
+/* Central de atenção: uma linha por conversa com mensagem nova para mim */
+function cvAtencao(){ return cvS.docs.filter(function(d){ return cvNovasDe(d) > 0; }).sort(function(a, b){ return String(b.msgs[b.msgs.length - 1].em).localeCompare(String(a.msgs[a.msgs.length - 1].em)); }); }
+function cvCentralChip(d){
+  var eu = cvEu(), n = cvNovasDe(d), ult = d.msgs.filter(function(m){ return !m.sis && m.de !== eu.id; }).slice(-1)[0] || {}, dia = String(ult.em || '').slice(0, 10);
+  return '<div class="stall-chip cv-central" data-cv="abrir" data-t="' + escapeHtml(d.tipo) + '" data-r="' + escapeHtml(d.ref) + '" data-ti="' + escapeHtml(d.titulo || '') + '">' + upData(dia, '') +
+    '<div class="up-top"><span>Conversa: ' + escapeHtml(d.titulo || 'item') + ' <span class="est est-breve">' + n + (n === 1 ? ' nova' : ' novas') + '</span></span></div>' +
+    '<div class="up-when">' + escapeHtml(cvPrim(ult.nome)) + ': ' + escapeHtml(String(ult.txt || '').slice(0, 90)) + '</div></div>';
+}
+window.cvTeste = { novas: cvConversasNovasN, doc: cvDoc, atencao: cvAtencao };
 
 /*CQ-FIM*/
 /*SD-INICIO*/

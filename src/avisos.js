@@ -4,11 +4,11 @@
    - Atividade da equipe para o proprietário: recebimento desfeito, exclusão e alteração de honorários feitos por outra pessoa (cada um com a sua chave; o proprietário liga e desliga).
    Este arquivo só decide QUEM recebe e O QUÊ; quem de fato envia é a função `enviar(env, aviso, uid, pref)` do index.js. */
 import { COL_USU } from './acesso.js';
-import { normalizarUsuario, oabsDoRegistro, ehDono } from './politica.js';
+import { normalizarUsuario, oabsDoRegistro, ehDono, escopoDoAdvogado } from './politica.js';
 import { canon, tituloDe, ROTULOS } from './auditoria.js';
 
-export const PREFS_PADRAO = { resumo: true, prazos: true, indicado: true, publicacoes: true, repasses: true };
-export const EQUIPE_PADRAO = { convite: true, aparelho: true, recebeu: true, desfeito: true, exclusao: true, honorarios: false, pronta: true, agenda: true, semanal: false };
+export const PREFS_PADRAO = { resumo: true, prazos: true, indicado: true, publicacoes: true, repasses: true, passos: true };
+export const EQUIPE_PADRAO = { convite: true, aparelho: true, recebeu: true, desfeito: true, exclusao: true, honorarios: false, pronta: true, agenda: true, passos: true, semanal: false };
 export const prefsDe = (config) => ({ ...PREFS_PADRAO, ...((config && config.avisos) || {}) });
 export const equipeDe = (config) => ({ ...EQUIPE_PADRAO, ...((config && config.equipe) || {}) });
 export const limparPrefs = (b, padrao) => { const o = {}; if (b && typeof b === 'object') for (const k of Object.keys(padrao)) if (typeof b[k] === 'boolean') o[k] = b[k]; return o; };
@@ -18,6 +18,17 @@ const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFract
 export async function usuariosAtivos(env) {
   const { results } = await env.DB.prepare('SELECT id, dados FROM docs WHERE colecao = ?').bind(COL_USU).all();
   return results.map((r) => ({ id: r.id, ...JSON.parse(r.dados) })).filter((u) => u.ativo !== false).map((u) => ({ ...u, norm: normalizarUsuario(u) }));
+}
+/* advogados que têm o processo (conferem os próximos passos dele); `ignorar` = quem escreveu */
+export async function advogadosDoProcesso(env, us, processo, ignorar) {
+  const num = String(processo || '').replace(/\D/g, ''), r = [];
+  if (num.length < 15) return r;
+  for (const u of us) {
+    if (u.norm.papel !== 'advogado' || u.id === ignorar) continue;
+    const esc = await escopoDoAdvogado(env, { usuario: u });
+    if (esc.processos.has(num)) r.push(u);
+  }
+  return r;
 }
 const usuariosDaChave = (us, chave) => us.filter((u) => (String(chave).startsWith('u:') ? chave === 'u:' + u.id : u.norm.oabs.includes(chave)));
 const ehEstagiario = (auth) => !!(auth && auth.usuario && normalizarUsuario(auth.usuario).papel === 'estagiario');
@@ -81,6 +92,18 @@ export async function avisarAtividade(env, enviar, { colecao, id, antes, depois,
       const us = await usuariosAtivos(env), alvos = new Set();
       for (const k of chavesDeResponsaveis(colecao, depois)) for (const u of usuariosDaChave(us, k)) if (u.id !== ator.id && u.norm.papel === 'advogado') alvos.add(u.id);
       for (const uid of alvos) await enviar(env, aviso, uid, 'prazos');
+    }
+    /* próximos passos: vai para conferência (avisa o proprietário e os advogados do processo) ou foi conferido (avisa quem escreveu) */
+    if (colecao === 'proximosPassos' && depois && acao !== 'excluiu' && (!antes || antes.status !== depois.status)) {
+      const proc = depois.processo ? ' · Proc. ' + depois.processo : '', corpoP = [depois.titulo, depois.partes].filter(Boolean).join(' · ') + proc;
+      if (depois.status === 'a_conferir') {
+        const aviso = { tag: 'passo-conferir-' + id + '-' + (depois.reenviadoEm || depois.criadoEm || ''), titulo: quem + ' enviou um passo para conferir', corpo: corpoP, url: '/' };
+        if (!ehDono(auth)) await enviar(env, { ...aviso, equipe: 'passos' }, undefined);
+        const us = await usuariosAtivos(env);
+        for (const u of await advogadosDoProcesso(env, us, depois.processo, ator.id)) await enviar(env, aviso, u.id, 'passos');
+      } else if (['de_acordo', 'ajustar', 'duvida'].includes(depois.status) && depois.criadoPor && depois.criadoPor !== ator.id) {
+        await enviar(env, { tag: 'passo-' + depois.status + '-' + id + '-' + (depois.conferidoEm || ''), titulo: (depois.status === 'de_acordo' ? 'De acordo: ' : (depois.status === 'ajustar' ? 'Ajustar: ' : 'Dúvida: ')) + (depois.titulo || 'passo'), corpo: (depois.status === 'de_acordo' ? 'Passo aprovado por ' + quem + '. Já está nas suas tarefas.' : quem + (depois.nota ? ': ' + depois.nota : ' respondeu o seu passo.')) + proc, url: '/' }, depois.criadoPor, 'passos');
+      }
     }
     /* avisos da equipe para o proprietário: só o que outra pessoa fez */
     if (!ehDono(auth)) {

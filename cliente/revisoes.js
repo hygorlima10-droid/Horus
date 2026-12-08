@@ -71,7 +71,7 @@ function rwCartao(p){
     '<div class="rw-s">' + escapeHtml(p.titulo || 'Petição') + (ult ? ' · v' + ult : '') + '</div>' +
     '<div class="rw-q">' + escapeHtml(rwQuem(p)) + '</div><div class="rw-m">' + meta + '</div>' +
     '<div class="rw-b"><button type="button" class="btn ' + (cls === 'comigo' ? 'btn-primary' : '') + '" data-rw="abrir" data-id="' + escapeHtml(p.casoId) + '">' + ac + '</button>' +
-    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + '</div></div>';
+    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + (typeof cvBotao === 'function' ? cvBotao('rev', p.casoId, 'Petição de ' + (p.cliente || '')) : '') + '</div></div>';
 }
 function rwVazio(f){
   var t = { comigo: ['Nada para você agora', 'Quando alguém enviar uma petição para você revisar, ou devolver uma sua para ajustes, ela aparece aqui.'],
@@ -145,6 +145,16 @@ document.addEventListener('click', function(e){
   else if (a === 'pick'){ var ov = qs('overlayRwNova'); if (ov) ov.classList.remove('show'); ptAbrir(id); }
 });
 document.addEventListener('input', function(e){ if (e.target && e.target.id === 'rwBusca'){ rwS.q = e.target.value; rwRender(); } });
+/* Central de atenção: o proprietário vê as revisões paradas de outras pessoas (as dele já aparecem como "Revisar/Ajustar/Protocolar") */
+function rwAtencao(){
+  if (rwEu().papel !== 'proprietario') return [];
+  var l = rwItens().filter(function(p){ return rwClasse(p) !== 'comigo' && rwClasse(p) !== 'concluida' && rwParadaDias(p) > 0; }); return l.length ? [{ n: l.length, dias: Math.max.apply(null, l.map(rwParadaDias)) }] : [];
+}
+function rwCentralChip(x){
+  return '<div class="stall-chip pt-central" data-ir-aba="revisoes"><div class="up-data"><b>' + x.n + '</b><span>revisões</span></div>' +
+    '<div class="up-top"><span>Revisões paradas <span class="est est-atraso">' + (x.n === 1 ? '1 parada' : x.n + ' paradas') + ' há ' + x.dias + ' dias úteis ou mais</span></span></div>' +
+    '<div class="up-when">Sem andamento há mais de 2 dias úteis · toque para abrir</div></div>';
+}
 function rwCss(){
   if (qs('rwCss')) return;
   var st = document.createElement('style'); st.id = 'rwCss';

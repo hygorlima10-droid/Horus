@@ -68,6 +68,7 @@ function ppCartao(p){
   if (p.status === 'de_acordo' && (meu || ppConfere())) b += '<button type="button" class="btn ' + (meu ? 'btn-primary' : '') + '" data-pp="feito" data-id="' + escapeHtml(p.id) + '">Marcar como feito</button>';
   if (p.status === 'a_conferir' && meu) b += '<button type="button" class="btn" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Editar</button>';
   if (p.status !== 'de_acordo' && p.status !== 'feito' && (meu || eu.papel === 'proprietario')) b += '<button type="button" class="btn" data-pp="excluir" data-id="' + escapeHtml(p.id) + '">Excluir</button>';
+  if (typeof cvBotao === 'function') b += cvBotao('passo', p.id, p.titulo || '');
   var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
@@ -163,7 +164,7 @@ function ppEnviar(){
   if (!String(f.titulo).trim()){ toast('Escreva o que fazer.'); var t = qs('ppTitulo'); if (t) t.focus(); return; }
   var eu = ppEu(), agora = new Date().toISOString();
   var base = f.id ? Object.assign({}, ppDoc(f.id)) : { criadoEm: agora, criadoPor: eu.id || '', autorNome: eu.nome || '', autorChave: (typeof dgMe === 'function' ? dgMe() : '') };
-  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), status: 'a_conferir' });
+  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), status: 'a_conferir', reenviadoEm: agora });
   ppGravar(d).then(function(){
     var ov = qs('overlayPpNovo'); if (ov) ov.classList.remove('show');
     ppS.filtro = 'andamento'; if (ppConfere()) ppS.filtro = 'comigo'; ppAtualizar(); ppRender(); toast('Enviado para conferência.');
@@ -258,5 +259,21 @@ function ppCss(){
     '.pp-pick-l{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}.pp-pick-i{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:inherit;font:inherit;padding:10px 12px;min-height:44px;cursor:pointer}';
   document.head.appendChild(st);
 }
+/* ---------- Central de atenção (tela Início): um aviso só, "N passos esperando você", vermelho se algum está parado ---------- */
+function ppAtencao(){
+  var l = ppS.docs.filter(function(p){ return ppClasse(p) === 'comigo'; }); if (!l.length) return [];
+  var conf = l.filter(function(p){ return p.status === 'a_conferir'; }), par = conf.filter(function(p){ return ppParadaDias(p) > 0; }).length;
+  return [{ n: l.length, conf: conf.length, par: par, dev: l.length - conf.length }];
+}
+function ppCentralChip(x){
+  var sub = [x.conf ? x.conf + (x.conf === 1 ? ' para conferir' : ' para conferir') : '', x.dev ? x.dev + (x.dev === 1 ? ' devolvido ou aprovado' : ' devolvidos ou aprovados') : ''].filter(Boolean).join(' · ');
+  return '<div class="stall-chip pp-central" data-ir-aba="passos"><div class="up-data"><b>' + x.n + '</b><span>passos</span></div>' +
+    '<div class="up-top"><span>Próximos passos' + (x.par ? ' <span class="est est-atraso">' + x.par + (x.par === 1 ? ' parado' : ' parados') + ' há mais de 2 dias úteis</span>' : '') + '</span></div>' +
+    '<div class="up-when">' + escapeHtml(sub) + ' · toque para abrir</div></div>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-ir-aba]') : null; if (!b) return;
+  try{ setActiveTab(b.getAttribute('data-ir-aba')); }catch(x){}
+});
 /* para os testes (o código do app roda dentro de um fechamento) */
-window.ppTeste = { classe: ppClasse, comigo: ppComigoN };
+window.ppTeste = { classe: ppClasse, comigo: ppComigoN, atencao: ppAtencao };

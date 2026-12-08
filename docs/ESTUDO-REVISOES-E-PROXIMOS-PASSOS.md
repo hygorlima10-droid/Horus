@@ -50,3 +50,8 @@ Menu em grupos sim/não; estagiárias veem só as conversas em que participam (r
 - `cliente/proximos-passos.js` (prefixo `pp`) + coleção `proximosPassos` (permissões em `src/politica.js`, `checarPasso`). A estagiária digita processo / o que fazer / prazo; advogado do processo ou proprietário confere (De acordo / Ajustar com frase / Dúvida com frase); De acordo cria a tarefa em Delegadas (para quem escreveu) e o prazo na Agenda; "Marcar como feito" conclui os dois. Listas Comigo / Em andamento / Feitos, número vermelho no menu, parado = 2 dias úteis.
 - Ainda NÃO feito: PDF no papel timbrado, medidas de execução (SISBAJUD etc.), pré-preencher a partir das Publicações, aba na ficha do processo, conversa dentro do passo, origem 'passo' na Central de atenção do Início, aviso push ao conferente.
 - Teste: `test/proximos-passos-tela.test.mjs` (grupo `peticoes`).
+
+# ITENS 1 e 2 FEITOS (8/12): Central de atenção + aviso no celular + Conversa
+- Central de atenção do Início mostra passos esperando, revisões paradas (proprietário) e conversas com mensagem nova; aviso no celular quando um passo vai para conferência, é aprovado/devolvido ou chega mensagem; resumo das 10h ganhou uma linha.
+- Conversa dentro do passo e da revisão de Inicial, com "Chamar alguém" (qualquer participante). Estagiária só vê as conversas de que participa.
+- Ainda NÃO feito: pré-preencher a partir das Publicações e passos prontos de execução (item 3), aba na ficha do processo (item 4), Revisões de outras peças (item 5), pesquisa patrimonial (item 6), PDF do relatório (futuro).

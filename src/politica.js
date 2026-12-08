@@ -76,6 +76,7 @@ export function podeVer(colecao, d, auth, esc) {
   if (colecao === 'escritorio') return u.papel === 'advogado';    // dados do escritório e dos advogados (inclui a imagem da assinatura): o proprietário e os advogados leem; só o proprietário muda
   if (colecao === 'minutas') return u.papel === 'estagiario' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // minutas geradas: o estagiário (que faz a maior parte) vê todas, como vê todos os processos; o advogado vê as que gerou ou as do processo dele
   if (colecao === 'proximosPassos') return u.papel === 'estagiario' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // próximos passos: o estagiário vê todos (como vê todos os processos); o advogado vê os que escreveu ou os dos processos dele
+  if (colecao === 'conversas') return !!d && ((Array.isArray(d.participantes) && d.participantes.some((p) => p && p.id === u.id)) || (u.papel === 'advogado' && !!esc && esc.processos.has(digitos(d.processo))));   // conversa: quem participa (a estagiária só vê as suas) e o advogado do processo; o proprietário vê todas
   if (colecao === 'diasSemExpediente') return true;                // o calendário do escritório (feriado municipal, ponto facultativo…): todos leem, só o proprietário muda
   if (colecao === 'repasses') return u.papel === 'advogado' && envolvidoNoRepasse(d, u);   // quem paga ou quem recebe (o proprietário vê todos)
   if (colecao === 'recebimentos') return u.papel === 'advogado' && recebimentoVisivel(d, u, esc);   // o recebimento é de quem recebeu; o marcador "pagador recebeu do cliente" é de todos do processo
@@ -146,7 +147,7 @@ function agendaVisivel(d, u, esc) {
 }
 
 /* ---------- decisão por rota e coleção ---------- */
-const COL_JURIDICAS = new Set(['repasses', 'recebimentos', 'casos', 'termosAcordo', 'alvaras', 'clientes', 'processos', 'agenda', 'pecasAprendidas', 'calculos', 'delegadas', 'prazosPub', 'diasSemExpediente', 'escritorio', 'minutas', 'proximosPassos']);
+const COL_JURIDICAS = new Set(['repasses', 'recebimentos', 'casos', 'termosAcordo', 'alvaras', 'clientes', 'processos', 'agenda', 'pecasAprendidas', 'calculos', 'delegadas', 'prazosPub', 'diasSemExpediente', 'escritorio', 'minutas', 'proximosPassos', 'conversas']);
 /* coleção inteira: o papel pode abri-la? (a filtragem registro a registro vem depois) */
 export function checarAcessoColecao(colecao, auth) {
   if (ehDono(auth)) return null;
@@ -222,6 +223,7 @@ export async function autorizarGravacao(env, colecao, id, antes, depois, auth, e
   if (colecao === 'config') return checarDocConfig(id, auth);
   if (colecao === 'diasSemExpediente') return NEGADO('Só o proprietário cadastra dias sem expediente.');
   if (colecao === 'escritorio') return NEGADO('Só o proprietário muda os dados do escritório e dos advogados.');
+  if (colecao === 'conversas') return NEGADO('As mensagens da conversa são enviadas pelo quadro de conversa.');
   if (colecao === 'minutas' && u.papel !== 'advogado' && u.papel !== 'estagiario') return NEGADO('Só a equipe do escritório gera minutas.');
   if (colecao === 'repasses') { const r = checarRepasse(antes, depois, u); if (r) return r; if (!antes) depois.criadoPorId = u.id; return null; }
   esc = esc || (u.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null);
@@ -249,7 +251,7 @@ export async function autorizarGravacao(env, colecao, id, antes, depois, auth, e
 export async function autorizarExclusao(env, colecao, id, antes, auth, esc) {
   if (ehDono(auth) || String(colecao).includes('@')) return null;   // no cofre pessoal cada um apaga o que é seu
   const u = usu(auth);
-  if (colecao === 'config' || colecao === 'repasses' || colecao === 'diasSemExpediente' || colecao === 'escritorio') return NEGADO();
+  if (colecao === 'config' || colecao === 'repasses' || colecao === 'diasSemExpediente' || colecao === 'escritorio' || colecao === 'conversas') return NEGADO();
   esc = esc || (u.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null);
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, null, u, esc);   // desfazer o próprio recebimento (ou o marcador do processo)
   if (antes && !podeVer(colecao, { ...antes, id: antes.id || id }, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.');

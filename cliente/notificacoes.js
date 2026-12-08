@@ -8,9 +8,11 @@ var NT_AVISOS = [
   ['prazos', 'Prazo ou audiência chegando', 'na véspera e na manhã do dia'],
   ['indicado', 'Fui indicado como responsável', 'quando alguém me coloca num prazo, tarefa ou registro'],
   ['publicacoes', 'Publicações novas', 'quando chega publicação no Diário Oficial'],
+  ['passos', 'Próximos passos e conversas', 'passo para conferir, aprovado ou devolvido, e mensagem nova numa conversa'],
   ['repasses', 'Repasses', 'quando alguém diz que repassou, ou há repasse a receber']
 ];
 var NT_EQUIPE = [
+  ['passos', 'Passo esperando conferência', 'escrito por alguém da equipe'],
   ['convite', 'Alguém aceitar um convite', 'e criar o acesso'],
   ['aparelho', 'Entrar em aparelho novo', 'qualquer pessoa da equipe'],
   ['recebeu', 'Outro advogado receber honorários', 'e o meu repasse ficar a receber'],
@@ -64,7 +66,9 @@ function ntResumo(){
   try{ if (!fam) prazos = agPrazosResumo(hoje, somarDias(hoje, 10)); }catch(e){ console.error('prazos', e); }
   /* tarefas delegadas a mim com data fatal nos próximos 10 dias entram no mesmo aviso (o dinheiro continua só dentro do app) */
   try{ if (!fam && typeof dgTarefas === 'function' && dgS.ok){ var meusDg = dgMeus(), limDg = somarDias(hoje, 10); dgTarefas().forEach(function(d){ if (dgFeita(d) || dgEhFixaT(d) || !d.fatal || d.fatal < hoje || d.fatal > limDg || !(d.resp && meusDg.indexOf(d.resp) >= 0)) return; prazos.push({ d: d.fatal, h: '', n: d.cliente || 'Sem nome', l: d.titulo || 'Tarefa delegada', t: 'tarefa', a: [1, 0] }); }); } }catch(e){ console.error('delegadas no aviso', e); }
-  return { itens: itens, alertas: alertas, prazos: prazos };
+  var pend = { passos: 0, parados: 0, conversas: 0 };   /* o que espera a pessoa nos Próximos passos e nas conversas: vira uma linha no resumo das 10h */
+  try{ if (!fam){ var ax = (typeof ppAtencao === 'function') ? ppAtencao()[0] : null; if (ax){ pend.passos = ax.n; pend.parados = ax.par; } if (typeof cvConversasNovasN === 'function') pend.conversas = cvConversasNovasN(); } }catch(e){}
+  return { itens: itens, alertas: alertas, prazos: prazos, pend: pend };
 }
 var ntAtraso = null, ntUltimo = '';
 function ntAgendarEnvio(){

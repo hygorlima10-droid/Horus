@@ -63,7 +63,7 @@ function ptCentralChip(p){
   var q = p.comentarios.filter(function(c){ return c.v === p.versoes[p.versoes.length - 1].n && c.papel === 'revisor'; }).length;
   var sub = p.estado === 'a_corrigir' ? ptPrimeiro(p.criadoPor.nome) + ' enviou a v' + p.versoes[p.versoes.length - 1].n : (p.estado === 'devolvida' ? q + (q === 1 ? ' comentário' : ' comentários') + ' de ' + ptPrimeiro(p.revisor.nome) : 'aprovada por ' + ptPrimeiro(p.revisor.nome) + ': protocole ou delegue');
   return '<div class="stall-chip pt-central" data-pt-abrir="' + escapeHtml(p.casoId) + '">' + upData(String(p.atualizadoEm).slice(0, 10), '') +
-    '<div class="up-top"><span>Petição de ' + escapeHtml(p.cliente || 'Sem nome') + ' <span class="est est-breve">' + t + '</span></span></div>' +
+    '<div class="up-top"><span>Petição de ' + escapeHtml(p.cliente || 'Sem nome') + ' <span class="est est-breve">' + t + '</span>' + (typeof rwParadaDias === 'function' && rwParadaDias(p) ? ' <span class="est est-atraso">parada há ' + rwParadaDias(p) + ' dias úteis</span>' : '') + '</span></div>' +
     '<div class="up-when">' + escapeHtml(sub) + (p.prazo ? ' · prazo ' + fmtData(p.prazo) : '') + ' · toque para abrir</div></div>';
 }
 function ptUsoAlerta(){

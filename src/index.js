@@ -19,6 +19,7 @@ import { planilhaRotas, planilhaSync } from './planilha.js';
 import { equipeRotas, semAdvogadoRotas, agendaRotas } from './responsaveis.js';
 import { peticoesRotas, somarOp, r2Bloqueado } from './peticoes.js';
 import { minutasRotas } from './minutas.js';
+import { conversaRotas } from './conversa.js';
 import { atendimentosRotas, limparAudiosAntigos } from './atendimentos.js';
 import { atalhoRotas, resolverCodigo, registrarUso, MAX_ARQ_EXTRATO } from './atalho.js';
 import { paginasDeAcesso, autenticar, segurancaRotas, temProprietario, proprietario } from './acesso.js';
@@ -212,7 +213,7 @@ const VERSAO_BACKUP_APP = 1;
 function backupNoFormatoDoApp(docs, exportadoEm) {
   const por = (c) => docs.filter((d) => d.colecao === c).map((d) => Object.assign({}, d.dados, { id: d.id }));
   const mapa = (c) => { const o = {}; docs.filter((d) => d.colecao === c).forEach((d) => { o[d.id] = d.dados; }); return o; };
-  return { versao: VERSAO_BACKUP_APP, exportadoEm, casos: por('casos'), acordos: por('termosAcordo'), alvaras: por('alvaras'), clientes: por('clientes'), despesas: por('despesas'), receitasManuais: por('receitasManuais'), saldos: mapa('saldos'), metas: por('metas'), extratos: por('extratos'), obraMov: por('obraMov'), processos: por('processos'), agenda: por('agenda'), delegadas: por('delegadas'), calculos: por('calculos'), escritorio: por('escritorio'), minutas: por('minutas'), proximosPassos: por('proximosPassos'), pecasAprendidas: por('pecasAprendidas'), config: mapa('config') };
+  return { versao: VERSAO_BACKUP_APP, exportadoEm, casos: por('casos'), acordos: por('termosAcordo'), alvaras: por('alvaras'), clientes: por('clientes'), despesas: por('despesas'), receitasManuais: por('receitasManuais'), saldos: mapa('saldos'), metas: por('metas'), extratos: por('extratos'), obraMov: por('obraMov'), processos: por('processos'), agenda: por('agenda'), delegadas: por('delegadas'), calculos: por('calculos'), escritorio: por('escritorio'), minutas: por('minutas'), proximosPassos: por('proximosPassos'), conversas: por('conversas'), pecasAprendidas: por('pecasAprendidas'), config: mapa('config') };
 }
 async function backups(request, env, partes) {
   const dia = partes[1];
@@ -417,6 +418,13 @@ export function montarNotificacoes(resumo, config, enviados, hoje, mes, pubs = [
     if (pubs.length > MAX_NOTIF_ITENS) linhas.push(`e mais ${pubs.length - MAX_NOTIF_ITENS}`);
     lista.push({ tag: 'pub-' + hoje, titulo: pubs.length === 1 ? '1 nova publicação no Diário Oficial' : `${pubs.length} novas publicações no Diário Oficial`, corpo: esconder ? 'Abra o app para ver.' : linhas.join('\n'), url: '/' });
   }
+  const pend = resumo.pend || {};
+  if ((pend.passos || pend.conversas) && prefs.passos !== false) {
+    const linhas = [];
+    if (pend.passos) linhas.push(pend.passos + (pend.passos === 1 ? ' passo esperando você' : ' passos esperando você') + (pend.parados ? ' (' + pend.parados + ' parado' + (pend.parados === 1 ? '' : 's') + ' há mais de 2 dias úteis)' : ''));
+    if (pend.conversas) linhas.push(pend.conversas + (pend.conversas === 1 ? ' conversa com mensagem nova' : ' conversas com mensagem nova'));
+    lista.push({ tag: 'passos-' + hoje, titulo: 'Próximos passos e conversas', corpo: esconder ? 'Abra o app para ver.' : linhas.join('\n'), url: '/' });
+  }
   if (config.alertas !== false) {
     const vistos = enviados.alertas || {};
     (resumo.alertas || []).filter((a) => a.chave && vistos[a.chave] !== mes).slice(0, 3).forEach((a) => {
@@ -519,7 +527,8 @@ async function notif(request, env, partes, auth) {
     const fam = !dono && normalizarUsuario(auth.usuario).papel === 'familiar';   // familiar: só vencimentos da obra e das contas dele; nada de prazos, alertas do proprietário ou publicações
     const alertas = fam ? [] : (Array.isArray(r.alertas) ? r.alertas : []).slice(0, 10).filter((a) => a && a.chave).map((a) => ({ chave: limpa(a.chave), titulo: limpa(a.titulo), detalhe: limpa(a.detalhe) }));
     const prazos = fam ? [] : (Array.isArray(r.prazos) ? r.prazos : []).slice(0, 200).filter((p) => p && /^\d{4}-\d{2}-\d{2}$/.test(p.d || '')).map((p) => ({ d: p.d, h: /^\d{2}:\d{2}$/.test(p.h || '') ? p.h : '', n: limpa(p.n), l: limpa(p.l), t: ['prazo', 'audiencia', 'tarefa'].includes(p.t) ? p.t : 'prazo', a: (Array.isArray(p.a) ? p.a : [5, 2, 1, 0]).map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 30).slice(0, 8) }));
-    await gravarReservado(env, 'resumo' + s, { geradoEm: new Date().toISOString(), itens, alertas, prazos });
+    const num = (x) => Math.max(0, Math.min(999, Math.floor(Number(x) || 0))), pe = r.pend && typeof r.pend === 'object' && !fam ? r.pend : {}, pend = { passos: num(pe.passos), parados: num(pe.parados), conversas: num(pe.conversas) };   // o que está com a pessoa nos Próximos passos e nas conversas (só números)
+    await gravarReservado(env, 'resumo' + s, { geradoEm: new Date().toISOString(), itens, alertas, prazos, pend });
     return json({ ok: true, itens: itens.length, alertas: alertas.length, prazos: prazos.length });
   }
   if (acao === 'teste' && m === 'POST') return json(await enviarResumoDiario(env, { teste: true, forcar: true, ...(dono ? { soDono: true } : { uid }) }));
@@ -714,6 +723,7 @@ const ROTAS = {
   seguranca: ['sessao', (r, e, p, a) => segurancaRotas(r, e, p, a)], usuarios: ['proprietario', (r, e, p, a) => usuariosRotas(r, e, p, a)],
   indices: ['sessao', (r, e, p, a) => (ehDono(a) || ehFamiliarAuth(a) ? indicesRotas(r, e, p, a) : erro(403, 'forbidden', 'Só o proprietário pode usar isto.'))], calendario: ['sessao', (r, e, p, a) => calendarioRotas(r, e, p, a)], planilha: ['sessao', (r, e, p, a) => planilhaRotas(r, e, p, a)], equipe: ['sessao', (r, e) => equipeRotas(r, e)], agenda: ['sessao', (r, e, p, a) => agendaRotas(r, e, p, a)], 'sem-advogado': ['proprietario', (r, e, p, a) => semAdvogadoRotas(r, e, p, a)],
   peticoes: ['sessao', (r, e, p, a) => peticoesRotas(r, e, p, a, { enviarAviso, donoId })],
+  conversa: ['sessao', (r, e, p, a) => conversaRotas(r, e, p, a, { enviarAviso })],   // conversa dentro de um passo ou de uma revisão (quem vê é conferido dentro)
   minutas: ['sessao', (r, e, p, a) => minutasRotas(r, e, p, a)],   // minutas em PDF (Browser Run); só o proprietário e os advogados (conferido dentro)
   atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a)],
   'indices-atualizacao': ['sessao', (r, e, p, a) => (ehFamiliarAuth(a) ? erro(403, 'forbidden', 'Esta ferramenta não está liberada para o seu acesso.') : atualizacaoRotas(r, e))],
