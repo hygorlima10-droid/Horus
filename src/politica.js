@@ -75,6 +75,7 @@ export function podeVer(colecao, d, auth, esc) {
   if (colecao === 'config') return false;                       // config só pelas rotas de documento liberado (ver checarDocConfig)
   if (colecao === 'escritorio') return u.papel === 'advogado';    // dados do escritório e dos advogados (inclui a imagem da assinatura): o proprietário e os advogados leem; só o proprietário muda
   if (colecao === 'minutas') return u.papel === 'estagiario' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // minutas geradas: o estagiário (que faz a maior parte) vê todas, como vê todos os processos; o advogado vê as que gerou ou as do processo dele
+  if (colecao === 'proximosPassos') return u.papel === 'estagiario' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // próximos passos: o estagiário vê todos (como vê todos os processos); o advogado vê os que escreveu ou os dos processos dele
   if (colecao === 'diasSemExpediente') return true;                // o calendário do escritório (feriado municipal, ponto facultativo…): todos leem, só o proprietário muda
   if (colecao === 'repasses') return u.papel === 'advogado' && envolvidoNoRepasse(d, u);   // quem paga ou quem recebe (o proprietário vê todos)
   if (colecao === 'recebimentos') return u.papel === 'advogado' && recebimentoVisivel(d, u, esc);   // o recebimento é de quem recebeu; o marcador "pagador recebeu do cliente" é de todos do processo
@@ -145,7 +146,7 @@ function agendaVisivel(d, u, esc) {
 }
 
 /* ---------- decisão por rota e coleção ---------- */
-const COL_JURIDICAS = new Set(['repasses', 'recebimentos', 'casos', 'termosAcordo', 'alvaras', 'clientes', 'processos', 'agenda', 'pecasAprendidas', 'calculos', 'delegadas', 'prazosPub', 'diasSemExpediente', 'escritorio', 'minutas']);
+const COL_JURIDICAS = new Set(['repasses', 'recebimentos', 'casos', 'termosAcordo', 'alvaras', 'clientes', 'processos', 'agenda', 'pecasAprendidas', 'calculos', 'delegadas', 'prazosPub', 'diasSemExpediente', 'escritorio', 'minutas', 'proximosPassos']);
 /* coleção inteira: o papel pode abri-la? (a filtragem registro a registro vem depois) */
 export function checarAcessoColecao(colecao, auth) {
   if (ehDono(auth)) return null;
@@ -182,7 +183,7 @@ export async function linhasVisiveis(env, colecao, auth) {
    Devolve uma resposta de recusa, ou null se pode (e então `depois` já vem com os carimbos do servidor). */
 /* carimbo de autor (agenda e clientes): quem criou, inclusive o proprietário; o autor não muda depois */
 export function carimbarAutor(colecao, antes, depois, auth) {
-  if (!auth || !auth.usuario || (colecao !== 'agenda' && colecao !== 'clientes' && colecao !== 'calculos' && colecao !== 'minutas')) return;
+  if (!auth || !auth.usuario || (colecao !== 'agenda' && colecao !== 'clientes' && colecao !== 'calculos' && colecao !== 'minutas' && colecao !== 'proximosPassos')) return;
   if (!antes) { if (!(ehDono(auth) && depois.criadoPor)) depois.criadoPor = auth.usuario.id; }   // o proprietário pode informar o autor (importações); os demais, nunca
   else if (antes.criadoPor) depois.criadoPor = antes.criadoPor;
 }
@@ -193,6 +194,27 @@ const estavel = (v) => (Array.isArray(v) ? '[' + v.map(estavel).join(',') + ']' 
 const semConclusao = (d) => { const o = { ...(d || {}) }; for (const k of CAMPOS_CONCLUSAO) delete o[k]; delete o.criadoPor; delete o.id; return estavel(o); };
 const agendaDaPessoa = (antes, u, esc) => antes.criadoPor === u.id || ehResponsavel(antes, u) || (!!antes.processo && (u.papel === 'estagiario' || (!!esc && esc.processos.has(digitos(antes.processo)))));
 const agendaAlteravel = (antes, depois, u, esc) => agendaDaPessoa(antes, u, esc) || (antes.compartilhada === true && !!depois && semConclusao(antes) === semConclusao(depois));
+/* próximos passos: a estagiária (ou advogado) escreve e envia "a conferir"; só advogado do processo ou o proprietário confere (de acordo / ajustar / dúvida).
+   A estagiária só reenvia (volta a "a conferir") ou marca "feito" um passo já aprovado; os carimbos da conferência são do servidor. */
+export const STATUS_PASSO = ['a_conferir', 'de_acordo', 'ajustar', 'duvida', 'feito'];
+function checarPasso(antes, depois, u) {
+  if (!STATUS_PASSO.includes(depois.status)) return erro(400, 'invalid', 'Situação do passo inválida.');
+  if (!String(depois.titulo || '').trim()) return erro(400, 'invalid', 'Escreva o que fazer.');
+  if (!String(depois.processo || '').trim()) return erro(400, 'invalid', 'Escolha o processo.');
+  depois.criadoPor = antes && antes.criadoPor ? antes.criadoPor : u.id;   // o autor não muda
+  const de = antes ? antes.status : null, muda = depois.status !== de;
+  const texto = (d) => estavel({ p: d.processo, t: d.titulo, z: d.prazo || '' });
+  if (antes && (de === 'de_acordo' || de === 'feito') && u.papel === 'estagiario' && texto(depois) !== texto(antes)) return NEGADO('O passo já foi aprovado: o texto não muda.');
+  if (u.papel === 'estagiario') {
+    if (!antes) { if (depois.status !== 'a_conferir') return NEGADO('Só advogado ou o proprietário confere o passo.'); }
+    else if (muda && !(depois.status === 'a_conferir' && (de === 'ajustar' || de === 'duvida')) && !(depois.status === 'feito' && de === 'de_acordo')) return NEGADO('Só advogado ou o proprietário confere o passo.');
+    for (const c of ['conferidoPor', 'conferidoEm', 'conferidoNome', 'nota']) { if (antes && antes[c] !== undefined) depois[c] = antes[c]; else delete depois[c]; }
+    return null;
+  }
+  if (muda && ['de_acordo', 'ajustar', 'duvida'].includes(depois.status)) { depois.conferidoPor = u.id; depois.conferidoEm = new Date().toISOString(); }   // carimbo de quem conferiu
+  else if (antes) { for (const c of ['conferidoPor', 'conferidoEm']) { if (antes[c] !== undefined) depois[c] = antes[c]; } }
+  return null;
+}
 export async function autorizarGravacao(env, colecao, id, antes, depois, auth, esc) {
   if (ehDono(auth)) { carimbarAutor(colecao, antes, depois, auth); return null; }
   if (String(colecao).includes('@')) return null;   // cofre financeiro pessoal: a rota já o entrega só ao dono dele
@@ -204,11 +226,13 @@ export async function autorizarGravacao(env, colecao, id, antes, depois, auth, e
   if (colecao === 'repasses') { const r = checarRepasse(antes, depois, u); if (r) return r; if (!antes) depois.criadoPorId = u.id; return null; }
   esc = esc || (u.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null);
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, depois, u, esc);
+  if (colecao === 'proximosPassos' && u.papel !== 'advogado' && u.papel !== 'estagiario') return NEGADO('Só a equipe do escritório registra próximos passos.');
   if (antes) { const ant = { ...antes, id: antes.id || id }; if (!podeVer(colecao, ant, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.'); }
   if (LIVRES.has(colecao)) return null;
+  if (colecao === 'proximosPassos') return checarPasso(antes, depois, u);
   if (colecao === 'agenda' && antes && !agendaAlteravel(antes, depois, u, esc)) return NEGADO('Só quem criou, quem é responsável ou quem está no processo pode alterar esta tarefa.');
-  if (!antes && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos' || colecao === 'minutas')) depois.criadoPor = u.id;
-  if (antes && antes.criadoPor && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos' || colecao === 'minutas')) depois.criadoPor = antes.criadoPor;   // o autor não muda
+  if (!antes && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos' || colecao === 'minutas' || colecao === 'proximosPassos')) depois.criadoPor = u.id;
+  if (antes && antes.criadoPor && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos' || colecao === 'minutas' || colecao === 'proximosPassos')) depois.criadoPor = antes.criadoPor;   // o autor não muda
   if (u.papel === 'estagiario') {
     if (PARTICIPACAO.has(colecao) && mexeEmPagamento(antes || {}, depois)) return NEGADO('Estagiário não marca recebimento de honorários.');
     return null;
@@ -230,6 +254,7 @@ export async function autorizarExclusao(env, colecao, id, antes, auth, esc) {
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, null, u, esc);   // desfazer o próprio recebimento (ou o marcador do processo)
   if (antes && !podeVer(colecao, { ...antes, id: antes.id || id }, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.');
   if (colecao === 'delegadas') return null;   // a tabela de tarefas delegadas é de toda a equipe (a Lixeira guarda 30 dias)
+  if (colecao === 'proximosPassos') return (u.papel === 'advogado' || u.papel === 'estagiario') && antes && antes.criadoPor === u.id && antes.status !== 'de_acordo' && antes.status !== 'feito' ? null : NEGADO('Só quem escreveu o passo (e ainda não foi aprovado) ou o proprietário o apaga.');
   if (colecao === 'minutas') return (u.papel === 'advogado' || u.papel === 'estagiario') && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem gerou a minuta (ou o proprietário) a apaga.');   // advogado e estagiário apagam as próprias minutas sem depender da permissão de excluir
   if (!podeExcluir(auth)) return NEGADO('Você não tem permissão para excluir registros.');
   if (colecao === 'agenda' && antes && !agendaDaPessoa(antes, u, esc)) return NEGADO('Só quem criou, quem é responsável ou quem está no processo pode excluir esta tarefa.');

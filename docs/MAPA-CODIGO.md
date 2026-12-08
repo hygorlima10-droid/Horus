@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (38396 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (38667 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -71,6 +71,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | planilha.js | 123 | pl | PLANILHA DE TAREFAS — Controle de Petições e Tarefas (Google Sheets) ⇄ Agenda, nos dois sentidos |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1164 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
+| proximos-passos.js | 262 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
 | publicacoes.js | 989 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
 | quadros.js | 108 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 305 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
@@ -112,7 +113,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
 | src/peticoes.js | 368 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
 | src/planilha.js | 479 | Planilha "Controle de Petições e Tarefas" (Google Sheets) ⇄ Agenda do Horus, nos dois sentidos. |
-| src/politica.js | 247 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
+| src/politica.js | 272 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |
 | src/responsaveis.js | 156 | Advogados responsáveis (Fase 5, etapa 5.4): |
 | src/restauracao.js | 178 | Restauração segura de backup (rotas /api/restaurar/...). |

@@ -45,3 +45,8 @@ Menu em grupos sim/não; estagiárias veem só as conversas em que participam (r
 - `cliente/revisoes.js` (prefixo `rw`): lê `ptS.itens` (as mesmas petições da aba Iniciais; nada novo no servidor). Listas "Comigo / Em andamento / Concluídas", busca, etiqueta "Inicial", "parada há N dias úteis", botão "＋ Enviar para revisão" (escolhe a Inicial e abre `ptAbrir`), botões Revisar/Ajustar/Protocolar/Abrir e "Abrir leitor" (`leiAbrir`).
 - Número vermelho no menu = quantas estão "comigo" (`rwBadge`, `menuNRevisoes`).
 - Teste: `test/revisoes-tela.test.mjs` (grupo `peticoes`).
+
+# ETAPA 3 FEITA (8/12): aba Próximos passos
+- `cliente/proximos-passos.js` (prefixo `pp`) + coleção `proximosPassos` (permissões em `src/politica.js`, `checarPasso`). A estagiária digita processo / o que fazer / prazo; advogado do processo ou proprietário confere (De acordo / Ajustar com frase / Dúvida com frase); De acordo cria a tarefa em Delegadas (para quem escreveu) e o prazo na Agenda; "Marcar como feito" conclui os dois. Listas Comigo / Em andamento / Feitos, número vermelho no menu, parado = 2 dias úteis.
+- Ainda NÃO feito: PDF no papel timbrado, medidas de execução (SISBAJUD etc.), pré-preencher a partir das Publicações, aba na ficha do processo, conversa dentro do passo, origem 'passo' na Central de atenção do Início, aviso push ao conferente.
+- Teste: `test/proximos-passos-tela.test.mjs` (grupo `peticoes`).

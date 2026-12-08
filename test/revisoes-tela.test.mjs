@@ -27,6 +27,7 @@ const i = (k) => M.ord.indexOf(k);
 check(i('#Dia a dia') > i('inicio') && i('#Peças e conferência') > i('#Dia a dia') && i('#Ferramentas') > i('#Peças e conferência'), 'o menu tem os 3 grupos na ordem: Dia a dia, Peças e conferência, Ferramentas');
 check(i('peticoes') > i('#Peças e conferência') && i('revisoes') === i('peticoes') + 1 && i('revisoes') < i('#Ferramentas'), 'Iniciais e Revisões ficam juntas no grupo "Peças e conferência"');
 check(['agenda', 'processos', 'delegadas', 'publicacoes', 'clientes'].every((k) => i(k) > i('#Dia a dia') && i(k) < i('#Peças e conferência')) && ['acordos', 'alvaras', 'minutas', 'atualizacao', 'atendimentos', 'arquivados'].every((k) => i(k) > i('#Ferramentas')), 'cada item continua no seu grupo (nada sumiu)');
+check(i('passos') === i('revisoes') + 1 && i('passos') < i('#Ferramentas'), 'Próximos passos fica logo depois de Revisões, no mesmo grupo');
 check(M.rev && M.usos.filter((u) => u === '#ic-revisoes').length === 1 && new Set(M.usos).size === M.usos.length, 'o ícone de Revisões é próprio: nenhum ícone se repete no menu');
 const sprite = await bruno.evaluate(() => !!document.getElementById('ic-revisoes') && !!document.getElementById('ic-passos'));
 check(sprite, 'os dois ícones novos (Revisões e Próximos passos) existem no conjunto de ícones');
