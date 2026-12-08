@@ -8,6 +8,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Falhas antigas conhecidas (não são minhas): `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
+- 8/12 DECISÃO (sem código): aba **Conversas** + botão flutuante 💬 ao lado do + (branco; laranja + número vermelho de mensagens não lidas; folha compacta com "Ampliar"); conversas saem da Central de atenção. Ordem em `docs/ESTUDO-CONVERSAS.md` (seção DECISÃO DO DONO). Próximo: chamado 1 (aba Conversas).
 - 8/12 SLIDE (sem código): deck de 15 telas com prints reais de Revisões, Próximos passos e Conversa (dados fictícios) para o dono decidir sobre a aba Conversas: https://claude.ai/artifact/5FZeRLGgdQpu5thJSnRQV5 (artefato privado). Aguarda decisão do dono.
 - 8/12 ESTUDO (sem código): aba "Conversas" tipo WhatsApp → `docs/ESTUDO-CONVERSAS.md`. Conclusão: útil só ligada a item (processo/publicação/agenda), não conversa solta; degraus 1 lista única → 2 mais pontos de entrada → 3 marcar decisão. Aguarda decisão do dono (ou 2-3 semanas de uso).
 - 8/12 ITENS 1 e 2 (Central + aviso + Conversa): Início mostra passos esperando, revisões paradas (proprietário) e conversas novas; aviso no celular (passo para conferir / aprovado / devolvido / mensagem) + linha no resumo das 10h; botão **Conversa** no passo e na revisão com "Chamar alguém" (`cliente/conversa.js` prefixo `cv`, `src/conversa.js`, coleção `conversas`, `avisarAtividade` em `src/avisos.js`); teste `conversa-passos` (grupo `peticoes`).
@@ -17,10 +18,10 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 7/12 Atualização (3): cliente achado por palavras do nome (`auClientesPorPartes`) e botões "clientes parecidos" quando o processo cadastrado não tem cliente ligado; aviso só reescreve se mudou (`auVincNoLugar`); teste `atualizacao-tela`.
 - 7/12 Atualização (2): cálculos antigos "Sem cliente" acham o cliente pelo processo (`auClienteDoCalc`, `auGravarVinculosAntigos` em `cliente/atualizacao.js`); sem cliente, a linha diz o motivo; teste `atualizacao-tela`.
 - 7/12 Atualização: "Gerar PDF" agora também salva o cálculo (`auGerarPdf`→`auSalvar`); processo cadastrado só com nome das partes acha o cliente pelo nome (`auPreencherPorProcesso`); teste `atualizacao-tela`. Vínculo por número já funcionava (reproduzido); dono não mandou a ficha do processo que falhou.
-- 6/12 Simulador também no perfil familiar (só conta pessoal, sem PJ/transferência/Pergunte): `simFam()` em `cliente/simulador.js`, botão liberado em `anSegBotoes`; teste `familiar-simulador-tela`. Pergunte ao app segue fora do familiar.
 
 ## Pendências / ofertas abertas
 - Plano Revisões/Próximos passos/Conversa (`docs/ESTUDO-REVISOES-E-PROXIMOS-PASSOS.md`): feitos Revisões das Iniciais, Próximos passos, Central de atenção + avisos e Conversa. **Ordem combinada para o resto:** 3 passos prontos de execução (SISBAJUD, RENAJUD, INFOJUD…) + pré-preencher o passo a partir das Publicações; 4 aba "Próximos passos" na ficha do processo; 5 Revisões de outras peças (lista de `src/pecas.js`/`delegada-pecas.js`/`pecasAprendidas`; mexe no leitor); 6 pesquisa patrimonial (dono escolhe o sistema antes); PDF do relatório fica para o futuro.
+- **Fila combinada (8/12):** 1 aba Conversas + tirar da Central; 2 botão flutuante 💬; 3 ficha do processo (passos+conversas); 4 Publicações (conversa + pré-preencher passo); 5 passos prontos de execução; 6 marcar decisão; 7 agenda (opcional); 8 revisões de outras peças; 9 pesquisa patrimonial; 10 PDF.
 - Fase D (aditivos) e Fase H (documentos assinados): só quando o dono pedir.
 - Dono deve reler o extrato do C6 depois de atualizar o app (tela ainda mostrava "lido sem modelo").
 - Medir tokens reais de 2-3 tarefas com a skill e informar ao dono.

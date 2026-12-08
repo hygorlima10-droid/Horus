@@ -38,3 +38,27 @@ Pedido do dono: uma aba nova onde apareçam todas as conversas da pessoa, cada u
 1. **Agora:** nada obrigatório; o que existe basta para passos e revisões.
 2. **Antes de decidir mais:** usar 2–3 semanas. Eu consigo contar quantas conversas foram abertas e por quem; se a equipe usa, seguimos; se não, o degrau 2 não vale.
 3. **Se quiser avançar já**, ordem: degrau 1 → degrau 2 só para Processo e Publicação → degrau 3. Cabe junto dos itens 3 e 4 do plano (ficha do processo recebe a aba "Próximos passos" e "Conversas" na mesma tela).
+
+---
+# DECISÃO DO DONO (8/12/2026) e ORDEM DE IMPLEMENTAÇÃO — registrada, nada implementado ainda
+Decisão: **fazer a aba Conversas** e **tirar as conversas novas da Central de atenção** (ficaria poluída). A Central continua só com "passos esperando conferência" e "revisões paradas".
+**Botão flutuante de conversa** (💬), ao lado esquerdo do `+` (`#fabNew`, `cliente/index.fonte.html:214` e celular `:1239`):
+- Branco quando não há nada novo; **laranja** quando há mensagem nova, com **número vermelho dentro do botão** = quantidade de **mensagens** não lidas (não de conversas; "99+" acima de 99).
+- Toque abre uma **folha menor** (atalho): lista das conversas (as com novidade primeiro) e, ao tocar numa, a mesma conversa em formato compacto.
+- Na folha, botão **"Ampliar"**: vai para a aba Conversas já aberta naquela conversa.
+- Não aparece para o perfil familiar.
+Aba Conversas: lista de todas as conversas da pessoa (não lidas primeiro, busca), conversa ao lado (computador) ou em cima (celular), rótulo do item ("Passo · …", "Revisão · …") e botão para abrir o item.
+
+## Ordem combinada (cada chamado fecha com testes e pode parar ali)
+1. **Aba Conversas + tirar da Central.** Base de tudo. Reaproveita `cvS.docs`/`cvCarregar` e a janela de conversa; menu no grupo "Dia a dia" (logo abaixo de Início), ícone próprio, número no menu = mensagens não lidas; confere que o número do Início não conta conversas duas vezes. Remove a origem `conv` de `getPainelAtencao` (`index.fonte.html:4716`, `:4985`).
+2. **Botão flutuante 💬** (`#fabChat`) com a folha compacta e "Ampliar" → aba Conversas. Depende do 1 (mesma janela de conversa). Conferir no celular (390 px): não bater na barra de baixo, não cobrir botões, tamanho de toque; `.papel-familiar` esconde.
+3. **Ficha do processo: aba "Próximos passos" e "Conversas"** (item 4 do plano) + conversa do tipo `processo` (quem vê o processo vê a conversa; regra no `itemDe` de `src/conversa.js`). Primeiro ponto de entrada novo.
+4. **Publicações**: botão Conversa na publicação (tipo `pub`) + **pré-preencher passo a partir da publicação** (item 3b).
+5. **Passos prontos de execução** (SISBAJUD, RENAJUD, INFOJUD…) (item 3a). Independe das conversas.
+6. **Marcar mensagem como "decisão"**: fixa no topo da conversa e aparece na ficha do processo (só faz sentido depois do 3).
+7. (Opcional) Conversa em compromisso da Agenda (tipo `agenda`).
+8. **Revisões de outras peças** (agravo, apelação…) — mexe no leitor; é o mais arriscado, por isso depois de tudo estável.
+9. **Pesquisa patrimonial** — o dono escolhe antes o sistema/fonte.
+10. **PDF do relatório** — futuro.
+Por que esta ordem: primeiro o que o dono decidiu e que não mexe em dados novos (1 e 2); depois os pontos de entrada, do mais simples ao mais amplo (3, 4, 7); os passos prontos (5) entram quando quiser, sem dependência; o leitor (8) e o que depende de escolha do dono (9, 10) ficam por último.
+Cuidados em todos: permissão por tipo no servidor (`itemDe`), aviso no celular só para participantes, lixeira/backup já cobrem `conversas`, teste de tela no celular.
