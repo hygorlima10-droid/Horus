@@ -8,6 +8,11 @@
 var PT_MAX = 25 * 1024 * 1024;
 var ptS = { itens: [], uso: null, sig: '', em: 0, revisores: null, casoId: null, enviando: false, nota: '', nova: null };
 var PT_TIPOS = ['Agravo de instrumento', 'Apelação', 'Embargos de declaração', 'Contestação', 'Réplica', 'Contrarrazões', 'Recurso especial', 'Recurso inominado', 'Impugnação ao cumprimento de sentença', 'Manifestação', 'Memoriais'];
+/* tipos de peça: a lista de peças já cadastrada (as do sistema + as cadastradas pelo escritório, as mesmas de Publicações e Delegadas); PT_TIPOS só se ela não estiver carregada */
+function ptTipos(){
+  try{ if (typeof dgpCatalogo === 'function'){ var v = {}, l = []; dgpCatalogo({}).forEach(function(x){ if (x && x.peca && !v[x.peca]){ v[x.peca] = 1; l.push(x.peca); } }); if (l.length) return l; } }catch(e){}
+  return PT_TIPOS;
+}
 function ptDeAvulsa(p){ return !!p && !p.casoId; }
 function ptNomeNum(p){ return (p && (p.numero || p.processo)) || ''; }
 var PT_ROTULO = { a_corrigir: 'Com o revisor', devolvida: 'Devolvida para ajustes', aprovada: 'Aprovada', protocolada: 'Protocolada' };
@@ -130,7 +135,7 @@ function ptHistoricoHtml(p){
   return '<details class="pt-sec pt-hist"><summary>Histórico (' + p.eventos.length + ')</summary>' + p.eventos.slice().reverse().map(function(e){ return '<div class="pt-ev"><span>' + ptDataHora(e.em) + '</span> ' + escapeHtml(e.por) + ': ' + escapeHtml(e.txt) + '</div>'; }).join('') + '</details>';
 }
 function ptEnvioHtml(p, rotulo, revAtual){
-  var tipo = ptS.casoId === 'nova-peca' ? '<label class="pt-l" for="ptTipo">Que peça é</label><input type="text" id="ptTipo" class="pt-in" list="ptTipos" maxlength="60" autocomplete="off" placeholder="Ex.: Agravo de instrumento"><datalist id="ptTipos">' + PT_TIPOS.map(function(t){ return '<option value="' + escapeHtml(t) + '">'; }).join('') + '</datalist>' : '';
+  var tipo = ptS.casoId === 'nova-peca' ? '<label class="pt-l" for="ptTipo">Que peça é</label><input type="text" id="ptTipo" class="pt-in" list="ptTipos" maxlength="60" autocomplete="off" placeholder="Ex.: Agravo de instrumento"><datalist id="ptTipos">' + ptTipos().map(function(t){ return '<option value="' + escapeHtml(t) + '">'; }).join('') + '</datalist>' : '';
   return '<div class="pt-sec pt-envio"><div class="pt-t">' + rotulo + '</div>' + tipo +
     '<label class="pt-arq"><input type="file" id="ptArq" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="pt-arq-b">Escolher arquivo</span><span id="ptArqNome" class="pt-arq-n">Nenhum arquivo escolhido (.docx ou .pdf, até 25 MB)</span></label>' +
     '<label class="pt-l">Quem vai revisar</label>' + ptSelRevisor('ptRev', revAtual || '') +

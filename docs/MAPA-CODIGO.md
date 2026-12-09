@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39198 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39203 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -68,7 +68,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | pendencias.js | 56 | pd | PENDÊNCIAS — Onda 2 da auditoria |
 | pergunte.js | 436 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
-| peticoes.js | 277 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
+| peticoes.js | 282 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
 | planilha.js | 123 | pl | PLANILHA DE TAREFAS — Controle de Petições e Tarefas (Google Sheets) ⇄ Agenda, nos dois sentidos |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1180 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |

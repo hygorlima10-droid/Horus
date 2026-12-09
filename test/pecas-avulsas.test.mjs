@@ -95,6 +95,8 @@ await ana1.click('#overlayPetC [data-pta="enviar"]'); await ana1.waitForTimeout(
 check((await lista(ana)).filter((p) => !p.casoId).length === 1, 'sem arquivo/tipo/revisor nada é enviado');
 await ana1.setInputFiles('#ptArq', { name: 'Apelação Um.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx('apel') });
 await ana1.fill('#ptTipo', 'Apelação'); await ana1.selectOption('#ptRev', bId);
+const tipos = await ana1.evaluate(() => [...document.querySelectorAll('#ptTipos option')].map((o) => o.value));
+check(tipos.includes('Apelação') && tipos.includes('Agravo de instrumento (contra a tutela deferida)') && tipos.length > 20, 'a lista de tipos de peça é a mesma já cadastrada no sistema (' + tipos.length + ' opções)');
 await foto(ana1, 'peca-nova-folha');
 await ana1.click('#overlayPetC [data-pta="enviar"]'); await ana1.waitForFunction(() => /Revisor|Comentários|Versões/i.test((document.getElementById('overlayPetC') || {}).innerText || ''), null, { timeout: 10000 });
 const l2 = (await lista(ana)).filter((p) => !p.casoId && p.tipoPeca === 'Apelação');
