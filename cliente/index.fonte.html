@@ -29294,6 +29294,7 @@ function agdDesenhar(){
     h += '<div class="agd-acoes"><button type="button" class="btn btn-ghost pb-b" data-agd="adiar">Adiar…</button><button type="button" class="btn btn-ghost pb-b" data-agd="acao">Abrir o alvará</button></div>';
   }
   if (ag || i.fonte === 'caso') h += agdgBloco(i);   /* tarefas delegadas complementares a este item */
+  if (ag && window.__SERVIDOR && typeof cvBotao === 'function' && (typeof cvEu === 'function' ? cvEu().papel : '') !== 'familiar') h += agdBloco('Equipe', '<div class="agd-sub">Combine com a equipe sobre este compromisso.</div><div class="agd-acoes">' + cvBotao('agenda', i.id, i.titulo || 'Compromisso') + '</div>');
   /* processo */
   var num = i.processo ? prNum(i.processo) : '', r = num ? prMapa().m[num] : null, pdoc = r && r.doc ? r.doc : null;
   if (i.processo){
@@ -34675,6 +34676,17 @@ window.rwTeste = { diasUteis: rwDiasUteis, parada: rwParadaDias, hoje: rwHojeISO
    Dados: coleção `proximosPassos` (pbApi /api/db/proximosPassos). Quem pode o quê é decidido no servidor (src/politica.js, checarPasso).
    Mesmas ideias da aba Revisões: listas "Comigo / Em andamento / Feitos", número vermelho no menu, "parado" = 2 dias úteis sem andamento. Prefixo pp. */
 var ppS = { docs: [], ok: false, carregando: false, filtro: '', q: '', ajuda: false, f: null, pickQ: '', nota: null };
+/* PASSOS PRONTOS de execução: toque e o "o que fazer" e as observações já vêm escritos (a pessoa ajusta o que precisar) */
+var PP_PRONTOS = [
+  { k: 'SISBAJUD', nome: 'SISBAJUD · penhora de contas', titulo: 'Pedir penhora online de contas e aplicações via SISBAJUD', detalhe: 'Usar o valor atualizado do débito (aba Atualização). Conferir CPF/CNPJ do executado e se há bloqueio anterior.' },
+  { k: 'RENAJUD', nome: 'RENAJUD · veículos', titulo: 'Pedir pesquisa e restrição de veículos via RENAJUD', detalhe: 'Pedir a consulta de veículos em nome do executado e, se houver, a restrição de transferência (e a penhora, se compensar).' },
+  { k: 'INFOJUD', nome: 'INFOJUD · Receita Federal', titulo: 'Pedir consulta de declarações do executado via INFOJUD', detalhe: 'Pedir as últimas declarações de imposto de renda para localizar bens e rendimentos.' },
+  { k: 'SNIPER', nome: 'SNIPER · pesquisa de bens', titulo: 'Pedir pesquisa patrimonial via SNIPER', detalhe: 'Pedir o cruzamento de bases para localizar bens, vínculos e endereços do executado.' },
+  { k: 'SERP-JUD', nome: 'SERP-Jud · imóveis', titulo: 'Pedir pesquisa de imóveis do executado via SERP-Jud', detalhe: 'Pedir a pesquisa nos cartórios de registro de imóveis e, achando, a averbação da penhora.' },
+  { k: 'SERASAJUD', nome: 'SERASAJUD · negativação', titulo: 'Pedir inclusão do executado nos cadastros de inadimplentes via SERASAJUD', detalhe: 'Pedir a negativação do executado (e, se for o caso, o protesto da decisão).' },
+  { k: 'CNIB', nome: 'CNIB · indisponibilidade', titulo: 'Pedir indisponibilidade de bens imóveis via CNIB', detalhe: 'Pedir a indisponibilidade quando o executado tiver imóveis e a penhora direta ainda não for possível.' }
+];
+function ppPronto(k){ for (var i = 0; i < PP_PRONTOS.length; i++) if (PP_PRONTOS[i].k === k) return PP_PRONTOS[i]; return null; }
 var PP_ROTULO = { a_conferir: 'A conferir', de_acordo: 'De acordo', ajustar: 'Ajustar', duvida: 'Dúvida', feito: 'Feito' };
 
 function ppEu(){ return (typeof esS !== 'undefined' && esS.eu) || window.__horusEu || {}; }
@@ -34740,7 +34752,7 @@ function ppCartao(p, semProc){
   if (p.status === 'a_conferir' && meu) b += '<button type="button" class="btn" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Editar</button>';
   if (p.status !== 'de_acordo' && p.status !== 'feito' && (meu || eu.papel === 'proprietario')) b += '<button type="button" class="btn" data-pp="excluir" data-id="' + escapeHtml(p.id) + '">Excluir</button>';
   if (typeof cvBotao === 'function') b += cvBotao('passo', p.id, p.titulo || '');
-  var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' +
+  var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' + (p.medida ? '<span class="pp-pz">' + escapeHtml(p.medida) + '</span>' : '') +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
   return '<div class="pp-card pp-c-' + cls + (par && p.status === 'a_conferir' ? ' pp-parado' : '') + '">' + (semProc ? '' : '<div class="pp-t"><b>' + escapeHtml(p.partes || p.processo || 'Processo') + '</b></div>' +
@@ -34836,6 +34848,7 @@ function ppFormHtml(){
   return '<div class="pp-form">' +
     (f.nota ? '<div class="pp-nota"><b>' + (f.statusAntes === 'duvida' ? 'Dúvida' : 'Ajustar') + ':</b> ' + escapeHtml(f.nota) + '</div>' : '') +
     '<label class="pp-lb">1. Processo</label>' + proc +
+    '<label class="pp-lb">Passo pronto (opcional)</label><div class="pp-prontos">' + PP_PRONTOS.map(function(x){ return '<button type="button" class="pp-chip' + (f.medida === x.k ? ' on' : '') + '" data-pp="pronto" data-k="' + escapeHtml(x.k) + '" aria-pressed="' + (f.medida === x.k) + '">' + escapeHtml(x.nome) + '</button>'; }).join('') + '</div>' +
     '<label class="pp-lb" for="ppTitulo">2. O que fazer</label><textarea id="ppTitulo" rows="3" maxlength="600" placeholder="Ex.: Pedir penhora via SISBAJUD do valor atualizado">' + escapeHtml(f.titulo) + '</textarea>' +
     '<label class="pp-lb" for="ppPrazo">3. Prazo (opcional)</label><input type="date" id="ppPrazo" min="' + hoje + '" value="' + escapeHtml(f.prazo) + '">' +
     '<label class="pp-lb" for="ppDetalhe">Observações (opcional)</label><textarea id="ppDetalhe" rows="2" maxlength="1200" placeholder="Pontos de atenção, onde achar a informação…">' + escapeHtml(f.detalhe) + '</textarea>' +
@@ -34845,7 +34858,7 @@ function ppForm(p, pre){
   ppCss();   // o formulário também abre de fora da aba (publicação, ficha do processo)
   if (typeof prOk !== 'undefined' && !prOk && typeof prCarregar === 'function') prCarregar().then(function(){ ppPickLista(); });
   ppS.pickQ = '';
-  ppS.f = p ? { id: p.id, processo: p.processo || '', partes: p.partes || '', titulo: p.titulo || '', prazo: p.prazo || '', detalhe: p.detalhe || '', nota: p.nota || '', statusAntes: p.status } : { id: '', processo: '', partes: '', titulo: '', prazo: '', detalhe: '', nota: '', statusAntes: '' };
+  ppS.f = p ? { id: p.id, medida: p.medida || '', processo: p.processo || '', partes: p.partes || '', titulo: p.titulo || '', prazo: p.prazo || '', detalhe: p.detalhe || '', nota: p.nota || '', statusAntes: p.status } : { id: '', processo: '', partes: '', titulo: '', prazo: '', detalhe: '', nota: '', statusAntes: '', medida: '' };
   if (!p && pre){ ppS.f.processo = pre.processo || ''; ppS.f.partes = pre.partes || ''; ppS.f.titulo = pre.titulo || ''; ppS.f.prazo = pre.prazo || ''; ppS.f.detalhe = pre.detalhe || ''; }   // passo novo já com o processo (e, vindo de uma publicação, com o texto sugerido)
   var ov = sgMontar('overlayPpNovo', 'Próximo passo');
   if (!ov.getAttribute('data-ppov')){
@@ -34855,6 +34868,14 @@ function ppForm(p, pre){
   ov.classList.add('show'); ppFormDesenhar();
 }
 function ppFormDesenhar(){ qs('overlayPpNovoC').innerHTML = ppFormHtml(); ppPickLista(); }
+function ppPronto2(k){   /* aplica o passo pronto: troca o "o que fazer" e junta o texto de apoio às observações */
+  ppFormLer(); var f = ppS.f, x = ppPronto(k); if (!f || !x) return;
+  if (f.medida === k){ f.medida = ''; ppFormDesenhar(); return; }   // tocar de novo desmarca (o texto fica)
+  var ant = ppPronto(f.medida);
+  if (!String(f.titulo || '').trim() || (ant && f.titulo === ant.titulo)) f.titulo = x.titulo;   // o que a pessoa já escreveu no "o que fazer" não é apagado
+  if (!String(f.detalhe || '').trim() || (ant && f.detalhe === ant.detalhe)) f.detalhe = x.detalhe; else if (f.detalhe.indexOf(x.detalhe) < 0) f.detalhe = f.detalhe + '\n' + x.detalhe;
+  f.medida = k; ppFormDesenhar();
+}
 function ppFormLer(){ var f = ppS.f; if (!f) return; var t = qs('ppTitulo'), z = qs('ppPrazo'), d = qs('ppDetalhe'); if (t) f.titulo = t.value; if (z) f.prazo = z.value; if (d) f.detalhe = d.value; }
 function ppEnviar(){
   ppFormLer(); var f = ppS.f; if (!f) return;
@@ -34862,7 +34883,7 @@ function ppEnviar(){
   if (!String(f.titulo).trim()){ toast('Escreva o que fazer.'); var t = qs('ppTitulo'); if (t) t.focus(); return; }
   var eu = ppEu(), agora = new Date().toISOString();
   var base = f.id ? Object.assign({}, ppDoc(f.id)) : { criadoEm: agora, criadoPor: eu.id || '', autorNome: eu.nome || '', autorChave: (typeof dgMe === 'function' ? dgMe() : '') };
-  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), status: 'a_conferir', reenviadoEm: agora });
+  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), medida: f.medida || '', status: 'a_conferir', reenviadoEm: agora });
   ppGravar(d).then(function(){
     var ov = qs('overlayPpNovo'); if (ov) ov.classList.remove('show');
     ppS.filtro = 'andamento'; if (ppConfere()) ppS.filtro = 'comigo'; ppAtualizar(); ppRender(); toast('Enviado para conferência.');
@@ -34931,6 +34952,7 @@ document.addEventListener('click', function(e){
   else if (a === 'editar') ppForm(ppDoc(id));
   else if (a === 'pick'){ ppFormLer(); var n = b.getAttribute('data-n'), d = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return x.numero === n; })[0] || {}; ppS.f.processo = n; ppS.f.partes = d.partes || ''; ppFormDesenhar(); }
   else if (a === 'trocar'){ ppFormLer(); ppS.f.processo = ''; ppS.f.partes = ''; ppS.pickQ = ''; ppFormDesenhar(); }
+  else if (a === 'pronto') ppPronto2(b.getAttribute('data-k'));
   else if (a === 'enviar') ppEnviar();
   else if (a === 'deacordo') ppConferir(id, 'de_acordo', '');
   else if (a === 'ajustar') ppNotaAbrir(id, 'ajustar');
@@ -34949,6 +34971,7 @@ function ppCss(){
   st.textContent = '#overlayPpNovo,#overlayPpNota{z-index:170}.pp-ficha{padding-bottom:12px}.pp-ficha .pp-lista{grid-template-columns:minmax(0,1fr)}' +
     '.pp-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.pp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.pp-h>div:first-child{display:flex;flex-direction:column}.pp-h b{font-size:var(--t5,18px)}.pp-h span{font-size:var(--t2);color:var(--ink-soft)}.pp-hb{display:flex;gap:8px}.pp-hb .btn{min-height:42px}' +
     '.pp-barra input,.pp-pick-busca,#ppPickBusca,.pp-form input,.pp-form textarea{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.pp-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
+    '.pp-prontos{display:flex;flex-wrap:wrap;gap:6px}.pp-prontos .pp-chip{min-height:40px;text-align:left}' +
     '.pp-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.pp-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}.pp-chip.pp-pede:not(.on){border-color:#c0392b;color:#c0392b;font-weight:700}' +
     '.pp-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.pp-card{border:1px solid var(--border);border-left:5px solid #CB863F;border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}.pp-c-comigo{border-left-color:#c0392b}.pp-c-feito{border-left-color:#1F8A4C}.pp-parado{box-shadow:0 0 0 1px #c0392b inset}' +
     '.pp-t b{overflow-wrap:anywhere}.pp-s{font-size:var(--t2);color:var(--ink-soft);overflow-wrap:anywhere}.pp-x{overflow-wrap:anywhere;white-space:pre-wrap}.pp-q{font-size:var(--t2)}.pp-nota{border-radius:10px;background:#FDE3E3;color:#7A1F1F;padding:8px 10px;font-size:var(--t2);overflow-wrap:anywhere}' +
@@ -35034,7 +35057,7 @@ function cvAtualizar(){
   cvBadge(); cvTabLista();
   if (cvS.aberta){   /* conversa aberta: só a lista de mensagens muda (o que a pessoa está digitando não é mexido) */
     var ms = cvEl('cvMsgs'), d = cvDoc(cvS.aberta.tipo, cvS.aberta.ref);
-    if (cvVisivel() && !cvS.envio && ms && d){ var fim = ms.scrollTop + ms.clientHeight >= ms.scrollHeight - 30; ms.innerHTML = cvMsgsHtml(d); if (fim) ms.scrollTop = ms.scrollHeight; cvMarcarLido(); }
+    if (cvVisivel() && !cvS.envio && ms && d){ var fim = ms.scrollTop + ms.clientHeight >= ms.scrollHeight - 30; ms.innerHTML = cvMsgsHtml(d); var dc0 = cvEl('cvDec'); if (dc0) dc0.innerHTML = cvDecHtml(d); if (fim) ms.scrollTop = ms.scrollHeight; cvMarcarLido(); }
   }
 }
 
@@ -35065,25 +35088,41 @@ function cvDesenhar(){
   var a = cvS.aberta, c = cvRaiz(); if (!a || !c) return;
   var d = cvDoc(a.tipo, a.ref), eu = cvEu(), tit = (d && d.titulo) || a.titulo || 'Conversa';
   var gente = d ? (d.participantes || []) : [], aba = cvS.modo === 'aba', fab = cvS.modo === 'fab';
-  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : (a.tipo === 'processo' ? 'Abrir o processo' : (a.tipo === 'pub' ? 'Abrir a publicação' : 'Abrir o passo'))) + '</button>';
+  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : (a.tipo === 'processo' ? 'Abrir o processo' : (a.tipo === 'pub' ? 'Abrir a publicação' : (a.tipo === 'agenda' ? 'Abrir o compromisso' : 'Abrir o passo')))) + '</button>';
   var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
     : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
     '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
   if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
   if (cvS.chamando) h += cvPickHtml(d);
-  h += '<div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
+  h += '<div id="cvDec">' + cvDecHtml(d) + '</div><div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
   h += '</div><div class="cv-env"><textarea id="cvTexto" rows="2" maxlength="2000" placeholder="Escreva a sua mensagem">' + escapeHtml(cvS.rasc || '') + '</textarea>' +
     '<button type="button" class="btn btn-primary" data-cv="enviar"' + (cvS.envio ? ' disabled' : '') + '>' + (cvS.envio ? 'Enviando…' : 'Enviar') + '</button></div></div>';
   c.innerHTML = h;
   var m = cvEl('cvMsgs'); if (m) m.scrollTop = m.scrollHeight;
+}
+/* DECISÃO: o advogado/proprietário marca uma mensagem como decisão; ela fica fixa no topo da conversa e aparece na ficha do processo */
+function cvPodeDecidir(){ var p = cvEu().papel; return p === 'proprietario' || p === 'advogado'; }
+function cvDecisoesDe(d){ return d ? (d.msgs || []).filter(function(m){ return m && m.dec && !m.sis; }) : []; }
+function cvDecHtml(d){
+  var l = cvDecisoesDe(d); if (!l.length) return '';
+  return '<div class="cv-decs"><b>Decisões desta conversa</b>' + l.map(function(m){ return '<div class="cv-dec"><span>' + escapeHtml(String(m.txt || '').slice(0, 260)) + '</span><small>' + escapeHtml(cvPrim(m.dec.nome) || 'Advogado') + ' · ' + escapeHtml(cvQuando(m.dec.em)) + '</small></div>'; }).join('') + '</div>';
+}
+function cvDecidir(mid){
+  var a = cvS.aberta, d = a && cvDoc(a.tipo, a.ref); if (!d) return;
+  var m = (d.msgs || []).filter(function(x){ return x.id === mid; })[0]; if (!m) return;
+  pbApi('/api/conversa/decisao', 'POST', { id: d.id, msg: mid, marcar: !m.dec }).then(function(r){
+    if (r && r.conversa){ cvPoe(r.conversa); var dd = cvDoc(a.tipo, a.ref), ms = cvEl('cvMsgs'), dc = cvEl('cvDec'); if (ms && dd) ms.innerHTML = cvMsgsHtml(dd); if (dc) dc.innerHTML = cvDecHtml(dd); try{ if (typeof prEquipeAtualizar === 'function') prEquipeAtualizar(); }catch(e){} }
+    toast(m.dec ? 'Marca de decisão retirada.' : 'Marcada como decisão. Ela fica no topo da conversa e na ficha do processo.');
+  }).catch(function(e){ toast('Não consegui marcar: ' + e.message); });
 }
 function cvMsgsHtml(d){
   var eu = cvEu();
   if (!d || !(d.msgs || []).length) return '<div class="cv-vazio">Nenhuma mensagem ainda. Escreva abaixo; quem confere este item recebe o aviso no celular.' + (d ? '' : ' Depois da primeira mensagem você pode chamar mais alguém.') + '</div>';
   return d.msgs.map(function(m){
     if (m.sis) return '<div class="cv-sis">' + escapeHtml(m.txt) + '</div>';
-    var meu = m.de === eu.id;
-    return '<div class="cv-m' + (meu ? ' cv-meu' : '') + '"><div class="cv-mq">' + escapeHtml(meu ? 'Você' : cvPrim(m.nome)) + ' · ' + escapeHtml(cvQuando(m.em)) + '</div><div class="cv-mt">' + escapeHtml(m.txt) + '</div></div>';
+    var meu = m.de === eu.id, pode = cvPodeDecidir();
+    return '<div class="cv-m' + (meu ? ' cv-meu' : '') + (m.dec ? ' cv-decidida' : '') + '"><div class="cv-mq">' + escapeHtml(meu ? 'Você' : cvPrim(m.nome)) + ' · ' + escapeHtml(cvQuando(m.em)) + (m.dec ? ' · <b class="cv-dtag">decisão</b>' : '') + '</div><div class="cv-mt">' + escapeHtml(m.txt) + '</div>' +
+      (pode ? '<button type="button" class="cv-dbt" data-cv="dec" data-m="' + escapeHtml(m.id) + '">' + (m.dec ? 'Tirar a marca de decisão' : 'Marcar como decisão') + '</button>' : '') + '</div>';
   }).join('');
 }
 function cvPickHtml(d){
@@ -35158,6 +35197,8 @@ function cvCss(){
     '@media (max-width:999.98px){#cvFabBtn{right:72px;bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:46px;height:46px}#fabNew[style*="none"] + #cvFabBtn{right:16px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
     '.papel-familiar #cvFabBtn,.papel-familiar #cvFolha{display:none!important}' +
     '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}' +
+    '.cv-dbt{align-self:flex-start;margin-top:6px;border:1px dashed var(--border);border-radius:999px;background:transparent;color:var(--ink-soft);font:inherit;font-size:var(--t2);padding:6px 12px;min-height:36px;cursor:pointer}.cv-m.cv-decidida{border-color:var(--success);background:rgba(31,157,99,.08)}.cv-dtag{color:var(--success)}' +
+    '.cv-decs{border:1.5px solid var(--success);border-radius:12px;padding:8px 12px;background:rgba(31,157,99,.08);display:flex;flex-direction:column;gap:6px;max-height:22vh;overflow:auto}.cv-dec{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.cv-dec small{color:var(--ink-soft)}' +
     '.cvf-m{border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin:6px 0;display:flex;flex-direction:column;gap:2px;background:var(--surface)}.cvf-m small{color:var(--ink-soft)}.cvf-m span{overflow-wrap:anywhere}.cvf-outras{display:flex;flex-direction:column;gap:8px}';
   document.head.appendChild(st);
 }
@@ -35166,6 +35207,12 @@ function cvCss(){
 function cvDigs(n){ return String(n || '').replace(/\D/g, ''); }
 function cvDoProcesso(num){ var d = cvDigs(num); return d ? cvS.docs.filter(function(x){ return cvDigs(x.processo) === d; }) : []; }
 function cvNovasDoProcesso(num){ var n = 0; cvDoProcesso(num).forEach(function(d){ n += cvNovasDe(d); }); return n; }
+function cvFichaDecisoes(num){
+  var l = []; cvDoProcesso(num).forEach(function(d){ cvDecisoesDe(d).forEach(function(m){ l.push({ m: m, d: d }); }); });
+  if (!l.length) return '';
+  l.sort(function(a, b){ return String(b.m.dec.em).localeCompare(String(a.m.dec.em)); });
+  return '<div class="cv-decs" style="max-height:none;margin:8px 0"><b>Decisões deste processo</b>' + l.map(function(x){ return '<div class="cv-dec"><span>' + escapeHtml(String(x.m.txt || '').slice(0, 300)) + '</span><small>' + escapeHtml(cvPrim(x.m.dec.nome) || 'Advogado') + ' · ' + escapeHtml(cvQuando(x.m.dec.em)) + ' · ' + escapeHtml(cvTipoRot(x.d.tipo)) + '</small></div>'; }).join('') + '</div>';
+}
 function cvFichaHtml(r){
   cvCss(); try{ ppCss(); }catch(e){} var ref = r.num, tit = (typeof prTitulo === 'function' ? prTitulo(r) : 'Processo') + ' — ' + r.numero;
   var d = cvDoc('processo', ref), outras = cvDoProcesso(ref).filter(function(x){ return x.id !== cvId('processo', ref) && !cvArq(x); }).sort(cvOrdem);
@@ -35174,10 +35221,10 @@ function cvFichaHtml(r){
     '<div class="pp-vazio"><b>Ninguém escreveu ainda</b><span>Use para combinar o que fazer neste processo. Os advogados do processo entram na conversa.</span></div>';
   return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Conversa deste processo</b><span>' + (msgs.length ? msgs.length + (msgs.length === 1 ? ' mensagem' : ' mensagens') : 'sem mensagens') + (nv ? ' · ' + nv + ' nova' + (nv > 1 ? 's' : '') : '') + '</span></div>' +
     '<div class="pp-hb"><button type="button" class="btn btn-primary" data-cv="abrir" data-t="processo" data-r="' + escapeHtml(ref) + '" data-ti="' + escapeHtml(tit) + '">' + (msgs.length ? 'Abrir a conversa' : 'Escrever') + (nv ? ' <span class="cv-pt">' + nv + '</span>' : '') + '</button></div></div>' +
-    '<div class="cvf-res">' + resumo + '</div>' +
+    cvFichaDecisoes(ref) + '<div class="cvf-res">' + resumo + '</div>' +
     (outras.length ? '<div class="pb-sec-t" style="margin:14px 0 6px">Outras conversas deste processo</div><div class="cvt-lista cvf-outras">' + outras.map(function(x){ return cvLinhaHtml(x, 'abrir'); }).join('') + '</div>' : '') + '</div>';
 }
-function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : (t === 'processo' ? 'Processo' : (t === 'pub' ? 'Publicação' : 'Conversa'))); }
+function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : (t === 'processo' ? 'Processo' : (t === 'pub' ? 'Publicação' : (t === 'agenda' ? 'Agenda' : 'Conversa')))); }
 function cvNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function cvUlt(d){ var m = (d.msgs || []).filter(function(x){ return !x.sis; }); return m.length ? m[m.length - 1] : null; }
 function cvOrdem(a, b){
@@ -35308,9 +35355,10 @@ document.addEventListener('click', function(e){
   else if (a === 'fsel') cvFabSel(b.getAttribute('data-id'));
   else if (a === 'fvolta'){ cvS.aberta = null; cvFabDesenhar(); }
   else if (a === 'ampliar') cvFabAmpliar();
+  else if (a === 'dec') cvDecidir(b.getAttribute('data-m'));
   else if (a === 'sel') cvSelecionar(b.getAttribute('data-id'));
   else if (a === 'voltar'){ cvS.aberta = null; var g = qs('cvtGrid'); if (g) g.classList.remove('sel'); cvPainelVazio(); cvTabLista(); }
-  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (t === 'processo'){ try{ prAbrir(cvS.aberta.ref); }catch(x){ toast('Processo não encontrado.'); } } else if (t === 'pub'){ try{ if (!pbPub(cvS.aberta.ref)) toast('Publicação não está na lista dos últimos 90 dias.'); else pbAbrirDetalhe(cvS.aberta.ref); }catch(x){ toast('Publicação não encontrada.'); } } else if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
+  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (t === 'processo'){ try{ prAbrir(cvS.aberta.ref); }catch(x){ toast('Processo não encontrado.'); } } else if (t === 'agenda'){ try{ if (!agdItem('a:' + cvS.aberta.ref)) toast('Abra a Agenda uma vez para carregar os compromissos e toque de novo.'); else agdAbrir('a:' + cvS.aberta.ref); }catch(x){ toast('Compromisso não encontrado.'); } } else if (t === 'pub'){ try{ if (!pbPub(cvS.aberta.ref)) toast('Publicação não está na lista dos últimos 90 dias.'); else pbAbrirDetalhe(cvS.aberta.ref); }catch(x){ toast('Publicação não encontrada.'); } } else if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
   else if (a === 'sub'){ cvS.sub = b.getAttribute('data-v') === 'arq' ? 'arq' : 'ativas'; cvS.aberta = null; cvTabRender(); }
   else if (a === 'filtro'){ cvS.filtro = b.getAttribute('data-v') || 'todas'; cvTabRender(); }
 });

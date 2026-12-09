@@ -92,6 +92,7 @@ function agdDesenhar(){
     h += '<div class="agd-acoes"><button type="button" class="btn btn-ghost pb-b" data-agd="adiar">Adiar…</button><button type="button" class="btn btn-ghost pb-b" data-agd="acao">Abrir o alvará</button></div>';
   }
   if (ag || i.fonte === 'caso') h += agdgBloco(i);   /* tarefas delegadas complementares a este item */
+  if (ag && window.__SERVIDOR && typeof cvBotao === 'function' && (typeof cvEu === 'function' ? cvEu().papel : '') !== 'familiar') h += agdBloco('Equipe', '<div class="agd-sub">Combine com a equipe sobre este compromisso.</div><div class="agd-acoes">' + cvBotao('agenda', i.id, i.titulo || 'Compromisso') + '</div>');
   /* processo */
   var num = i.processo ? prNum(i.processo) : '', r = num ? prMapa().m[num] : null, pdoc = r && r.doc ? r.doc : null;
   if (i.processo){

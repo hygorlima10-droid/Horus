@@ -54,7 +54,7 @@ function cvAtualizar(){
   cvBadge(); cvTabLista();
   if (cvS.aberta){   /* conversa aberta: só a lista de mensagens muda (o que a pessoa está digitando não é mexido) */
     var ms = cvEl('cvMsgs'), d = cvDoc(cvS.aberta.tipo, cvS.aberta.ref);
-    if (cvVisivel() && !cvS.envio && ms && d){ var fim = ms.scrollTop + ms.clientHeight >= ms.scrollHeight - 30; ms.innerHTML = cvMsgsHtml(d); if (fim) ms.scrollTop = ms.scrollHeight; cvMarcarLido(); }
+    if (cvVisivel() && !cvS.envio && ms && d){ var fim = ms.scrollTop + ms.clientHeight >= ms.scrollHeight - 30; ms.innerHTML = cvMsgsHtml(d); var dc0 = cvEl('cvDec'); if (dc0) dc0.innerHTML = cvDecHtml(d); if (fim) ms.scrollTop = ms.scrollHeight; cvMarcarLido(); }
   }
 }
 
@@ -85,25 +85,41 @@ function cvDesenhar(){
   var a = cvS.aberta, c = cvRaiz(); if (!a || !c) return;
   var d = cvDoc(a.tipo, a.ref), eu = cvEu(), tit = (d && d.titulo) || a.titulo || 'Conversa';
   var gente = d ? (d.participantes || []) : [], aba = cvS.modo === 'aba', fab = cvS.modo === 'fab';
-  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : (a.tipo === 'processo' ? 'Abrir o processo' : (a.tipo === 'pub' ? 'Abrir a publicação' : 'Abrir o passo'))) + '</button>';
+  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : (a.tipo === 'processo' ? 'Abrir o processo' : (a.tipo === 'pub' ? 'Abrir a publicação' : (a.tipo === 'agenda' ? 'Abrir o compromisso' : 'Abrir o passo')))) + '</button>';
   var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
     : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
     '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
   if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
   if (cvS.chamando) h += cvPickHtml(d);
-  h += '<div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
+  h += '<div id="cvDec">' + cvDecHtml(d) + '</div><div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
   h += '</div><div class="cv-env"><textarea id="cvTexto" rows="2" maxlength="2000" placeholder="Escreva a sua mensagem">' + escapeHtml(cvS.rasc || '') + '</textarea>' +
     '<button type="button" class="btn btn-primary" data-cv="enviar"' + (cvS.envio ? ' disabled' : '') + '>' + (cvS.envio ? 'Enviando…' : 'Enviar') + '</button></div></div>';
   c.innerHTML = h;
   var m = cvEl('cvMsgs'); if (m) m.scrollTop = m.scrollHeight;
+}
+/* DECISÃO: o advogado/proprietário marca uma mensagem como decisão; ela fica fixa no topo da conversa e aparece na ficha do processo */
+function cvPodeDecidir(){ var p = cvEu().papel; return p === 'proprietario' || p === 'advogado'; }
+function cvDecisoesDe(d){ return d ? (d.msgs || []).filter(function(m){ return m && m.dec && !m.sis; }) : []; }
+function cvDecHtml(d){
+  var l = cvDecisoesDe(d); if (!l.length) return '';
+  return '<div class="cv-decs"><b>Decisões desta conversa</b>' + l.map(function(m){ return '<div class="cv-dec"><span>' + escapeHtml(String(m.txt || '').slice(0, 260)) + '</span><small>' + escapeHtml(cvPrim(m.dec.nome) || 'Advogado') + ' · ' + escapeHtml(cvQuando(m.dec.em)) + '</small></div>'; }).join('') + '</div>';
+}
+function cvDecidir(mid){
+  var a = cvS.aberta, d = a && cvDoc(a.tipo, a.ref); if (!d) return;
+  var m = (d.msgs || []).filter(function(x){ return x.id === mid; })[0]; if (!m) return;
+  pbApi('/api/conversa/decisao', 'POST', { id: d.id, msg: mid, marcar: !m.dec }).then(function(r){
+    if (r && r.conversa){ cvPoe(r.conversa); var dd = cvDoc(a.tipo, a.ref), ms = cvEl('cvMsgs'), dc = cvEl('cvDec'); if (ms && dd) ms.innerHTML = cvMsgsHtml(dd); if (dc) dc.innerHTML = cvDecHtml(dd); try{ if (typeof prEquipeAtualizar === 'function') prEquipeAtualizar(); }catch(e){} }
+    toast(m.dec ? 'Marca de decisão retirada.' : 'Marcada como decisão. Ela fica no topo da conversa e na ficha do processo.');
+  }).catch(function(e){ toast('Não consegui marcar: ' + e.message); });
 }
 function cvMsgsHtml(d){
   var eu = cvEu();
   if (!d || !(d.msgs || []).length) return '<div class="cv-vazio">Nenhuma mensagem ainda. Escreva abaixo; quem confere este item recebe o aviso no celular.' + (d ? '' : ' Depois da primeira mensagem você pode chamar mais alguém.') + '</div>';
   return d.msgs.map(function(m){
     if (m.sis) return '<div class="cv-sis">' + escapeHtml(m.txt) + '</div>';
-    var meu = m.de === eu.id;
-    return '<div class="cv-m' + (meu ? ' cv-meu' : '') + '"><div class="cv-mq">' + escapeHtml(meu ? 'Você' : cvPrim(m.nome)) + ' · ' + escapeHtml(cvQuando(m.em)) + '</div><div class="cv-mt">' + escapeHtml(m.txt) + '</div></div>';
+    var meu = m.de === eu.id, pode = cvPodeDecidir();
+    return '<div class="cv-m' + (meu ? ' cv-meu' : '') + (m.dec ? ' cv-decidida' : '') + '"><div class="cv-mq">' + escapeHtml(meu ? 'Você' : cvPrim(m.nome)) + ' · ' + escapeHtml(cvQuando(m.em)) + (m.dec ? ' · <b class="cv-dtag">decisão</b>' : '') + '</div><div class="cv-mt">' + escapeHtml(m.txt) + '</div>' +
+      (pode ? '<button type="button" class="cv-dbt" data-cv="dec" data-m="' + escapeHtml(m.id) + '">' + (m.dec ? 'Tirar a marca de decisão' : 'Marcar como decisão') + '</button>' : '') + '</div>';
   }).join('');
 }
 function cvPickHtml(d){
@@ -178,6 +194,8 @@ function cvCss(){
     '@media (max-width:999.98px){#cvFabBtn{right:72px;bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:46px;height:46px}#fabNew[style*="none"] + #cvFabBtn{right:16px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
     '.papel-familiar #cvFabBtn,.papel-familiar #cvFolha{display:none!important}' +
     '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}' +
+    '.cv-dbt{align-self:flex-start;margin-top:6px;border:1px dashed var(--border);border-radius:999px;background:transparent;color:var(--ink-soft);font:inherit;font-size:var(--t2);padding:6px 12px;min-height:36px;cursor:pointer}.cv-m.cv-decidida{border-color:var(--success);background:rgba(31,157,99,.08)}.cv-dtag{color:var(--success)}' +
+    '.cv-decs{border:1.5px solid var(--success);border-radius:12px;padding:8px 12px;background:rgba(31,157,99,.08);display:flex;flex-direction:column;gap:6px;max-height:22vh;overflow:auto}.cv-dec{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.cv-dec small{color:var(--ink-soft)}' +
     '.cvf-m{border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin:6px 0;display:flex;flex-direction:column;gap:2px;background:var(--surface)}.cvf-m small{color:var(--ink-soft)}.cvf-m span{overflow-wrap:anywhere}.cvf-outras{display:flex;flex-direction:column;gap:8px}';
   document.head.appendChild(st);
 }
@@ -186,6 +204,12 @@ function cvCss(){
 function cvDigs(n){ return String(n || '').replace(/\D/g, ''); }
 function cvDoProcesso(num){ var d = cvDigs(num); return d ? cvS.docs.filter(function(x){ return cvDigs(x.processo) === d; }) : []; }
 function cvNovasDoProcesso(num){ var n = 0; cvDoProcesso(num).forEach(function(d){ n += cvNovasDe(d); }); return n; }
+function cvFichaDecisoes(num){
+  var l = []; cvDoProcesso(num).forEach(function(d){ cvDecisoesDe(d).forEach(function(m){ l.push({ m: m, d: d }); }); });
+  if (!l.length) return '';
+  l.sort(function(a, b){ return String(b.m.dec.em).localeCompare(String(a.m.dec.em)); });
+  return '<div class="cv-decs" style="max-height:none;margin:8px 0"><b>Decisões deste processo</b>' + l.map(function(x){ return '<div class="cv-dec"><span>' + escapeHtml(String(x.m.txt || '').slice(0, 300)) + '</span><small>' + escapeHtml(cvPrim(x.m.dec.nome) || 'Advogado') + ' · ' + escapeHtml(cvQuando(x.m.dec.em)) + ' · ' + escapeHtml(cvTipoRot(x.d.tipo)) + '</small></div>'; }).join('') + '</div>';
+}
 function cvFichaHtml(r){
   cvCss(); try{ ppCss(); }catch(e){} var ref = r.num, tit = (typeof prTitulo === 'function' ? prTitulo(r) : 'Processo') + ' — ' + r.numero;
   var d = cvDoc('processo', ref), outras = cvDoProcesso(ref).filter(function(x){ return x.id !== cvId('processo', ref) && !cvArq(x); }).sort(cvOrdem);
@@ -194,10 +218,10 @@ function cvFichaHtml(r){
     '<div class="pp-vazio"><b>Ninguém escreveu ainda</b><span>Use para combinar o que fazer neste processo. Os advogados do processo entram na conversa.</span></div>';
   return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Conversa deste processo</b><span>' + (msgs.length ? msgs.length + (msgs.length === 1 ? ' mensagem' : ' mensagens') : 'sem mensagens') + (nv ? ' · ' + nv + ' nova' + (nv > 1 ? 's' : '') : '') + '</span></div>' +
     '<div class="pp-hb"><button type="button" class="btn btn-primary" data-cv="abrir" data-t="processo" data-r="' + escapeHtml(ref) + '" data-ti="' + escapeHtml(tit) + '">' + (msgs.length ? 'Abrir a conversa' : 'Escrever') + (nv ? ' <span class="cv-pt">' + nv + '</span>' : '') + '</button></div></div>' +
-    '<div class="cvf-res">' + resumo + '</div>' +
+    cvFichaDecisoes(ref) + '<div class="cvf-res">' + resumo + '</div>' +
     (outras.length ? '<div class="pb-sec-t" style="margin:14px 0 6px">Outras conversas deste processo</div><div class="cvt-lista cvf-outras">' + outras.map(function(x){ return cvLinhaHtml(x, 'abrir'); }).join('') + '</div>' : '') + '</div>';
 }
-function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : (t === 'processo' ? 'Processo' : (t === 'pub' ? 'Publicação' : 'Conversa'))); }
+function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : (t === 'processo' ? 'Processo' : (t === 'pub' ? 'Publicação' : (t === 'agenda' ? 'Agenda' : 'Conversa')))); }
 function cvNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function cvUlt(d){ var m = (d.msgs || []).filter(function(x){ return !x.sis; }); return m.length ? m[m.length - 1] : null; }
 function cvOrdem(a, b){
@@ -328,9 +352,10 @@ document.addEventListener('click', function(e){
   else if (a === 'fsel') cvFabSel(b.getAttribute('data-id'));
   else if (a === 'fvolta'){ cvS.aberta = null; cvFabDesenhar(); }
   else if (a === 'ampliar') cvFabAmpliar();
+  else if (a === 'dec') cvDecidir(b.getAttribute('data-m'));
   else if (a === 'sel') cvSelecionar(b.getAttribute('data-id'));
   else if (a === 'voltar'){ cvS.aberta = null; var g = qs('cvtGrid'); if (g) g.classList.remove('sel'); cvPainelVazio(); cvTabLista(); }
-  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (t === 'processo'){ try{ prAbrir(cvS.aberta.ref); }catch(x){ toast('Processo não encontrado.'); } } else if (t === 'pub'){ try{ if (!pbPub(cvS.aberta.ref)) toast('Publicação não está na lista dos últimos 90 dias.'); else pbAbrirDetalhe(cvS.aberta.ref); }catch(x){ toast('Publicação não encontrada.'); } } else if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
+  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (t === 'processo'){ try{ prAbrir(cvS.aberta.ref); }catch(x){ toast('Processo não encontrado.'); } } else if (t === 'agenda'){ try{ if (!agdItem('a:' + cvS.aberta.ref)) toast('Abra a Agenda uma vez para carregar os compromissos e toque de novo.'); else agdAbrir('a:' + cvS.aberta.ref); }catch(x){ toast('Compromisso não encontrado.'); } } else if (t === 'pub'){ try{ if (!pbPub(cvS.aberta.ref)) toast('Publicação não está na lista dos últimos 90 dias.'); else pbAbrirDetalhe(cvS.aberta.ref); }catch(x){ toast('Publicação não encontrada.'); } } else if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
   else if (a === 'sub'){ cvS.sub = b.getAttribute('data-v') === 'arq' ? 'arq' : 'ativas'; cvS.aberta = null; cvTabRender(); }
   else if (a === 'filtro'){ cvS.filtro = b.getAttribute('data-v') || 'todas'; cvTabRender(); }
 });

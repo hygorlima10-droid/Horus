@@ -4,6 +4,7 @@
      POST /api/conversa/msg     { tipo, ref, txt, chamar? }   escreve (cria a conversa na primeira mensagem)
      POST /api/conversa/add     { id, uid }                    chama outra pessoa para a conversa (qualquer participante pode)
      POST /api/conversa/lido    { id }                         marca como lida para quem pede
+     POST /api/conversa/decisao { id, msg, marcar }            marca (ou desmarca) uma mensagem como DECISÃO; só proprietário e advogado
      POST /api/conversa/arquivar { id, arquivar }               arquiva (ou tira do arquivo) só para quem pede; mensagem nova de outra pessoa a traz de volta
    Quem vê (ver podeVer('conversas') em politica.js): o proprietário, quem participa e, para o advogado, quem tem o processo.
    A estagiária só vê as conversas de que participa. Mensagens só se escrevem por aqui (a rota genérica /api/db/conversas é só leitura para quem não é proprietário):
@@ -13,7 +14,7 @@ import { usuariosAtivos, advogadosDoProcesso } from './avisos.js';
 import { lerCfg, visaoDePubs, COL_PUB } from './djen.js';
 
 export const COL_CONVERSA = 'conversas';
-const MAX_TXT = 2000, MAX_MSG = 300, TIPOS = new Set(['passo', 'rev', 'processo', 'pub']), REF_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/;
+const MAX_TXT = 2000, MAX_MSG = 300, TIPOS = new Set(['passo', 'rev', 'processo', 'pub', 'agenda']), REF_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 const erro = (status, code, message) => json({ error: { code, message } }, status);
 const digitos = (s) => String(s == null ? '' : s).replace(/\D/g, '');
@@ -24,6 +25,12 @@ const eu = (auth) => (auth && auth.usuario && auth.usuario.id ? { id: auth.usuar
 /* o item da conversa, conferido contra o que a pessoa pode ver; devolve null se não existe ou não pode */
 const fmtCnj = (n) => (n.length === 20 ? n.slice(0, 7) + '-' + n.slice(7, 9) + '.' + n.slice(9, 13) + '.' + n.slice(13, 14) + '.' + n.slice(14, 16) + '.' + n.slice(16) : n);
 async function itemDe(env, tipo, ref, auth, esc) {
+  if (tipo === 'agenda') {   // conversa de um compromisso da Agenda (prazo, audiência ou tarefa): quem vê o compromisso abre a conversa
+    const r = await env.DB.prepare("SELECT dados FROM docs WHERE colecao = 'agenda' AND id = ?").bind(ref).first(); if (!r) return null;
+    const d = JSON.parse(r.dados); if (!podeVer('agenda', { ...d, id: ref }, auth, esc)) return null;
+    const rot = { prazo: 'Prazo', audiencia: 'Audiência', tarefa: 'Tarefa' }[d.tipo] || 'Compromisso';
+    return { processo: String(d.processo || ''), titulo: rot + ' · ' + String(d.titulo || 'sem título').slice(0, 80) + (d.data ? ' (' + String(d.data).split('-').reverse().join('/') + ')' : ''), gente: [d.criadoPor, ...(Array.isArray(d.resp) ? d.resp : []).map((x) => String(x).startsWith('u:') ? String(x).slice(2) : '')].filter(Boolean), conferentes: !!d.processo };
+  }
   if (tipo === 'pub') {   // conversa da publicação do Diário Oficial: quem vê a publicação (proprietário, estagiária e o advogado dela) abre a conversa
     if (!/^\d{1,30}$/.test(ref)) return null;
     const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL_PUB, ref).first(); if (!r) return null;
@@ -92,7 +99,7 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
     const id = tipo + '-' + ref, us = await usuariosAtivos(env);
     const chamar = (Array.isArray(b.chamar) ? b.chamar : []).map(String).filter((x) => us.some((u) => u.id === x && vePessoa(u))).slice(0, 10);
     const lido = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL_CONVERSA, id).first(), ja = lido ? JSON.parse(lido.dados) : null;
-    const entra = (tipo === 'processo' || tipo === 'pub') && !!ja && !ehDono(auth) && !podeVer(COL_CONVERSA, { ...ja, id }, auth, esc) && !!(await itemDe(env, tipo, ref, auth, esc));   // conversa do processo: quem pode ver o processo entra nela ao escrever
+    const entra = (tipo === 'processo' || tipo === 'pub' || tipo === 'agenda') && !!ja && !ehDono(auth) && !podeVer(COL_CONVERSA, { ...ja, id }, auth, esc) && !!(await itemDe(env, tipo, ref, auth, esc));   // conversa do processo: quem pode ver o processo entra nela ao escrever
     if (ja && !ehDono(auth) && !entra && !podeVer(COL_CONVERSA, { ...ja, id }, auth, esc)) return erro(404, 'not_found', 'Conversa não encontrada.');   // conversa que já existe: quem participa (ou é chamado) escreve, mesmo sem ver o item
     const item = ja ? { processo: ja.processo, titulo: ja.titulo, gente: [], conferentes: false } : await itemDe(env, tipo, ref, auth, esc);   // conversa nova: confere o item (quem não vê o passo/a Inicial não abre conversa sobre ele)
     if (!item) return erro(404, 'not_found', 'Item não encontrado.');
@@ -117,9 +124,25 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
     return json({ ok: true, conversa: { id, ...depois } });
   }
 
-  if (acao === 'add' || acao === 'lido' || acao === 'arquivar') {
-    const id = String(b.id || ''); if (!/^(passo|rev|processo|pub)-[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/.test(id)) return erro(400, 'invalid', 'Conversa inválida.');
+  if (acao === 'add' || acao === 'lido' || acao === 'arquivar' || acao === 'decisao') {
+    const id = String(b.id || ''); if (!/^(passo|rev|processo|pub|agenda)-[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/.test(id)) return erro(400, 'invalid', 'Conversa inválida.');
     const us = await usuariosAtivos(env);
+    if (acao === 'decisao') {   // decisão registrada: fica fixa no topo da conversa e na ficha do processo; só quem decide (proprietário, advogado) marca
+      if (papel !== 'proprietario' && papel !== 'advogado') return erro(403, 'forbidden', 'Só o advogado ou o proprietário marca uma decisão.');
+      const mid = String(b.msg || ''); if (!/^m[a-z0-9]{3,30}$/.test(mid)) return erro(400, 'invalid', 'Mensagem inválida.');
+      let achou = true;
+      const r = await atualizar(env, id, async (antes) => {
+        if (!antes || (!ehDono(auth) && !podeVer(COL_CONVERSA, { ...antes, id }, auth, esc))) return erro(404, 'not_found', 'Conversa não encontrada.');
+        const i = (antes.msgs || []).findIndex((m) => m && m.id === mid && !m.sis);
+        if (i < 0) { achou = false; return antes; }
+        const msgs = antes.msgs.slice(), m = { ...msgs[i] };
+        if (b.marcar === false) delete m.dec; else m.dec = { por: ator.id, nome: ator.nome, em: new Date().toISOString() };
+        msgs[i] = m; return { ...antes, msgs };
+      });
+      if (r instanceof Response) return r;
+      if (!achou) return erro(404, 'not_found', 'Mensagem não encontrada.');
+      return json({ ok: true, conversa: { id, ...r.depois } });
+    }
     if (acao === 'add') {
       const novo = us.find((u) => u.id === String(b.uid || '') && vePessoa(u)); if (!novo) return erro(400, 'invalid', 'Escolha uma pessoa da equipe.');
       const r = await atualizar(env, id, async (antes) => {

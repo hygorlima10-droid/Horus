@@ -4,6 +4,17 @@
    Dados: coleção `proximosPassos` (pbApi /api/db/proximosPassos). Quem pode o quê é decidido no servidor (src/politica.js, checarPasso).
    Mesmas ideias da aba Revisões: listas "Comigo / Em andamento / Feitos", número vermelho no menu, "parado" = 2 dias úteis sem andamento. Prefixo pp. */
 var ppS = { docs: [], ok: false, carregando: false, filtro: '', q: '', ajuda: false, f: null, pickQ: '', nota: null };
+/* PASSOS PRONTOS de execução: toque e o "o que fazer" e as observações já vêm escritos (a pessoa ajusta o que precisar) */
+var PP_PRONTOS = [
+  { k: 'SISBAJUD', nome: 'SISBAJUD · penhora de contas', titulo: 'Pedir penhora online de contas e aplicações via SISBAJUD', detalhe: 'Usar o valor atualizado do débito (aba Atualização). Conferir CPF/CNPJ do executado e se há bloqueio anterior.' },
+  { k: 'RENAJUD', nome: 'RENAJUD · veículos', titulo: 'Pedir pesquisa e restrição de veículos via RENAJUD', detalhe: 'Pedir a consulta de veículos em nome do executado e, se houver, a restrição de transferência (e a penhora, se compensar).' },
+  { k: 'INFOJUD', nome: 'INFOJUD · Receita Federal', titulo: 'Pedir consulta de declarações do executado via INFOJUD', detalhe: 'Pedir as últimas declarações de imposto de renda para localizar bens e rendimentos.' },
+  { k: 'SNIPER', nome: 'SNIPER · pesquisa de bens', titulo: 'Pedir pesquisa patrimonial via SNIPER', detalhe: 'Pedir o cruzamento de bases para localizar bens, vínculos e endereços do executado.' },
+  { k: 'SERP-JUD', nome: 'SERP-Jud · imóveis', titulo: 'Pedir pesquisa de imóveis do executado via SERP-Jud', detalhe: 'Pedir a pesquisa nos cartórios de registro de imóveis e, achando, a averbação da penhora.' },
+  { k: 'SERASAJUD', nome: 'SERASAJUD · negativação', titulo: 'Pedir inclusão do executado nos cadastros de inadimplentes via SERASAJUD', detalhe: 'Pedir a negativação do executado (e, se for o caso, o protesto da decisão).' },
+  { k: 'CNIB', nome: 'CNIB · indisponibilidade', titulo: 'Pedir indisponibilidade de bens imóveis via CNIB', detalhe: 'Pedir a indisponibilidade quando o executado tiver imóveis e a penhora direta ainda não for possível.' }
+];
+function ppPronto(k){ for (var i = 0; i < PP_PRONTOS.length; i++) if (PP_PRONTOS[i].k === k) return PP_PRONTOS[i]; return null; }
 var PP_ROTULO = { a_conferir: 'A conferir', de_acordo: 'De acordo', ajustar: 'Ajustar', duvida: 'Dúvida', feito: 'Feito' };
 
 function ppEu(){ return (typeof esS !== 'undefined' && esS.eu) || window.__horusEu || {}; }
@@ -69,7 +80,7 @@ function ppCartao(p, semProc){
   if (p.status === 'a_conferir' && meu) b += '<button type="button" class="btn" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Editar</button>';
   if (p.status !== 'de_acordo' && p.status !== 'feito' && (meu || eu.papel === 'proprietario')) b += '<button type="button" class="btn" data-pp="excluir" data-id="' + escapeHtml(p.id) + '">Excluir</button>';
   if (typeof cvBotao === 'function') b += cvBotao('passo', p.id, p.titulo || '');
-  var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' +
+  var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' + (p.medida ? '<span class="pp-pz">' + escapeHtml(p.medida) + '</span>' : '') +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
   return '<div class="pp-card pp-c-' + cls + (par && p.status === 'a_conferir' ? ' pp-parado' : '') + '">' + (semProc ? '' : '<div class="pp-t"><b>' + escapeHtml(p.partes || p.processo || 'Processo') + '</b></div>' +
@@ -165,6 +176,7 @@ function ppFormHtml(){
   return '<div class="pp-form">' +
     (f.nota ? '<div class="pp-nota"><b>' + (f.statusAntes === 'duvida' ? 'Dúvida' : 'Ajustar') + ':</b> ' + escapeHtml(f.nota) + '</div>' : '') +
     '<label class="pp-lb">1. Processo</label>' + proc +
+    '<label class="pp-lb">Passo pronto (opcional)</label><div class="pp-prontos">' + PP_PRONTOS.map(function(x){ return '<button type="button" class="pp-chip' + (f.medida === x.k ? ' on' : '') + '" data-pp="pronto" data-k="' + escapeHtml(x.k) + '" aria-pressed="' + (f.medida === x.k) + '">' + escapeHtml(x.nome) + '</button>'; }).join('') + '</div>' +
     '<label class="pp-lb" for="ppTitulo">2. O que fazer</label><textarea id="ppTitulo" rows="3" maxlength="600" placeholder="Ex.: Pedir penhora via SISBAJUD do valor atualizado">' + escapeHtml(f.titulo) + '</textarea>' +
     '<label class="pp-lb" for="ppPrazo">3. Prazo (opcional)</label><input type="date" id="ppPrazo" min="' + hoje + '" value="' + escapeHtml(f.prazo) + '">' +
     '<label class="pp-lb" for="ppDetalhe">Observações (opcional)</label><textarea id="ppDetalhe" rows="2" maxlength="1200" placeholder="Pontos de atenção, onde achar a informação…">' + escapeHtml(f.detalhe) + '</textarea>' +
@@ -174,7 +186,7 @@ function ppForm(p, pre){
   ppCss();   // o formulário também abre de fora da aba (publicação, ficha do processo)
   if (typeof prOk !== 'undefined' && !prOk && typeof prCarregar === 'function') prCarregar().then(function(){ ppPickLista(); });
   ppS.pickQ = '';
-  ppS.f = p ? { id: p.id, processo: p.processo || '', partes: p.partes || '', titulo: p.titulo || '', prazo: p.prazo || '', detalhe: p.detalhe || '', nota: p.nota || '', statusAntes: p.status } : { id: '', processo: '', partes: '', titulo: '', prazo: '', detalhe: '', nota: '', statusAntes: '' };
+  ppS.f = p ? { id: p.id, medida: p.medida || '', processo: p.processo || '', partes: p.partes || '', titulo: p.titulo || '', prazo: p.prazo || '', detalhe: p.detalhe || '', nota: p.nota || '', statusAntes: p.status } : { id: '', processo: '', partes: '', titulo: '', prazo: '', detalhe: '', nota: '', statusAntes: '', medida: '' };
   if (!p && pre){ ppS.f.processo = pre.processo || ''; ppS.f.partes = pre.partes || ''; ppS.f.titulo = pre.titulo || ''; ppS.f.prazo = pre.prazo || ''; ppS.f.detalhe = pre.detalhe || ''; }   // passo novo já com o processo (e, vindo de uma publicação, com o texto sugerido)
   var ov = sgMontar('overlayPpNovo', 'Próximo passo');
   if (!ov.getAttribute('data-ppov')){
@@ -184,6 +196,14 @@ function ppForm(p, pre){
   ov.classList.add('show'); ppFormDesenhar();
 }
 function ppFormDesenhar(){ qs('overlayPpNovoC').innerHTML = ppFormHtml(); ppPickLista(); }
+function ppPronto2(k){   /* aplica o passo pronto: troca o "o que fazer" e junta o texto de apoio às observações */
+  ppFormLer(); var f = ppS.f, x = ppPronto(k); if (!f || !x) return;
+  if (f.medida === k){ f.medida = ''; ppFormDesenhar(); return; }   // tocar de novo desmarca (o texto fica)
+  var ant = ppPronto(f.medida);
+  if (!String(f.titulo || '').trim() || (ant && f.titulo === ant.titulo)) f.titulo = x.titulo;   // o que a pessoa já escreveu no "o que fazer" não é apagado
+  if (!String(f.detalhe || '').trim() || (ant && f.detalhe === ant.detalhe)) f.detalhe = x.detalhe; else if (f.detalhe.indexOf(x.detalhe) < 0) f.detalhe = f.detalhe + '\n' + x.detalhe;
+  f.medida = k; ppFormDesenhar();
+}
 function ppFormLer(){ var f = ppS.f; if (!f) return; var t = qs('ppTitulo'), z = qs('ppPrazo'), d = qs('ppDetalhe'); if (t) f.titulo = t.value; if (z) f.prazo = z.value; if (d) f.detalhe = d.value; }
 function ppEnviar(){
   ppFormLer(); var f = ppS.f; if (!f) return;
@@ -191,7 +211,7 @@ function ppEnviar(){
   if (!String(f.titulo).trim()){ toast('Escreva o que fazer.'); var t = qs('ppTitulo'); if (t) t.focus(); return; }
   var eu = ppEu(), agora = new Date().toISOString();
   var base = f.id ? Object.assign({}, ppDoc(f.id)) : { criadoEm: agora, criadoPor: eu.id || '', autorNome: eu.nome || '', autorChave: (typeof dgMe === 'function' ? dgMe() : '') };
-  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), status: 'a_conferir', reenviadoEm: agora });
+  var d = Object.assign(base, { processo: f.processo, partes: f.partes, titulo: String(f.titulo).trim(), prazo: f.prazo || '', detalhe: String(f.detalhe || '').trim(), medida: f.medida || '', status: 'a_conferir', reenviadoEm: agora });
   ppGravar(d).then(function(){
     var ov = qs('overlayPpNovo'); if (ov) ov.classList.remove('show');
     ppS.filtro = 'andamento'; if (ppConfere()) ppS.filtro = 'comigo'; ppAtualizar(); ppRender(); toast('Enviado para conferência.');
@@ -260,6 +280,7 @@ document.addEventListener('click', function(e){
   else if (a === 'editar') ppForm(ppDoc(id));
   else if (a === 'pick'){ ppFormLer(); var n = b.getAttribute('data-n'), d = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return x.numero === n; })[0] || {}; ppS.f.processo = n; ppS.f.partes = d.partes || ''; ppFormDesenhar(); }
   else if (a === 'trocar'){ ppFormLer(); ppS.f.processo = ''; ppS.f.partes = ''; ppS.pickQ = ''; ppFormDesenhar(); }
+  else if (a === 'pronto') ppPronto2(b.getAttribute('data-k'));
   else if (a === 'enviar') ppEnviar();
   else if (a === 'deacordo') ppConferir(id, 'de_acordo', '');
   else if (a === 'ajustar') ppNotaAbrir(id, 'ajustar');
@@ -278,6 +299,7 @@ function ppCss(){
   st.textContent = '#overlayPpNovo,#overlayPpNota{z-index:170}.pp-ficha{padding-bottom:12px}.pp-ficha .pp-lista{grid-template-columns:minmax(0,1fr)}' +
     '.pp-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.pp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.pp-h>div:first-child{display:flex;flex-direction:column}.pp-h b{font-size:var(--t5,18px)}.pp-h span{font-size:var(--t2);color:var(--ink-soft)}.pp-hb{display:flex;gap:8px}.pp-hb .btn{min-height:42px}' +
     '.pp-barra input,.pp-pick-busca,#ppPickBusca,.pp-form input,.pp-form textarea{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.pp-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
+    '.pp-prontos{display:flex;flex-wrap:wrap;gap:6px}.pp-prontos .pp-chip{min-height:40px;text-align:left}' +
     '.pp-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.pp-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}.pp-chip.pp-pede:not(.on){border-color:#c0392b;color:#c0392b;font-weight:700}' +
     '.pp-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.pp-card{border:1px solid var(--border);border-left:5px solid #CB863F;border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}.pp-c-comigo{border-left-color:#c0392b}.pp-c-feito{border-left-color:#1F8A4C}.pp-parado{box-shadow:0 0 0 1px #c0392b inset}' +
     '.pp-t b{overflow-wrap:anywhere}.pp-s{font-size:var(--t2);color:var(--ink-soft);overflow-wrap:anywhere}.pp-x{overflow-wrap:anywhere;white-space:pre-wrap}.pp-q{font-size:var(--t2)}.pp-nota{border-radius:10px;background:#FDE3E3;color:#7A1F1F;padding:8px 10px;font-size:var(--t2);overflow-wrap:anywhere}' +
