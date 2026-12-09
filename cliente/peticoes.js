@@ -6,10 +6,14 @@
    Os arquivos ficam no R2 e o estado no servidor (rotas /api/peticoes); aqui só a tela.
    ============================================================ */
 var PT_MAX = 25 * 1024 * 1024;
-var ptS = { itens: [], uso: null, sig: '', em: 0, revisores: null, casoId: null, enviando: false, nota: '' };
+var ptS = { itens: [], uso: null, sig: '', em: 0, revisores: null, casoId: null, enviando: false, nota: '', nova: null };
+var PT_TIPOS = ['Agravo de instrumento', 'Apelação', 'Embargos de declaração', 'Contestação', 'Réplica', 'Contrarrazões', 'Recurso especial', 'Recurso inominado', 'Impugnação ao cumprimento de sentença', 'Manifestação', 'Memoriais'];
+function ptDeAvulsa(p){ return !!p && !p.casoId; }
+function ptNomeNum(p){ return (p && (p.numero || p.processo)) || ''; }
 var PT_ROTULO = { a_corrigir: 'Com o revisor', devolvida: 'Devolvida para ajustes', aprovada: 'Aprovada', protocolada: 'Protocolada' };
 function ptEu(){ return (typeof esS !== 'undefined' && esS.eu) || window.__horusEu || {}; }
 function ptDoCaso(id){
+  if (/^pt_/.test(String(id || ''))) return ptS.itens.filter(function(p){ return p.id === id; })[0] || null;   /* peça avulsa (agravo, apelação…): a chave é o id da própria petição */
   var l = ptS.itens.filter(function(p){ return p.casoId === id; });
   return l.filter(function(p){ return p.estado !== 'protocolada'; })[0] || l[0] || null;
 }
@@ -62,8 +66,8 @@ function ptCentralChip(p){
   var t = p.estado === 'a_corrigir' ? 'Revisar' : (p.estado === 'devolvida' ? 'Ajustar' : 'Protocolar');
   var q = p.comentarios.filter(function(c){ return c.v === p.versoes[p.versoes.length - 1].n && c.papel === 'revisor'; }).length;
   var sub = p.estado === 'a_corrigir' ? ptPrimeiro(p.criadoPor.nome) + ' enviou a v' + p.versoes[p.versoes.length - 1].n : (p.estado === 'devolvida' ? q + (q === 1 ? ' comentário' : ' comentários') + ' de ' + ptPrimeiro(p.revisor.nome) : 'aprovada por ' + ptPrimeiro(p.revisor.nome) + ': protocole ou delegue');
-  return '<div class="stall-chip pt-central" data-pt-abrir="' + escapeHtml(p.casoId) + '">' + upData(String(p.atualizadoEm).slice(0, 10), '') +
-    '<div class="up-top"><span>Petição de ' + escapeHtml(p.cliente || 'Sem nome') + ' <span class="est est-breve">' + t + '</span>' + (typeof rwParadaDias === 'function' && rwParadaDias(p) ? ' <span class="est est-atraso">parada há ' + rwParadaDias(p) + ' dias úteis</span>' : '') + '</span></div>' +
+  return '<div class="stall-chip pt-central" data-pt-abrir="' + escapeHtml(p.casoId || p.id) + '">' + upData(String(p.atualizadoEm).slice(0, 10), '') +
+    '<div class="up-top"><span>' + (p.casoId ? 'Petição' : escapeHtml(p.tipoPeca || 'Peça')) + ' de ' + escapeHtml(p.cliente || p.numero || 'Sem nome') + ' <span class="est est-breve">' + t + '</span>' + (typeof rwParadaDias === 'function' && rwParadaDias(p) ? ' <span class="est est-atraso">parada há ' + rwParadaDias(p) + ' dias úteis</span>' : '') + '</span></div>' +
     '<div class="up-when">' + escapeHtml(sub) + (p.prazo ? ' · prazo ' + fmtData(p.prazo) : '') + ' · toque para abrir</div></div>';
 }
 function ptUsoAlerta(){
@@ -97,6 +101,8 @@ function ptAbrir(casoId){
   qs('overlayPetC').innerHTML = '<div class="pt-vazio">Carregando…</div>';
   Promise.all([ptCarregar(), ptRevisoresCarregar()]).then(function(){ ptDesenhar(); });
 }
+/* peça avulsa nova (agravo, apelação…): d = { processo (só números), numero, cliente } do processo escolhido na aba Revisões */
+function ptAbrirNova(d){ ptS.nova = d || null; ptAbrir('nova-peca'); }
 function ptArquivoEscolhido(){
   var f = qs('ptArq') && qs('ptArq').files[0], n = qs('ptArqNome'); if (!n) return;
   if (!f){ n.textContent = 'Nenhum arquivo escolhido (.docx ou .pdf, até 25 MB)'; return; }
@@ -124,7 +130,8 @@ function ptHistoricoHtml(p){
   return '<details class="pt-sec pt-hist"><summary>Histórico (' + p.eventos.length + ')</summary>' + p.eventos.slice().reverse().map(function(e){ return '<div class="pt-ev"><span>' + ptDataHora(e.em) + '</span> ' + escapeHtml(e.por) + ': ' + escapeHtml(e.txt) + '</div>'; }).join('') + '</details>';
 }
 function ptEnvioHtml(p, rotulo, revAtual){
-  return '<div class="pt-sec pt-envio"><div class="pt-t">' + rotulo + '</div>' +
+  var tipo = ptS.casoId === 'nova-peca' ? '<label class="pt-l" for="ptTipo">Que peça é</label><input type="text" id="ptTipo" class="pt-in" list="ptTipos" maxlength="60" autocomplete="off" placeholder="Ex.: Agravo de instrumento"><datalist id="ptTipos">' + PT_TIPOS.map(function(t){ return '<option value="' + escapeHtml(t) + '">'; }).join('') + '</datalist>' : '';
+  return '<div class="pt-sec pt-envio"><div class="pt-t">' + rotulo + '</div>' + tipo +
     '<label class="pt-arq"><input type="file" id="ptArq" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="pt-arq-b">Escolher arquivo</span><span id="ptArqNome" class="pt-arq-n">Nenhum arquivo escolhido (.docx ou .pdf, até 25 MB)</span></label>' +
     '<label class="pt-l">Quem vai revisar</label>' + ptSelRevisor('ptRev', revAtual || '') +
     '<label class="pt-l">Prazo (opcional)</label><input type="date" id="ptPrazo" class="pt-in" value="' + escapeHtml(p ? p.prazo || '' : '') + '">' +
@@ -133,8 +140,9 @@ function ptEnvioHtml(p, rotulo, revAtual){
 }
 function ptDesenhar(){
   var c = qs('overlayPetC'); if (!c || !ptS.casoId) return;
-  var caso = casos.filter(function(x){ return x.id === ptS.casoId; })[0] || {}, p = ptDoCaso(ptS.casoId), eu = ptEu(), u = ptS.uso;
-  var topo = '<div class="pt-cab"><b>' + escapeHtml(caso.cliente || (p && p.cliente) || '') + '</b>' + (caso.nomeAcao ? ' · ' + escapeHtml(caso.nomeAcao) : '') + '</div>';
+  var avul = ptS.casoId === 'nova-peca' || /^pt_/.test(ptS.casoId), caso = avul ? {} : (casos.filter(function(x){ return x.id === ptS.casoId; })[0] || {}), p = ptDoCaso(ptS.casoId), eu = ptEu(), u = ptS.uso, nv = ptS.nova || {};
+  var topo = avul ? '<div class="pt-cab"><b>' + escapeHtml((p && p.cliente) || nv.cliente || (p && ptNomeNum(p)) || nv.numero || 'Peça avulsa') + '</b>' + (p && p.tipoPeca ? ' · ' + escapeHtml(p.tipoPeca) : '') + '<div class="pt-linha">' + escapeHtml('Processo ' + ((p && ptNomeNum(p)) || nv.numero || '')) + '</div></div>' :
+    '<div class="pt-cab"><b>' + escapeHtml(caso.cliente || (p && p.cliente) || '') + '</b>' + (caso.nomeAcao ? ' · ' + escapeHtml(caso.nomeAcao) : '') + '</div>';
   var aviso = ptS.nota ? '<div class="pt-nota">' + escapeHtml(ptS.nota) + '</div>' : '';
   var trava = u && u.bloqueado ? '<div class="pt-nota pt-nota-verm">O limite gratuito de arquivos do mês foi atingido: novos envios estão bloqueados. Dá para baixar e comentar o que já está guardado. O proprietário pode liberar espaço apagando petições antigas.</div>' : '';
   var h = topo + aviso + trava;
@@ -158,7 +166,9 @@ function ptDesenhar(){
       h += (u && u.bloqueado ? '' : ptEnvioHtml(p, 'Enviar a versão ajustada (v' + (p.versoes[p.versoes.length - 1].n + 1) + ')', p.revisor.id));
     }
     if (p.estado === 'aprovada'){
-      h += '<div class="pt-sec"><div class="pt-t">Aprovada: protocolar</div><div class="pt-linha">Pede o número do processo, como já funciona hoje. Ao protocolar, só a versão final fica guardada.</div>' +
+      if (ptDeAvulsa(p)) h += '<div class="pt-sec"><div class="pt-t">Aprovada: protocolar</div><div class="pt-linha">Protocole no tribunal e marque aqui. Só a versão final fica guardada.</div>' +
+        (p.souAutor || p.souRevisor ? '<button type="button" class="pt-bt pt-escuro" data-pta="protocolar">Marcar como protocolada</button>' : '') + '<button type="button" class="pt-bt" data-pta="delegar">Delegar o protocolo…</button><div id="ptDelBox"></div></div>';
+      else h += '<div class="pt-sec"><div class="pt-t">Aprovada: protocolar</div><div class="pt-linha">Pede o número do processo, como já funciona hoje. Ao protocolar, só a versão final fica guardada.</div>' +
         '<button type="button" class="pt-bt pt-escuro" data-pta="protocolar">Protocolar agora</button><button type="button" class="pt-bt" data-pta="delegar">Delegar o protocolo…</button><div id="ptDelBox"></div></div>';
     }
     if (p.estado === 'protocolada') h += '<div class="pt-sec"><div class="pt-linha">Protocolada. A versão final fica guardada para consulta.</div></div>';
@@ -175,11 +185,14 @@ function ptEnviar(p){
   if (!/\.(docx|pdf)$/i.test(f.name)){ toast('Envie um arquivo .docx ou .pdf.'); return; }
   if (f.size > PT_MAX){ toast('O arquivo passa de 25 MB.'); return; }
   if (!rev){ toast('Escolha quem vai revisar.'); return; }
+  var nova = ptS.casoId === 'nova-peca', tipo = nova ? String((qs('ptTipo') || {}).value || '').trim() : '';
+  if (nova && !tipo){ toast('Diga que peça é (agravo, apelação…).'); return; }
+  if (nova && !(ptS.nova && ptS.nova.processo)){ toast('Escolha o processo.'); return; }
   if (ptS.enviando) return; ptS.enviando = true;
   var bt = qs('overlayPetC').querySelector('[data-pta="enviar"]'); if (bt){ bt.disabled = true; bt.textContent = 'Enviando…'; }
-  var url = '/api/peticoes/enviar/' + encodeURIComponent(ptS.casoId) + '?nome=' + encodeURIComponent(f.name) + '&revisor=' + encodeURIComponent(rev) + '&prazo=' + encodeURIComponent((qs('ptPrazo') || {}).value || '') + '&recado=' + encodeURIComponent((qs('ptRecado') || {}).value || '');
+  var url = '/api/peticoes/enviar/' + encodeURIComponent(ptS.casoId) + '?nome=' + encodeURIComponent(f.name) + '&revisor=' + encodeURIComponent(rev) + '&prazo=' + encodeURIComponent((qs('ptPrazo') || {}).value || '') + '&recado=' + encodeURIComponent((qs('ptRecado') || {}).value || '') + (nova ? '&processo=' + encodeURIComponent(ptS.nova.processo) + '&numero=' + encodeURIComponent(ptS.nova.numero || '') + '&cliente=' + encodeURIComponent(ptS.nova.cliente || '') + '&tipoPeca=' + encodeURIComponent(tipo) : '');
   fetch(url, { method: 'POST', credentials: 'same-origin', body: f }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error((j.error && j.error.message) || ('Erro ' + r.status)); return j; }); })
-    .then(function(){ ptS.enviando = false; toast('Petição enviada para revisão.'); return ptRecarregarFolha('Enviada. Você será avisado quando voltar.'); })
+    .then(function(j){ ptS.enviando = false; if (nova && j && j.peticao){ ptS.casoId = j.peticao.id; ptS.nova = null; } toast('Petição enviada para revisão.'); return ptRecarregarFolha('Enviada. Você será avisado quando voltar.'); })
     .catch(function(e){ ptS.enviando = false; toast('Não consegui enviar: ' + e.message); ptDesenhar(); });
 }
 function ptAcao(a, bt){
@@ -187,10 +200,11 @@ function ptAcao(a, bt){
   var enc = function(m, corpo, ok){ return esJson('/api/peticoes/' + id + '/' + m, 'POST', corpo || {}).then(function(){ return ptRecarregarFolha(ok); }).catch(function(e){ toast(e.message); }); };
   if (a === 'enviar') return ptEnviar(p);
   if (a === 'comentar'){ var t = (qs('ptCom') || {}).value || ''; if (!t.trim()){ toast('Escreva o comentário.'); return; } return enc('comentar', { texto: t }, 'Comentário adicionado.'); }
-  if (a === 'devolver'){ var t2 = (qs('ptCom') || {}).value || ''; return enc('devolver', { texto: t2 }, 'Devolvida para ajustes. A Inicial voltou para quem a fez.'); }
-  if (a === 'aprovar'){ var ab = p.comentarios.filter(function(x){ return (x.estado || 'aberto') !== 'resolvido'; }).length; if (!confirm(ab ? 'Há ' + ab + (ab === 1 ? ' comentário' : ' comentários') + ' ainda não resolvido(s). Aprovar mesmo assim? A Inicial vai para "Aguardando protocolo".' : 'Aprovar a petição? A Inicial vai para "Aguardando protocolo".')) return; return enc('aprovar', {}, 'Aprovada. A Inicial está em "Aguardando protocolo".'); }
+  if (a === 'devolver'){ var t2 = (qs('ptCom') || {}).value || ''; return enc('devolver', { texto: t2 }, 'Devolvida para ajustes. ' + (p.casoId ? 'A Inicial' : 'A petição') + ' voltou para quem a fez.'); }
+  if (a === 'aprovar'){ var ab = p.comentarios.filter(function(x){ return (x.estado || 'aberto') !== 'resolvido'; }).length; if (!confirm(ab ? 'Há ' + ab + (ab === 1 ? ' comentário' : ' comentários') + ' ainda não resolvido(s). Aprovar mesmo assim?' + (p.casoId ? ' A Inicial vai para "Aguardando protocolo".' : '') : 'Aprovar a petição?' + (p.casoId ? ' A Inicial vai para "Aguardando protocolo".' : ''))) return; return enc('aprovar', {}, p.casoId ? 'Aprovada. A Inicial está em "Aguardando protocolo".' : 'Aprovada. Quem fez a petição já pode protocolar.'); }
   if (a === 'reencaminhar'){ var r = (qs('ptRev2') || {}).value; if (!r){ toast('Escolha o revisor.'); return; } return enc('reencaminhar', { revisor: r }, 'Revisão passada para outro revisor.'); }
   if (a === 'apagar'){ if (!confirm('Apagar a petição e os arquivos enviados? Isso não pode ser desfeito.')) return; return esJson('/api/peticoes/' + id, 'DELETE').then(function(){ ptS.sig = ''; return ptCarregar(); }).then(function(){ qs('overlayPet').classList.remove('show'); toast('Petição apagada.'); }).catch(function(e){ toast(e.message); }); }
+  if (a === 'protocolar' && ptDeAvulsa(p)){ if (!confirm('Marcar como protocolada? Só a versão final fica guardada.')) return; return enc('protocolar', {}, 'Marcada como protocolada.'); }
   if (a === 'protocolar'){ qs('overlayPet').classList.remove('show'); var col = ptStatusProtocolado(); try{ mudarStatusCaso(ptS.casoId, col); }catch(e){ toast('Abra a Inicial e mova para "Protocolado".'); } setTimeout(ptCarregar, 3000); return; }
   if (a === 'ler') return leiAbrir(p.id);
   if (a === 'todos'){ var at = bt.getAttribute('data-pta-todos'), n = p.comentarios.filter(function(x){ return at === 'resolver_todos' ? (x.estado || 'aberto') !== 'resolvido' : (x.estado || 'aberto') === 'aberto'; }).length; if (!n) return; if (at === 'resolver_todos' && !confirm('Marcar ' + n + (n === 1 ? ' comentário' : ' comentários') + ' como resolvido' + (n === 1 ? '' : 's') + '?')) return; return enc('resolver', { acao: at }, n + (n === 1 ? ' comentário' : ' comentários') + (at === 'resolver_todos' ? ' resolvido' + (n === 1 ? '' : 's') + '.' : ' marcado' + (n === 1 ? '' : 's') + ' como corrigido' + (n === 1 ? '' : 's') + '.')); }
@@ -207,9 +221,9 @@ function ptDelegarAbrir(){
 }
 function ptDelegarGravar(){
   var r = (qs('ptDelResp') || {}).value; if (!r){ toast('Escolha quem vai protocolar.'); return; }
-  var caso = casos.filter(function(x){ return x.id === ptS.casoId; })[0] || {}, p = ptDoCaso(ptS.casoId) || {}, me = typeof dgMe === 'function' ? dgMe() : '';
-  var d = { titulo: 'Protocolar: ' + (caso.cliente || '') + (caso.nomeAcao ? ' — ' + caso.nomeAcao : ''), cliente: caso.cliente || '', clienteId: (caso.clienteIds && caso.clienteIds[0]) || '', processo: caso.numeroProcesso || '', resp: r, delegadoPor: me, prioridade: 'Alta', status: 'afazer', trabalhar: '', fatal: p.prazo || '',
-    obs: 'Petição aprovada por ' + ((p.revisor || {}).nome || 'revisor') + '. Baixe o arquivo final pelo botão "Abrir petição". Ao protocolar, mova a Inicial para Protocolado (informando o número do processo).', peticaoId: p.id || '', casoId: ptS.casoId, etapa: 'protocolo', criadoPor: ptEu().id || '', criadoEm: new Date().toISOString() };
+  var p = ptDoCaso(ptS.casoId) || {}, av = ptDeAvulsa(p), caso = av ? {} : (casos.filter(function(x){ return x.id === ptS.casoId; })[0] || {}), me = typeof dgMe === 'function' ? dgMe() : '';
+  var d = { titulo: 'Protocolar: ' + (av ? (p.tipoPeca || 'peça') + (p.cliente ? ' — ' + p.cliente : '') : (caso.cliente || '') + (caso.nomeAcao ? ' — ' + caso.nomeAcao : '')), cliente: av ? p.cliente || '' : caso.cliente || '', clienteId: (caso.clienteIds && caso.clienteIds[0]) || '', processo: av ? ptNomeNum(p) : caso.numeroProcesso || '', resp: r, delegadoPor: me, prioridade: 'Alta', status: 'afazer', trabalhar: '', fatal: p.prazo || '',
+    obs: 'Petição aprovada por ' + ((p.revisor || {}).nome || 'revisor') + '. Baixe o arquivo final pelo botão "Abrir petição". ' + (av ? 'Ao protocolar, marque a petição como protocolada na aba Revisões.' : 'Ao protocolar, mova a Inicial para Protocolado (informando o número do processo).'), peticaoId: p.id || '', casoId: av ? '' : ptS.casoId, etapa: 'protocolo', criadoPor: ptEu().id || '', criadoEm: new Date().toISOString() };
   /* se a linha de protocolo já existe (criada pelo Horus para estagiária ou por uma delegação anterior), só troca a pessoa: não duplica */
   var carregar = (typeof dgS !== 'undefined' && !dgS.ok && typeof dgCarregar === 'function') ? dgCarregar(true) : null;
   Promise.resolve(carregar).then(function(){
@@ -259,5 +273,5 @@ function ptUsoAbrir(){
   }, true);
   if (typeof CF_LINHAS !== 'undefined') CF_LINHAS.splice(3, 0, { id: 'petarm', ic: 'archive', t: 'Armazenamento das petições', s: 'espaço usado e limite gratuito do mês', go: function(){ ptUsoAbrir(); } });
   if (window.__SERVIDOR){ setTimeout(ptCarregar, 1500); setInterval(function(){ if (!document.hidden) ptCarregar(); }, 60000); document.addEventListener('visibilitychange', function(){ if (!document.hidden) ptCarregar(); }); }
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { ptS: ptS, ptCarregar: ptCarregar, ptAbrir: ptAbrir, ptAtencao: ptAtencao, ptUsoAlerta: ptUsoAlerta, ptUsoAbrir: ptUsoAbrir, ptUsoChip: ptUsoChip, ptCentralChip: ptCentralChip });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { ptS: ptS, ptCarregar: ptCarregar, ptAbrir: ptAbrir, ptAbrirNova: ptAbrirNova, ptAtencao: ptAtencao, ptUsoAlerta: ptUsoAlerta, ptUsoAbrir: ptUsoAbrir, ptUsoChip: ptUsoChip, ptCentralChip: ptCentralChip });
 })();

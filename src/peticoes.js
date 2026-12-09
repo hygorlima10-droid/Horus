@@ -18,6 +18,9 @@
                                                { acao: resolver_todos }  (revisor: todos de uma vez)  ·  { acao: propor_todos }  (autor: todos os abertos)
      POST   /api/peticoes/<id>/devolver        { texto? }       (revisor)
      POST   /api/peticoes/<id>/aprovar         (revisor)
+     POST   /api/peticoes/enviar/nova-peca?processo=&tipoPeca=&cliente=&numero=&nome=&revisor=&prazo=&recado=   corpo = o arquivo: peça AVULSA (agravo, apelação, interlocutória…) ligada só a um processo, sem Inicial (casoId vazio)
+     POST   /api/peticoes/enviar/<pt_id>?…   nova versão de uma peça avulsa
+     POST   /api/peticoes/<id>/protocolar      (peça avulsa aprovada: quem fez ou o revisor marca como protocolada)
      POST   /api/peticoes/<id>/reencaminhar    { revisor }      (quem fez a Inicial)
      DELETE /api/peticoes/<id>                 (quem fez a Inicial ou o proprietário, antes de protocolar) */
 import { COL_USU } from './acesso.js';
@@ -38,6 +41,7 @@ const aleat = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
 const mesAtual = () => new Date().toISOString().slice(0, 7);
 const eu = (auth) => (auth && auth.usuario ? { id: auth.usuario.id || '', nome: auth.usuario.nome || 'Você' } : { id: '', nome: 'Você' });
 const mesmo = (a, id) => !!a && !!id && a.id === id;
+const quem = (p) => (p.casoId ? p.cliente : [p.tipoPeca, p.cliente].filter(Boolean).join(' · '));   // texto dos avisos: o cliente da Inicial, ou "Agravo · Fulano" na peça avulsa
 
 async function lerPet(env, id) { const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL, id).first(); return r ? JSON.parse(r.dados) : null; }
 const stmtPet = (env, p) => env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(COL, p.id, JSON.stringify(p), Date.now());
@@ -81,9 +85,9 @@ async function abrirTarefa(env, p, etapa) {
   const rev = await usuarioDe(env, p.revisor.id), caso = await lerCaso(env, p.casoId) || {}, nomeRev = primeiroNome(p.revisor.nome);
   const v = p.versoes[p.versoes.length - 1].n, nCom = p.comentarios.filter((c) => c.papel === 'revisor' && c.v === v).length;
   const titulo = etapa === 'ajuste' ? 'Ajustar petição (' + plural(nCom, 'comentário', 'comentários') + ' de ' + nomeRev + ')' : 'Protocolar petição aprovada (' + nomeRev + ' aprovou)';
-  const obs = (etapa === 'ajuste' ? p.revisor.nome + ' revisou a petição e devolveu com ' + plural(nCom, 'comentário', 'comentários') + '. ' : p.revisor.nome + ' aprovou a petição. ') + 'Abra o botão "Abrir petição" (ou Iniciais › cartão › Petição para revisão).' + (etapa === 'protocolo' ? ' Ao protocolar, mova a Inicial para Protocolado informando o número do processo.' : '');
+  const obs = (etapa === 'ajuste' ? p.revisor.nome + ' revisou a petição e devolveu com ' + plural(nCom, 'comentário', 'comentários') + '. ' : p.revisor.nome + ' aprovou a petição. ') + (p.casoId ? 'Abra o botão "Abrir petição" (ou Iniciais › cartão › Petição para revisão).' : 'Abra o botão "Abrir petição" (ou aba Revisões).') + (etapa === 'protocolo' ? (p.casoId ? ' Ao protocolar, mova a Inicial para Protocolado informando o número do processo.' : ' Ao protocolar, marque a petição como protocolada na aba Revisões.') : '');
   const id = (etapa === 'ajuste' ? 'pt-aj-' : 'pt-pr-') + p.id, antes = (await tarefasDaPeticao(env, p.id, etapa)).find((x) => x.id === id), agora = new Date().toISOString();
-  const doc = { ...(antes ? antes.d : {}), titulo, cliente: p.cliente, clienteId: (caso.clienteIds && caso.clienteIds[0]) || '', processo: caso.numeroProcesso || '', resp: (antes && antes.d.resp) || 'u:' + p.criadoPor.id, delegadoPor: rev ? chaveDe(rev) : '', prioridade: (antes && antes.d.prioridade) || 'Alta', status: 'afazer', trabalhar: '', fatal: p.prazo || '', obs, peticaoId: p.id, casoId: p.casoId, etapa, auto: true, concluidoEm: '', concluidoPor: '', criadoPor: (antes && antes.d.criadoPor) || p.revisor.id, criadoEm: (antes && antes.d.criadoEm) || agora, atualizadoEm: agora };
+  const doc = { ...(antes ? antes.d : {}), titulo, cliente: p.cliente, clienteId: (caso.clienteIds && caso.clienteIds[0]) || '', processo: caso.numeroProcesso || p.numero || p.processo || '', resp: (antes && antes.d.resp) || 'u:' + p.criadoPor.id, delegadoPor: rev ? chaveDe(rev) : '', prioridade: (antes && antes.d.prioridade) || 'Alta', status: 'afazer', trabalhar: '', fatal: p.prazo || '', obs, peticaoId: p.id, casoId: p.casoId, etapa, auto: true, concluidoEm: '', concluidoPor: '', criadoPor: (antes && antes.d.criadoPor) || p.revisor.id, criadoEm: (antes && antes.d.criadoEm) || agora, atualizadoEm: agora };
   await env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind('delegadas', id, JSON.stringify(doc), Date.now()).run();
 }
 async function concluirTarefas(env, petId, etapa) {
@@ -136,11 +140,16 @@ async function moverCaso(env, casoId, status, auth, extra) {
 }
 
 /* ---------- quem vê / quem pode ---------- */
-async function podeVerPet(env, auth, p) {
+export async function podeVerPet(env, auth, p, ctx = {}) {
   if (ehDono(auth)) return true;
   const u = normalizarUsuario(auth.usuario);
   if (u.papel === 'estagiario') return true;   // estagiário vê as petições do escritório (inclusive de outros estagiários)
   if (mesmo(p.criadoPor, u.id) || mesmo(p.revisor, u.id)) return true;
+  if (!p.casoId) {   // peça avulsa (sem Inicial): o advogado vê as do processo dele
+    if (u.papel !== 'advogado' || !p.processo) return false;
+    if (!ctx.esc) ctx.esc = await escopoDoAdvogado(env, auth);
+    return ctx.esc.processos.has(String(p.processo));
+  }
   const caso = await lerCaso(env, p.casoId); if (!caso) return false;
   return participa(auth, caso);
 }
@@ -152,7 +161,7 @@ async function revisoresValidos(env) {
 }
 function vista(p, auth) {
   const f = (v) => ({ n: v.n, nome: v.nome, tam: v.tam, tipo: v.tipo, por: v.por, em: v.em });
-  return { id: p.id, casoId: p.casoId, titulo: p.titulo, cliente: p.cliente, estado: p.estado, criadoPor: p.criadoPor, revisor: p.revisor, criadoEm: p.criadoEm, atualizadoEm: p.atualizadoEm, enviadaEm: p.enviadaEm, prazo: p.prazo || '', versoes: (p.versoes || []).map(f), comentarios: p.comentarios || [], eventos: (p.eventos || []).slice(-40), souAutor: souAutor(auth, p), souRevisor: souRevisor(auth, p) };
+  return { id: p.id, casoId: p.casoId, tipoPeca: p.tipoPeca || '', processo: p.processo || '', numero: p.numero || '', titulo: p.titulo, cliente: p.cliente, estado: p.estado, criadoPor: p.criadoPor, revisor: p.revisor, criadoEm: p.criadoEm, atualizadoEm: p.atualizadoEm, enviadaEm: p.enviadaEm, prazo: p.prazo || '', versoes: (p.versoes || []).map(f), comentarios: p.comentarios || [], eventos: (p.eventos || []).slice(-40), souAutor: souAutor(auth, p), souRevisor: souRevisor(auth, p) };
 }
 function aviso(env, deps, uid, titulo, corpo, tag) { if (!deps || !deps.enviarAviso || !uid) return Promise.resolve(); return deps.enviarAviso(env, { tag, titulo, corpo, url: '/' }, uid).catch((e) => console.error('aviso da petição', e)); }
 const evento = (p, auth, txt) => { (p.eventos = p.eventos || []).push({ em: new Date().toISOString(), por: eu(auth).nome, txt }); };
@@ -199,7 +208,7 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
   if (sub === '' && m === 'GET') {
     const lista = await todas(env); await fecharProtocoladas(env, lista);
     try { await sincronizarTarefas(env, lista); } catch (e) { console.error('tarefas das petições', e); }
-    const vis = []; for (const p of lista) if (await podeVerPet(env, auth, p)) vis.push(vista(p, auth));
+    const vis = [], ctx = {}; for (const p of lista) if (await podeVerPet(env, auth, p, ctx)) vis.push(vista(p, auth));
     vis.sort((a, b) => String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)));
     return json({ itens: vis, uso: calcularUso(lista, await lerUso(env)) });
   }
@@ -209,10 +218,23 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
   /* ----- enviar (nova petição ou nova versão) ----- */
   if (sub === 'enviar' && m === 'POST') {
     const casoId = partes[2]; if (!casoId) return erro(400, 'invalid', 'Falta a Inicial.');
-    const caso = await lerCaso(env, casoId); if (!caso || caso.tipo !== 'inicial') return erro(404, 'not_found', 'Inicial não encontrada.');
-    const esc = !ehDono(auth) && auth.usuario.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null;
-    if (!podeVer('casos', caso, auth, esc)) return erro(403, 'forbidden', 'Você não tem acesso a esta Inicial.');
     const url = new URL(request.url), nome = limparNome(url.searchParams.get('nome') || '');
+    const novaAvulsa = casoId === 'nova-peca', reAvulsa = /^pt_[a-z0-9]+$/.test(casoId);   // peça avulsa (agravo, apelação…): só processo, sem Inicial
+    let caso = null, pAv = null, procAv = '', tipoPeca = '';
+    if (novaAvulsa) {
+      procAv = String(url.searchParams.get('processo') || '').replace(/\D/g, ''); if (!/^\d{10,25}$/.test(procAv)) return erro(400, 'invalid', 'Informe o número do processo.');
+      tipoPeca = String(url.searchParams.get('tipoPeca') || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!tipoPeca) return erro(400, 'invalid', 'Diga que peça é (agravo, apelação…).');
+      const papel = normalizarUsuario(auth.usuario).papel;
+      if (!ehDono(auth) && papel === 'advogado') { const esc = await escopoDoAdvogado(env, auth); if (!esc.processos.has(procAv)) return erro(403, 'forbidden', 'Você não tem acesso a este processo.'); }
+      else if (!ehDono(auth) && papel !== 'estagiario') return erro(403, 'forbidden', 'Você não pode enviar petições.');
+    } else if (reAvulsa) {
+      pAv = await lerPet(env, casoId); if (!pAv || pAv.casoId) return erro(404, 'not_found', 'Petição não encontrada.');
+      if (!(await podeVerPet(env, auth, pAv))) return erro(403, 'forbidden', 'Você não tem acesso a esta petição.');
+    } else {
+      caso = await lerCaso(env, casoId); if (!caso || caso.tipo !== 'inicial') return erro(404, 'not_found', 'Inicial não encontrada.');
+      const esc = !ehDono(auth) && auth.usuario.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null;
+      if (!podeVer('casos', caso, auth, esc)) return erro(403, 'forbidden', 'Você não tem acesso a esta Inicial.');
+    }
     const tam = Number(request.headers.get('content-length') || 0);
     if (tam > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB. Salve o PDF reduzido ou o Word sem imagens pesadas.');
     const lista = await todas(env), uso = calcularUso(lista, await lerUso(env));
@@ -221,13 +243,14 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     if (bytes.byteLength > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB.');
     const tipo = tipoDe(nome, bytes); if (!tipo) return erro(400, 'invalid', 'Envie um arquivo .docx ou .pdf válido.');
     const a = eu(auth), agora = new Date().toISOString();
-    let p = lista.find((x) => x.casoId === String(casoId) && x.estado !== 'protocolada'), reenvio = false;
+    let p = reAvulsa ? pAv : (novaAvulsa ? null : lista.find((x) => x.casoId === String(casoId) && x.estado !== 'protocolada')), reenvio = false;
+    if (reAvulsa && p.estado === 'protocolada') return erro(409, 'state', 'A petição já foi protocolada.');
     const revId = url.searchParams.get('revisor') || '';
     let rev = null;
     if (revId) { rev = (await revisoresValidos(env)).find((r) => r.id === revId); if (!rev) return erro(400, 'invalid', 'Escolha um revisor da equipe.'); }
     if (!p) {
       if (!rev) return erro(400, 'invalid', 'Escolha quem vai revisar a petição.');
-      p = { id: 'pt_' + Date.now().toString(36) + aleat(), casoId: String(casoId), cliente: String(caso.cliente || '').slice(0, 90), titulo: nome.replace(/\.(docx|pdf)$/i, ''), criadoPor: a, revisor: { id: rev.id, nome: rev.nome }, estado: 'a_corrigir', criadoEm: agora, atualizadoEm: agora, enviadaEm: agora, versoes: [], comentarios: [], eventos: [] };
+      p = { id: 'pt_' + Date.now().toString(36) + aleat(), casoId: novaAvulsa ? '' : String(casoId), ...(novaAvulsa ? { tipoPeca, processo: procAv, numero: String(url.searchParams.get('numero') || '').trim().slice(0, 40) } : {}), cliente: String(novaAvulsa ? url.searchParams.get('cliente') || '' : caso.cliente || '').trim().slice(0, 90), titulo: nome.replace(/\.(docx|pdf)$/i, ''), criadoPor: a, revisor: { id: rev.id, nome: rev.nome }, estado: 'a_corrigir', criadoEm: agora, atualizadoEm: agora, enviadaEm: agora, versoes: [], comentarios: [], eventos: [] };
     } else {
       const autor = souAutor(auth, p), revisor = souRevisor(auth, p);
       if (p.estado === 'aprovada') return erro(409, 'state', 'A petição já foi aprovada. Peça ao revisor para reabrir ou comece outra.');
@@ -246,9 +269,9 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     await stmtPet(env, p).run();
     if (reenvio) await concluirTarefas(env, p.id, 'ajuste');   // quem fez a Inicial mandou a versão ajustada: a linha em Delegadas se conclui
     const u2 = await somarOp(env, 'classeA');
-    const cols = await garantirColunas(env);
-    await moverCaso(env, casoId, 'a_corrigir', auth);
-    if (p.estado === 'a_corrigir' && !mesmo(p.revisor, a.id)) await aviso(env, deps, p.revisor.id, 'Petição para revisar', (a.nome + ' enviou "' + p.titulo + '" (' + p.cliente + ') para você revisar.'), 'pet-' + p.id);
+    const cols = p.casoId ? await garantirColunas(env) : [];   // peça avulsa não mexe no quadro de Iniciais
+    if (p.casoId) await moverCaso(env, casoId, 'a_corrigir', auth);
+    if (p.estado === 'a_corrigir' && !mesmo(p.revisor, a.id)) await aviso(env, deps, p.revisor.id, 'Petição para revisar', (a.nome + ' enviou "' + p.titulo + '" (' + quem(p) + ') para você revisar.'), 'pet-' + p.id);
     /* aviso ao proprietário quando o consumo cruza 80% (uma vez por mês) */
     const novo = calcularUso(await todas(env), u2);
     if (novo.nivel !== 'ok' && !(u2.avisos || {})[novo.nivel] && deps && deps.donoId) {
@@ -332,8 +355,8 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     if (texto) p.comentarios.push({ id: aleat(), por: a, papel: 'revisor', texto, em: agora, v, estado: 'aberto' });
     if (!p.comentarios.some((c) => c.v === v && c.papel === 'revisor')) return erro(400, 'invalid', 'Escreva ao menos um comentário antes de devolver.');
     p.estado = 'devolvida'; p.atualizadoEm = agora; evento(p, auth, 'Devolveu para ajustes.');
-    await stmtPet(env, p).run(); await garantirColunas(env); await moverCaso(env, p.casoId, 'devolvida', auth); await abrirTarefa(env, p, 'ajuste');
-    if (!mesmo(p.criadoPor, a.id)) await aviso(env, deps, p.criadoPor.id, 'Petição devolvida para ajustes', a.nome + ' comentou "' + p.titulo + '" (' + p.cliente + ') e devolveu para você.', 'pet-' + p.id);
+    await stmtPet(env, p).run(); if (p.casoId) { await garantirColunas(env); await moverCaso(env, p.casoId, 'devolvida', auth); } await abrirTarefa(env, p, 'ajuste');
+    if (!mesmo(p.criadoPor, a.id)) await aviso(env, deps, p.criadoPor.id, 'Petição devolvida para ajustes', a.nome + ' comentou "' + p.titulo + '" (' + quem(p) + ') e devolveu para você.', 'pet-' + p.id);
     return json({ ok: true, peticao: vista(p, auth) });
   }
   if (acao === 'aprovar' && m === 'POST') {
@@ -341,9 +364,19 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     if (!souRevisor(auth, p)) return erro(403, 'forbidden', 'Só o revisor aprova.');
     p.estado = 'aprovada'; p.atualizadoEm = agora; evento(p, auth, 'Aprovou a petição.');
     await stmtPet(env, p).run();
-    const col = colunaProtocolo(await garantirColunas(env)); if (col) await moverCaso(env, p.casoId, col, auth);
+    if (p.casoId) { const col = colunaProtocolo(await garantirColunas(env)); if (col) await moverCaso(env, p.casoId, col, auth); }
     await concluirTarefas(env, p.id, 'ajuste'); await abrirTarefa(env, p, 'protocolo');
-    if (!mesmo(p.criadoPor, a.id)) await aviso(env, deps, p.criadoPor.id, 'Petição aprovada', a.nome + ' aprovou "' + p.titulo + '" (' + p.cliente + '). Já pode protocolar.', 'pet-' + p.id);
+    if (!mesmo(p.criadoPor, a.id)) await aviso(env, deps, p.criadoPor.id, 'Petição aprovada', a.nome + ' aprovou "' + p.titulo + '" (' + quem(p) + '). Já pode protocolar.', 'pet-' + p.id);
+    return json({ ok: true, peticao: vista(p, auth) });
+  }
+  if (acao === 'protocolar' && m === 'POST') {   // peça avulsa aprovada: quem fez (ou o revisor) marca como protocolada; fica só a versão final
+    if (p.casoId) return erro(409, 'state', 'Esta petição é de uma Inicial: ela é protocolada pelo quadro de Iniciais.');
+    if (p.estado !== 'aprovada') return erro(409, 'state', 'Só a petição aprovada pode ser marcada como protocolada.');
+    if (!souAutor(auth, p) && !souRevisor(auth, p)) return erro(403, 'forbidden', 'Só quem fez a petição ou o revisor marca como protocolada.');
+    const ult = p.versoes[p.versoes.length - 1], antigas = p.versoes.slice(0, -1);
+    if (antigas.length) { await env.ARQUIVOS.delete(antigas.map((v) => v.chave)); await somarOp(env, 'classeA', antigas.length); }
+    p.versoes = [ult]; p.estado = 'protocolada'; p.atualizadoEm = agora; evento(p, auth, 'Marcou como protocolada: ficou guardada só a versão final.');
+    await stmtPet(env, p).run(); await concluirTarefas(env, p.id, 'protocolo');
     return json({ ok: true, peticao: vista(p, auth) });
   }
   if (acao === 'reencaminhar' && m === 'POST') {
@@ -354,7 +387,7 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     if (p.estado === 'devolvida') { /* reenvia a mesma versão corrigida só se o autor já mandou nova versão; sem versão nova, só troca o revisor e continua devolvida */ }
     p.revisor = { id: rev.id, nome: rev.nome }; p.atualizadoEm = agora; evento(p, auth, 'Passou a revisão para ' + rev.nome + '.');
     await stmtPet(env, p).run();
-    if (!mesmo(p.revisor, a.id)) await aviso(env, deps, rev.id, 'Petição para revisar', a.nome + ' passou "' + p.titulo + '" (' + p.cliente + ') para você revisar.', 'pet-' + p.id);
+    if (!mesmo(p.revisor, a.id)) await aviso(env, deps, rev.id, 'Petição para revisar', a.nome + ' passou "' + p.titulo + '" (' + quem(p) + ') para você revisar.', 'pet-' + p.id);
     return json({ ok: true, peticao: vista(p, auth) });
   }
   if (!acao && m === 'DELETE') {

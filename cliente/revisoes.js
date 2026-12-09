@@ -1,10 +1,10 @@
 /* Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência.
-   ETAPA 1: lista apenas as petições INICIAIS que já estão em revisão (as mesmas de cliente/peticoes.js: ptS.itens).
-   Não cria dado novo nem muda o servidor: é uma visão da mesma lista, organizada em "Comigo" (preciso agir), "Em andamento" (está com outra pessoa)
+   Lista as petições em revisão (as mesmas de cliente/peticoes.js: ptS.itens): as INICIAIS (ligadas a uma Inicial) e as peças AVULSAS (agravo, apelação,
+   interlocutória…: ligadas só a um processo, sem Inicial; casoId vazio e tipoPeca preenchido). É uma visão da mesma lista, organizada em "Comigo" (preciso agir), "Em andamento" (está com outra pessoa)
    e "Concluídas". Os botões abrem as mesmas telas de sempre (ptAbrir = ficha da Inicial; leiAbrir = leitor com comentários).
    Marca como "parada" a revisão sem andamento há 2 dias úteis ou mais (feriados do TJGO contam como dia não útil).
-   Etapas seguintes (outras peças: contestação, apelação, embargos…; usarão a mesma lista de peças das Publicações) entram nesta mesma aba. Prefixo rw. */
-var rwS = { filtro: 'comigo', q: '', ajuda: false, pickQ: '' };
+   Prefixo rw. */
+var rwS = { filtro: 'comigo', q: '', ajuda: false, pickQ: '', pickModo: 'inicial' };
 var RW_PARADA_DIAS = 2;
 var RW_ROTULO = { a_corrigir: 'Com o revisor', devolvida: 'Devolvida para ajustes', aprovada: 'Aprovada', protocolada: 'Protocolada' };
 
@@ -55,7 +55,7 @@ function rwLista(){
   var q = (typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); })(rwS.q || '');
   var todos = rwItens().filter(function(p){
     if (!q) return true;
-    return (typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); })([p.cliente, p.titulo, p.revisor && p.revisor.nome, p.criadoPor && p.criadoPor.nome].join(' ')).indexOf(q) >= 0;
+    return (typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); })([p.cliente, p.titulo, p.tipoPeca, p.numero, p.revisor && p.revisor.nome, p.criadoPor && p.criadoPor.nome].join(' ')).indexOf(q) >= 0;
   });
   var por = { comigo: [], andamento: [], concluida: [] };
   todos.forEach(function(p){ por[rwClasse(p)].push(p); });
@@ -67,11 +67,12 @@ function rwCartao(p){
   var meta = '<span class="rw-est rw-e-' + p.estado + '">' + escapeHtml(RW_ROTULO[p.estado] || p.estado) + '</span>' +
     (p.prazo ? '<span class="rw-pz">prazo ' + escapeHtml(fmtData(p.prazo)) + '</span>' : '') +
     (par ? '<span class="rw-par">parada há ' + par + ' dias úteis</span>' : '');
-  return '<div class="rw-card rw-c-' + cls + (par ? ' rw-parada' : '') + '"><div class="rw-t"><b>' + escapeHtml(p.cliente || 'Sem nome') + '</b><span class="rw-tag">Inicial</span></div>' +
-    '<div class="rw-s">' + escapeHtml(p.titulo || 'Petição') + (ult ? ' · v' + ult : '') + '</div>' +
+  var av = !p.casoId, ref = p.casoId || p.id;   /* peça avulsa: a chave é o id da petição */
+  return '<div class="rw-card rw-c-' + cls + (par ? ' rw-parada' : '') + '"><div class="rw-t"><b>' + escapeHtml((av ? p.cliente || p.numero : p.cliente) || 'Sem nome') + '</b><span class="rw-tag">' + escapeHtml(av ? p.tipoPeca || 'Peça' : 'Inicial') + '</span></div>' +
+    '<div class="rw-s">' + escapeHtml(p.titulo || 'Petição') + (ult ? ' · v' + ult : '') + (av && p.numero ? ' · ' + escapeHtml(p.numero) : '') + '</div>' +
     '<div class="rw-q">' + escapeHtml(rwQuem(p)) + '</div><div class="rw-m">' + meta + '</div>' +
-    '<div class="rw-b"><button type="button" class="btn ' + (cls === 'comigo' ? 'btn-primary' : '') + '" data-rw="abrir" data-id="' + escapeHtml(p.casoId) + '">' + ac + '</button>' +
-    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + (typeof cvBotao === 'function' ? cvBotao('rev', p.casoId, 'Petição de ' + (p.cliente || '')) : '') + '</div></div>';
+    '<div class="rw-b"><button type="button" class="btn ' + (cls === 'comigo' ? 'btn-primary' : '') + '" data-rw="abrir" data-id="' + escapeHtml(ref) + '">' + ac + '</button>' +
+    (ult ? '<button type="button" class="btn" data-rw="leitor" data-id="' + escapeHtml(p.id) + '">Abrir leitor</button>' : '') + (typeof cvBotao === 'function' ? cvBotao('rev', ref, av ? (p.tipoPeca || 'Peça') + ' — ' + (p.cliente || p.numero || '') : 'Petição de ' + (p.cliente || '')) : '') + '</div></div>';
 }
 function rwVazio(f){
   var t = { comigo: ['Nada para você agora', 'Quando alguém enviar uma petição para você revisar, ou devolver uma sua para ajustes, ela aparece aqui.'],
@@ -80,8 +81,8 @@ function rwVazio(f){
   return '<div class="rw-vazio"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>';
 }
 function rwAjudaHtml(){
-  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Na ficha da Inicial, “Petição para revisão…” envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
-    '<span>Tudo o que está em revisão aparece nesta tela, também quando for outro tipo de peça (em breve). “Parada” = 2 dias úteis sem andamento.</span></div>';
+  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Em “＋ Enviar para revisão” (ou na ficha da Inicial) você escolhe a Inicial, ou o processo e o tipo de peça (agravo, apelação…), e envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
+    '<span>Tudo o que está em revisão aparece nesta tela, Inicial ou outra peça. “Parada” = 2 dias úteis sem andamento.</span></div>';
 }
 function rwRender(){
   var w = qs('rwWrap'); if (!w) return; rwCss();
@@ -90,7 +91,7 @@ function rwRender(){
     return '<button type="button" class="rw-chip' + (rwS.filtro === f[0] ? ' on' : '') + (f[0] === 'comigo' && por.comigo.length ? ' rw-pede' : '') + '" data-rw="filtro" data-v="' + f[0] + '">' + f[1] + ' (' + por[f[0]].length + ')</button>';
   }).join('');
   var lista = por[rwS.filtro];
-  w.innerHTML = '<div class="rw-wrap"><div class="rw-h"><div><b>Revisões</b><span>' + total + (total === 1 ? ' petição' : ' petições') + ' · só Iniciais por enquanto</span></div>' +
+  w.innerHTML = '<div class="rw-wrap"><div class="rw-h"><div><b>Revisões</b><span>' + total + (total === 1 ? ' petição' : ' petições') + ' · Iniciais e outras peças</span></div>' +
     '<div class="rw-hb"><button type="button" class="btn" data-rw="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-rw="nova">＋ Enviar para revisão</button></div></div>' +
     (rwS.ajuda ? rwAjudaHtml() : '') +
     '<div class="rw-barra"><input type="text" id="rwBusca" placeholder="Buscar por cliente, arquivo ou pessoa" autocomplete="off" value="' + escapeHtml(rwS.q) + '"></div>' +
@@ -118,11 +119,25 @@ function rwPickAbrir(){
     ov.addEventListener('input', function(e){ if (e.target && e.target.id === 'rwPickBusca'){ rwS.pickQ = e.target.value; rwPickLista(); } });
   }
   ov.classList.add('show');
-  qs('overlayRwNovaC').innerHTML = '<div class="rw-pick"><p class="rw-s">Escolha a Inicial. Você anexa o arquivo na tela seguinte.</p><input type="text" id="rwPickBusca" placeholder="Buscar por cliente ou número do processo" autocomplete="off"><div id="rwPickLista" class="rw-pick-l"></div></div>';
+  rwPickDesenhar();
+}
+function rwPickDesenhar(){
+  var peca = rwS.pickModo === 'peca';
+  qs('overlayRwNovaC').innerHTML = '<div class="rw-pick"><div class="rw-chips" style="margin:0"><button type="button" class="rw-chip' + (!peca ? ' on' : '') + '" data-rw="pmodo" data-v="inicial">Inicial</button><button type="button" class="rw-chip' + (peca ? ' on' : '') + '" data-rw="pmodo" data-v="peca">Outra peça</button></div>' +
+    '<p class="rw-s">' + (peca ? 'Agravo, apelação, interlocutória… Escolha o processo; o tipo da peça e o arquivo você informa na tela seguinte.' : 'Escolha a Inicial. Você anexa o arquivo na tela seguinte.') + '</p>' +
+    '<input type="text" id="rwPickBusca" placeholder="Buscar por cliente ou número do processo" autocomplete="off" value="' + escapeHtml(rwS.pickQ) + '"><div id="rwPickLista" class="rw-pick-l"></div></div>';
   rwPickLista();
 }
+function rwProcessos(){
+  var nn = typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); }, q = nn(rwS.pickQ || ''), qd = String(rwS.pickQ || '').replace(/\D/g, '');
+  return (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(d){ return d && d.numero && !d.arquivado && String(d.numero).replace(/\D/g, '').length >= 10; }).filter(function(d){
+    if (!q) return true; return nn([d.partes, rwClientesDe(d), d.numero].join(' ')).indexOf(q) >= 0 || (qd.length >= 4 && String(d.numero).replace(/\D/g, '').indexOf(qd) >= 0);
+  }).sort(function(a, b){ return String(a.partes || a.numero).localeCompare(String(b.partes || b.numero), 'pt-BR'); });
+}
+function rwClientesDe(d){ try{ return (idsValidos(d.clienteIds || []).map(nomeCliente).filter(Boolean)).join(', '); }catch(e){ return ''; } }
 function rwPickLista(){
   var el = qs('rwPickLista'); if (!el) return;
+  if (rwS.pickModo === 'peca') return rwPickListaProc(el);
   var nn = typeof normNome === 'function' ? normNome : function(x){ return String(x || '').toLowerCase(); }, q = nn(rwS.pickQ || '');
   var l = casoAtivos().filter(function(c){ return !q || nn([c.cliente, c.numeroProcesso].join(' ')).indexOf(q) >= 0; })
     .sort(function(a, b){ return String(a.cliente || '').localeCompare(String(b.cliente || ''), 'pt-BR'); });
@@ -132,6 +147,14 @@ function rwPickLista(){
     return '<button type="button" class="rw-pick-i" data-rw="pick" data-id="' + escapeHtml(c.id) + '"><span><b>' + escapeHtml(c.cliente || 'Sem nome') + '</b><small>' + escapeHtml(sub) + '</small></span>' +
       (p && p.estado !== 'protocolada' ? '<span class="rw-est rw-e-' + p.estado + '">' + escapeHtml(RW_ROTULO[p.estado]) + '</span>' : '<span class="rw-ir">Enviar ›</span>') + '</button>';
   }).join('') + (l.length > corte.length ? '<p class="rw-s">Mostrando 30 de ' + l.length + '. Digite para filtrar.</p>' : '') : '<p class="rw-s">Nenhuma Inicial encontrada. Cadastre a Inicial na aba Iniciais primeiro.</p>';
+}
+function rwPickListaProc(el){
+  var l = rwProcessos(), corte = l.slice(0, 30);
+  if (typeof prOk !== 'undefined' && !prOk && typeof prCarregar === 'function' && !rwS.carregandoPr){ rwS.carregandoPr = true; Promise.resolve(prCarregar()).then(function(){ rwS.carregandoPr = false; rwPickLista(); }, function(){ rwS.carregandoPr = false; }); }
+  el.innerHTML = corte.length ? corte.map(function(d){
+    var cli = rwClientesDe(d);
+    return '<button type="button" class="rw-pick-i" data-rw="pickproc" data-n="' + escapeHtml(d.numero) + '"><span><b>' + escapeHtml(cli || d.partes || 'Sem nome') + '</b><small>' + escapeHtml([d.numero, cli && d.partes ? d.partes : ''].filter(Boolean).join(' · ')) + '</small></span><span class="rw-ir">Escolher ›</span></button>';
+  }).join('') + (l.length > corte.length ? '<p class="rw-s">Mostrando 30 de ' + l.length + '. Digite para filtrar.</p>' : '') : '<p class="rw-s">' + (typeof prOk !== 'undefined' && !prOk ? 'Carregando os processos…' : 'Nenhum processo encontrado. Cadastre o processo na aba Processos primeiro.') + '</p>';
 }
 /* ---------- cliques e busca ---------- */
 document.addEventListener('click', function(e){
@@ -143,6 +166,12 @@ document.addEventListener('click', function(e){
   else if (a === 'leitor') leiAbrir(id);
   else if (a === 'nova') rwPickAbrir();
   else if (a === 'pick'){ var ov = qs('overlayRwNova'); if (ov) ov.classList.remove('show'); ptAbrir(id); }
+  else if (a === 'pmodo'){ rwS.pickModo = b.getAttribute('data-v') === 'peca' ? 'peca' : 'inicial'; rwS.pickQ = ''; rwPickDesenhar(); }
+  else if (a === 'pickproc'){
+    var num = b.getAttribute('data-n'), d = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return x.numero === num; })[0]; if (!d) return;
+    var ov2 = qs('overlayRwNova'); if (ov2) ov2.classList.remove('show');
+    ptAbrirNova({ processo: String(d.numero).replace(/\D/g, ''), numero: d.numero, cliente: rwClientesDe(d) || d.partes || '' });
+  }
 });
 document.addEventListener('input', function(e){ if (e.target && e.target.id === 'rwBusca'){ rwS.q = e.target.value; rwRender(); } });
 /* Central de atenção: o proprietário vê as revisões paradas de outras pessoas (as dele já aparecem como "Revisar/Ajustar/Protocolar") */

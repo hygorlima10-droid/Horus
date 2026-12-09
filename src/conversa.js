@@ -12,6 +12,7 @@
 import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer } from './politica.js';
 import { usuariosAtivos, advogadosDoProcesso } from './avisos.js';
 import { lerCfg, visaoDePubs, COL_PUB } from './djen.js';
+import { podeVerPet } from './peticoes.js';
 
 export const COL_CONVERSA = 'conversas';
 const MAX_TXT = 2000, MAX_MSG = 300, TIPOS = new Set(['passo', 'rev', 'processo', 'pub', 'agenda']), REF_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/;
@@ -52,6 +53,11 @@ async function itemDe(env, tipo, ref, auth, esc) {
     const r = await env.DB.prepare("SELECT dados FROM docs WHERE colecao = 'proximosPassos' AND id = ?").bind(ref).first(); if (!r) return null;
     const d = JSON.parse(r.dados); if (!podeVer('proximosPassos', { ...d, id: ref }, auth, esc)) return null;
     return { processo: String(d.processo || ''), titulo: String(d.titulo || 'Passo') + (d.partes ? ' — ' + d.partes : ''), gente: [d.criadoPor, d.conferidoPor].filter(Boolean), conferentes: true };
+  }
+  if (/^pt_[a-z0-9]+$/.test(ref)) {   // revisão de peça avulsa (agravo, apelação…): quem vê a petição (autor, revisor, estagiária, dono e o advogado do processo) abre a conversa
+    const rp = await env.DB.prepare("SELECT dados FROM docs WHERE colecao = '_peticoes' AND id = ?").bind(ref).first(); if (!rp) return null;
+    const pt = JSON.parse(rp.dados); if (pt.casoId || !(await podeVerPet(env, auth, pt))) return null;
+    return { processo: String(pt.processo || ''), titulo: String(pt.tipoPeca || 'Peça') + ' — ' + String(pt.cliente || pt.numero || 'processo').slice(0, 80), gente: [pt.criadoPor && pt.criadoPor.id, pt.revisor && pt.revisor.id].filter(Boolean), conferentes: false };
   }
   const r = await env.DB.prepare("SELECT dados FROM docs WHERE colecao = 'casos' AND id = ?").bind(ref).first(); if (!r) return null;
   const caso = JSON.parse(r.dados); if (caso.tipo !== 'inicial' || !podeVer('casos', { ...caso, id: ref }, auth, esc)) return null;

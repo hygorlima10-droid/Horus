@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39155 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39198 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -68,7 +68,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | pendencias.js | 56 | pd | PENDÊNCIAS — Onda 2 da auditoria |
 | pergunte.js | 436 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
-| peticoes.js | 263 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
+| peticoes.js | 277 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
 | planilha.js | 123 | pl | PLANILHA DE TAREFAS — Controle de Petições e Tarefas (Google Sheets) ⇄ Agenda, nos dois sentidos |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1180 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
@@ -82,7 +82,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | repetir.js | 133 | rp | TAREFAS QUE SE REPETEM |
 | responsaveis.js | 225 | es | ADVOGADOS RESPONSÁVEIS E ESCOPO "MEUS / ESCRITÓRIO" — Fase 5, etapa 5.4 |
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
-| revisoes.js | 173 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
+| revisoes.js | 202 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |
 | seguranca.js | 178 | sg | LIXEIRA E REGISTRO DE AÇÕES — telas de Configurações |
 | simulador.js | 226 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; proprietário, advogado e familiar) |
@@ -102,7 +102,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/avisos.js | 168 | Avisos no celular de cada pessoa e rastro da equipe (Fase 5, etapa 5.8). |
 | src/calendario.js | 121 | Audiências no calendário do iPhone (e Google Agenda / Outlook): um link de calendário (.ics) só de leitura, po |
 | src/colecoes.js | 51 | Tabela de coleções do banco: quem pode abrir cada uma pela API /api/db (e /api/lote). |
-| src/conversa.js | 172 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
+| src/conversa.js | 178 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
 | src/index.js | 803 | Servidor do Horus (Cloudflare Worker + banco D1). |
@@ -113,7 +113,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/minutas.js | 277 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
 | src/paginas.js | 44 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
-| src/peticoes.js | 368 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
+| src/peticoes.js | 401 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
 | src/planilha.js | 479 | Planilha "Controle de Petições e Tarefas" (Google Sheets) ⇄ Agenda do Horus, nos dois sentidos. |
 | src/politica.js | 274 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |

@@ -277,13 +277,13 @@ function dgLinhaFixa(d){
 function dgLinha(d){
   if (dgEhFixaT(d)) return dgLinhaFixa(d);
   var dias = dgDias(d), st = dgStatusDe(d.status), id = escapeHtml(d.id);
-  var pet = !!(d.peticaoId && d.casoId);   /* linha criada pela petição em revisão: título que quebra em linhas e botão "Abrir petição" */
+  var pet = !!d.peticaoId;   /* linha criada pela petição em revisão: título que quebra em linhas e botão "Abrir petição" */
   return '<tr data-dgl="' + id + '"><td>' + (pet ? '<div class="dg-ptit" title="' + escapeHtml(d.titulo || '') + '">' + dgHl(d.titulo || '') + '</div>' : '<textarea rows="1" class="dg-in dg-t dg-tx" data-dgt="' + id + '" maxlength="200" title="' + escapeHtml(d.titulo || '') + '">' + escapeHtml(d.titulo || '') + '</textarea>') + '</td>' +
     dgCelCliProc(d, d.id) + dgCelRespPor(d, d.id) +
     '<td>' + dgCelSel('prioridade', d.id, '<b class="dg-pr ' + dgPrioCls(d.prioridade) + '">' + escapeHtml(d.prioridade || 'Média') + '</b>', false, 'dg-m') + '</td>' +
     '<td>' + dgCelSel('status', d.id, '<span class="dg-st ' + st[2] + '" title="' + escapeHtml(st[1]) + '">' + escapeHtml(DG_ST_CURTO[d.status] || st[1]) + '</span>', false, 'dg-m') + '</td>' +
     '<td><div class="dg-pz"><label><span>trab.</span><input type="date" class="dg-dt dg-dm" data-dgdt="trabalhar" data-id="' + id + '" value="' + escapeHtml(d.trabalhar || '') + '"></label><label><span>fatal</span><input type="date" class="dg-dt dg-dm" data-dgdt="fatal" data-id="' + id + '" value="' + escapeHtml(d.fatal || '') + '">' + dgDiasChip(dias) + '</label></div></td>' +
-    '<td class="dg-acao">' + (pet ? '<button type="button" class="dg-bt dg-pbt" data-pt-abrir="' + escapeHtml(d.casoId) + '" title="Abrir a petição para revisão">Abrir petição</button><br>' : '') + dgBtnAcao('concluir', id, ico('check', 14), 'Concluir', 'ok') + ' ' + dgMais(id) + '</td></tr>';
+    '<td class="dg-acao">' + (pet ? '<button type="button" class="dg-bt dg-pbt" data-pt-abrir="' + escapeHtml(d.casoId || d.peticaoId) + '" title="Abrir a petição para revisão">Abrir petição</button><br>' : '') + dgBtnAcao('concluir', id, ico('check', 14), 'Concluir', 'ok') + ' ' + dgMais(id) + '</td></tr>';
 }
 function dgCartaoFixa(d){
   var ch = dgTFixaChip(d), id = escapeHtml(d.id);
@@ -299,7 +299,7 @@ function dgCartao(d){
     ((d.cliente || d.processo || d.pubId) ? '<small>' + [d.cliente, d.processo].filter(Boolean).map(dgHl).join(' · ') + (d.pubId ? ((d.cliente || d.processo) ? ' · ' : '') + 'via publicação' : '') + '</small>' : '') + '</div>' + (d.processo ? '<div class="dg-card-l"><button type="button" class="dg-bt" data-dg="copiar" data-n="' + escapeHtml(d.processo) + '">' + (typeof AGD_COPIA === 'string' ? AGD_COPIA : '') + ' Copiar o número</button></div>' : '') +
     '<div class="dg-card-l"><span class="dg-st ' + st[2] + '">' + escapeHtml(st[1]) + '</span><b class="dg-pr ' + dgPrioCls(d.prioridade) + '">' + escapeHtml(d.prioridade || 'Média') + '</b>' + (d.fatal ? '<span class="mut">fatal ' + escapeHtml(fmtData(d.fatal).slice(0, 5)) + '</span>' : '') + dgDiasChip(dias) + '</div>' +
     '<div class="dg-card-l">' + dgAv(d.resp) + '<span>' + escapeHtml(dgCurto(d.resp) || 'sem responsável') + '</span>' + (d.delegadoPor ? '<span class="mut">· delegado por ' + escapeHtml(dgCurto(d.delegadoPor)) + '</span>' : '') + '</div>' +
-    '<div class="dg-card-l"><button type="button" class="dg-bt" data-dg="status" data-id="' + escapeHtml(d.id) + '">' + escapeHtml(st[1]) + ' ▾</button>' + (d.peticaoId && d.casoId ? '<button type="button" class="dg-bt dg-pbt" data-pt-abrir="' + escapeHtml(d.casoId) + '">Abrir petição</button>' : '') + '<button type="button" class="dg-bt" data-dg="ficha" data-id="' + escapeHtml(d.id) + '">Editar</button><button type="button" class="dg-bt ok" data-dg="concluir" data-id="' + escapeHtml(d.id) + '">' + ico('check', 14) + ' Concluir</button></div></div>';
+    '<div class="dg-card-l"><button type="button" class="dg-bt" data-dg="status" data-id="' + escapeHtml(d.id) + '">' + escapeHtml(st[1]) + ' ▾</button>' + (d.peticaoId ? '<button type="button" class="dg-bt dg-pbt" data-pt-abrir="' + escapeHtml(d.casoId || d.peticaoId) + '">Abrir petição</button>' : '') + '<button type="button" class="dg-bt" data-dg="ficha" data-id="' + escapeHtml(d.id) + '">Editar</button><button type="button" class="dg-bt ok" data-dg="concluir" data-id="' + escapeHtml(d.id) + '">' + ico('check', 14) + ' Concluir</button></div></div>';
 }
 function dgSvg(d, t){ return '<svg width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">' + d + '</svg>'; }
 function dgBuscaHtml(){

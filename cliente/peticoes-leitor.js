@@ -547,12 +547,12 @@ function leiClique(e){
   if (k === 'devolver'){
     var ab = p.comentarios.filter(function(x){ return x.papel === 'revisor' && x.v === p.versoes[p.versoes.length - 1].n; }).length;
     if (!ab){ toast('Escreva ao menos um comentário antes de devolver.'); return; }
-    return esJson('/api/peticoes/' + p.id + '/devolver', 'POST', {}).then(function(){ toast('Devolvida para ajustes.'); qs('overlayPetLeitor').classList.remove('show'); return ptRecarregarFolha('Devolvida para ajustes. A Inicial voltou para quem a fez.'); }).catch(function(er){ toast(er.message); });
+    return esJson('/api/peticoes/' + p.id + '/devolver', 'POST', {}).then(function(){ toast('Devolvida para ajustes.'); qs('overlayPetLeitor').classList.remove('show'); return ptRecarregarFolha('Devolvida para ajustes. ' + (p.casoId ? 'A Inicial' : 'A petição') + ' voltou para quem a fez.'); }).catch(function(er){ toast(er.message); });
   }
   if (k === 'aprovar'){
     var abertos = p.comentarios.filter(function(x){ return (x.estado || 'aberto') !== 'resolvido'; }).length;
-    if (!confirm(abertos ? 'Há ' + abertos + (abertos === 1 ? ' comentário' : ' comentários') + ' ainda não resolvido(s). Aprovar mesmo assim? A Inicial vai para "Aguardando protocolo".' : 'Aprovar a petição? A Inicial vai para "Aguardando protocolo".')) return;
-    return esJson('/api/peticoes/' + p.id + '/aprovar', 'POST', {}).then(function(){ toast('Aprovada.'); qs('overlayPetLeitor').classList.remove('show'); return ptRecarregarFolha('Aprovada. A Inicial está em "Aguardando protocolo".'); }).catch(function(er){ toast(er.message); });
+    if (!confirm(abertos ? 'Há ' + abertos + (abertos === 1 ? ' comentário' : ' comentários') + ' ainda não resolvido(s). Aprovar mesmo assim?' + (p.casoId ? ' A Inicial vai para "Aguardando protocolo".' : '') : 'Aprovar a petição?' + (p.casoId ? ' A Inicial vai para "Aguardando protocolo".' : ''))) return;
+    return esJson('/api/peticoes/' + p.id + '/aprovar', 'POST', {}).then(function(){ toast('Aprovada.'); qs('overlayPetLeitor').classList.remove('show'); return ptRecarregarFolha(p.casoId ? 'Aprovada. A Inicial está em "Aguardando protocolo".' : 'Aprovada. Quem fez a petição já pode protocolar.'); }).catch(function(er){ toast(er.message); });
   }
 }
 (function(){ window.__horusTeste = Object.assign(window.__horusTeste || {}, { leiLerPdf: leiLerPdf, leiLerDocx: leiLerDocx, leiReancorar: leiReancorar, leiAbrir: leiAbrir, leiS: leiS }); })();
