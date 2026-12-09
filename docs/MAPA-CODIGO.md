@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39106 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39112 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -11,7 +11,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 |---|---|---|---|
 | agenda-detalhe.js | 330 | agd | AGENDA: DETALHES AO TOCAR, ATALHOS DE STATUS, COPIAR O NÚMERO E MENSAGENS DE WHATSAPP |
 | agenda-importar.js | 329 | agi | IMPORTAR COMPROMISSOS DA AGENDA POR ARQUIVO |
-| agenda.js | 1065 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
+| agenda.js | 1071 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
