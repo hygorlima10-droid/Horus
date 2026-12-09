@@ -64,7 +64,7 @@ function auClienteDoCalc(x){
   if (!r) return { id: '', via: '', foraCadastro: true };
   var ids = prClienteIds(r).filter(function(i){ return !!auCliNome(i); });
   if (ids.length === 1) return { id: ids[0], via: 'cadastro' };
-  if (ids.length > 1) return { id: '', via: '', varios: true };
+  if (ids.length > 1) return { id: '', via: '', varios: true, nomes: ids.map(auCliNome).filter(Boolean) };
   var nomes = auClientesPorPartes(prPartes(r)).exatos;
   return nomes.length === 1 ? { id: nomes[0].id, via: 'nome' } : { id: '', via: '' };
 }
@@ -227,9 +227,9 @@ function auFiltrados(){
   return auS.q ? l.filter(function(x){ return auCombina(x, auS.q); }) : l;
 }
 function auItemHtml(x){
-  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), cl = auClienteDoCalc(x), nome = auCliNome(cl.id) || (x.processo ? '' : x.titulo) || 'Sem cliente';
+  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), cl = auClienteDoCalc(x), nome = auCliNome(cl.id) || (cl.varios && cl.nomes ? cl.nomes.join(' ou ') : '') || (x.processo ? '' : x.titulo) || 'Sem cliente';
   var sel = d == null ? '' : (d <= 0 ? '<span class="au-bd ok">em dia</span>' : '<span class="au-bd">' + (d === 1 ? 'há 1 dia' : 'há ' + d + ' dias') + '</span>');
-  var sub = [x.processo ? escapeHtml(x.processo) : '', escapeHtml(auNomeCenario(x.cenario)), r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal)), cl.via === 'nome' ? 'cliente achado pelo nome; abra e salve para confirmar' : (!cl.id && x.processo ? (cl.foraCadastro ? 'processo não está no cadastro' : (cl.varios ? 'processo com mais de um cliente' : 'processo sem cliente ligado')) : '')].filter(Boolean).join(' · ');
+  var sub = [x.processo ? escapeHtml(x.processo) : '', escapeHtml(auNomeCenario(x.cenario)), r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal)), cl.via === 'nome' ? 'cliente achado pelo nome; abra e salve para confirmar' : (!cl.id && x.processo ? (cl.foraCadastro ? 'processo não está no cadastro' : (cl.varios ? 'processo com mais de um cliente: abra e escolha o deste cálculo' : 'processo sem cliente ligado')) : '')].filter(Boolean).join(' · ');
   return '<div class="au-it au-it2"><div class="au-it-l"><div class="au-it-t"><b>' + escapeHtml(nome) + '</b><span class="v">' + auRs(r.total) + '</span></div><small>' + sub + ' ' + sel + '</small>' +
     '<div class="au-acts" style="margin:6px 0 0"><button type="button" class="btn btn-primary au-sm" data-au-a="refazer" data-id="' + id + '">Refazer até hoje</button><button type="button" class="btn btn-ghost au-sm" data-au-a="abrir" data-id="' + id + '">Abrir</button><button type="button" class="btn btn-ghost au-sm" data-au-a="menu" data-id="' + id + '" aria-label="Mais opções" title="Mais opções">⋯</button></div>' +
     (auS.menu === x.id ? '<div class="au-acts au-mn"><button type="button" class="btn btn-ghost au-sm" data-au-a="arquivar" data-id="' + id + '">' + (x.arquivado ? 'Tirar dos arquivados' : 'Arquivar') + '</button><button type="button" class="btn btn-ghost au-sm" data-au-a="apagar" data-id="' + id + '">Apagar</button></div>' : '') + '</div></div>';

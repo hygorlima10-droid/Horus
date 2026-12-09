@@ -39,6 +39,7 @@ const PR = process.env.PRINTS || '', foto = async (p, nome) => { if (PR) await p
 const texto = (p, sel) => p.evaluate((s) => (document.querySelector(s) || { innerText: '' }).innerText.replace(/\s+/g, ' '), sel);
 const ana = await abrir('ana');
 check(await ana.evaluate(() => { const b = document.getElementById('cvFabBtn'); return !!b && getComputedStyle(b).display !== 'none'; }), 'o botão flutuante de conversas aparece');
+check(await ana.evaluate(() => (document.querySelector('#cvFabBtn use') || { getAttribute: () => '' }).getAttribute('href') === '#ic-conversas'), 'o botão flutuante usa o mesmo ícone da aba Conversas');
 const pos = await ana.evaluate(() => { const c = document.getElementById('cvFabBtn').getBoundingClientRect(), n = document.getElementById('fabNew').getBoundingClientRect(); return { cR: c.right, nL: n.left, cT: c.top, nT: n.top, cW: c.width }; });
 check(pos.cR <= pos.nL && Math.abs(pos.cT - pos.nT) < 3, 'fica ao lado do botão + (à esquerda, na mesma altura)');
 const n0 = await ana.evaluate(() => window.cvTeste.msgs());

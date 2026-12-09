@@ -268,7 +268,7 @@ function cvIrPara(tipo, ref){
   cvCarregar().then(function(){ cvSelecionar(id); });
 }
 /* ---------- botão flutuante 💬 (ao lado do +): folha compacta com a lista e a conversa; "Ampliar" vai para a aba Conversas ---------- */
-var CV_ICONE = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></svg>';
+var CV_ICONE = '<svg width="24" height="24" aria-hidden="true"><use href="#ic-conversas"/></svg>';   /* o mesmo ícone da aba Conversas do menu */
 function cvFabMontar(){
   if (qs('cvFabBtn') || !window.__SERVIDOR) return;
   cvCss();
