@@ -77,9 +77,11 @@ function ppCartao(p, semProc){
   }
   if ((p.status === 'ajustar' || p.status === 'duvida') && meu) b += '<button type="button" class="btn btn-primary" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Corrigir e reenviar</button>';
   if (p.status === 'de_acordo' && (meu || ppConfere())) b += '<button type="button" class="btn ' + (meu ? 'btn-primary' : '') + '" data-pp="feito" data-id="' + escapeHtml(p.id) + '">Marcar como feito</button>';
-  if (p.status === 'a_conferir' && meu) b += '<button type="button" class="btn" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Editar</button>';
-  if (p.status !== 'de_acordo' && p.status !== 'feito' && (meu || eu.papel === 'proprietario')) b += '<button type="button" class="btn" data-pp="excluir" data-id="' + escapeHtml(p.id) + '">Excluir</button>';
+  var mais = '';   /* Editar e Excluir ficam atrás do "⋯": o cartão mostra só o que se faz no dia a dia */
+  if (p.status === 'a_conferir' && meu) mais += '<button type="button" class="btn" data-pp="editar" data-id="' + escapeHtml(p.id) + '">Editar</button>';
+  if (p.status !== 'de_acordo' && p.status !== 'feito' && (meu || eu.papel === 'proprietario')) mais += '<button type="button" class="btn" data-pp="excluir" data-id="' + escapeHtml(p.id) + '">Excluir</button>';
   if (typeof cvBotao === 'function') b += cvBotao('passo', p.id, p.titulo || '');
+  if (mais) b += '<details class="pp-mais"><summary class="btn" aria-label="Mais ações" title="Mais ações">⋯</summary><div class="pp-mm">' + mais + '</div></details>';
   var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' + (p.medida ? '<span class="pp-pz">' + escapeHtml(p.medida) + '</span>' : '') +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
@@ -307,7 +309,8 @@ function ppCss(){
     '.pp-pz{font-size:var(--t2);color:var(--ink-soft)}.pp-venc,.pp-par{font-size:var(--t1);font-weight:700;color:#c0392b}.pp-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pp-b .btn{min-height:40px}' +
     '.pp-vazio,.pp-ajuda{display:flex;flex-direction:column;gap:4px;border:1px dashed var(--border);border-radius:12px;padding:16px;color:var(--ink-soft);grid-column:1/-1}.pp-vazio b,.pp-ajuda b{color:var(--ink)}.pp-ajuda{margin:0 0 10px}.pp-ajuda ol{margin:4px 0 4px 18px;padding:0}' +
     '.pp-form{display:flex;flex-direction:column;gap:8px}.pp-lb{font-weight:700;font-size:var(--t2);margin-top:4px}.pp-sel{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:8px 12px}.pp-sel span{display:flex;flex-direction:column;min-width:0}.pp-sel small,.pp-pick-i small{color:var(--ink-soft)}' +
-    '.pp-pick-l{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}.pp-pick-i{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:inherit;font:inherit;padding:10px 12px;min-height:44px;cursor:pointer}';
+    '.pp-mais{position:relative}.pp-mais>summary{list-style:none;background:buttonface;color:buttontext;min-width:44px;justify-content:center;padding-left:12px;padding-right:12px}.pp-mais>summary::-webkit-details-marker{display:none}.pp-mm{position:absolute;right:0;bottom:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 6px 18px rgba(0,0,0,.18)}.pp-mm .btn{justify-content:flex-start}'+
+    '.pp-pick-l{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}.pp-pick-i{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:inherit;font:inherit;padding:10px 12px;min-height:44px;cursor:pointer}';
   document.head.appendChild(st);
 }
 /* ---------- Central de atenção (tela Início): um aviso só, "N passos esperando você", vermelho se algum está parado ---------- */

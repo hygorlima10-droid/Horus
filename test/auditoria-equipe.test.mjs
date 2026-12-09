@@ -23,12 +23,14 @@ await caio('POST', '/api/conversa/msg', { tipo: 'processo', ref: '00000011120248
 await ana('POST', '/api/conversa/decisao', { id: rp.j.conversa.id, msg: rp.j.conversa.msgs[0].id, marcar: true });
 await ana('POST', '/api/conversa/msg', { tipo: 'rev', ref: CID, txt: 'Revisor, pode olhar o valor da causa?' });
 
+for (let i = 0; i < 8; i++) await dono('POST', '/api/db/processos', { numero: '55' + String(i).padStart(5, '0') + '-20.2026.8.09.0123', partes: i % 2 ? 'BANCO DA AMAZONIA SA, BANCO DO BRASIL SA, BANCO SANTANDER (BRASIL) S.A. e mais 1' : 'BANCO BRADESCO SA x MAURO CESAR ANTONIO DA SILVA FERREIRA MESSIAS', clienteIds: [], honorarios: 'sem', arquivado: false, origem: 'manual', criadoEm: new Date().toISOString() });
+
 // ---- instrumentos
 const AUDIT = `(rootSel) => {
   const root = document.querySelector(rootSel); if (!root) return { erro: 'sem raiz ' + rootSel };
   const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
   const nome = (e) => ((e.getAttribute('data-pp') || e.getAttribute('data-cv') || e.getAttribute('data-rw') || e.getAttribute('data-pta') || e.getAttribute('data-pbd') || e.id || String(e.className).split(' ')[0] || e.tagName) + ':' + String(e.textContent || e.placeholder || '').trim().replace(/\\s+/g, ' ').slice(0, 24));
-  const vw = innerWidth, vh = innerHeight, out = { sobraH: document.documentElement.scrollWidth - vw, pequenos: [], sobrepostos: [], cobertos: [], cortados: [], fora: [], estilos: [] };
+  const vw = innerWidth, vh = innerHeight, out = { sobraH: document.documentElement.scrollWidth - vw, pequenos: [], sobrepostos: [], cobertos: [], cortados: [], fora: [], vazando: [], estilos: [] };
   const rodar = () => {
     const todos = [...root.querySelectorAll('button,a[href],input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]),select,textarea')].filter(vis);
     const ponto = (e) => { const r = e.getBoundingClientRect(); const x = Math.min(Math.max(r.left + r.width / 2, 0), vw - 1), y = Math.min(Math.max(r.top + r.height / 2, 0), vh - 1); return document.elementFromPoint(x, y); };
@@ -43,6 +45,7 @@ const AUDIT = `(rootSel) => {
     });
     els.forEach((e, i) => { const r = rs[i], n = nome(e);
       if ((r.height < 36 || (e.tagName === 'BUTTON' && r.width < 32)) && !out.pequenos.some((x) => x[0] === n)) out.pequenos.push([n, Math.round(r.width), Math.round(r.height)]);
+      if (e.tagName === 'BUTTON' && e.scrollHeight > e.clientHeight + 2 && !out.vazando.includes(n)) out.vazando.push(n);   // o texto passa da borda do botão (cartão espremido por outro)
       if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible' && !out.cortados.includes(n)) out.cortados.push(n);
       if (e.tagName === 'BUTTON') { const cs = getComputedStyle(e); out.estilos.push({ k: String(e.className).split(' ').filter(Boolean).slice(0, 2).join('.') || 'button', h: Math.round(r.height), raio: cs.borderRadius, fonte: cs.fontSize, peso: cs.fontWeight, fundo: cs.backgroundColor }); }
     });
@@ -64,7 +67,8 @@ const tela = async (p, quem, larg, nome, raiz) => {
   const a = await p.evaluate(`(${AUDIT})(${JSON.stringify(raiz)})`);
   if (PR) await p.screenshot({ path: PR + '/' + nome + '-' + quem + '-' + larg + '.png' });
   relatorio.push({ nome, quem, larg, raiz, ...a });
-  const ruim = (a.sobraH > 1 ? 1 : 0) + (a.sobrepostos || []).length + (a.cobertos || []).length + (a.fora || []).length + (a.cortados || []).length;
+  const ruim = (a.sobraH > 1 ? 1 : 0) + (a.sobrepostos || []).length + (a.cobertos || []).length + (a.fora || []).length + (a.cortados || []).length + (a.vazando || []).length;
+  if ((a.vazando || []).length) check(false, nome + ' · ' + quem + ' · ' + larg + 'px: texto passa da borda do botão: ' + a.vazando.join(' | '));
   console.log('  ' + (ruim ? 'ACHADO ' : 'ok     ') + nome + ' · ' + quem + ' · ' + larg + 'px' + (a.erro ? ' · ' + a.erro : '') + (a.sobraH > 1 ? ' · rolagem lateral ' + a.sobraH : '') + ((a.sobrepostos || []).length ? ' · sobrepostos: ' + a.sobrepostos.join(' | ') : '') + ((a.cobertos || []).length ? ' · cobertos: ' + a.cobertos.map((x) => x.join('→')).join(' | ') : '') + ((a.fora || []).length ? ' · fora: ' + a.fora.join(' | ') : '') + ((a.cortados || []).length ? ' · cortados: ' + a.cortados.join(' | ') : '') + ((a.pequenos || []).length ? ' · pequenos: ' + a.pequenos.map((x) => x.join(' ')).join(' | ') : ''));
 };
 const fecha = (p) => p.evaluate(() => document.querySelectorAll('.overlay.show').forEach((o) => o.classList.remove('show')));
@@ -117,6 +121,18 @@ for (const larg of [1280, 390]) {
   // revisor Bruno: folha de revisão de uma Inicial
   const b = await abrir('bruno', larg);
   await clicaTab(b, 'revisoes'); await b.waitForSelector('#rwWrap .rw-card', { timeout: 8000 }); await b.locator('#rwCorpo .rw-card', { hasText: 'Cliente Um' }).locator('[data-rw="abrir"]').first().click(); await b.waitForSelector('#overlayPet.show [data-pta="aprovar"]', { timeout: 8000 }); await tela(b, 'bruno', larg, 'folha-inicial-revisor', '#overlayPet');
+  // proprietário: lista de processos (nomes compridos) do formulário de passo e da escolha da revisão: nenhum cartão espremido nem texto por cima de outro
+  const d = await abrir('dono', larg);
+  await clicaTab(d, 'passos'); await d.waitForSelector('#ppWrap [data-pp="novo"]', { timeout: 8000 }); await d.click('#ppWrap [data-pp="novo"]'); await d.waitForSelector('#overlayPpNovo .pp-pick-i', { timeout: 8000 });
+  await tela(d, 'dono', larg, 'passos-novo-lista-comprida', '#overlayPpNovo');
+  const esp = await d.evaluate(() => [...document.querySelectorAll('#overlayPpNovo .pp-pick-i')].filter((e) => e.scrollHeight > e.clientHeight + 1).length);
+  const n = await d.evaluate(() => document.querySelectorAll('#overlayPpNovo .pp-pick-i').length);
+  check(n >= 8 && esp === 0, 'lista de processos do passo (' + larg + 'px): ' + n + ' cartões, nenhum com texto passando da borda (' + esp + ')');
+  const sob = await d.evaluate(() => { const r = [...document.querySelectorAll('#overlayPpNovo .pp-pick-i')].map((e) => e.getBoundingClientRect()); let k = 0; for (let i = 1; i < r.length; i++) if (r[i].top < r[i - 1].bottom - 1) k++; return k; });
+  check(sob === 0, 'lista de processos do passo (' + larg + 'px): um cartão não entra no outro (' + sob + ')');
+  await fecha(d);
+  check(d.erros.length === 0, 'sem erros de script (dono, ' + larg + '): ' + d.erros.join(' | '));
+  await d.context().close();
   await a.context().close(); await c.context().close(); await b.context().close();
 }
 if (PR) fs.writeFileSync(PR + '/auditoria.json', JSON.stringify(relatorio, null, 1));

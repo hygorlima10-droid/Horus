@@ -442,9 +442,14 @@ function pbCriarAudienciaLivre(p){
   var v = pbVinculo(p.processo);
   agAbrir(null, { tipo: 'audiencia', titulo: 'Audiência', processo: p.numero || p.processo, cliente: pbNomeParte(p, v), data: '', hora: '', audTipo: '', modalidade: '', local: [p.tribunal, p.orgao].filter(Boolean).join(' · '), link: '', audPubId: p.id });
 }
+/* botão único "Agendar": com audiência futura achada no texto e ainda fora da Agenda, já abre como audiência com data e hora; senão abre como tarefa (o editor troca para audiência ou prazo) */
+function pbAgendar(id){
+  var p = pbPub(id); if (!p) return; var a = pbAudDe(p);
+  if (a && !pbAudNaAgenda(p, a)) pbCriarAudiencia(id); else pbCriarTarefa(id);
+}
 function pbCriarTarefa(id){
   var p = pbPub(id); if (!p) return; var v = pbVinculo(p.processo);
-  agAbrir(null, { tipo: 'tarefa', titulo: 'Providência' + (p.tipo ? ' — ' + p.tipo : ''), processo: p.numero || p.processo, cliente: pbNomeParte(p, v), data: '', audPubId: p.id });   /* audPubId só guarda a origem (aparece "via publicação"); não confirma prazo da publicação */
+  agAbrir(null, { tipo: 'tarefa', titulo: 'Providência' + (p.tipo ? ' — ' + p.tipo : ''), processo: p.numero || p.processo, cliente: pbNomeParte(p, v), data: '', local: [p.tribunal, p.orgao].filter(Boolean).join(' · '), audPubId: p.id });   /* o local vai junto para quem trocar para Audiência no editor; audPubId só guarda a origem (aparece "via publicação"); não confirma prazo da publicação */
 }
 function pbCriarAudiencia(id, livre){
   var p = pbPub(id), a = p && pbAudDe(p); if (!p) return;
@@ -728,10 +733,16 @@ function pbDestratarDeAgenda(pubId){
 }
 /* conversa e próximo passo a partir da publicação (não aparecem para o familiar) */
 function pbEquipeOk(){ var e = (typeof cvEu === 'function' ? cvEu() : {}); return !!window.__SERVIDOR && e.papel !== 'familiar' && typeof cvBotao === 'function' && typeof ppDePublicacao === 'function'; }
-function pbEquipeHtml(p){
-  if (!pbEquipeOk()) return '';
+/* UMA seção de providências na publicação (antes eram 5 botões em duas seções): Agendar (audiência, prazo ou tarefa: o próprio editor da Agenda escolhe o tipo),
+   o botão de quem pede/ordena (estagiário: Próximo passo para o advogado conferir; advogado/proprietário: Delegar tarefa direto) e a Conversa. */
+function pbProvidenciasHtml(p){
+  var eq = pbEquipeOk(), est = eq && typeof ppConfere === 'function' && !ppConfere();
   var tit = 'Publicação' + (p.tipo ? ' · ' + p.tipo : '') + ' — ' + (p.numero || p.processo || '') + (p.data ? ' (' + fmtData(p.data).slice(0, 5) + ')' : '');
-  return '<div class="pb-sec"><div class="pb-sec-t">Equipe</div><div class="saldo-data">Combine com a equipe sobre esta publicação, ou escreva o próximo passo para o advogado conferir (o prazo e o texto já vêm sugeridos).</div><div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-pbd="passo">Escrever próximo passo</button>' + cvBotao('pub', p.id, tit) + '</div></div>';
+  var dl = pbDelegadasDe(p);
+  return '<div class="pb-sec"><div class="pb-sec-t">Providências</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-pbd="agendar">Agendar</button>' +
+    (est ? '<button type="button" class="btn btn-ghost pb-b" data-pbd="passo">Próximo passo</button>' : '<button type="button" class="btn btn-ghost pb-b" data-pbd="delegada">Delegar tarefa</button>') +
+    (eq ? cvBotao('pub', p.id, tit, 'btn-ghost pb-b') : '') + '</div>' +
+    (dl.length ? '<div class="pb-tags" style="margin-top:8px">' + dl.map(function(t){ return pbdgEtiqueta(t, 'data-pbd'); }).join('') + '</div>' : '') + '</div>';
 }
 function pbCartao(p){
   var v = pbVinculo(p.processo), pz = pbPrazoGrupo(p), cls = pbClasseTipo(p.tipo), tags = '', mem = pbMembros(p), lida = pbLidaG(p), semPz = pbSemPrazoG(p);
@@ -798,8 +809,7 @@ function pbMontarDetalhe(){
     else if (a === 'naoe'){ pbMarcar(pbMembros(pbPub(pbDetId)).map(function(x){ return x.id; }), { semPrazo: true, lida: true }); d.classList.remove('show'); toast('Marcada como sem prazo.'); }
     else if (a === 'manual'){ var m = qs('pbManualBox'); m.style.display = m.style.display === 'none' ? '' : 'none'; }
     else if (a === 'aud') pbCriarAudiencia(pbDetId);
-    else if (a === 'aud-livre') pbCriarAudiencia(pbDetId, true);
-    else if (a === 'tarefa') pbCriarTarefa(pbDetId);
+    else if (a === 'agendar') pbAgendar(pbDetId);
     else if (a === 'delegada') pbCriarDelegada(pbDetId);
     else if (a === 'passo') ppDePublicacao(pbDetId);
     else if (a === 'dgt'){ d.classList.remove('show'); dgAbrirFicha(b.getAttribute('data-tid')); }
@@ -841,8 +851,7 @@ function pbDesenharDetalhe(){
   else h += '<div class="saldo-data">Não consegui buscar o texto completo (' + escapeHtml(t.motivo || 'erro') + '). Abaixo, o trecho guardado.</div><div class="pb-texto">' + escapeHtml(p.trecho || '') + '</div>';
   h += '<div class="pb-acts">' + (p.link ? '<a class="btn btn-ghost pb-b" href="' + escapeHtml(p.link) + '" target="_blank" rel="noopener noreferrer">Abrir original no tribunal ↗</a>' : '') + '<button type="button" class="btn btn-ghost pb-b" data-pbd="copiar">Copiar texto</button></div>' +
     '<div class="pb-acts">' + (!v ? '<button type="button" class="btn btn-primary pb-b" data-pbd="cadastrar">Cadastrar processo</button>' : '<button type="button" class="btn btn-ghost pb-b" data-pbd="irproc">Abrir o processo</button>' + (v.arquivado ? '<button type="button" class="btn btn-primary pb-b" data-pbd="reabrirproc">Reabrir processo</button>' : '')) + '<button type="button" class="btn btn-ghost pb-b" data-pbd="alternalida">' + (pbLidaG(p) ? 'Marcar como não lida' : 'Marcar como lida') + '</button></div></div>';
-  { var au0 = pbAudDe(p); h += '<div class="pb-sec"><div class="pb-sec-t">Agenda e tarefas</div><div class="saldo-data">Cadastre a partir desta publicação, mesmo que o app não tenha reconhecido nada no texto. Audiência e tarefa vão para a Agenda; a tarefa delegada vai para a aba Delegadas.</div><div class="pb-acts">' + (au0 ? '' : '<button type="button" class="btn btn-ghost pb-b" data-pbd="aud-livre">Criar audiência</button>') + '<button type="button" class="btn btn-ghost pb-b" data-pbd="tarefa">Criar tarefa</button><button type="button" class="btn btn-ghost pb-b" data-pbd="delegada">Criar tarefa delegada</button></div>' + (function(){ var dl = pbDelegadasDe(p); return dl.length ? '<div class="pb-tags" style="margin-top:8px">' + dl.map(function(t){ return pbdgEtiqueta(t, 'data-pbd'); }).join('') + '</div>' : ''; })() + '</div>'; }
-  h += pbEquipeHtml(p);
+  h += pbProvidenciasHtml(p);
   h += '<div class="pb-sec pb-ia" id="pbPrazoBox">';
   if (pz){
     h += '<div class="pb-sec-t">Prazo confirmado</div><div class="pb-prazo-ok"><b>' + escapeHtml(fmtData(pz.data)) + '</b> <span>(' + escapeHtml(pbDiaSem(pz.data)) + ')</span><div class="saldo-data">' + escapeHtml(pz.descricao || '') + (pz.concluido ? ' · cumprido' : '') + '</div>' + (pz.trabalhar && pz.trabalhar < pz.data ? '<div class="saldo-data">Trabalhar na peça até <b>' + escapeHtml(fmtData(pz.trabalhar)) + '</b></div>' : '') + '</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" id="pbVerPrazo">Abrir prazo</button></div>';

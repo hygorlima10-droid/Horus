@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39203 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39106 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -11,7 +11,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 |---|---|---|---|
 | agenda-detalhe.js | 330 | agd | AGENDA: DETALHES AO TOCAR, ATALHOS DE STATUS, COPIAR O NÚMERO E MENSAGENS DE WHATSAPP |
 | agenda-importar.js | 329 | agi | IMPORTAR COMPROMISSOS DA AGENDA POR ARQUIVO |
-| agenda.js | 1067 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
+| agenda.js | 1065 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
@@ -27,14 +27,14 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | cliente-ficha.js | 283 |  | Ficha ampliada do cliente: a seção "Qualificação para procurações e contratos" no cadastro do cliente (sexo, n |
 | cliente-pj.js | 96 |  | Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa f |
 | conferencia.js | 186 | cx | CONFERIR COM O EXTRATO — o caminho de VOLTA da leitura de extratos. |
-| configuracoes.js | 56 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
+| configuracoes.js | 55 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
 | conflito.js | 68 | cfl | CONFLITO DE EDIÇÃO E CARGA SEM TETO — Fase 3, etapa 3.10 |
 | contracheque.js | 324 | ccq | CONTRACHEQUE — perfil familiar com Finanças: salário de servidor com descontos em folha, serviços extras e con |
-| conversa.js | 363 |  | CONVERSA: botão flutuante 💬 (folha compacta com "Ampliar"), dentro de um item (botão "Conversa" no cartão do P |
+| conversa.js | 369 |  | CONVERSA: botão flutuante 💬 (folha compacta com "Ampliar"), dentro de um item (botão "Conversa" no cartão do P |
 | delegada-agenda.js | 83 |  | Tarefa delegada criada de dentro de uma tarefa (ou prazo) da Agenda: serve para a tarefa COMPLEMENTAR (ex.: ti |
 | delegada-pecas.js | 137 |  | Sugestões de peças e prazos para a TAREFA DELEGADA (publicação, Agenda e a ficha da aba Delegadas). |
 | delegada-pub.js | 83 |  | Tarefa delegada criada de dentro da publicação (terceiro botão ao lado de "Criar audiência" e "Criar tarefa"). |
-| delegadas.js | 889 | dg | DELEGADAS — a "planilha" de tarefas delegadas da equipe, dentro do app (substitui a do Google Sheets). |
+| delegadas.js | 890 | dg | DELEGADAS — a "planilha" de tarefas delegadas da equipe, dentro do app (substitui a do Google Sheets). |
 | despesas.js | 110 | dsp | SUB-ABA "DESPESAS" — Finanças › Despesas (depois da PF; no familiar, depois de "Salário e fixos") |
 | documentos.js | 299 | dcm | DOCUMENTOS — "Enviar documentos": além do extrato, o app lê boleto, Pix "copia e cola" e comprovante de pagame |
 | duplicidade.js | 82 | dup | TAREFA OU PRAZO JÁ EXISTENTE — antes de cadastrar, o app olha o MESMO PROCESSO e avisa se já há algo parecido: |
@@ -57,7 +57,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | minutas.js | 507 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
 | modulo-financeiro.js | 436 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 232 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
-| modulo.js | 387 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
+| modulo.js | 398 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 155 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
@@ -69,11 +69,10 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | pergunte.js | 436 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
 | peticoes.js | 282 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
-| planilha.js | 123 | pl | PLANILHA DE TAREFAS — Controle de Petições e Tarefas (Google Sheets) ⇄ Agenda, nos dois sentidos |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1180 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
-| proximos-passos.js | 330 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
-| publicacoes.js | 999 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
+| proximos-passos.js | 333 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
+| publicacoes.js | 1008 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
 | quadros.js | 108 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 305 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
 | redistribuir.js | 163 |  | Redistribuir saldo — parcelas dos honorários (ficha da Inicial) e do Acordo. |
@@ -105,16 +104,17 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/conversa.js | 178 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
-| src/index.js | 803 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/index.js | 804 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
 | src/migracao.js | 21 | Migrações de dados que rodam sozinhas, uma vez, na primeira requisição depois da atualização. Cada uma é uma ú |
 | src/minutas.js | 277 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
 | src/paginas.js | 44 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
+| src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
 | src/peticoes.js | 401 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
-| src/planilha.js | 479 | Planilha "Controle de Petições e Tarefas" (Google Sheets) ⇄ Agenda do Horus, nos dois sentidos. |
+| src/planilha.js | 17 | Planilha do Google (Controle de Petições): a ligação foi DESATIVADA por decisão do dono (9/12) — hoje as taref |
 | src/politica.js | 274 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |
 | src/responsaveis.js | 156 | Advogados responsáveis (Fase 5, etapa 5.4): |

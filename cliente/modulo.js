@@ -60,6 +60,16 @@ function mdRolarAtivas(){
     var l = a.offsetLeft - 14, r = a.offsetLeft + a.offsetWidth + 14;
     if (l < b.scrollLeft) b.scrollLeft = Math.max(0, l); else if (r > b.scrollLeft + b.clientWidth) b.scrollLeft = r - b.clientWidth;
   });
+  mdDicaRolar();
+}
+/* aviso de que há mais abas para o lado: a ponta com abas escondidas some em degradê (sem texto nem botão) */
+function mdDicaRolar(){
+  Array.prototype.forEach.call(document.querySelectorAll('.md-abas'), function(b){
+    if (!b.offsetParent) return;
+    var sobra = b.scrollWidth - b.clientWidth;
+    b.classList.toggle('md-dir', sobra > 4 && b.scrollLeft < sobra - 4); b.classList.toggle('md-esq', sobra > 4 && b.scrollLeft > 4);
+    if (!b.getAttribute('data-mdrol')){ b.setAttribute('data-mdrol', '1'); b.addEventListener('scroll', mdDicaRolar, { passive: true }); }
+  });
 }
 (function(){ var t = null; try{ new MutationObserver(function(){ clearTimeout(t); t = setTimeout(mdRolarAtivas, 60); }).observe(document.body, { childList: true, subtree: true }); }catch(e){} })();
 function mdCss(){
@@ -68,6 +78,7 @@ function mdCss(){
   st.textContent =
     '.md-abas{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;padding-bottom:1px;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border);margin:0 0 12px}.md-abas::-webkit-scrollbar{display:none}' +
     '.md-abas button{flex:none;appearance:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px 9px;font:inherit;font-size:var(--t3);font-weight:700;color:var(--ink-soft);white-space:nowrap;cursor:pointer;margin-bottom:-1px;border-radius:8px 8px 0 0}' +
+    '.md-abas.md-dir{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)}.md-abas.md-esq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent)}.md-abas.md-dir.md-esq{-webkit-mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent)}' +
     '.md-abas button:hover{color:var(--ink)}.md-abas button.on{color:var(--ink);border-bottom-color:#C98500}' +
     '.md-abas button:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}' +
     '.md-abas .md-n{display:inline-block;min-width:18px;padding:1px 6px;border-radius:99px;background:rgba(217,59,59,.14);color:var(--urgente,#D93B3B);font-size:11px;font-weight:800;text-align:center;margin-left:2px}' +

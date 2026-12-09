@@ -126,6 +126,7 @@ function dgSalvarCampos(id, patch, desfazer, opcoes){
   return pbApi('/api/db/delegadas/' + encodeURIComponent(id) + '?mesclar=1', 'PUT', patch).then(function(r){
     var novo = r && r.doc ? Object.assign({}, r.doc, { id: id }) : Object.assign({}, d, patch);
     aplicar(novo); if (!opcoes.semRender) dgRender();
+    if (novo.passoId && dgFeita(novo)){ try{ if (typeof ppCarregar === 'function') ppCarregar(); }catch(e){} }   /* o servidor conclui o passo e o item da Agenda; atualiza a aba Próximos passos */
     if (desfazer) toast('Salvo.', 'Desfazer', function(){ pbApi('/api/db/delegadas/' + encodeURIComponent(id) + '?mesclar=1', 'PUT', Object.assign({}, antes, { atualizadoEm: new Date().toISOString() })).then(function(r2){ aplicar(r2 && r2.doc ? Object.assign({}, r2.doc, { id: id }) : Object.assign({}, dgDoc(id) || d, antes)); dgRender(); }).catch(function(e){ toast('Não consegui desfazer: ' + e.message); }); });
     return novo;
   }).catch(function(e){ toast('Não consegui salvar: ' + e.message); dgCarregar(); });

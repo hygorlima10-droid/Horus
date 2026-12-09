@@ -11,11 +11,12 @@ import { checarRotaDjen, checarAcessoColecao, linhasVisiveis, autorizarGravacao,
 import { garantirMigracoes } from './migracao.js';
 import { restauracaoRotas } from './restauracao.js';
 import { usuariosRotas } from './usuarios.js';
+import { sincronizarPasso } from './passos.js';
 import { avisarAtividade, avisarRepasseA, avisarRecebimentoA, prefsDe, equipeDe, limparPrefs, PREFS_PADRAO, EQUIPE_PADRAO, textoSemanal, usuariosAtivos } from './avisos.js';
 import { indicesRotas, buscarIndices } from './indices.js';
 import { atualizacaoRotas, buscarAtualizacao } from './indices-atualizacao.js';
 import { calendarioRotas, calendarioFeed } from './calendario.js';
-import { planilhaRotas, planilhaSync } from './planilha.js';
+import { planilhaRotas } from './planilha.js';
 import { equipeRotas, semAdvogadoRotas, agendaRotas } from './responsaveis.js';
 import { peticoesRotas, somarOp, r2Bloqueado } from './peticoes.js';
 import { minutasRotas } from './minutas.js';
@@ -632,11 +633,12 @@ async function api(request, env, partes, auth) {
       if (atual && atual.atualizado > base && atual.dados !== JSON.stringify(dados)) return json({ error: { code: 'conflict', message: 'Este registro foi alterado em outro aparelho.' }, atual: { id, data: JSON.parse(atual.dados), v: atual.atualizado } }, 409);
     }
     const ts = Date.now();
-    if (!registraColecao(colecao)) { await stmtGravar(env, colecao, id, dados, ts).run(); return json({ ok: true, v: ts, ...(mesclado ? { doc: dados } : {}) }); }
+    if (!registraColecao(colecao)) { await stmtGravar(env, colecao, id, dados, ts).run(); await sincronizarPasso(env, colecao, id, dados); return json({ ok: true, v: ts, ...(mesclado ? { doc: dados } : {}) }); }
     const antes = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(colecao, id).first();
     const antesObj = antes ? JSON.parse(antes.dados) : null, mud = antesObj ? mudancas(antesObj, dados) : [];
-    if (antesObj && !mud.length) { await stmtGravar(env, colecao, id, dados, ts).run(); return json({ ok: true, v: ts, ...(mesclado ? { doc: dados } : {}) }); }   // nada mudou de verdade (só campos de controle): grava, mas não há o que registrar
+    if (antesObj && !mud.length) { await stmtGravar(env, colecao, id, dados, ts).run(); await sincronizarPasso(env, colecao, id, dados); return json({ ok: true, v: ts, ...(mesclado ? { doc: dados } : {}) }); }   // nada mudou de verdade (só campos de controle): grava, mas não há o que registrar
     await env.DB.batch([stmtGravar(env, colecao, id, dados, ts), stmtRegistro(env, antesObj ? { op: 'alterou', colecao, id, titulo: tituloDe(colecao, dados), mud, dados, ...autorDe(auth) } : { op: 'criou', colecao, id, titulo: tituloDe(colecao, dados), dados, ...autorDe(auth) })]);
+    await sincronizarPasso(env, colecao, id, dados);
     await avisarAtividade(env, enviarAviso, { colecao, id, antes: antesObj, depois: dados, acao: antesObj ? 'alterou' : 'criou', auth });
     return json({ ok: true, v: ts, ...(mesclado ? { doc: dados } : {}) });
   }
@@ -773,7 +775,6 @@ async function tratar(request, env, ctx) {
     if (url.pathname === '/sair') return new Response(null, { status: 303, headers: { location: '/login', 'set-cookie': 'sessao=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0' } });
   }
   if (url.pathname === '/api/enviar') return enviar(request, env);   // autenticada por token próprio
-  if (url.pathname === '/api/planilha-sync') return planilhaSync(request, env, { enviarAviso });   // o script da planilha (Apps Script) chama com a chave secreta no cabeçalho
   let auth = null;
   if (!antigo) {
     auth = await autenticar(request, env);

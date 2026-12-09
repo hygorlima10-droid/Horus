@@ -22,9 +22,9 @@ const abrirPub = async (id) => {
 
 console.log('\n— o botão na ficha da publicação');
 await abrirPub('103');
-const botoes = await p.evaluate(() => [...document.querySelectorAll('#overlayPb [data-pbd="aud-livre"], #overlayPb [data-pbd="tarefa"], #overlayPb [data-pbd="delegada"]')].map((b) => b.textContent.trim()));
-check(botoes.join('|') === 'Criar audiência|Criar tarefa|Criar tarefa delegada', 'a seção tem os três botões, o novo por último: ' + botoes.join(' | '));
-check(/agenda e tarefas/i.test(await p.locator('#overlayPb').innerText()), 'a seção passou a se chamar "Agenda e tarefas"');
+const botoes = await p.evaluate(() => [...document.querySelectorAll('#overlayPb [data-pbd="agendar"], #overlayPb [data-pbd="delegada"]')].map((b) => b.textContent.trim()));
+check(botoes.join('|') === 'Agendar|Delegar tarefa', 'a seção tem só dois botões de criar (Agendar e Delegar tarefa): ' + botoes.join(' | '));
+check(/providências/i.test(await p.locator('#overlayPb').innerText()) && !/Cadastre a partir desta publicação/.test(await p.locator('#overlayPb').innerText()), 'a seção se chama "Providências" e não tem texto explicativo');
 await p.click('#overlayPb [data-pbd="delegada"]'); await p.waitForTimeout(500);
 
 console.log('\n— a folha curta');

@@ -29,11 +29,12 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="publicacoes
 check(!(await page.evaluate(() => Array.from(document.querySelectorAll('.pb-card')).some(c => /CONSTRUTORA/i.test(c.innerText) && !!c.querySelector('[data-pb="aud"]')))), 'a publicação "Outros" não tem audiência reconhecida (sem o botão automático)');
 await page.click('.pb-card:has-text("CONSTRUTORA") .pb-cli'); await page.waitForTimeout(1200);
 let tx = await t('#pbCorpo');
-check(/agenda/i.test(tx) && await page.evaluate(() => !!document.querySelector('#pbCorpo [data-pbd="aud-livre"]') && !!document.querySelector('#pbCorpo [data-pbd="tarefa"]')), 'o detalhe da publicação oferece "Criar audiência" e "Criar tarefa" mesmo sem nada reconhecido');
+check(/agenda/i.test(tx) && await page.evaluate(() => document.querySelectorAll('#pbCorpo [data-pbd="agendar"]').length === 1 && !document.querySelector('#pbCorpo [data-pbd="aud-livre"], #pbCorpo [data-pbd="tarefa"]')), 'o detalhe da publicação tem UM botão "Agendar" (audiência, prazo ou tarefa) mesmo sem nada reconhecido');
 if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/pub-agenda.png' });
 /* audiência livre */
-await page.click('#pbCorpo [data-pbd="aud-livre"]'); await page.waitForTimeout(600);
+await page.click('#pbCorpo [data-pbd="agendar"]'); await page.waitForTimeout(600);
 check(await page.evaluate(() => document.getElementById('overlayAg').classList.contains('show')), 'abre o editor da Agenda');
+await page.click('#age_seg [data-v="audiencia"]'); await page.waitForTimeout(200);
 check(/CONSTRUTORA/i.test(await v('age_cli')) && (await v('age_proc')) === N && (await v('age_data')) === '' && /Morrinhos/.test(await v('age_local')) && await page.evaluate(() => document.querySelector('#age_seg .active, #age_seg .seg-btn.active').innerText) === 'Audiência', 'vem com o processo, o cliente e o órgão; a data fica para você preencher; tipo Audiência');
 await page.click('[data-age="salvar"]'); await page.waitForTimeout(300);
 check(/Escolha a data/.test(await t('#age_erro')), 'sem a data, o editor pede');
@@ -42,7 +43,7 @@ let a1 = (await ag()).find(d => d.tipo === 'audiencia');
 check(a1 && a1.data === dia(10) && a1.hora === '09:30' && a1.processo === N && a1.audPubId === '920001' && !a1.pubId && a1.audTipo === 'Instrução e julgamento', 'audiência gravada, ligada à publicação de origem, sem virar "prazo confirmado"');
 /* tarefa */
 await page.evaluate(() => { const b = document.querySelector('#overlayPb'); if (b && !b.classList.contains('show')) b.classList.add('show'); });
-await page.click('#pbCorpo [data-pbd="tarefa"]'); await page.waitForTimeout(600);
+await page.click('#pbCorpo [data-pbd="agendar"]'); await page.waitForTimeout(600);
 check(await page.evaluate(() => document.querySelector('#age_seg .seg-btn.active').innerText) === 'Tarefa' && /Providência — Outros/.test(await v('age_tit')) && (await v('age_proc')) === N, 'criar tarefa: tipo Tarefa, título sugerido "Providência — Outros" e o processo');
 await page.fill('#age_tit', 'Juntar substabelecimento'); await page.fill('#age_data', dia(4)); await page.click('[data-age="salvar"]'); await page.waitForTimeout(1200);
 const tf = (await ag()).find(d => d.tipo === 'tarefa');
