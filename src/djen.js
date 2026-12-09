@@ -16,7 +16,7 @@ const usar = (env) => { BASE = (env && env.DJEN_URL) || DJEN; ESPERA = env && en
 const FUSO_MS = -3 * 3600e3, DIA = 864e5;
 const hojeBR = () => new Date(Date.now() + FUSO_MS).toISOString().slice(0, 10);
 const somarDiasISO = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * DIA).toISOString().slice(0, 10);
-const COL_PUB = '_pub', COL_CFG = '_djen';
+export const COL_PUB = '_pub', COL_CFG = '_djen';
 const MAX_DIAS_LISTA = 400, MAX_OABS = 10, ORCAMENTO_BUSCAS = 36, MAX_LISTA = 3000;
 
 /* ---------- texto das publicações ---------- */
@@ -377,7 +377,7 @@ async function oabsSemLogin(env, cfg) {
   for (const r of results) { const u = JSON.parse(r.dados); if (u.ativo !== false) for (const k of normalizarUsuario({ ...u, id: r.id }).oabs) com.add(k); }
   return cfg.oabs.filter((o) => o.ativo && !o.principal && !com.has(chaveOab(o.numero, o.uf))).map((o) => chaveOab(o.numero, o.uf));   // a principal é a do próprio proprietário
 }
-async function visaoDePubs(env, auth, cfg, escopo) {
+export async function visaoDePubs(env, auth, cfg, escopo) {
   const dono = ehDono(auth), u = normalizarUsuario(auth && auth.usuario), porId = new Map(cfg.oabs.map((o) => [o.id, chaveOab(o.numero, o.uf)])), papel = papelDe(auth), uid = uidDe(auth);
   let todas = dono || u.papel === 'estagiario', meus = new Set(u.oabs);
   if (dono && escopo === 'meus') { todas = false; if (!meus.size) for (const o of cfg.oabs) if (o.principal) meus.add(chaveOab(o.numero, o.uf)); for (const k of await oabsSemLogin(env, cfg)) meus.add(k); }   // proprietário sem OAB indicada: a principal

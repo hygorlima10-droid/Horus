@@ -57,7 +57,7 @@ function ppQuem(p){
   if (p.status === 'de_acordo') return 'Aprovado por ' + (conf || 'quem conferiu') + ' · para ' + aut + ' fazer';
   return 'Feito por ' + (ppPrim(p.feitoNome) || aut);
 }
-function ppCartao(p){
+function ppCartao(p, semProc){
   var cls = ppClasse(p), par = ppParadaDias(p), venc = ppVencido(p), eu = ppEu(), meu = p.criadoPor === eu.id, b = '';
   if (p.status === 'a_conferir' && ppConfere()){
     b += '<button type="button" class="btn btn-primary" data-pp="deacordo" data-id="' + escapeHtml(p.id) + '">De acordo</button>' +
@@ -72,8 +72,8 @@ function ppCartao(p){
   var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
-  return '<div class="pp-card pp-c-' + cls + (par && p.status === 'a_conferir' ? ' pp-parado' : '') + '"><div class="pp-t"><b>' + escapeHtml(p.partes || p.processo || 'Processo') + '</b></div>' +
-    (p.processo ? '<div class="pp-s">' + escapeHtml(p.processo) + '</div>' : '') +
+  return '<div class="pp-card pp-c-' + cls + (par && p.status === 'a_conferir' ? ' pp-parado' : '') + '">' + (semProc ? '' : '<div class="pp-t"><b>' + escapeHtml(p.partes || p.processo || 'Processo') + '</b></div>' +
+    (p.processo ? '<div class="pp-s">' + escapeHtml(p.processo) + '</div>' : '')) +
     '<div class="pp-x">' + escapeHtml(p.titulo || '') + '</div>' +
     (p.detalhe ? '<div class="pp-s">' + escapeHtml(p.detalhe) + '</div>' : '') +
     ((p.status === 'ajustar' || p.status === 'duvida') && p.nota ? '<div class="pp-nota"><b>' + (p.status === 'duvida' ? 'Dúvida' : 'Ajustar') + ':</b> ' + escapeHtml(p.nota) + '</div>' : '') +
@@ -111,7 +111,32 @@ function ppBadge(){
   e.textContent = n > 0 ? String(n) : '';
   e.className = 'dr-n' + (n > 0 ? ' red' : '');
 }
-function ppAtualizar(){ ppBadge(); if (typeof activeTab !== 'undefined' && activeTab === 'passos') ppRender(); }
+function ppAtualizar(){ ppBadge(); if (typeof activeTab !== 'undefined' && activeTab === 'passos') ppRender(); try{ if (typeof prEquipeAtualizar === 'function') prEquipeAtualizar(); }catch(e){} }
+/* ---------- na ficha do processo (aba "Passos"): os passos deste processo e o botão de escrever um novo já com o processo escolhido ---------- */
+function ppDigs(n){ return String(n || '').replace(/\D/g, ''); }
+function ppDoProcesso(num){ var d = ppDigs(num); return d ? ppS.docs.filter(function(p){ return ppDigs(p.processo) === d; }) : []; }
+function ppAbertosDoProcesso(num){ return ppDoProcesso(num).filter(function(p){ return p.status !== 'feito'; }).length; }
+function ppFichaHtml(r){
+  ppCss(); var num = r.num, l = ppDoProcesso(num).sort(function(a, b){ return (a.status === 'feito') - (b.status === 'feito') || String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')); });
+  var partes = (typeof prPartes === 'function' ? prPartes(r) : '') || '';
+  return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Próximos passos deste processo</b><span>' + (l.length ? l.length + (l.length === 1 ? ' passo' : ' passos') : 'nenhum passo ainda') + '</span></div>' +
+    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-pp="novo-proc" data-n="' + escapeHtml(r.numero) + '" data-p="' + escapeHtml(partes) + '">＋ Novo passo</button></div></div>' +
+    '<div class="pp-lista">' + (!ppS.ok ? '<div class="pp-vazio"><b>Carregando…</b></div>' : (l.length ? l.map(function(p){ return ppCartao(p, true); }).join('') : '<div class="pp-vazio"><b>Nenhum passo para este processo</b><span>Escreva o que precisa ser feito; o advogado confere e, com "De acordo", vira tarefa com prazo na Agenda.</span></div>')) + '</div></div>';
+}
+/* ---------- vindo da Publicação: "Escrever próximo passo" abre o formulário já com o processo, o prazo (se a publicação já tem) e um texto sugerido ---------- */
+function ppDePublicacao(id){
+  var p = typeof pbPub === 'function' ? pbPub(id) : null; if (!p) return;
+  var num0 = p.numero || p.processo || '', d = ppDigs(num0), ex = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return d && ppDigs(x.numero) === d; })[0], num = (ex && ex.numero) || num0;
+  var v = null, pz = null, pc = null; try{ v = pbVinculo(p.processo); pz = pbPrazoGrupo(p); pc = pbPecaPrincipal(pbPecasDe(p)); }catch(e){}
+  var tipo = String(p.tipo || 'publicação'), quando = typeof fmtData === 'function' ? fmtData(p.data) : String(p.data || '');
+  var partes = (ex && ex.partes) || (typeof pbNomeParte === 'function' ? pbNomeParte(p, v) : '') || '';
+  ppForm(null, {
+    processo: num, partes: partes,
+    titulo: pc && pc.peca ? 'Fazer a peça: ' + pc.peca : 'Providência sobre ' + tipo.toLowerCase() + ' de ' + quando.slice(0, 5),
+    prazo: pz && pz.data && pz.data >= todayISO() ? pz.data : '',
+    detalhe: ('Publicação de ' + quando + ' (' + tipo + (p.orgao ? ' · ' + p.orgao : '') + '). ' + String(p.trecho || '')).slice(0, 600)
+  });
+}
 function ppTabAbrir(){ ppCss(); ppS.filtro = ''; ppRender(); ppCarregar(); }
 /* número no menu mesmo sem abrir a aba: carrega uma vez e a cada 2 minutos */
 function ppIniciar(){
@@ -145,10 +170,12 @@ function ppFormHtml(){
     '<label class="pp-lb" for="ppDetalhe">Observações (opcional)</label><textarea id="ppDetalhe" rows="2" maxlength="1200" placeholder="Pontos de atenção, onde achar a informação…">' + escapeHtml(f.detalhe) + '</textarea>' +
     '<div class="pp-b"><button type="button" class="btn btn-primary" data-pp="enviar">' + (f.id ? 'Reenviar para conferência' : 'Enviar para conferência') + '</button></div></div>';
 }
-function ppForm(p){
+function ppForm(p, pre){
+  ppCss();   // o formulário também abre de fora da aba (publicação, ficha do processo)
   if (typeof prOk !== 'undefined' && !prOk && typeof prCarregar === 'function') prCarregar().then(function(){ ppPickLista(); });
   ppS.pickQ = '';
   ppS.f = p ? { id: p.id, processo: p.processo || '', partes: p.partes || '', titulo: p.titulo || '', prazo: p.prazo || '', detalhe: p.detalhe || '', nota: p.nota || '', statusAntes: p.status } : { id: '', processo: '', partes: '', titulo: '', prazo: '', detalhe: '', nota: '', statusAntes: '' };
+  if (!p && pre){ ppS.f.processo = pre.processo || ''; ppS.f.partes = pre.partes || ''; ppS.f.titulo = pre.titulo || ''; ppS.f.prazo = pre.prazo || ''; ppS.f.detalhe = pre.detalhe || ''; }   // passo novo já com o processo (e, vindo de uma publicação, com o texto sugerido)
   var ov = sgMontar('overlayPpNovo', 'Próximo passo');
   if (!ov.getAttribute('data-ppov')){
     ov.setAttribute('data-ppov', '1');
@@ -229,6 +256,7 @@ document.addEventListener('click', function(e){
   if (a === 'filtro'){ ppS.filtro = b.getAttribute('data-v'); ppRender(); }
   else if (a === 'ajuda'){ ppS.ajuda = !ppS.ajuda; ppRender(); }
   else if (a === 'novo') ppForm(null);
+  else if (a === 'novo-proc') ppForm(null, { processo: b.getAttribute('data-n') || '', partes: b.getAttribute('data-p') || '' });
   else if (a === 'editar') ppForm(ppDoc(id));
   else if (a === 'pick'){ ppFormLer(); var n = b.getAttribute('data-n'), d = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return x.numero === n; })[0] || {}; ppS.f.processo = n; ppS.f.partes = d.partes || ''; ppFormDesenhar(); }
   else if (a === 'trocar'){ ppFormLer(); ppS.f.processo = ''; ppS.f.partes = ''; ppS.pickQ = ''; ppFormDesenhar(); }
@@ -247,7 +275,8 @@ document.addEventListener('input', function(e){ if (e.target && e.target.id === 
 function ppCss(){
   if (qs('ppCss')) return;
   var st = document.createElement('style'); st.id = 'ppCss';
-  st.textContent = '.pp-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.pp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.pp-h>div:first-child{display:flex;flex-direction:column}.pp-h b{font-size:var(--t5,18px)}.pp-h span{font-size:var(--t2);color:var(--ink-soft)}.pp-hb{display:flex;gap:8px}.pp-hb .btn{min-height:42px}' +
+  st.textContent = '#overlayPpNovo,#overlayPpNota{z-index:170}.pp-ficha{padding-bottom:12px}.pp-ficha .pp-lista{grid-template-columns:minmax(0,1fr)}' +
+    '.pp-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.pp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.pp-h>div:first-child{display:flex;flex-direction:column}.pp-h b{font-size:var(--t5,18px)}.pp-h span{font-size:var(--t2);color:var(--ink-soft)}.pp-hb{display:flex;gap:8px}.pp-hb .btn{min-height:42px}' +
     '.pp-barra input,.pp-pick-busca,#ppPickBusca,.pp-form input,.pp-form textarea{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.pp-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
     '.pp-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.pp-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}.pp-chip.pp-pede:not(.on){border-color:#c0392b;color:#c0392b;font-weight:700}' +
     '.pp-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.pp-card{border:1px solid var(--border);border-left:5px solid #CB863F;border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}.pp-c-comigo{border-left-color:#c0392b}.pp-c-feito{border-left-color:#1F8A4C}.pp-parado{box-shadow:0 0 0 1px #c0392b inset}' +

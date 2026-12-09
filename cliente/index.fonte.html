@@ -18938,6 +18938,13 @@ function pbDestratarDeAgenda(pubId){
   if (agDocs.some(function(x){ return x.pubId === pubId || x.audPubId === pubId; })) return;   // ainda há prazo, audiência ou tarefa ligados a ela
   pbMarcar(pbMembros(p).map(function(x){ return x.id; }), { tratada: false });
 }
+/* conversa e próximo passo a partir da publicação (não aparecem para o familiar) */
+function pbEquipeOk(){ var e = (typeof cvEu === 'function' ? cvEu() : {}); return !!window.__SERVIDOR && e.papel !== 'familiar' && typeof cvBotao === 'function' && typeof ppDePublicacao === 'function'; }
+function pbEquipeHtml(p){
+  if (!pbEquipeOk()) return '';
+  var tit = 'Publicação' + (p.tipo ? ' · ' + p.tipo : '') + ' — ' + (p.numero || p.processo || '') + (p.data ? ' (' + fmtData(p.data).slice(0, 5) + ')' : '');
+  return '<div class="pb-sec"><div class="pb-sec-t">Equipe</div><div class="saldo-data">Combine com a equipe sobre esta publicação, ou escreva o próximo passo para o advogado conferir (o prazo e o texto já vêm sugeridos).</div><div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-pbd="passo">Escrever próximo passo</button>' + cvBotao('pub', p.id, tit) + '</div></div>';
+}
 function pbCartao(p){
   var v = pbVinculo(p.processo), pz = pbPrazoGrupo(p), cls = pbClasseTipo(p.tipo), tags = '', mem = pbMembros(p), lida = pbLidaG(p), semPz = pbSemPrazoG(p);
   if (mem.length > 1) tags += '<span class="pb-tg nv">' + mem.length + ' publicações idênticas reunidas</span>';
@@ -18949,6 +18956,7 @@ function pbCartao(p){
     try{ pbDelegadasDe(p).forEach(function(t){ tags += pbdgEtiqueta(t, 'data-pb'); }); }catch(e){}
     if (!lida) dc.leuPor.forEach(function(x){ tags += '<span class="pb-tg pz">' + escapeHtml(x.nome) + (x.semPrazo ? ': não é prazo' : ' leu, sem prazo') + '</span>'; });
     else if (porOutro){ if (dc.leuPor.length) dc.leuPor.forEach(function(x){ tags += '<span class="pb-tg nv">' + (x.semPrazo ? escapeHtml(x.nome) + ': não é prazo' : 'lida por ' + escapeHtml(x.nome)) + '</span>'; }); else if (!dc.tratadas.length) tags += '<span class="pb-tg nv">lida por outra pessoa</span>'; } }
+  try{ var cvp = pbEquipeOk() ? cvDoc('pub', p.id) : null; if (cvp){ var nvp = cvNovasDe(cvp); tags += '<span class="pb-tg ' + (nvp ? 'pz' : 'nv') + '">conversa' + (nvp ? ' · ' + nvp + (nvp > 1 ? ' novas' : ' nova') : '') + '</span>'; } }catch(e){}
   if (pz) tags += '<span class="pb-tg pz">' + ico('clock', 12) + 'prazo ' + escapeHtml(fmtData(pz.data)) + (pz.concluido ? ' (cumprido)' : '') + '</span>';
   else if (!semPz && pbPecaPrincipal(pbPecasDe(p))) { var pp = pbPecaPrincipal(pbPecasDe(p)); tags += '<span class="pb-tg pz">' + ico('sparkles', 12) + escapeHtml(pp.peca.slice(0, 44)) + (pp.dias ? ' · ' + pp.dias + ' dias' : '') + '</span>'; }
   else if (p.sug && !semPz) tags += '<span class="pb-tg pz">' + ico('clock', 12) + 'sugerido: ' + p.sug.dias + (p.sug.tipo === 'corridos' ? ' dias corridos' : ' dias') + '</span>';
@@ -19005,6 +19013,7 @@ function pbMontarDetalhe(){
     else if (a === 'aud-livre') pbCriarAudiencia(pbDetId, true);
     else if (a === 'tarefa') pbCriarTarefa(pbDetId);
     else if (a === 'delegada') pbCriarDelegada(pbDetId);
+    else if (a === 'passo') ppDePublicacao(pbDetId);
     else if (a === 'dgt'){ d.classList.remove('show'); dgAbrirFicha(b.getAttribute('data-tid')); }
     else if (a === 'peca'){ var st = pbPeca[pbDetId] = pbPeca[pbDetId] || {}; st.cat = null; st.i = parseInt(b.getAttribute('data-i'), 10); pbDesenharDetalhe(); var bx = qs('pbPrazoBox'); if (bx && bx.scrollIntoView) bx.scrollIntoView(); }
     else if (a === 'catalogo') pbCatAbrir();
@@ -19045,6 +19054,7 @@ function pbDesenharDetalhe(){
   h += '<div class="pb-acts">' + (p.link ? '<a class="btn btn-ghost pb-b" href="' + escapeHtml(p.link) + '" target="_blank" rel="noopener noreferrer">Abrir original no tribunal ↗</a>' : '') + '<button type="button" class="btn btn-ghost pb-b" data-pbd="copiar">Copiar texto</button></div>' +
     '<div class="pb-acts">' + (!v ? '<button type="button" class="btn btn-primary pb-b" data-pbd="cadastrar">Cadastrar processo</button>' : '<button type="button" class="btn btn-ghost pb-b" data-pbd="irproc">Abrir o processo</button>' + (v.arquivado ? '<button type="button" class="btn btn-primary pb-b" data-pbd="reabrirproc">Reabrir processo</button>' : '')) + '<button type="button" class="btn btn-ghost pb-b" data-pbd="alternalida">' + (pbLidaG(p) ? 'Marcar como não lida' : 'Marcar como lida') + '</button></div></div>';
   { var au0 = pbAudDe(p); h += '<div class="pb-sec"><div class="pb-sec-t">Agenda e tarefas</div><div class="saldo-data">Cadastre a partir desta publicação, mesmo que o app não tenha reconhecido nada no texto. Audiência e tarefa vão para a Agenda; a tarefa delegada vai para a aba Delegadas.</div><div class="pb-acts">' + (au0 ? '' : '<button type="button" class="btn btn-ghost pb-b" data-pbd="aud-livre">Criar audiência</button>') + '<button type="button" class="btn btn-ghost pb-b" data-pbd="tarefa">Criar tarefa</button><button type="button" class="btn btn-ghost pb-b" data-pbd="delegada">Criar tarefa delegada</button></div>' + (function(){ var dl = pbDelegadasDe(p); return dl.length ? '<div class="pb-tags" style="margin-top:8px">' + dl.map(function(t){ return pbdgEtiqueta(t, 'data-pbd'); }).join('') + '</div>' : ''; })() + '</div>'; }
+  h += pbEquipeHtml(p);
   h += '<div class="pb-sec pb-ia" id="pbPrazoBox">';
   if (pz){
     h += '<div class="pb-sec-t">Prazo confirmado</div><div class="pb-prazo-ok"><b>' + escapeHtml(fmtData(pz.data)) + '</b> <span>(' + escapeHtml(pbDiaSem(pz.data)) + ')</span><div class="saldo-data">' + escapeHtml(pz.descricao || '') + (pz.concluido ? ' · cumprido' : '') + '</div>' + (pz.trabalhar && pz.trabalhar < pz.data ? '<div class="saldo-data">Trabalhar na peça até <b>' + escapeHtml(fmtData(pz.trabalhar)) + '</b></div>' : '') + '</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" id="pbVerPrazo">Abrir prazo</button></div>';
@@ -20620,6 +20630,21 @@ function prMontarFicha(){
   d.addEventListener('focusin', function(e){ if (e.target && e.target.id === 'pr_cli') prSug(); });
   d.addEventListener('focusout', function(e){ if (e.target && e.target.id === 'pr_numero' && prEd && prEd.novo){ prBuscarDados(); prBuscarDatajud(); } });
 }
+/* abas "Passos" e "Conversa" da ficha: só para a equipe (não para o familiar) e só para processo com número CNJ (a conversa se liga aos números) */
+function prEquipeOk(r){ var e = (typeof cvEu === 'function' ? cvEu() : {}); return !!window.__SERVIDOR && e.papel !== 'familiar' && /^\d{15,25}$/.test(String(r.num || '')) && typeof ppFichaHtml === 'function' && typeof cvFichaHtml === 'function'; }
+function prEquipeN(r, k){ try{ return k === 'passos' ? ppAbertosDoProcesso(r.num) : cvNovasDoProcesso(r.num); }catch(e){ return 0; } }
+function prEquipeHtml(r, k){ try{ return k === 'passos' ? ppFichaHtml(r) : cvFichaHtml(r); }catch(e){ return ''; } }
+/* quando os passos ou as conversas mudam com a ficha aberta, refaz só essas duas abas (e os números nelas), sem mexer no que se está digitando */
+function prEquipeAtualizar(){
+  var ov = qs('overlayPr'); if (!ov || !ov.classList.contains('show') || !prEd || prEd.novo) return;
+  var r = prMapa().m[prEd.num]; if (!r || !qs('prAbas')) return;
+  ['passos', 'conv'].forEach(function(k){
+    var pn = ov.querySelector('.prp[data-prp="' + k + '"]'); if (pn) pn.innerHTML = prEquipeHtml(r, k);
+    var bt = ov.querySelector('#prAbas [data-prf="aba"][data-v="' + k + '"]'); if (!bt) return;
+    var n = prEquipeN(r, k), b = bt.querySelector('.md-n');
+    if (n){ if (!b){ b = document.createElement('b'); b.className = 'md-n'; bt.appendChild(document.createTextNode(' ')); bt.appendChild(b); } b.textContent = n; } else if (b) b.remove();
+  });
+}
 function prIrAba(k){
   prEd.aba = k; var ov = qs('overlayPr'); if (!ov) return;
   Array.prototype.forEach.call(ov.querySelectorAll('.prp'), function(x){ x.classList.toggle('on', x.getAttribute('data-prp') === k); });
@@ -20891,11 +20916,11 @@ function prDesenhar(){
     var hAg = '<div class="pb-sec"><div class="pb-sec-t">Prazos e audiências (Agenda)</div>' + (pz.length ? pz.map(function(i){ var c = agChip(i); return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(i.titulo) + '</b><br><span class="saldo-data">' + escapeHtml(agTipoLinha(i)) + '</span></span><button type="button" class="btn btn-ghost pb-b" data-prf="prazo-abrir" data-v="' + escapeHtml(i.key) + '">' + escapeHtml(c.t) + ' ›</button></div>'; }).join('') : '<div class="saldo-data">Nenhum prazo aberto.</div>') + '</div>' + prAcoesFicha(true);
     var hPubs = '<div class="pb-sec"><div class="pb-sec-t">Publicações deste processo</div>' + (pubs.length ? pubs.slice(0, 8).map(function(x){ return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(x.tipo || 'Publicação') + '</b><br><span class="saldo-data">' + escapeHtml(fmtData(x.data) + ' · ' + (x.tribunal || '') + ' ' + (x.orgao || '')) + '</span></span><button type="button" class="btn btn-ghost pb-b" data-prf="pub" data-v="' + escapeHtml(x.id) + '">ver ›</button></div>'; }).join('') : '<div class="saldo-data">Nenhuma publicação nos últimos 90 dias.</div>') + '<div class="saldo-data">Publicações: dos últimos 90 dias.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="pubs-todas" data-v="' + escapeHtml(r.num) + '">Ver todas as publicações deste processo</button></div></div>';
     var hHist = '<div class="pb-sec"><div class="pb-sec-t">Histórico: quem fez o quê</div><div id="prHistC"><div class="saldo-data">Carregando…</div></div></div>';
-    var abas = [['resumo', 'Resumo'], ['agenda', 'Agenda', pz.length || ''], ['pubs', 'Publicações', pubs.length || ''], ['hon', 'Honorários'], ['dados', 'Dados'], ['hist', 'Histórico']];
+    var eq = prEquipeOk(r), abas = [['resumo', 'Resumo'], ['agenda', 'Agenda', pz.length || ''], ['pubs', 'Publicações', pubs.length || '']].concat(eq ? [['passos', 'Passos', prEquipeN(r, 'passos') || ''], ['conv', 'Conversa', prEquipeN(r, 'conv') || '']] : [], [['hon', 'Honorários'], ['dados', 'Dados'], ['hist', 'Histórico']]);
     var pane = function(k, conteudo){ return '<div class="prp' + (ab === k ? ' on' : '') + '" data-prp="' + k + '">' + conteudo + '</div>'; };
     h += prCabHtml(r, pm, arq, doc) + '<div id="prAbas">' + mdBarraHtml(abas, ab, function(k){ return 'data-prf="aba" data-v="' + k + '"'; }) + '</div>' +
       pane('resumo', '<div class="pr-res"><div class="pr-res-a">' + prTimelineHtml(r) + '</div><div class="pr-res-b">' + hProx + prAcoesFicha(false) + '</div></div>') +
-      pane('agenda', hAg) + pane('pubs', hPubs) + pane('hon', hHon) +
+      pane('agenda', hAg) + pane('pubs', hPubs) + (eq ? pane('passos', prEquipeHtml(r, 'passos')) + pane('conv', prEquipeHtml(r, 'conv')) : '') + pane('hon', hHon) +
       pane('dados', fSec('Dados do processo', hNum + hDad) + fSec('Cliente e observações', hCli + hObs) + fSec('Responsáveis', hResp) + '<div class="pb-acts">' + (arq ? '<button type="button" class="btn btn-ghost pb-b" data-prf="reabrir">Reabrir processo</button>' : '<button type="button" class="btn btn-ghost pb-b" data-prf="arquivar">Concluir e arquivar</button>') + (doc && !r.links.length ? '<button type="button" class="btn-text" data-prf="excluir" style="color:var(--urgente)">Excluir este processo</button>' : '') + '</div>') + pane('hist', hHist) +
       '<div id="prRodape"' + (/^(resumo|hon|dados)$/.test(ab) ? '' : ' hidden') + '>' + hErro + hRodape + '</div>';
   }
@@ -20905,6 +20930,7 @@ function prDesenhar(){
   if (novo){ clearInterval(prResT); prDadosResumo(); prResT = setInterval(function(){ if (!qs('pr_dadosRes') || !qs('overlayPr').classList.contains('show')){ clearInterval(prResT); return; } prDadosResumo(); }, 500); }
   if (novo){ prEd.iniPartes = qs('pr_partes').value; prEd.buscado = ''; if (qs('pr_numero').value.trim()){ prBuscarDados(); prBuscarDatajud(); } }
   else if (prEd.aba === 'hist') prHistCarregar();
+  if (!novo){ try{ if (typeof ppCarregar === 'function' && !ppS.ok) ppCarregar(); if (typeof cvCarregar === 'function' && !cvS.ok) cvCarregar(); }catch(e){} }
 }
 /* ações do processo (sem "+": rótulos simples, mesmo desenho dos botões do Início) */
 function prAcoesFicha(soAgenda){
@@ -34702,7 +34728,7 @@ function ppQuem(p){
   if (p.status === 'de_acordo') return 'Aprovado por ' + (conf || 'quem conferiu') + ' · para ' + aut + ' fazer';
   return 'Feito por ' + (ppPrim(p.feitoNome) || aut);
 }
-function ppCartao(p){
+function ppCartao(p, semProc){
   var cls = ppClasse(p), par = ppParadaDias(p), venc = ppVencido(p), eu = ppEu(), meu = p.criadoPor === eu.id, b = '';
   if (p.status === 'a_conferir' && ppConfere()){
     b += '<button type="button" class="btn btn-primary" data-pp="deacordo" data-id="' + escapeHtml(p.id) + '">De acordo</button>' +
@@ -34717,8 +34743,8 @@ function ppCartao(p){
   var meta = '<span class="pp-est pp-e-' + p.status + '">' + escapeHtml(PP_ROTULO[p.status] || p.status) + '</span>' +
     (p.prazo ? '<span class="pp-pz' + (venc ? ' pp-venc' : '') + '">prazo ' + escapeHtml(fmtData(p.prazo)) + (venc ? ' · vencido' : '') + '</span>' : '<span class="pp-pz">sem prazo</span>') +
     (par && p.status === 'a_conferir' ? '<span class="pp-par">parado há ' + par + ' dias úteis</span>' : '');
-  return '<div class="pp-card pp-c-' + cls + (par && p.status === 'a_conferir' ? ' pp-parado' : '') + '"><div class="pp-t"><b>' + escapeHtml(p.partes || p.processo || 'Processo') + '</b></div>' +
-    (p.processo ? '<div class="pp-s">' + escapeHtml(p.processo) + '</div>' : '') +
+  return '<div class="pp-card pp-c-' + cls + (par && p.status === 'a_conferir' ? ' pp-parado' : '') + '">' + (semProc ? '' : '<div class="pp-t"><b>' + escapeHtml(p.partes || p.processo || 'Processo') + '</b></div>' +
+    (p.processo ? '<div class="pp-s">' + escapeHtml(p.processo) + '</div>' : '')) +
     '<div class="pp-x">' + escapeHtml(p.titulo || '') + '</div>' +
     (p.detalhe ? '<div class="pp-s">' + escapeHtml(p.detalhe) + '</div>' : '') +
     ((p.status === 'ajustar' || p.status === 'duvida') && p.nota ? '<div class="pp-nota"><b>' + (p.status === 'duvida' ? 'Dúvida' : 'Ajustar') + ':</b> ' + escapeHtml(p.nota) + '</div>' : '') +
@@ -34756,7 +34782,32 @@ function ppBadge(){
   e.textContent = n > 0 ? String(n) : '';
   e.className = 'dr-n' + (n > 0 ? ' red' : '');
 }
-function ppAtualizar(){ ppBadge(); if (typeof activeTab !== 'undefined' && activeTab === 'passos') ppRender(); }
+function ppAtualizar(){ ppBadge(); if (typeof activeTab !== 'undefined' && activeTab === 'passos') ppRender(); try{ if (typeof prEquipeAtualizar === 'function') prEquipeAtualizar(); }catch(e){} }
+/* ---------- na ficha do processo (aba "Passos"): os passos deste processo e o botão de escrever um novo já com o processo escolhido ---------- */
+function ppDigs(n){ return String(n || '').replace(/\D/g, ''); }
+function ppDoProcesso(num){ var d = ppDigs(num); return d ? ppS.docs.filter(function(p){ return ppDigs(p.processo) === d; }) : []; }
+function ppAbertosDoProcesso(num){ return ppDoProcesso(num).filter(function(p){ return p.status !== 'feito'; }).length; }
+function ppFichaHtml(r){
+  ppCss(); var num = r.num, l = ppDoProcesso(num).sort(function(a, b){ return (a.status === 'feito') - (b.status === 'feito') || String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')); });
+  var partes = (typeof prPartes === 'function' ? prPartes(r) : '') || '';
+  return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Próximos passos deste processo</b><span>' + (l.length ? l.length + (l.length === 1 ? ' passo' : ' passos') : 'nenhum passo ainda') + '</span></div>' +
+    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-pp="novo-proc" data-n="' + escapeHtml(r.numero) + '" data-p="' + escapeHtml(partes) + '">＋ Novo passo</button></div></div>' +
+    '<div class="pp-lista">' + (!ppS.ok ? '<div class="pp-vazio"><b>Carregando…</b></div>' : (l.length ? l.map(function(p){ return ppCartao(p, true); }).join('') : '<div class="pp-vazio"><b>Nenhum passo para este processo</b><span>Escreva o que precisa ser feito; o advogado confere e, com "De acordo", vira tarefa com prazo na Agenda.</span></div>')) + '</div></div>';
+}
+/* ---------- vindo da Publicação: "Escrever próximo passo" abre o formulário já com o processo, o prazo (se a publicação já tem) e um texto sugerido ---------- */
+function ppDePublicacao(id){
+  var p = typeof pbPub === 'function' ? pbPub(id) : null; if (!p) return;
+  var num0 = p.numero || p.processo || '', d = ppDigs(num0), ex = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return d && ppDigs(x.numero) === d; })[0], num = (ex && ex.numero) || num0;
+  var v = null, pz = null, pc = null; try{ v = pbVinculo(p.processo); pz = pbPrazoGrupo(p); pc = pbPecaPrincipal(pbPecasDe(p)); }catch(e){}
+  var tipo = String(p.tipo || 'publicação'), quando = typeof fmtData === 'function' ? fmtData(p.data) : String(p.data || '');
+  var partes = (ex && ex.partes) || (typeof pbNomeParte === 'function' ? pbNomeParte(p, v) : '') || '';
+  ppForm(null, {
+    processo: num, partes: partes,
+    titulo: pc && pc.peca ? 'Fazer a peça: ' + pc.peca : 'Providência sobre ' + tipo.toLowerCase() + ' de ' + quando.slice(0, 5),
+    prazo: pz && pz.data && pz.data >= todayISO() ? pz.data : '',
+    detalhe: ('Publicação de ' + quando + ' (' + tipo + (p.orgao ? ' · ' + p.orgao : '') + '). ' + String(p.trecho || '')).slice(0, 600)
+  });
+}
 function ppTabAbrir(){ ppCss(); ppS.filtro = ''; ppRender(); ppCarregar(); }
 /* número no menu mesmo sem abrir a aba: carrega uma vez e a cada 2 minutos */
 function ppIniciar(){
@@ -34790,10 +34841,12 @@ function ppFormHtml(){
     '<label class="pp-lb" for="ppDetalhe">Observações (opcional)</label><textarea id="ppDetalhe" rows="2" maxlength="1200" placeholder="Pontos de atenção, onde achar a informação…">' + escapeHtml(f.detalhe) + '</textarea>' +
     '<div class="pp-b"><button type="button" class="btn btn-primary" data-pp="enviar">' + (f.id ? 'Reenviar para conferência' : 'Enviar para conferência') + '</button></div></div>';
 }
-function ppForm(p){
+function ppForm(p, pre){
+  ppCss();   // o formulário também abre de fora da aba (publicação, ficha do processo)
   if (typeof prOk !== 'undefined' && !prOk && typeof prCarregar === 'function') prCarregar().then(function(){ ppPickLista(); });
   ppS.pickQ = '';
   ppS.f = p ? { id: p.id, processo: p.processo || '', partes: p.partes || '', titulo: p.titulo || '', prazo: p.prazo || '', detalhe: p.detalhe || '', nota: p.nota || '', statusAntes: p.status } : { id: '', processo: '', partes: '', titulo: '', prazo: '', detalhe: '', nota: '', statusAntes: '' };
+  if (!p && pre){ ppS.f.processo = pre.processo || ''; ppS.f.partes = pre.partes || ''; ppS.f.titulo = pre.titulo || ''; ppS.f.prazo = pre.prazo || ''; ppS.f.detalhe = pre.detalhe || ''; }   // passo novo já com o processo (e, vindo de uma publicação, com o texto sugerido)
   var ov = sgMontar('overlayPpNovo', 'Próximo passo');
   if (!ov.getAttribute('data-ppov')){
     ov.setAttribute('data-ppov', '1');
@@ -34874,6 +34927,7 @@ document.addEventListener('click', function(e){
   if (a === 'filtro'){ ppS.filtro = b.getAttribute('data-v'); ppRender(); }
   else if (a === 'ajuda'){ ppS.ajuda = !ppS.ajuda; ppRender(); }
   else if (a === 'novo') ppForm(null);
+  else if (a === 'novo-proc') ppForm(null, { processo: b.getAttribute('data-n') || '', partes: b.getAttribute('data-p') || '' });
   else if (a === 'editar') ppForm(ppDoc(id));
   else if (a === 'pick'){ ppFormLer(); var n = b.getAttribute('data-n'), d = (typeof prDocs !== 'undefined' ? prDocs : []).filter(function(x){ return x.numero === n; })[0] || {}; ppS.f.processo = n; ppS.f.partes = d.partes || ''; ppFormDesenhar(); }
   else if (a === 'trocar'){ ppFormLer(); ppS.f.processo = ''; ppS.f.partes = ''; ppS.pickQ = ''; ppFormDesenhar(); }
@@ -34892,7 +34946,8 @@ document.addEventListener('input', function(e){ if (e.target && e.target.id === 
 function ppCss(){
   if (qs('ppCss')) return;
   var st = document.createElement('style'); st.id = 'ppCss';
-  st.textContent = '.pp-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.pp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.pp-h>div:first-child{display:flex;flex-direction:column}.pp-h b{font-size:var(--t5,18px)}.pp-h span{font-size:var(--t2);color:var(--ink-soft)}.pp-hb{display:flex;gap:8px}.pp-hb .btn{min-height:42px}' +
+  st.textContent = '#overlayPpNovo,#overlayPpNota{z-index:170}.pp-ficha{padding-bottom:12px}.pp-ficha .pp-lista{grid-template-columns:minmax(0,1fr)}' +
+    '.pp-wrap{width:100%;box-sizing:border-box;padding:4px 0 90px}.pp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.pp-h>div:first-child{display:flex;flex-direction:column}.pp-h b{font-size:var(--t5,18px)}.pp-h span{font-size:var(--t2);color:var(--ink-soft)}.pp-hb{display:flex;gap:8px}.pp-hb .btn{min-height:42px}' +
     '.pp-barra input,.pp-pick-busca,#ppPickBusca,.pp-form input,.pp-form textarea{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font:inherit;background:var(--surface);color:var(--ink)}.pp-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}' +
     '.pp-chip{border:1.5px solid var(--border);border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:6px 14px;min-height:38px;cursor:pointer}.pp-chip.on{background:var(--ink,#0f1011);color:var(--bg,#fff);border-color:var(--ink,#0f1011);font-weight:700}.pp-chip.pp-pede:not(.on){border-color:#c0392b;color:#c0392b;font-weight:700}' +
     '.pp-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.pp-card{border:1px solid var(--border);border-left:5px solid #CB863F;border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}.pp-c-comigo{border-left-color:#c0392b}.pp-c-feito{border-left-color:#1F8A4C}.pp-parado{box-shadow:0 0 0 1px #c0392b inset}' +
@@ -35003,13 +35058,14 @@ function cvAtualizarSemRedesenhar(){
   try{ if (typeof ppBadge === 'function') ppBadge(); }catch(e){}
   try{ if (typeof rwBadge === 'function') rwBadge(); }catch(e){}
   cvBadge(); cvTabLista();
+  try{ if (typeof prEquipeAtualizar === 'function') prEquipeAtualizar(); }catch(e){}
   try{ if (typeof activeTab !== 'undefined'){ if (activeTab === 'passos' && typeof ppRender === 'function') ppRender(); if (activeTab === 'revisoes' && typeof rwRender === 'function') rwRender(); } }catch(e){}
 }
 function cvDesenhar(){
   var a = cvS.aberta, c = cvRaiz(); if (!a || !c) return;
   var d = cvDoc(a.tipo, a.ref), eu = cvEu(), tit = (d && d.titulo) || a.titulo || 'Conversa';
   var gente = d ? (d.participantes || []) : [], aba = cvS.modo === 'aba', fab = cvS.modo === 'fab';
-  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : 'Abrir o passo') + '</button>';
+  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : (a.tipo === 'processo' ? 'Abrir o processo' : (a.tipo === 'pub' ? 'Abrir a publicação' : 'Abrir o passo'))) + '</button>';
   var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
     : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
     '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
@@ -35078,7 +35134,8 @@ document.addEventListener('click', function(e){
 function cvCss(){
   if (qs('cvCss')) return;
   var st = document.createElement('style'); st.id = 'cvCss';
-  st.textContent = '.cv-wrap{display:flex;flex-direction:column;gap:10px}.cv-tit{font-weight:700;overflow-wrap:anywhere}.cv-gente{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cv-gl{font-size:var(--t2);color:var(--ink-soft)}' +
+  st.textContent = '#overlayCv{z-index:170}' +
+    '.cv-wrap{display:flex;flex-direction:column;gap:10px}.cv-tit{font-weight:700;overflow-wrap:anywhere}.cv-gente{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cv-gl{font-size:var(--t2);color:var(--ink-soft)}' +
     '.cv-pe{border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:var(--t2)}.cv-chamar{border:1.5px dashed var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:36px;cursor:pointer}' +
     '.cv-msgs{display:flex;flex-direction:column;gap:8px;max-height:46vh;min-height:90px;overflow:auto;padding:4px 2px}.cv-m{align-self:flex-start;max-width:88%;border:1px solid var(--border);border-radius:14px;padding:8px 12px;background:var(--surface)}' +
     '.cv-m.cv-meu{align-self:flex-end;border-color:#CB863F;background:rgba(203,134,63,.12)}.cv-mq{font-size:var(--t1);color:var(--ink-soft);margin-bottom:2px}.cv-mt{white-space:pre-wrap;overflow-wrap:anywhere}' +
@@ -35100,11 +35157,27 @@ function cvCss(){
     '.cvf-cab{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}.cvf-t{flex:1;font-weight:700}.cvf-bt{border:1px solid var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:40px;cursor:pointer}.cvf-corpo{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}#cvFolha .cv-msgs{max-height:34vh}' +
     '@media (max-width:999.98px){#cvFabBtn{right:72px;bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:46px;height:46px}#fabNew[style*="none"] + #cvFabBtn{right:16px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
     '.papel-familiar #cvFabBtn,.papel-familiar #cvFolha{display:none!important}' +
-    '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}';
+    '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}' +
+    '.cvf-m{border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin:6px 0;display:flex;flex-direction:column;gap:2px;background:var(--surface)}.cvf-m small{color:var(--ink-soft)}.cvf-m span{overflow-wrap:anywhere}.cvf-outras{display:flex;flex-direction:column;gap:8px}';
   document.head.appendChild(st);
 }
 /* ---------- aba CONVERSAS: lista de todas as minhas conversas + a conversa ao lado ---------- */
-function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : 'Conversa'); }
+/* ---------- na ficha do processo (aba "Conversa"): a conversa do processo e as outras conversas ligadas a ele (passos, revisões) ---------- */
+function cvDigs(n){ return String(n || '').replace(/\D/g, ''); }
+function cvDoProcesso(num){ var d = cvDigs(num); return d ? cvS.docs.filter(function(x){ return cvDigs(x.processo) === d; }) : []; }
+function cvNovasDoProcesso(num){ var n = 0; cvDoProcesso(num).forEach(function(d){ n += cvNovasDe(d); }); return n; }
+function cvFichaHtml(r){
+  cvCss(); try{ ppCss(); }catch(e){} var ref = r.num, tit = (typeof prTitulo === 'function' ? prTitulo(r) : 'Processo') + ' — ' + r.numero;
+  var d = cvDoc('processo', ref), outras = cvDoProcesso(ref).filter(function(x){ return x.id !== cvId('processo', ref) && !cvArq(x); }).sort(cvOrdem);
+  var msgs = d ? (d.msgs || []).filter(function(m){ return !m.sis; }) : [], ult = msgs.slice(-3), nv = cvNovasDe(d), eu = cvEu();
+  var resumo = ult.length ? ult.map(function(m){ return '<div class="cvf-m"><b>' + escapeHtml(m.de === eu.id ? 'Você' : cvPrim(m.nome)) + '</b> <small>' + escapeHtml(cvQuando(m.em)) + '</small><span>' + escapeHtml(String(m.txt || '').slice(0, 220)) + '</span></div>'; }).join('') :
+    '<div class="pp-vazio"><b>Ninguém escreveu ainda</b><span>Use para combinar o que fazer neste processo. Os advogados do processo entram na conversa.</span></div>';
+  return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Conversa deste processo</b><span>' + (msgs.length ? msgs.length + (msgs.length === 1 ? ' mensagem' : ' mensagens') : 'sem mensagens') + (nv ? ' · ' + nv + ' nova' + (nv > 1 ? 's' : '') : '') + '</span></div>' +
+    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-cv="abrir" data-t="processo" data-r="' + escapeHtml(ref) + '" data-ti="' + escapeHtml(tit) + '">' + (msgs.length ? 'Abrir a conversa' : 'Escrever') + (nv ? ' <span class="cv-pt">' + nv + '</span>' : '') + '</button></div></div>' +
+    '<div class="cvf-res">' + resumo + '</div>' +
+    (outras.length ? '<div class="pb-sec-t" style="margin:14px 0 6px">Outras conversas deste processo</div><div class="cvt-lista cvf-outras">' + outras.map(function(x){ return cvLinhaHtml(x, 'abrir'); }).join('') + '</div>' : '') + '</div>';
+}
+function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : (t === 'processo' ? 'Processo' : (t === 'pub' ? 'Publicação' : 'Conversa'))); }
 function cvNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function cvUlt(d){ var m = (d.msgs || []).filter(function(x){ return !x.sis; }); return m.length ? m[m.length - 1] : null; }
 function cvOrdem(a, b){
@@ -35123,7 +35196,7 @@ function cvListaFiltrada(){
 }
 function cvLinhaHtml(d, acao){
   var eu = cvEu(), u = cvUlt(d), nv = cvNovasDe(d), sel = cvS.aberta && cvS.aberta.tipo === d.tipo && cvS.aberta.ref === d.ref;
-  return '<button type="button" class="cvt-li' + (nv ? ' cvt-nova' : '') + (sel ? ' cvt-sel' : '') + '" data-cv="' + (acao || 'sel') + '" data-id="' + escapeHtml(d.id) + '">' +
+  return '<button type="button" class="cvt-li' + (nv ? ' cvt-nova' : '') + (sel ? ' cvt-sel' : '') + '" data-cv="' + (acao || 'sel') + '" data-id="' + escapeHtml(d.id) + '" data-t="' + escapeHtml(d.tipo) + '" data-r="' + escapeHtml(d.ref) + '" data-ti="' + escapeHtml(d.titulo || '') + '">' +
     '<span class="cvt-l1"><span class="cv-tp">' + escapeHtml(cvTipoRot(d.tipo)) + '</span>' + (u ? '<span class="cvt-qd">' + escapeHtml(cvQuando(u.em)) + '</span>' : '') + (nv ? '<span class="cv-pt">' + nv + '</span>' : '') + '</span>' +
     '<span class="cvt-ti">' + escapeHtml(d.titulo || 'Conversa') + '</span>' +
     (u ? '<span class="cvt-pr">' + escapeHtml(u.de === eu.id ? 'Você' : cvPrim(u.nome)) + ': ' + escapeHtml(String(u.txt || '').slice(0, 90)) + '</span>' : '') + '</button>';
@@ -35237,7 +35310,7 @@ document.addEventListener('click', function(e){
   else if (a === 'ampliar') cvFabAmpliar();
   else if (a === 'sel') cvSelecionar(b.getAttribute('data-id'));
   else if (a === 'voltar'){ cvS.aberta = null; var g = qs('cvtGrid'); if (g) g.classList.remove('sel'); cvPainelVazio(); cvTabLista(); }
-  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
+  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (t === 'processo'){ try{ prAbrir(cvS.aberta.ref); }catch(x){ toast('Processo não encontrado.'); } } else if (t === 'pub'){ try{ if (!pbPub(cvS.aberta.ref)) toast('Publicação não está na lista dos últimos 90 dias.'); else pbAbrirDetalhe(cvS.aberta.ref); }catch(x){ toast('Publicação não encontrada.'); } } else if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
   else if (a === 'sub'){ cvS.sub = b.getAttribute('data-v') === 'arq' ? 'arq' : 'ativas'; cvS.aberta = null; cvTabRender(); }
   else if (a === 'filtro'){ cvS.filtro = b.getAttribute('data-v') || 'todas'; cvTabRender(); }
 });

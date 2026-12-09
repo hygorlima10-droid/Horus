@@ -78,13 +78,14 @@ function cvAtualizarSemRedesenhar(){
   try{ if (typeof ppBadge === 'function') ppBadge(); }catch(e){}
   try{ if (typeof rwBadge === 'function') rwBadge(); }catch(e){}
   cvBadge(); cvTabLista();
+  try{ if (typeof prEquipeAtualizar === 'function') prEquipeAtualizar(); }catch(e){}
   try{ if (typeof activeTab !== 'undefined'){ if (activeTab === 'passos' && typeof ppRender === 'function') ppRender(); if (activeTab === 'revisoes' && typeof rwRender === 'function') rwRender(); } }catch(e){}
 }
 function cvDesenhar(){
   var a = cvS.aberta, c = cvRaiz(); if (!a || !c) return;
   var d = cvDoc(a.tipo, a.ref), eu = cvEu(), tit = (d && d.titulo) || a.titulo || 'Conversa';
   var gente = d ? (d.participantes || []) : [], aba = cvS.modo === 'aba', fab = cvS.modo === 'fab';
-  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : 'Abrir o passo') + '</button>';
+  var itemBt = '<button type="button" class="btn cv-item" data-cv="item">' + (a.tipo === 'rev' ? 'Abrir a revisão' : (a.tipo === 'processo' ? 'Abrir o processo' : (a.tipo === 'pub' ? 'Abrir a publicação' : 'Abrir o passo'))) + '</button>';
   var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
     : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
     '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
@@ -153,7 +154,8 @@ document.addEventListener('click', function(e){
 function cvCss(){
   if (qs('cvCss')) return;
   var st = document.createElement('style'); st.id = 'cvCss';
-  st.textContent = '.cv-wrap{display:flex;flex-direction:column;gap:10px}.cv-tit{font-weight:700;overflow-wrap:anywhere}.cv-gente{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cv-gl{font-size:var(--t2);color:var(--ink-soft)}' +
+  st.textContent = '#overlayCv{z-index:170}' +
+    '.cv-wrap{display:flex;flex-direction:column;gap:10px}.cv-tit{font-weight:700;overflow-wrap:anywhere}.cv-gente{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cv-gl{font-size:var(--t2);color:var(--ink-soft)}' +
     '.cv-pe{border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:var(--t2)}.cv-chamar{border:1.5px dashed var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:36px;cursor:pointer}' +
     '.cv-msgs{display:flex;flex-direction:column;gap:8px;max-height:46vh;min-height:90px;overflow:auto;padding:4px 2px}.cv-m{align-self:flex-start;max-width:88%;border:1px solid var(--border);border-radius:14px;padding:8px 12px;background:var(--surface)}' +
     '.cv-m.cv-meu{align-self:flex-end;border-color:#CB863F;background:rgba(203,134,63,.12)}.cv-mq{font-size:var(--t1);color:var(--ink-soft);margin-bottom:2px}.cv-mt{white-space:pre-wrap;overflow-wrap:anywhere}' +
@@ -175,11 +177,27 @@ function cvCss(){
     '.cvf-cab{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}.cvf-t{flex:1;font-weight:700}.cvf-bt{border:1px solid var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:40px;cursor:pointer}.cvf-corpo{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}#cvFolha .cv-msgs{max-height:34vh}' +
     '@media (max-width:999.98px){#cvFabBtn{right:72px;bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:46px;height:46px}#fabNew[style*="none"] + #cvFabBtn{right:16px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
     '.papel-familiar #cvFabBtn,.papel-familiar #cvFolha{display:none!important}' +
-    '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}';
+    '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}' +
+    '.cvf-m{border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin:6px 0;display:flex;flex-direction:column;gap:2px;background:var(--surface)}.cvf-m small{color:var(--ink-soft)}.cvf-m span{overflow-wrap:anywhere}.cvf-outras{display:flex;flex-direction:column;gap:8px}';
   document.head.appendChild(st);
 }
 /* ---------- aba CONVERSAS: lista de todas as minhas conversas + a conversa ao lado ---------- */
-function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : 'Conversa'); }
+/* ---------- na ficha do processo (aba "Conversa"): a conversa do processo e as outras conversas ligadas a ele (passos, revisões) ---------- */
+function cvDigs(n){ return String(n || '').replace(/\D/g, ''); }
+function cvDoProcesso(num){ var d = cvDigs(num); return d ? cvS.docs.filter(function(x){ return cvDigs(x.processo) === d; }) : []; }
+function cvNovasDoProcesso(num){ var n = 0; cvDoProcesso(num).forEach(function(d){ n += cvNovasDe(d); }); return n; }
+function cvFichaHtml(r){
+  cvCss(); try{ ppCss(); }catch(e){} var ref = r.num, tit = (typeof prTitulo === 'function' ? prTitulo(r) : 'Processo') + ' — ' + r.numero;
+  var d = cvDoc('processo', ref), outras = cvDoProcesso(ref).filter(function(x){ return x.id !== cvId('processo', ref) && !cvArq(x); }).sort(cvOrdem);
+  var msgs = d ? (d.msgs || []).filter(function(m){ return !m.sis; }) : [], ult = msgs.slice(-3), nv = cvNovasDe(d), eu = cvEu();
+  var resumo = ult.length ? ult.map(function(m){ return '<div class="cvf-m"><b>' + escapeHtml(m.de === eu.id ? 'Você' : cvPrim(m.nome)) + '</b> <small>' + escapeHtml(cvQuando(m.em)) + '</small><span>' + escapeHtml(String(m.txt || '').slice(0, 220)) + '</span></div>'; }).join('') :
+    '<div class="pp-vazio"><b>Ninguém escreveu ainda</b><span>Use para combinar o que fazer neste processo. Os advogados do processo entram na conversa.</span></div>';
+  return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Conversa deste processo</b><span>' + (msgs.length ? msgs.length + (msgs.length === 1 ? ' mensagem' : ' mensagens') : 'sem mensagens') + (nv ? ' · ' + nv + ' nova' + (nv > 1 ? 's' : '') : '') + '</span></div>' +
+    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-cv="abrir" data-t="processo" data-r="' + escapeHtml(ref) + '" data-ti="' + escapeHtml(tit) + '">' + (msgs.length ? 'Abrir a conversa' : 'Escrever') + (nv ? ' <span class="cv-pt">' + nv + '</span>' : '') + '</button></div></div>' +
+    '<div class="cvf-res">' + resumo + '</div>' +
+    (outras.length ? '<div class="pb-sec-t" style="margin:14px 0 6px">Outras conversas deste processo</div><div class="cvt-lista cvf-outras">' + outras.map(function(x){ return cvLinhaHtml(x, 'abrir'); }).join('') + '</div>' : '') + '</div>';
+}
+function cvTipoRot(t){ return t === 'rev' ? 'Revisão' : (t === 'passo' ? 'Próximo passo' : (t === 'processo' ? 'Processo' : (t === 'pub' ? 'Publicação' : 'Conversa'))); }
 function cvNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function cvUlt(d){ var m = (d.msgs || []).filter(function(x){ return !x.sis; }); return m.length ? m[m.length - 1] : null; }
 function cvOrdem(a, b){
@@ -198,7 +216,7 @@ function cvListaFiltrada(){
 }
 function cvLinhaHtml(d, acao){
   var eu = cvEu(), u = cvUlt(d), nv = cvNovasDe(d), sel = cvS.aberta && cvS.aberta.tipo === d.tipo && cvS.aberta.ref === d.ref;
-  return '<button type="button" class="cvt-li' + (nv ? ' cvt-nova' : '') + (sel ? ' cvt-sel' : '') + '" data-cv="' + (acao || 'sel') + '" data-id="' + escapeHtml(d.id) + '">' +
+  return '<button type="button" class="cvt-li' + (nv ? ' cvt-nova' : '') + (sel ? ' cvt-sel' : '') + '" data-cv="' + (acao || 'sel') + '" data-id="' + escapeHtml(d.id) + '" data-t="' + escapeHtml(d.tipo) + '" data-r="' + escapeHtml(d.ref) + '" data-ti="' + escapeHtml(d.titulo || '') + '">' +
     '<span class="cvt-l1"><span class="cv-tp">' + escapeHtml(cvTipoRot(d.tipo)) + '</span>' + (u ? '<span class="cvt-qd">' + escapeHtml(cvQuando(u.em)) + '</span>' : '') + (nv ? '<span class="cv-pt">' + nv + '</span>' : '') + '</span>' +
     '<span class="cvt-ti">' + escapeHtml(d.titulo || 'Conversa') + '</span>' +
     (u ? '<span class="cvt-pr">' + escapeHtml(u.de === eu.id ? 'Você' : cvPrim(u.nome)) + ': ' + escapeHtml(String(u.txt || '').slice(0, 90)) + '</span>' : '') + '</button>';
@@ -312,7 +330,7 @@ document.addEventListener('click', function(e){
   else if (a === 'ampliar') cvFabAmpliar();
   else if (a === 'sel') cvSelecionar(b.getAttribute('data-id'));
   else if (a === 'voltar'){ cvS.aberta = null; var g = qs('cvtGrid'); if (g) g.classList.remove('sel'); cvPainelVazio(); cvTabLista(); }
-  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
+  else if (a === 'item'){ var t = cvS.aberta && cvS.aberta.tipo; if (t === 'processo'){ try{ prAbrir(cvS.aberta.ref); }catch(x){ toast('Processo não encontrado.'); } } else if (t === 'pub'){ try{ if (!pbPub(cvS.aberta.ref)) toast('Publicação não está na lista dos últimos 90 dias.'); else pbAbrirDetalhe(cvS.aberta.ref); }catch(x){ toast('Publicação não encontrada.'); } } else if (typeof setActiveTab === 'function') setActiveTab(t === 'rev' ? 'revisoes' : 'passos'); }
   else if (a === 'sub'){ cvS.sub = b.getAttribute('data-v') === 'arq' ? 'arq' : 'ativas'; cvS.aberta = null; cvTabRender(); }
   else if (a === 'filtro'){ cvS.filtro = b.getAttribute('data-v') || 'todas'; cvTabRender(); }
 });

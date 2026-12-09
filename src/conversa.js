@@ -1,4 +1,4 @@
-/* Conversa dentro de um item (próximo passo ou revisão de Inicial): uma conversa por item, com mensagens, participantes e "lido até".
+/* Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, com mensagens, participantes e "lido até".
    Rotas (todas exigem login; familiar não usa):
      GET  /api/conversa/pessoas                         quem pode ser chamado (proprietário, advogados e estagiárias ativos)
      POST /api/conversa/msg     { tipo, ref, txt, chamar? }   escreve (cria a conversa na primeira mensagem)
@@ -10,9 +10,10 @@
    o servidor carimba autor e hora, e nunca apaga mensagem. A gravação confere a versão lida (sem perder mensagem de quem escreveu junto). */
 import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer } from './politica.js';
 import { usuariosAtivos, advogadosDoProcesso } from './avisos.js';
+import { lerCfg, visaoDePubs, COL_PUB } from './djen.js';
 
 export const COL_CONVERSA = 'conversas';
-const MAX_TXT = 2000, MAX_MSG = 300, TIPOS = new Set(['passo', 'rev']), REF_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/;
+const MAX_TXT = 2000, MAX_MSG = 300, TIPOS = new Set(['passo', 'rev', 'processo', 'pub']), REF_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 const erro = (status, code, message) => json({ error: { code, message } }, status);
 const digitos = (s) => String(s == null ? '' : s).replace(/\D/g, '');
@@ -21,7 +22,25 @@ const aleat = () => Math.random().toString(36).slice(2, 6);
 const eu = (auth) => (auth && auth.usuario && auth.usuario.id ? { id: auth.usuario.id, nome: auth.usuario.nome || 'Você' } : { id: 'dono', nome: (auth && auth.usuario && auth.usuario.nome) || 'Você' });   // sem usuário (modo de desenvolvimento) só pode ser o proprietário
 
 /* o item da conversa, conferido contra o que a pessoa pode ver; devolve null se não existe ou não pode */
+const fmtCnj = (n) => (n.length === 20 ? n.slice(0, 7) + '-' + n.slice(7, 9) + '.' + n.slice(9, 13) + '.' + n.slice(13, 14) + '.' + n.slice(14, 16) + '.' + n.slice(16) : n);
 async function itemDe(env, tipo, ref, auth, esc) {
+  if (tipo === 'pub') {   // conversa da publicação do Diário Oficial: quem vê a publicação (proprietário, estagiária e o advogado dela) abre a conversa
+    if (!/^\d{1,30}$/.test(ref)) return null;
+    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL_PUB, ref).first(); if (!r) return null;
+    const d = JSON.parse(r.dados);
+    if (!ehDono(auth) && !(await visaoDePubs(env, auth, await lerCfg(env), '')).ve(d)) return null;
+    return { processo: digitos(d.processo || d.numero), titulo: 'Publicação' + (d.tipo ? ' · ' + String(d.tipo).slice(0, 50) : '') + ' — ' + String(d.numero || fmtCnj(digitos(d.processo)) || 'sem número').slice(0, 40) + (d.data ? ' (' + d.data.split('-').reverse().join('/') + ')' : ''), gente: [], conferentes: true };
+  }
+  if (tipo === 'processo') {   // conversa do processo: ref = só os números; quem vê o processo (proprietário, estagiária e o advogado dele) abre a conversa
+    if (!/^\d{10,25}$/.test(ref)) return null;
+    if (!ehDono(auth)) { const u = normalizarUsuario(auth.usuario); if (u.papel === 'advogado' ? !(esc && esc.processos.has(ref)) : u.papel !== 'estagiario') return null; }
+    let partes = '', numero = '';
+    for (const col of ['processos', 'casos']) {
+      const { results } = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ?').bind(col).all();
+      for (const x of results) { const d = JSON.parse(x.dados), n = digitos(d.numero || d.numeroProcesso); if (n === ref) { numero = numero || String(d.numero || d.numeroProcesso || ''); partes = partes || String(d.partes || d.cliente || ''); } }
+    }
+    return { processo: ref, titulo: (partes ? partes.slice(0, 80) + ' — ' : 'Processo ') + (numero || fmtCnj(ref)), gente: [], conferentes: true };
+  }
   if (tipo === 'passo') {
     const r = await env.DB.prepare("SELECT dados FROM docs WHERE colecao = 'proximosPassos' AND id = ?").bind(ref).first(); if (!r) return null;
     const d = JSON.parse(r.dados); if (!podeVer('proximosPassos', { ...d, id: ref }, auth, esc)) return null;
@@ -68,16 +87,18 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
   if (acao === 'msg') {
     const tipo = String(b.tipo || ''), ref = String(b.ref || ''), txt = String(b.txt || '').replace(/\r/g, '').trim().slice(0, MAX_TXT);
     if (!TIPOS.has(tipo) || !REF_OK.test(ref)) return erro(400, 'invalid', 'Conversa inválida.');
+    if ((tipo === 'processo' && !/^\d{10,25}$/.test(ref)) || (tipo === 'pub' && !/^\d{1,30}$/.test(ref))) return erro(400, 'invalid', 'Conversa inválida.');
     if (!txt) return erro(400, 'invalid', 'Escreva a mensagem.');
     const id = tipo + '-' + ref, us = await usuariosAtivos(env);
     const chamar = (Array.isArray(b.chamar) ? b.chamar : []).map(String).filter((x) => us.some((u) => u.id === x && vePessoa(u))).slice(0, 10);
     const lido = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL_CONVERSA, id).first(), ja = lido ? JSON.parse(lido.dados) : null;
-    if (ja && !ehDono(auth) && !podeVer(COL_CONVERSA, { ...ja, id }, auth, esc)) return erro(404, 'not_found', 'Conversa não encontrada.');   // conversa que já existe: quem participa (ou é chamado) escreve, mesmo sem ver o item
+    const entra = (tipo === 'processo' || tipo === 'pub') && !!ja && !ehDono(auth) && !podeVer(COL_CONVERSA, { ...ja, id }, auth, esc) && !!(await itemDe(env, tipo, ref, auth, esc));   // conversa do processo: quem pode ver o processo entra nela ao escrever
+    if (ja && !ehDono(auth) && !entra && !podeVer(COL_CONVERSA, { ...ja, id }, auth, esc)) return erro(404, 'not_found', 'Conversa não encontrada.');   // conversa que já existe: quem participa (ou é chamado) escreve, mesmo sem ver o item
     const item = ja ? { processo: ja.processo, titulo: ja.titulo, gente: [], conferentes: false } : await itemDe(env, tipo, ref, auth, esc);   // conversa nova: confere o item (quem não vê o passo/a Inicial não abre conversa sobre ele)
     if (!item) return erro(404, 'not_found', 'Item não encontrado.');
     const em = new Date().toISOString(), msg = { id: 'm' + Date.now().toString(36) + aleat(), de: ator.id, nome: ator.nome, txt, em };
     const r = await atualizar(env, id, async (antes) => {
-      if (antes && !ehDono(auth) && !podeVer(COL_CONVERSA, { ...antes, id }, auth, esc)) return erro(404, 'not_found', 'Conversa não encontrada.');
+      if (antes && !ehDono(auth) && !entra && !podeVer(COL_CONVERSA, { ...antes, id }, auth, esc)) return erro(404, 'not_found', 'Conversa não encontrada.');
       const doc = antes || { tipo, ref, processo: item.processo, titulo: item.titulo, criadoEm: em, participantes: [], msgs: [], lido: {} };
       const tem = (uid) => doc.participantes.some((p) => p.id === uid), poe = (uid, nome) => { if (uid && !tem(uid)) doc.participantes.push({ id: uid, nome: nome || nomeDe(us, uid) || 'Equipe' }); };
       if (!antes) {   // primeira mensagem: entram quem escreveu o item, quem conferiu e (no passo) os advogados do processo
@@ -97,7 +118,7 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
   }
 
   if (acao === 'add' || acao === 'lido' || acao === 'arquivar') {
-    const id = String(b.id || ''); if (!/^(passo|rev)-[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/.test(id)) return erro(400, 'invalid', 'Conversa inválida.');
+    const id = String(b.id || ''); if (!/^(passo|rev|processo|pub)-[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/.test(id)) return erro(400, 'invalid', 'Conversa inválida.');
     const us = await usuariosAtivos(env);
     if (acao === 'add') {
       const novo = us.find((u) => u.id === String(b.uid || '') && vePessoa(u)); if (!novo) return erro(400, 'invalid', 'Escolha uma pessoa da equipe.');

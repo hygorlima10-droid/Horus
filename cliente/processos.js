@@ -346,6 +346,21 @@ function prMontarFicha(){
   d.addEventListener('focusin', function(e){ if (e.target && e.target.id === 'pr_cli') prSug(); });
   d.addEventListener('focusout', function(e){ if (e.target && e.target.id === 'pr_numero' && prEd && prEd.novo){ prBuscarDados(); prBuscarDatajud(); } });
 }
+/* abas "Passos" e "Conversa" da ficha: só para a equipe (não para o familiar) e só para processo com número CNJ (a conversa se liga aos números) */
+function prEquipeOk(r){ var e = (typeof cvEu === 'function' ? cvEu() : {}); return !!window.__SERVIDOR && e.papel !== 'familiar' && /^\d{15,25}$/.test(String(r.num || '')) && typeof ppFichaHtml === 'function' && typeof cvFichaHtml === 'function'; }
+function prEquipeN(r, k){ try{ return k === 'passos' ? ppAbertosDoProcesso(r.num) : cvNovasDoProcesso(r.num); }catch(e){ return 0; } }
+function prEquipeHtml(r, k){ try{ return k === 'passos' ? ppFichaHtml(r) : cvFichaHtml(r); }catch(e){ return ''; } }
+/* quando os passos ou as conversas mudam com a ficha aberta, refaz só essas duas abas (e os números nelas), sem mexer no que se está digitando */
+function prEquipeAtualizar(){
+  var ov = qs('overlayPr'); if (!ov || !ov.classList.contains('show') || !prEd || prEd.novo) return;
+  var r = prMapa().m[prEd.num]; if (!r || !qs('prAbas')) return;
+  ['passos', 'conv'].forEach(function(k){
+    var pn = ov.querySelector('.prp[data-prp="' + k + '"]'); if (pn) pn.innerHTML = prEquipeHtml(r, k);
+    var bt = ov.querySelector('#prAbas [data-prf="aba"][data-v="' + k + '"]'); if (!bt) return;
+    var n = prEquipeN(r, k), b = bt.querySelector('.md-n');
+    if (n){ if (!b){ b = document.createElement('b'); b.className = 'md-n'; bt.appendChild(document.createTextNode(' ')); bt.appendChild(b); } b.textContent = n; } else if (b) b.remove();
+  });
+}
 function prIrAba(k){
   prEd.aba = k; var ov = qs('overlayPr'); if (!ov) return;
   Array.prototype.forEach.call(ov.querySelectorAll('.prp'), function(x){ x.classList.toggle('on', x.getAttribute('data-prp') === k); });
@@ -617,11 +632,11 @@ function prDesenhar(){
     var hAg = '<div class="pb-sec"><div class="pb-sec-t">Prazos e audiências (Agenda)</div>' + (pz.length ? pz.map(function(i){ var c = agChip(i); return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(i.titulo) + '</b><br><span class="saldo-data">' + escapeHtml(agTipoLinha(i)) + '</span></span><button type="button" class="btn btn-ghost pb-b" data-prf="prazo-abrir" data-v="' + escapeHtml(i.key) + '">' + escapeHtml(c.t) + ' ›</button></div>'; }).join('') : '<div class="saldo-data">Nenhum prazo aberto.</div>') + '</div>' + prAcoesFicha(true);
     var hPubs = '<div class="pb-sec"><div class="pb-sec-t">Publicações deste processo</div>' + (pubs.length ? pubs.slice(0, 8).map(function(x){ return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(x.tipo || 'Publicação') + '</b><br><span class="saldo-data">' + escapeHtml(fmtData(x.data) + ' · ' + (x.tribunal || '') + ' ' + (x.orgao || '')) + '</span></span><button type="button" class="btn btn-ghost pb-b" data-prf="pub" data-v="' + escapeHtml(x.id) + '">ver ›</button></div>'; }).join('') : '<div class="saldo-data">Nenhuma publicação nos últimos 90 dias.</div>') + '<div class="saldo-data">Publicações: dos últimos 90 dias.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="pubs-todas" data-v="' + escapeHtml(r.num) + '">Ver todas as publicações deste processo</button></div></div>';
     var hHist = '<div class="pb-sec"><div class="pb-sec-t">Histórico: quem fez o quê</div><div id="prHistC"><div class="saldo-data">Carregando…</div></div></div>';
-    var abas = [['resumo', 'Resumo'], ['agenda', 'Agenda', pz.length || ''], ['pubs', 'Publicações', pubs.length || ''], ['hon', 'Honorários'], ['dados', 'Dados'], ['hist', 'Histórico']];
+    var eq = prEquipeOk(r), abas = [['resumo', 'Resumo'], ['agenda', 'Agenda', pz.length || ''], ['pubs', 'Publicações', pubs.length || '']].concat(eq ? [['passos', 'Passos', prEquipeN(r, 'passos') || ''], ['conv', 'Conversa', prEquipeN(r, 'conv') || '']] : [], [['hon', 'Honorários'], ['dados', 'Dados'], ['hist', 'Histórico']]);
     var pane = function(k, conteudo){ return '<div class="prp' + (ab === k ? ' on' : '') + '" data-prp="' + k + '">' + conteudo + '</div>'; };
     h += prCabHtml(r, pm, arq, doc) + '<div id="prAbas">' + mdBarraHtml(abas, ab, function(k){ return 'data-prf="aba" data-v="' + k + '"'; }) + '</div>' +
       pane('resumo', '<div class="pr-res"><div class="pr-res-a">' + prTimelineHtml(r) + '</div><div class="pr-res-b">' + hProx + prAcoesFicha(false) + '</div></div>') +
-      pane('agenda', hAg) + pane('pubs', hPubs) + pane('hon', hHon) +
+      pane('agenda', hAg) + pane('pubs', hPubs) + (eq ? pane('passos', prEquipeHtml(r, 'passos')) + pane('conv', prEquipeHtml(r, 'conv')) : '') + pane('hon', hHon) +
       pane('dados', fSec('Dados do processo', hNum + hDad) + fSec('Cliente e observações', hCli + hObs) + fSec('Responsáveis', hResp) + '<div class="pb-acts">' + (arq ? '<button type="button" class="btn btn-ghost pb-b" data-prf="reabrir">Reabrir processo</button>' : '<button type="button" class="btn btn-ghost pb-b" data-prf="arquivar">Concluir e arquivar</button>') + (doc && !r.links.length ? '<button type="button" class="btn-text" data-prf="excluir" style="color:var(--urgente)">Excluir este processo</button>' : '') + '</div>') + pane('hist', hHist) +
       '<div id="prRodape"' + (/^(resumo|hon|dados)$/.test(ab) ? '' : ' hidden') + '>' + hErro + hRodape + '</div>';
   }
@@ -631,6 +646,7 @@ function prDesenhar(){
   if (novo){ clearInterval(prResT); prDadosResumo(); prResT = setInterval(function(){ if (!qs('pr_dadosRes') || !qs('overlayPr').classList.contains('show')){ clearInterval(prResT); return; } prDadosResumo(); }, 500); }
   if (novo){ prEd.iniPartes = qs('pr_partes').value; prEd.buscado = ''; if (qs('pr_numero').value.trim()){ prBuscarDados(); prBuscarDatajud(); } }
   else if (prEd.aba === 'hist') prHistCarregar();
+  if (!novo){ try{ if (typeof ppCarregar === 'function' && !ppS.ok) ppCarregar(); if (typeof cvCarregar === 'function' && !cvS.ok) cvCarregar(); }catch(e){} }
 }
 /* ações do processo (sem "+": rótulos simples, mesmo desenho dos botões do Início) */
 function prAcoesFicha(soAgenda){
