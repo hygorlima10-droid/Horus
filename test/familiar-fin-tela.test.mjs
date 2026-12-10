@@ -110,7 +110,7 @@ if (FOTO) await p.screenshot({ path: FOTO + '/fin-resumo.png' });
 // extratos: conta só pessoal
 await p.evaluate(() => document.querySelector('#drawer [data-tab="extratos"]').click()); await p.waitForTimeout(900);
 const ex = await p.evaluate(() => document.getElementById('bodyExtratos').innerText.replace(/\s+/g, ' '));
-check(/PDF, foto ou arquivo OFX, de qualquer banco/.test(ex) && !/Itaú|Sicoob/.test(ex), 'extratos: texto geral (qualquer banco)');
+check(/PDF, foto ou arquivo OFX, de qualquer banco/.test(ex + ' ' + await p.evaluate(() => [...document.querySelectorAll('#bodyExtratos [data-info-txt]')].map(x => x.getAttribute('data-info-txt')).join(' '))) && !/Itaú|Sicoob/.test(ex), 'extratos: texto geral (qualquer banco)');
 
 // análises: sem PJ (o fechamento do mês não existe para o familiar)
 for (const [nome, sel] of [['análises', '[data-tab="analises"]']]) {

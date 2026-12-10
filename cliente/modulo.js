@@ -93,6 +93,7 @@ function mdCss(){
     '.md-card{background:var(--surface);border-radius:18px;padding:13px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 22px rgba(10,10,12,.04);min-width:0;text-align:left;color:var(--ink);font:inherit;border:0;display:block;width:100%}' +
     'button.md-card{cursor:pointer;transition:transform .12s,box-shadow .12s}button.md-card:hover{transform:translateY(-1px);box-shadow:0 2px 5px rgba(0,0,0,.08),0 12px 26px rgba(10,10,12,.07)}button.md-card:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}' +
     '.md-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;min-height:26px}.md-k{display:flex;align-items:center;gap:7px;font-size:var(--t1);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);line-height:1.25;min-width:0}' +
+    '.md-h .md-k{min-width:0}.md-kpi .md-h{gap:4px}.md-h .info-btn{flex:none}.md-k .info-btn svg{width:20px;height:20px}.md-k>span:not(.info-btn){min-width:0;overflow-wrap:anywhere}@media(max-width:430px){.md-kpi .md-k{gap:5px;letter-spacing:.02em}.md-kpi .info-btn{margin-left:-8px;margin-right:-8px}.md-kpi .md-k .info-btn svg{width:18px;height:18px}.md-kpi .md-h{gap:2px}}' +
     '.md-seta{color:var(--accent);font-weight:800;flex:none}.md-link{appearance:none;background:none;border:0;padding:0;font:inherit;font-size:var(--t2);font-weight:700;color:var(--accent);white-space:nowrap;cursor:pointer}.md-link:hover{text-decoration:underline}' +
     '.md-v{display:block;font-size:clamp(1.02rem,4.6vw,1.28rem);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.md-v.neg{color:var(--urgente,#D93B3B)}.md-v.ok{color:var(--success,#17895A)}' +
     '.md-foot{font-size:var(--t1);color:var(--ink-soft);margin-top:4px;line-height:1.35}.md-foot .fv-chip{font-size:var(--t1)}' +
@@ -212,7 +213,7 @@ function mdSeries(mod, meses){
 
 /* ---------- peças ---------- */
 function mdKpi(o){
-  return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span></span><span class="md-seta" aria-hidden="true">›</span></div>' +
+  return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span>' + (o.info ? infoHtml(o.info, null, true) : '') + '</span><span class="md-seta" aria-hidden="true">›</span></div>' +
     '<b class="md-v' + (o.cls ? ' ' + o.cls : '') + '">' + o.v + '</b>' + (o.foot ? '<div class="md-foot">' + o.foot + '</div>' : '') + '</button>';
 }
 function mdCard(rot, corpo, acao, info){   /* info = explicação de uso: vira um "i" ao lado do título (cliente/info.js) */

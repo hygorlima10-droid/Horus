@@ -32,7 +32,7 @@ for (const w of [1280, 390]) {
   const ctx = await br.newContext({ viewport: { width: w, height: w < 600 ? 800 : 900 }, hasTouch: w < 600, isMobile: w < 600 }); await ctx.addCookies([{ name: 'sessao', value: TOK, url: B }]);
   const p = await ctx.newPage(); p.on('pageerror', () => { }); await p.route(/fonts\./, (x) => x.abort()); await p.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); } catch (e) { } });
   await p.goto(B + '/'); await p.waitForFunction(() => window.__horusEu && window.__horusEu.pronto && document.getElementById('mainTabs'), null, { timeout: 60000 }); await p.waitForTimeout(2500);
-  const tabs = await p.evaluate(() => [...new Set([...document.querySelectorAll('#drawer [data-tab]')].map((b) => b.getAttribute('data-tab')))]);
+  const tabs = (await p.evaluate(() => [...new Set([...document.querySelectorAll('#drawer [data-tab]')].map((b) => b.getAttribute('data-tab')))])).filter((t) => !process.env.ABAS || process.env.ABAS.split(',').includes(t));   // ABAS=financeiro,obra limita a varredura
   for (const t of tabs) {
     await p.evaluate((t) => { const b = document.querySelector('#drawer [data-tab="' + t + '"]'); if (b) b.click(); }, t); await p.waitForTimeout(1000);
     const SEL = '.md-abas button, [id^="mdAbas-"] button, #pbSeg button, [data-ag="vista"], .pb-seg button, [data-pbseg] button';

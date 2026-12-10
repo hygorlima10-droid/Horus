@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39220 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39225 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -49,19 +49,19 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | futuro.js | 136 | fut | FUTURO — Fase 3, etapa 3.7 (Análises > Futuro; só o proprietário) |
 | icones.js | 92 | ic | BANCO CENTRAL DE ÍCONES — base técnica, sem efeito visual (Fase 2, etapa 2.1) |
 | importacao.js | 567 | imp | IMPORTAR PROCESSOS DO DIÁRIO OFICIAL |
-| info.js | 89 |  | "i" ÚNICO do app (10/12, decisão do proprietário: legenda que ensina a usar vira um "i" com bolha; nada de tex |
+| info.js | 95 |  | "i" ÚNICO do app (10/12, decisão do proprietário: legenda que ensina a usar vira um "i" com bolha; nada de tex |
 | leitor-geral.js | 798 |  | LEITOR GERAL DE DOCUMENTOS (objeto LeitorGeral) — lê extrato, boleto e comprovante SEM modelo por banco, para  |
 | ligacoes.js | 158 | lg | LIGAÇÃO ENTRE OS ATOS E O PROCESSO — correções da análise de interligação (12/11/2026) |
 | linha-cliente.js | 219 | lc | LINHA DO TEMPO DO CLIENTE — tudo o que aconteceu com o cliente, numa tela só. |
 | lote-agenda.js | 202 | lt | AÇÕES EM VÁRIOS ITENS DA AGENDA |
 | minutas-aba.js | 215 |  | Aba MINUTAS (menu lateral): as minutas geradas ou guardadas como rascunho, com busca e filtro por modelo, e o  |
 | minutas.js | 507 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
-| modulo-financeiro.js | 436 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
+| modulo-financeiro.js | 440 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 232 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
-| modulo.js | 398 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
+| modulo.js | 399 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
-| orcamento.js | 155 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
+| orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
 | padrao-visual.js | 28 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
 | pagamento-direto.js | 250 | pd | PAGAMENTO SEPARADO — processos em que o pagador (ex.: o Murilo) paga a parte de cada advogado, direto a cada u |
 | papel.js | 127 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |

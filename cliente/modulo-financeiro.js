@@ -27,6 +27,7 @@ function mfCss(){
     '.mf-bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:6px}.mf-bar i{display:block;height:100%;border-radius:99px;background:#17895A}' +
     '.mf-stk{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--surface-2);margin:2px 0 8px}.mf-stk i{display:block;height:100%}' +
     '.mf-aviso{font-size:var(--t1);color:var(--ink-soft);margin:0 2px 10px}' +
+    '.mf-mais{margin:0 0 12px}.mf-mais-b{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:8px 14px;border:1px dashed var(--ink-soft);border-radius:12px;background:var(--surface-2);color:var(--ink-soft);font:inherit;font-size:var(--t3);cursor:pointer;text-align:left}.mf-mais-b b{color:var(--ink);font-weight:700}.mf-mais-b span{font-size:var(--t2);text-align:right}.mf-mais-b i{font-style:normal;margin-left:4px}.mf-mais-c{margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:700px){.mf-mais-b{flex-wrap:wrap}.mf-mais-b span{text-align:left}.mf-mais-c{grid-template-columns:minmax(0,1fr)}}' +
     '.mf-mini{margin-bottom:10px;padding:11px 14px}.mf-mini-t{display:flex;justify-content:space-between;align-items:center;gap:8px}.mf-mini-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:2px}.mf-med{font-size:1.45rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.mf-med.neg{color:var(--urgente,#D93B3B)}' +
     '.mf-chip{display:inline-block;border-radius:99px;padding:3px 10px;font-size:var(--t1);font-weight:700;background:var(--surface-2);color:var(--ink-soft)}.mf-chip.ok{background:rgba(23,137,90,.12);color:#17895A}.mf-chip.aviso{background:rgba(217,59,59,.12);color:#D93B3B}.mf-chipl{margin:2px 0 8px}' +
     '.mf-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px;align-items:start}@media(max-width:999px){.mf-duas{grid-template-columns:minmax(0,1fr)}}' +
@@ -70,44 +71,46 @@ function mfResumo(){
   /* patrimônio: evolução pelos saldos informados */
   var evo = mesesHoje.map(function(m){ var x = anPatrimonioEm(m); return x ? { m: m, v: x.total } : null; }).filter(Boolean);
   var ant = anPatrimonioEm(deslocarMes(mA, -1)), delta = ant ? r2(pat.total - ant.total) : null;
-  var hero = '<div class="md-card mf-hero"><div class="md-h"><span class="md-k">' + mdIc('landmark', MD_COR.ouro) + '<span>Patrimônio líquido</span></span><button type="button" class="md-link" data-md-ir="aba:patrimonio">ver composição ›</button></div>' +
+  var hero = '<div class="md-card mf-hero"><div class="md-h"><span class="md-k">' + mdIc('landmark', MD_COR.ouro) + '<span>Patrimônio líquido</span>' + (evo.length >= 2 ? '' : infoHtml('A evolução aparece quando houver saldo informado em mais de um mês.')) + '</span><button type="button" class="md-link" data-md-ir="aba:patrimonio">ver composição ›</button></div>' +
     '<b class="mf-big">' + fmtMoeda(pat.total) + '</b>' + (delta !== null ? '<span class="fv-chip ' + (delta >= 0 ? 'ok' : 'neg') + '">' + (delta >= 0 ? '▲ ' : '▼ ') + fmtMoeda(Math.abs(delta)) + ' vs. fim de ' + escapeHtml(mdMesAno(deslocarMes(mA, -1))) + '</span>' : '') +
-    (evo.length >= 2 ? mdLinha(evo.map(function(x){ return x.m; }), evo.map(function(x){ return x.v; }), MD_COR.ouro, { id: 'pat', fmt: mfMil, dinheiro: true, titulo: 'Evolução do patrimônio' }) : '<div class="md-foot" style="margin:10px 0">A evolução aparece quando houver saldo informado em mais de um mês.</div>') +
+    (evo.length >= 2 ? mdLinha(evo.map(function(x){ return x.m; }), evo.map(function(x){ return x.v; }), MD_COR.ouro, { id: 'pat', fmt: mfMil, dinheiro: true, titulo: 'Evolução do patrimônio' }) : '') +
     '<div class="md-foot">' + (fam ? 'Contas ' : 'PJ ' + fmtMoeda(pat.saldoPj) + ' · PF ') + fmtMoeda(pat.saldoPf) + ' · Metas ' + fmtMoeda(pat.totalMetas) + (Math.abs(pat.obraSaldo) > 0.004 ? ' · Obra ' + fmtMoeda(pat.obraSaldo) : '') + (pat.repasseAPagar > 0.004 ? ' · Repasses a pagar −' + fmtMoeda(pat.repasseAPagar) : '') + '</div></div>';
   var rec = anRecebidoMes(mesSelecionado), pago = comMes(mesSelecionado, function(){ return r2(computeDespesasResumoMes('pj').pago + computeDespesasResumoMes('pf').pago); });
   var kp = (fam ? [] : [{ ir: 'aba:pj', ic: 'briefcase-business', cor: MD_COR.azul, rot: 'Saldo da PJ', v: fmtMoeda(pat.saldoPj), foot: escapeHtml(idadeSaldo('pj')) }]).concat([
     { ir: 'aba:pf', ic: 'user-round', cor: MD_COR.azul, rot: fam ? 'Saldo da conta' : 'Saldo da PF', v: fmtMoeda(pat.saldoPf), foot: escapeHtml(idadeSaldo('pf')) }]);
   if (d && d.reservaMeta){
     var pc = d.res.alvo > 0 ? Math.min(100, d.res.atual / d.res.alvo * 100) : 0;
-    kp.push({ ir: 'aba:patrimonio', ic: 'piggy-bank', cor: MD_COR.verde, rot: 'Reserva de emergência', v: d.res.alvo > 0 ? fmtPerc(pc) : fmtMoeda(d.res.atual), foot: (d.res.alvo > 0 ? fmtMoeda(d.res.atual) + ' de ' + fmtMoeda(d.res.alvo) : 'sem alvo definido') + '<div class="mf-bar"><i style="width:' + pc + '%"></i></div>' });
-  } else kp.push({ ir: 'aba:geral', ic: 'piggy-bank', cor: MD_COR.cinza, rot: 'Reserva de emergência', v: '—', foot: 'ainda não há meta de reserva' });
+    kp.push({ mais: 1, ir: 'aba:patrimonio', ic: 'piggy-bank', cor: MD_COR.verde, rot: 'Reserva de emergência', v: d.res.alvo > 0 ? fmtPerc(pc) : fmtMoeda(d.res.atual), foot: (d.res.alvo > 0 ? fmtMoeda(d.res.atual) + ' de ' + fmtMoeda(d.res.alvo) : 'sem alvo definido') + '<div class="mf-bar"><i style="width:' + pc + '%"></i></div>' });
+  } else kp.push({ mais: 1, ir: 'aba:geral', ic: 'piggy-bank', cor: MD_COR.cinza, rot: 'Reserva de emergência', v: '—', foot: 'sem meta de reserva' });
   if (fam){
     var rpf = computeResultadoMes('pf'), sob = rpf.vaiSobrarFinal;
-    kp.push({ ir: 'aba:pf', ic: 'calendar-check', cor: sob >= -0.005 ? MD_COR.ouro : MD_COR.verm, rot: sob >= -0.005 ? 'Vai sobrar no fim do mês' : 'Vai faltar no fim do mês', v: fmtMoeda(Math.abs(sob)), cls: sob >= -0.005 ? '' : 'neg', foot: rpf.modo === 'caixa' ? 'caixa de hoje menos o que falta pagar' : 'recebido menos despesas do mês' });
+    kp.push({ ir: 'aba:pf', ic: 'calendar-check', cor: sob >= -0.005 ? MD_COR.ouro : MD_COR.verm, rot: sob >= -0.005 ? 'Vai sobrar no fim do mês' : 'Vai faltar no fim do mês', v: fmtMoeda(Math.abs(sob)), cls: sob >= -0.005 ? '' : 'neg', info: rpf.modo === 'caixa' ? 'Caixa de hoje menos o que falta pagar.' : 'Recebido menos despesas do mês.' });
   } else if (d){
-    kp.push({ ir: 'aba:geral', ic: 'trending-up', cor: d.folgaPJ >= 0 ? MD_COR.verde : MD_COR.verm, rot: d.folgaPJ >= 0 ? 'Folga projetada da PJ' : 'Falta projetada na PJ', v: fmtMoeda(Math.abs(d.folgaPJ)), cls: d.folgaPJ >= 0 ? 'ok' : 'neg', foot: 'depois das despesas pendentes' + (d.margem > 0 ? ' e do caixa mínimo' : '') + ' · projeção, ainda não é dinheiro' });
-    kp.push({ ir: 'aba:pf', ic: 'calendar-check', cor: d.pfFecha >= -0.005 ? MD_COR.ouro : MD_COR.verm, rot: d.pfFecha >= -0.005 ? 'Fechamento projetado da PF' : 'Falta projetada na PF', v: fmtMoeda(Math.abs(d.pfFecha)), cls: d.pfFecha >= -0.005 ? '' : 'neg', foot: d.faltaPF > 0.005 ? 'contando ' + fmtMoeda(d.faltaPF) + ' que ainda vem da PJ' : 'projeção do mês' });
+    kp.push({ ir: 'aba:geral', ic: 'trending-up', cor: d.folgaPJ >= 0 ? MD_COR.verde : MD_COR.verm, rot: d.folgaPJ >= 0 ? 'Folga projetada da PJ' : 'Falta projetada na PJ', v: fmtMoeda(Math.abs(d.folgaPJ)), cls: d.folgaPJ >= 0 ? 'ok' : 'neg', info: 'Depois das despesas pendentes' + (d.margem > 0 ? ' e do caixa mínimo' : '') + '. É projeção: ainda não é dinheiro.' });
+    kp.push({ ir: 'aba:pf', ic: 'calendar-check', cor: d.pfFecha >= -0.005 ? MD_COR.ouro : MD_COR.verm, rot: d.pfFecha >= -0.005 ? 'Fechamento projetado da PF' : 'Falta projetada na PF', v: fmtMoeda(Math.abs(d.pfFecha)), cls: d.pfFecha >= -0.005 ? '' : 'neg', foot: d.faltaPF > 0.005 ? 'contando ' + fmtMoeda(d.faltaPF) + ' que ainda vem da PJ' : '', info: 'Projeção do mês.' });
   }
-  kp.push({ ir: fam ? 'aba:pf' : 'aba:pj', ic: 'circle-dollar-sign', cor: MD_COR.verde, rot: 'Recebido em ' + escapeHtml(mdMesAno(mesSelecionado)), v: fmtMoeda(rec.total), cls: rec.total > 0.004 ? 'ok' : '', foot: 'despesas pagas no mês: ' + fmtMoeda(pago) });
+  kp.push({ mais: 1, ir: fam ? 'aba:pf' : 'aba:pj', ic: 'circle-dollar-sign', cor: MD_COR.verde, rot: 'Recebido em ' + escapeHtml(mdMesAno(mesSelecionado)), v: fmtMoeda(rec.total), cls: rec.total > 0.004 ? 'ok' : '', foot: 'despesas pagas no mês: ' + fmtMoeda(pago) });
   var h = (ehAtual ? '' : '<div class="mf-aviso">Saldos, folga, fechamento e reserva são os de hoje. O recebido e os gráficos seguem o mês escolhido no topo (' + escapeHtml(mesLabel(mesSelecionado)) + ').</div>') +
-    '<div class="mf-topo">' + hero + kp.map(mdKpi).join('') + '</div>';
+    '<div class="mf-topo">' + hero + kp.filter(function(x){ return !x.mais; }).map(mdKpi).join('') + '</div>' +
+    /* Reserva de emergência e Recebido no mês ficam recolhidos em "Mais indicadores" (continuam todos lá) */
+    '<div class="mf-mais' + (mfS.mais ? ' aberto' : '') + '"><button type="button" class="mf-mais-b" data-mf-mais="1" aria-expanded="' + (mfS.mais ? 'true' : 'false') + '"><b>Mais indicadores</b><span>' + kp.filter(function(x){ return x.mais; }).map(function(x){ return x.rot.replace(/^Recebido em .*/, 'Recebido no mês'); }).join(' · ') + ' <i aria-hidden="true">' + (mfS.mais ? '▴' : '▾') + '</i></span></button>' + (mfS.mais ? '<div class="mf-mais-c md-kpis">' + kp.filter(function(x){ return x.mais; }).map(mdKpi).join('') + '</div>' : '') + '</div>';
   /* receitas × despesas */
   var meses = mdMeses(mdS.per), sR = meses.map(function(m){ return anRecebidoMes(m).total; }), sD = meses.map(function(m){ return anDespesasMes(m).total; }), sel = mfS.sel.fin;
   if (sel != null && sel >= meses.length) sel = mfS.sel.fin = null;
   var g = mdCard('Receitas × despesas', mdPer() + mdBarras(meses, sR, sD, { sel: sel, ca: MD_COR.verde, cb: MD_COR.verm, ra: 'recebido', rb: 'despesas', titulo: 'Receitas e despesas por mês' }) + mdLeg([[MD_COR.verde, 'Recebido'], [MD_COR.verm, 'Despesas do mês']]) +
-    '<div class="md-foot">' + (sel != null ? 'Toque de novo em <b>' + escapeHtml(mdMesAno(meses[sel])) + '</b> para abrir os lançamentos desse mês.' : 'Toque num mês para ver os valores.') + '</div>', ['aba:analises', 'ver análises']);
+    (sel != null ? '<div class="md-foot">Toque de novo em <b>' + escapeHtml(mdMesAno(meses[sel])) + '</b> para abrir os lançamentos desse mês.</div>' : ''), ['aba:analises', 'ver análises'], 'Toque num mês para ver os valores.');
   /* despesas por categoria (mês do topo) */
   var por = ctColetar([mesSelecionado]), cats = Object.keys(por).map(function(k){ return [k, por[k].v]; }).filter(function(x){ return x[1] > 0.004; }).sort(function(a, b){ return b[1] - a[1]; }), totC = cats.reduce(function(t, x){ return t + x[1]; }, 0);
   var fat = cats.slice(0, 5).map(function(x){ return [x[0], x[1], ctVisual(x[0]).cor]; }), resto = cats.slice(5).reduce(function(t, x){ return t + x[1]; }, 0); if (resto > 0.004) fat.push(['Outras categorias', r2(resto), MD_COR.cinza]);
   g += mdCard('Despesas por categoria · ' + escapeHtml(mdMesAno(mesSelecionado)), !fat.length ? '<div class="md-vazio">Nenhuma despesa neste mês.</div>' : (discreto ? mdOculto() :
     '<div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center">' + mdRosca(fat, mdCompacto(totC), 'no mês') + '<div style="flex:1;min-width:170px">' + fat.map(function(x){ return '<button type="button" class="md-fase" style="grid-template-columns:minmax(0,1fr) auto" data-md-ir="aba:analises"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + x[2] + ';margin-right:7px"></i>' + escapeHtml(x[0]) + '</span><b>' + fmtPerc(x[1] / totC * 100) + '</b></button>'; }).join('') + '</div></div>') +
-    '<div class="md-foot">Toque numa categoria para ver os lançamentos dela em Análises.</div>', ['aba:analises', 'ver lançamentos']);
+    '', ['aba:analises', 'ver lançamentos'], 'Toque numa categoria para ver os lançamentos dela em Análises.');
   /* fluxo de caixa projetado */
   if (pr){
     var pm = pr.linhas.map(function(l){ return l.m; }), ent = pr.linhas.map(function(l){ return r2(l.parc + l.fixas); }), sai = pr.linhas.map(function(l){ return r2(l.desp + l.dia); }), sp = mfS.sel.proj;
     if (sp != null && sp >= pm.length) sp = mfS.sel.proj = null;
     g += mdCard('Fluxo de caixa projetado', mdBarras(pm, ent, sai, { sel: sp, proj: true, ca: MD_COR.verde, cb: MD_COR.verm, ra: 'entra', rb: 'sai', titulo: 'Entradas e saídas previstas' }).replace(/data-md-mes=/g, 'data-mf-proj=') + mdLeg([[MD_COR.verde, 'Entradas previstas'], [MD_COR.verm, 'Saídas previstas']]) +
-      '<div class="md-foot">' + (sp != null ? 'Caixa livre previsto no fim de <b>' + escapeHtml(mdMesAno(pm[sp])) + '</b>: <b>' + fmtMoeda(pr.linhas[sp].saldoBase) + '</b> (sem contar alvarás e atrasados).' : 'Tracejado = previsão (parcelas com data, receitas fixas e despesas pendentes). Não conta como dinheiro disponível.') + '</div>', ['aba:analises', 'ver projeção']);
+      (sp != null ? '<div class="md-foot">Caixa livre previsto no fim de <b>' + escapeHtml(mdMesAno(pm[sp])) + '</b>: <b>' + fmtMoeda(pr.linhas[sp].saldoBase) + '</b> (sem contar alvarás e atrasados).</div>' : ''), ['aba:analises', 'ver projeção'], 'Tracejado = previsão (parcelas com data, receitas fixas e despesas pendentes). Não conta como dinheiro disponível.');
   }
   /* evolução da reserva */
   if (d && d.reservaMeta){
@@ -122,7 +125,7 @@ function mfResumo(){
     if (d.faltaPF > 0.005) falta.push('transferir ' + fmtMoeda(d.faltaPF) + ' para a PF'); if (d.faltaRes > 0.005) falta.push('aportar ' + fmtMoeda(d.faltaRes) + ' na reserva');
     g += mdCard('Distribuição de ' + escapeHtml(mdMesAno(mA)) + ' (plano)', (totP > 0.005 ? (discreto ? '' : '<div class="mf-stk">' + partes.map(function(x){ return '<i style="width:' + (x[1] / totP * 100) + '%;background:' + x[3] + '" title="' + escapeHtml(x[0]) + '"></i>'; }).join('') + '</div>') +
       partes.map(function(x){ return '<button type="button" class="md-fase" style="grid-template-columns:minmax(0,1fr) auto" data-md-ir="aba:geral"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + x[3] + ';margin-right:7px"></i>' + escapeHtml(x[0]) + (x[2] !== null && x[2] > 0.005 ? ' <small style="color:var(--ink-soft)">· feito ' + fmtMoeda(x[2]) + '</small>' : '') + '</span><b>' + fmtMoeda(x[1]) + '</b></button>'; }).join('') : '<div class="md-vazio">Não há folga na PJ para distribuir neste mês.</div>') +
-      '<div class="md-foot">' + (falta.length ? 'Falta ' + falta.join(' e ') + '.' : 'Nada pendente de movimentar no plano do mês.') + ' É plano, não dinheiro já separado.</div>', ['aba:geral', 'abrir divisão']);
+      (falta.length ? '<div class="md-foot">Falta ' + falta.join(' e ') + '.</div>' : ''), ['aba:geral', 'abrir divisão'], 'É plano, não dinheiro já separado.' + (falta.length ? '' : ' Nada pendente de movimentar neste mês.'));
   }
   /* precisa de atenção */
   var at = [], lim = somarDias(hoje, 7);
@@ -253,6 +256,7 @@ function mfClique(qual, ev){
   var t = ev.target, c = function(s){ return t.closest ? t.closest(s) : null; }, b;
   if (qual === 'fin'){
     if ((b = c('[data-md-per]'))){ mdS.per = Number(b.getAttribute('data-md-per')) === 12 ? 12 : 6; mfS.sel.fin = null; mdGravar(); renderFinanceiro(); return; }
+    if ((b = c('[data-mf-mais]'))){ mfS.mais = !mfS.mais; renderFinanceiro(); return; }
     if ((b = c('[data-mf-proj]'))){ var j = Number(b.getAttribute('data-mf-proj')); if (mfS.sel.proj === j){ mfS.sel.proj = null; setActiveTab('analises'); } else { mfS.sel.proj = j; renderFinanceiro(); } return; }
     if ((b = c('[data-md-mes]'))){
       var i = Number(b.getAttribute('data-md-mes')), meses = mdMeses(mdS.per);

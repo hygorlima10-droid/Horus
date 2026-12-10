@@ -7,9 +7,11 @@
 var II_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".16"/><path d="M12 11v6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.4" fill="currentColor"/></svg>';
 var iiAberto = null;   /* { btn, bolha } */
 var iiSeq = 0;
-function infoHtml(html, rotulo){
-  /* html = texto da bolha (pode ter <b>, <br>, <ol>); quem chama escapa o que veio do usuário */
-  return '<button type="button" class="info-btn" data-info-txt="' + escapeHtml(String(html == null ? '' : html)) + '" aria-expanded="false" aria-label="' + escapeHtml(rotulo || 'Mais informações') + '">' + II_SVG + '</button>';
+function infoHtml(html, rotulo, dentroDeBotao){
+  /* html = texto da bolha (pode ter <b>, <br>, <ol>); quem chama escapa o que veio do usuário.
+     dentroDeBotao = true quando o "i" fica dentro de OUTRO botão (ex.: cartão clicável): um botão dentro de botão quebra a página, então vira <span role="button"> */
+  var tag = dentroDeBotao ? 'span role="button" tabindex="0"' : 'button type="button"';
+  return '<' + tag + ' class="info-btn" data-info-txt="' + escapeHtml(String(html == null ? '' : html)) + '" aria-expanded="false" aria-label="' + escapeHtml(rotulo || 'Mais informações') + '">' + II_SVG + '</' + (dentroDeBotao ? 'span' : 'button') + '>';
 }
 function infoFechar(){
   if (!iiAberto) return;
@@ -72,6 +74,8 @@ function infoAplicar(nota, ancora, rotulo){
     '.info-bolha:before{content:"";position:absolute;top:-6px;left:var(--seta,14px);width:10px;height:10px;background:var(--surface);border-left:1px solid var(--border);border-top:1px solid var(--border);transform:rotate(45deg)}' +
     '.info-bolha.acima:before{top:auto;bottom:-6px;transform:rotate(225deg)}' +
     '.info-bolha ol,.info-bolha ul{margin:6px 0 0 18px;padding:0}.info-bolha li{margin:3px 0}.info-bolha div+div{margin-top:6px}' +
+    /* área de toque de 36 px (regra do app) sem aumentar o desenho: as margens negativas devolvem o espaço */
+    '.info-btn{width:36px;height:36px;min-width:36px;margin:-6px -6px -6px 2px}.info-btn svg{width:22px;height:22px}' +
     '.info-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}';
   document.head.appendChild(st);
   document.addEventListener('click', function(ev){
@@ -81,7 +85,9 @@ function infoAplicar(nota, ancora, rotulo){
     if (iiAberto && !(t.closest && t.closest('.info-bolha'))) infoFechar();
   }, true);
   document.addEventListener('keydown', function(ev){
-    if (ev.key === 'Escape' && iiAberto){ var b = iiAberto.btn; infoFechar(); try { b.focus(); } catch (e) {} }
+    if (ev.key === 'Escape' && iiAberto){ var b = iiAberto.btn; infoFechar(); try { b.focus(); } catch (e) {} return; }
+    var t = ev.target;
+    if ((ev.key === 'Enter' || ev.key === ' ') && t && t.classList && t.classList.contains('info-btn') && t.tagName !== 'BUTTON'){ ev.preventDefault(); ev.stopPropagation(); infoAbrir(t); }
   }, true);
   window.addEventListener('resize', infoFechar);
   window.addEventListener('scroll', function(ev){ if (iiAberto && !(ev.target && ev.target.closest && ev.target.closest('.info-bolha'))) infoFechar(); }, true);

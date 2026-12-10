@@ -59,7 +59,7 @@ check(!/de R\$\s*500/.test(await txt()), 'tirar o limite devolve a categoria par
 check(await page.evaluate(() => !!document.querySelector('#finOrcamento select[data-orc-cat]') && !!document.querySelector('#finOrcamento svg.an-svg')) && /Categoria × mês/.test(await txt()), 'tem o gráfico Categoria × mês com seletor de categoria');
 await page.selectOption('#finOrcamento select[data-orc-cat]', 'Impostos e taxas (DAS, ISS)'); await page.waitForTimeout(500);
 check(await page.evaluate(() => document.querySelector('#finOrcamento select[data-orc-cat]').value) === 'Impostos e taxas (DAS, ISS)', 'trocar a categoria do gráfico funciona');
-check(/O orçamento nunca altera lançamentos/.test(await txt()), 'o "Como funciona" diz que o orçamento nunca altera lançamentos');
+check(/O orçamento nunca altera lançamentos/.test(await page.evaluate(() => [...document.querySelectorAll('#finOrcamento [data-info-txt]')].map(x => x.getAttribute('data-info-txt')).join(' '))), 'o "Como funciona" diz que o orçamento nunca altera lançamentos');
 // 9) nada foi alterado nos lançamentos
 const dsp = (await (await api('GET', 'despesas')).json()).docs.length;
 check(dsp === 5, 'as despesas continuam as mesmas (5): o orçamento não mexe em lançamentos');

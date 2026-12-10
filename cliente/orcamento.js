@@ -92,19 +92,14 @@ function orcRender(){
     kp('Gasto até agora', 'wallet', MD_COR.azul, fmtMoeda(gasto), '', orcado > 0 ? Math.round(gasto / orcado * 100) + '% do orçado' : 'defina limites abaixo') +
     kp('Estouradas', 'triangle-alert', MD_COR.verm, String(est.length), est.length ? 'neg' : '', est.length ? escapeHtml(orcNomes(est)) : 'nenhuma') +
     kp('Passaram de 80%', 'gauge', MD_COR.ouro, String(aten.length), '', aten.length ? escapeHtml(orcNomes(aten)) : 'nenhuma') + '</div>';
-  var esq = '<section class="ini-card an-card"><div class="an-tit an-tit-acao"><h4>Limite × gasto · ' + escapeHtml(mesLabel(m)) + '</h4></div>' +
-    '<div class="saldo-data">Toque numa categoria para ver os lançamentos e mudar o limite. O limite vale para os meses seguintes até você mudar.</div>' +
+  var ajuda = '<ol><li>O gasto vem <b>dos mesmos lançamentos de hoje</b> (despesas pagas e dia a dia), por categoria' + (ppFamiliar() ? '' : ', somando PJ e PF') + '. O que ainda vai vencer só aparece como aviso.</li><li>Alertas em <b>80% e 100%</b>: aparecem aqui e em “Precisa de atenção”, na Visão geral.</li><li><b>O orçamento nunca altera lançamentos.</b> Estourar só avisa.</li><li>Tocar numa categoria abre os lançamentos e deixa mudar o limite, que vale para os meses seguintes até você mudar.</li></ol>';
+  var esq = '<section class="ini-card an-card"><div class="an-tit an-tit-acao"><h4>Limite × gasto · ' + escapeHtml(mesLabel(m)) + infoHtml(ajuda, 'Como funciona o orçamento') + '</h4></div>' +
     (com.length ? com.map(function(l){ return orcLinhaHtml(l, por, m); }).join('') : '<div class="financeiro-vazio">Nenhum limite definido ainda. Toque em “definir” numa categoria abaixo.</div>') +
     (sem.length ? '<div class="plano-tit" style="margin-top:14px;">Sem limite definido</div>' + sem.map(function(l){ return orcLinhaHtml(l, por, m); }).join('') : '') + '</section>';
   /* categoria × mês */
   var cats = linhas.map(function(l){ return l.k; });
   if (!orcS.cat || cats.indexOf(orcS.cat) < 0) orcS.cat = com.length ? com[0].k : (cats[0] || null);
-  var dir = '', nota = function(n, t){ return '<div class="an-sem-nota"><span>' + n + '</span><div>' + t + '</div></div>'; };
-  dir += '<section class="ini-card an-card"><div class="an-tit"><h4>Como funciona</h4></div>' +
-    nota(1, 'O gasto vem <b>dos mesmos lançamentos de hoje</b> (despesas pagas e dia a dia), por categoria' + (ppFamiliar() ? '' : ', somando PJ e PF') + '. O que ainda vai vencer só aparece como aviso.') +
-    nota(2, 'Alertas em <b>80% e 100%</b>: aparecem aqui e em “Precisa de atenção”, na Visão geral.') +
-    nota(3, '<b>O orçamento nunca altera lançamentos.</b> Estourar só avisa.') +
-    nota(4, 'Tocar numa linha abre os lançamentos daquela categoria no mês.') + '</section>';
+  var dir = '';
   if (orcS.cat){
     var ms = anMesesAte(6), S = [{ key: 'gasto', nome: 'Gasto', cor: 'var(--accent)' }, { key: 'lim', nome: 'Limite', cor: 'var(--an-ref, #8D8D95)' }];
     anTips = [];
