@@ -682,3 +682,8 @@ Pedido do dono: na ficha do novo cliente, só o CPF é obrigatório (nem todo cl
 ## 10/12 — Alerta "Caixa previsto negativo" aparecia para a estagiária
 Causa: `paAlertas()` (cliente/pergunte.js) monta os alertas da Central de atenção (caixa previsto, reserva de emergência, despesa mais cara, cliente com parcelas vencidas, alvará previsto) no próprio navegador, sem checar o papel. A estagiária lê os honorários do escritório mas não as finanças pessoais, então o caixa era calculado com dados parciais (-R$ 785,65) e mostrava um alerta que é do proprietário. As notificações (`notificacoes.js`) já filtravam por proprietário; a Central não.
 Correção: `paAlertas()` retorna vazio quando `ppDono()` é falso. Teste: `pergunte` (estagiário, advogado e familiar recebem 0 alertas); regressão dos 14 testes que olham a Central.
+
+## 10/12 — Estudo: minimalismo das telas e documentos no R2 (sem código do app)
+Pedido do dono: auditar as telas (Agenda, Finanças e jurídico), trocar legendas por ícone "i" sem retirar ferramentas e estudar guardar procurações assinadas, contratos e provas no R2, nas fichas do cliente e do processo.
+Resultado em `docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md`: ~240 legendas fixas (~4.000 palavras) e 3 jeitos diferentes de "ajuda" (i nas Finanças antigas/Obra, "?" em Revisões/Passos, texto solto); proposta de componente único; Documentos como aba nas duas fichas, servidor próprio (`_documentos`, chave imutável `doc/…`), lacunas (R2 fora do backup, medidor de uso só soma petições). Ordem recomendada na seção 4; decisões do dono na seção 5.
+Ferramenta nova: `test/auditoria-minimalismo.test.mjs` (grupo `auditoria`; relatório `minimalismo.json` + prints 1280/390).
