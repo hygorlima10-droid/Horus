@@ -61,6 +61,7 @@ export async function somarOp(env, campo, n = 1) {
 export const GB = 1024 ** 3, AVISO_BYTES = 8 * GB;   // aviso ao proprietário a partir de 8 GB (o plano gratuito vai até 10 GB)
 export const FONTES_R2 = [
   { id: 'audios', rotulo: 'Áudios de atendimentos', colecao: '_atendimentos', ignorar: '_cfg', itens: (d) => (d.trechos || []).filter((t) => t.r2).map((t) => t.tam || 0) },
+  { id: 'documentos', rotulo: 'Documentos dos clientes', colecao: '_documentos', ignorar: '_cfg', itens: (d) => (d.r2 ? [d.tam || 0] : []) },   // inclui os que estão na lixeira (o arquivo só sai do R2 na limpeza)
   { id: 'extratos', rotulo: 'Extratos recebidos', colecao: '_recebidos', itens: (d) => (d.r2 ? [d.tam || 0] : []) },
 ];
 export async function usoOutros(env) {

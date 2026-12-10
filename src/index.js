@@ -22,6 +22,7 @@ import { peticoesRotas, somarOp, r2Bloqueado, avisarUso } from './peticoes.js';
 import { minutasRotas } from './minutas.js';
 import { conversaRotas } from './conversa.js';
 import { atendimentosRotas, limparAudiosAntigos } from './atendimentos.js';
+import { documentosRotas, limparDocumentos } from './documentos.js';
 import { atalhoRotas, resolverCodigo, registrarUso, MAX_ARQ_EXTRATO } from './atalho.js';
 import { paginasDeAcesso, autenticar, segurancaRotas, temProprietario, proprietario } from './acesso.js';
 import { auditoriaRotas, historicoRotas, lixeiraRotas, limparSeguranca, stmtRegistro, stmtLixeira, registraColecao, vaiParaLixeira, tituloDe, mudancas, autorDe } from './auditoria.js';
@@ -672,7 +673,7 @@ async function enviarSemanal(env) {
 }
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
+    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await limparDocumentos(env); } catch (e) { console.error('lixeira dos documentos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
   },
   async fetch(request, env, ctx) {
     return comSeguranca(await tratar(request, env, ctx));
@@ -729,6 +730,7 @@ const ROTAS = {
   conversa: ['sessao', (r, e, p, a) => conversaRotas(r, e, p, a, { enviarAviso })],   // conversa dentro de um passo ou de uma revisão (quem vê é conferido dentro)
   minutas: ['sessao', (r, e, p, a) => minutasRotas(r, e, p, a)],   // minutas em PDF (Browser Run); só o proprietário e os advogados (conferido dentro)
   atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a, { enviarAviso, donoId })],
+  documentos: ['sessao', (r, e, p, a) => documentosRotas(r, e, p, a, { enviarAviso, donoId })],   // arquivos dos clientes e processos no R2 (familiar não usa; escopo do advogado conferido dentro)
   'indices-atualizacao': ['sessao', (r, e, p, a) => (ehFamiliarAuth(a) ? erro(403, 'forbidden', 'Esta ferramenta não está liberada para o seu acesso.') : atualizacaoRotas(r, e))],
   eu: ['sessao', (r, e, p, a) => json(a && a.usuario ? (({ id, papel, nome, oabs, permissoes, modulos }) => ({ id, papel, nome, oabs, permissoes, modulos }))(normalizarUsuario(a.usuario)) : { papel: 'proprietario', nome: '', oabs: [], permissoes: { excluir: true, verTotais: true } })],   // quem está usando (a tela esconde o que é só do proprietário)
 };

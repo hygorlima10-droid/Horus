@@ -12,7 +12,7 @@ check(MAX_ARQUIVO === 25 * 1024 * 1024, 'limite por arquivo: 25 MB');
 
 /* ---- medidor único: petições + áudios + extratos ---- */
 check(AVISO_BYTES === 8 * GB, 'aviso ao proprietário a partir de 8 GB');
-check(FONTES_R2.map((f) => f.id).join() === 'audios,extratos', 'fontes do R2 registradas: áudios e extratos (documentos entram na etapa seguinte)');
+check(FONTES_R2.map((f) => f.id).join() === 'audios,documentos,extratos', 'fontes do R2 registradas: áudios, documentos e extratos');
 u = calcularUso(lista(3), zero, { bytes: 3 * GB, arquivos: 4, partes: { audios: { rotulo: 'Áudios', bytes: 3 * GB, arquivos: 4 } } });
 check(u.bytes === 6 * GB && u.arquivos === 5 && u.partes.peticoes.bytes === 3 * GB && u.partes.audios.bytes === 3 * GB, 'soma petições + áudios e mostra cada parte');
 check(calcularUso(lista(3), zero, { bytes: 5 * GB, arquivos: 1, partes: {} }).nivel === 'atencao', '3 GB de petições + 5 GB de áudios = 8 GB: atenção');
