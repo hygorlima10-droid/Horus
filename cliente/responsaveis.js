@@ -46,12 +46,21 @@ function esBarra(){
     });
   }
   var pub = activeTab === 'publicacoes', age = activeTab === 'agenda';
+  esTituloLimpar();
   if (age ? !esS.eu : (!E.ativo || !(ES_TABS[activeTab] || pub))){ barra.style.display = 'none'; return; }   // a Agenda tem a barra para todas as pessoas; as demais listas, só para o proprietário
   var sel = age ? agS.escopo : (pub ? E.pub : E.modo), ops = age ? [['minha', 'Minha agenda'], ['escritorio', 'Escritório']] : (pub ? [['minhas', 'Minhas'], ['todas', 'Escritório']] : [['meus', 'Meus'], ['escritorio', 'Escritório']]);
   var h2 = '<div class="es-seg">' + ops.map(function(o){ return '<button type="button" class="es-b' + (sel === o[0] ? ' on' : '') + '" data-es="modo" data-k="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   /* os avisos de registros sem advogado e de prazos sem responsável agora ficam no selo "Pendências" do cabeçalho (cliente/pendencias.js) */
+  if (age){ esTituloPor(h2, barra); return; }   /* na Agenda o seletor mora no título (menos uma faixa na tela) */
   barra.innerHTML = h2; barra.style.display = '';
   if (!pub && !age && (!esS.sem || Date.now() - esS.semEm > 60000)) esCarregarSem();
+}
+/* "Minha agenda | Escritório" dentro do título do cabeçalho (só na Agenda); some nas outras abas */
+function esTituloLimpar(){ var t = document.getElementById('esTitulo'); if (t) t.parentNode.removeChild(t); var tt = document.querySelector('.tb-ttl'); if (tt) tt.classList.remove('es-no-sub'); }
+function esTituloPor(html, barra){
+  var tt = document.querySelector('.tb-ttl'); if (!tt){ barra.innerHTML = html; barra.style.display = ''; return; }
+  var t = document.createElement('div'); t.id = 'esTitulo'; t.innerHTML = html; tt.appendChild(t); tt.classList.add('es-no-sub'); barra.style.display = 'none';
+  t.addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-es]') : null; if (b && b.getAttribute('data-es') === 'modo') esMudarModo(b.getAttribute('data-k')); });
 }
 function esCarregarSem(){
   esS.semEm = Date.now();
@@ -212,7 +221,7 @@ function esRevClique(a, k){
 (function(){
   setTimeout(function(){ try { esIniciar(); } catch (e) { console.error('responsáveis', e); } }, 400);
   var st = document.createElement('style');
-  st.textContent = '#esBarra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px 0;max-width:1180px;margin:0 auto}.es-seg{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px}' +
+  st.textContent = '#esTitulo{margin-top:4px}#esTitulo .es-seg{padding:2px}#esTitulo .es-b{padding:4px 11px;font-size:var(--t1)}.tb-ttl.es-no-sub #subtitle{display:none}#esBarra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px 0;max-width:1180px;margin:0 auto}.es-seg{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px}' +
     '.es-b{border:0;background:none;padding:6px 14px;border-radius:9px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink-soft);cursor:pointer}.es-b.on{background:#0e0e10;color:#fff}' +
     '.es-aviso{font-size:var(--t2);color:var(--ink-soft)}/* o número do processo vira botão (abre o cadastro) */.es-num{border:1px solid var(--border);background:var(--surface-2);border-radius:99px;padding:4px 12px;min-height:32px;font:inherit;font-weight:700;color:var(--accent-ink,#8A5A0B);cursor:pointer}.es-lk{border:0;background:none;color:var(--accent,#C98500);font:inherit;font-weight:700;cursor:pointer;padding:2px 6px}' +
     '.es-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.es-chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface-2);border-radius:99px;padding:4px 6px 4px 12px;font-size:var(--t2);font-weight:700}.es-vazio{padding:4px 12px;font-weight:600;color:var(--ink-soft)}' +

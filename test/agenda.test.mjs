@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const B = process.env.BASE || 'http://127.0.0.1:8812', SENHA = 'senha-de-teste-123';
-async function situacao(v){ await page.click('[data-ag="flt"]'); await page.click('[data-agf="sit"][data-v="' + v + '"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300); }
+async function situacao(v){ await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="sit"][data-v="' + v + '"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300); }
 async function abrirEditor(sel){ await page.click(sel + ' .agc-t'); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(350); }
 
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
@@ -92,9 +92,9 @@ await page.click('.agc:has-text("Preparar inicial") [data-ag="reabrir"]'); await
 check((await ag()).find(d => d.titulo === 'Preparar inicial do cliente').concluido === false, 'Reabrir volta para a lista');
 await situacao('abertos');
 // filtros
-await page.click('[data-ag="filtro"][data-v="audiencia"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="filtro"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="filtro"][data-v="audiencia"]'); })(); await page.waitForTimeout(300);
 check(/Audiência de conciliação/.test(await t('#agWrap')) && !/Contestação/.test(await t('#agWrap')), 'filtro "Audiências"');
-await page.click('[data-ag="filtro"][data-v="tudo"]');
+await (async () => { if (!(await page.$('[data-ag="filtro"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="filtro"][data-v="tudo"]'); })();
 // editar
 await abrirEditor('.agc:has-text("Audiência de conciliação")');
 check((await page.evaluate(() => document.getElementById('age_hora').value)) === '14:30' && (await page.evaluate(() => document.getElementById('age_seg').style.display)) === 'none', 'editar abre os dados salvos');
@@ -139,15 +139,15 @@ check(/Protocolar inicial/.test(todosCards) && /Levantamento do alvará/.test(to
 const cartaoAlv = await page.evaluate(() => (document.querySelector('.ag-kc.alvara') || {}).innerText || '');
 check(/Alvará · Expedido/.test(cartaoAlv) && /Abrir alvará/.test(cartaoAlv) && !/Marcar protocolada/.test(cartaoAlv), 'o cartão do Alvará mostra a fase dele e abre o alvará (a fase só muda na aba Alvarás)');
 check(/Inicial · Pendente/.test(await page.evaluate(() => (document.querySelector('.ag-kc.inicial') || {}).innerText || '')), 'o cartão da Inicial mostra a fase dela');
-await page.click('[data-ag="filtro"][data-v="inicial"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="filtro"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="filtro"][data-v="inicial"]'); })(); await page.waitForTimeout(300);
 check(await page.evaluate(() => document.querySelectorAll('.ag-kc:not(.inicial)').length) === 0 && await page.evaluate(() => document.querySelectorAll('.ag-kc.inicial').length) >= 1, 'filtro "Iniciais"');
-await page.click('[data-ag="filtro"][data-v="alvara"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="filtro"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="filtro"][data-v="alvara"]'); })(); await page.waitForTimeout(300);
 check(await page.evaluate(() => document.querySelectorAll('.ag-kc:not(.alvara)').length) === 0 && await page.evaluate(() => document.querySelectorAll('.ag-kc.alvara').length) === 1, 'filtro "Alvarás" (só no Quadro)');
 // adiar alvará: grava a previsão na origem
-await page.click('.ag-kc.alvara [data-ag="adiar"]'); await page.waitForTimeout(400);
+await page.click('.ag-kc.alvara .kc-mm'); await page.click('.ag-kc.alvara [data-ag="adiar"]'); await page.waitForTimeout(400);
 await page.fill('#aga_data', dia(10)); await page.click('#agaOk'); await page.waitForTimeout(1200);
 check((await dc('alvaras')).find(a => a.id === 'v1').previsaoLevantamento === dia(10), 'adiar o alvará grava a nova previsão no próprio alvará');
-await page.click('[data-ag="filtro"][data-v="tudo"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="filtro"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="filtro"][data-v="tudo"]'); })(); await page.waitForTimeout(300);
 // concluir o prazo da inicial pelo Quadro
 await page.click('.ag-kc.inicial [data-ag="concluir"]'); await page.waitForTimeout(400); await page.click('#agpOk'); await page.waitForTimeout(1200);
 check((await dc('casos')).find(c => c.id === 'c2').prazo.concluido === true && /Protocolar inicial/.test(await colTxt('feito')), 'concluir o prazo da Inicial grava nela e o cartão vai para "Concluídos"');
@@ -158,7 +158,7 @@ check((await page.evaluate(() => document.querySelectorAll('.ag-quadro .kanban-c
 check(/Recolher o sistema/.test(await colTxt('afazer')) && /Avançar/.test(await colTxt('afazer')), 'prazos da Agenda aparecem em "A fazer" com o botão Avançar');
 await page.click('[data-agcol="afazer"] .ag-kc:has-text("Recolher o sistema") [data-ag="mover"]'); await page.waitForTimeout(1000);
 check((await ag()).find(d => d.titulo === 'Recolher o sistema').situacao === 'elaboracao' && /Recolher o sistema/.test(await colTxt('elaboracao')), 'Avançar passa o prazo para "Em elaboração"');
-await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") [data-ag="concluir"]'); await page.waitForTimeout(400); await page.click('#agpOk'); await page.waitForTimeout(1000);
+await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") .kc-mm'); await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") [data-ag="concluir"]'); await page.waitForTimeout(400); await page.click('#agpOk'); await page.waitForTimeout(1000);
 check((await ag()).find(d => d.titulo === 'Recolher o sistema').concluido === true && /Recolher o sistema/.test(await colTxt('feito')), '"Marcar protocolada" leva para "Concluído"');
 await page.click('[data-ag="vista"][data-v="semana"]'); await page.waitForTimeout(400);
 check(!/Levantamento do alvará/.test(await t('#agWrap')), 'a previsão do alvará aparece só no Quadro (não nas outras visões nem no cartão do Início)');

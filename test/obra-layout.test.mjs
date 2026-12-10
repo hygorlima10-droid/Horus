@@ -24,9 +24,9 @@ check(await page.evaluate(() => !!document.querySelector('.ob-novo .ob-barra, .o
 check(await page.evaluate(() => !!document.getElementById('obFaltaDinheiro')), 'o aviso de quanto falta de dinheiro continua no texto');
 check(await page.evaluate(() => { const n = document.querySelector('.ob-novo [data-ob-nota]'); return getComputedStyle(n).opacity === '0' || n.getBoundingClientRect().height < 2; }), 'as legendas ficam escondidas por padrão');
 await page.click('.ob-novo [data-ob-info]'); await page.waitForTimeout(400);
-check(await page.evaluate(() => document.querySelector('.ob-novo [data-ob-nota]').classList.contains('aberto')) && /faltam/.test(await t('.ob-novo [data-ob-nota]')), 'tocar no símbolo de informação mostra as legendas');
+check(/faltam/.test(await t('.info-bolha')), 'tocar no símbolo de informação abre a bolha com as legendas');
 await page.click('.ob-novo [data-ob-info]'); await page.waitForTimeout(300);
-check(!(await page.evaluate(() => document.querySelector('.ob-novo [data-ob-nota]').classList.contains('aberto'))), 'tocar de novo esconde de novo');
+check(!(await page.evaluate(() => !!document.querySelector('.info-bolha'))), 'tocar de novo fecha a bolha');
 check(await page.evaluate(() => document.querySelectorAll('.ob-novo .rs-tiles .ct-ic svg').length) === 2 && /Orçamento/.test(top) && /Financiamento/.test(top), 'dois cartões com ícone: orçamento e financiamento');
 check(await page.evaluate(() => ['obraGastoBtn', 'obraAporteBtn', 'obraLiberacaoBtn', 'obraRetiradaBtn', 'obraEditarBtn'].every(i => !!document.getElementById(i))), 'todos os botões de ação continuam');
 check(await page.evaluate(() => document.querySelectorAll('.ob-etapa .ob-nm .ct-ic').length) >= 5, 'etapas com ícone');

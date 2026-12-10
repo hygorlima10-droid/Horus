@@ -32,7 +32,7 @@ for (const larg of [1440, 390]) {
   await cartao.locator('[data-pbcp]').click({ force: false }); await page.waitForTimeout(500);
   check(!(await aberta(page)), larg + 'px: copiar não abre a ficha');
   check(/Número copiado/.test(await page.evaluate(() => document.body.innerText)), larg + 'px: aparece "Número copiado."');
-  await cartao.locator('[data-ag="adiar"]').click(); await page.waitForTimeout(500);
+  await cartao.locator('.kc-mm').click(); await cartao.locator('[data-ag="adiar"]').click(); await page.waitForTimeout(500);
   check(!(await aberta(page)), larg + 'px: "Adiar" continua abrindo só o adiamento, não a ficha');
   await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
   await cartao.locator('.kc-nome').click(); await page.waitForTimeout(600);

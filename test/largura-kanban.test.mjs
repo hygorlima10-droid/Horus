@@ -50,7 +50,7 @@ check(kb && !kb.rola && kb.dentro, 'Alvarás → Fases: todas as colunas à vist
 // 4) arrastar na Agenda
 await aba('agenda'); await page.waitForTimeout(400);
 await page.click('#agModo [data-v="situacao"]'); await page.waitForTimeout(500);
-check(/Arraste um cartão entre as colunas/.test(await page.evaluate(() => document.querySelector('.ag-dica').innerText)), 'a tela explica que dá para arrastar');
+check(/Arraste um cartão entre as colunas/.test(await page.evaluate(() => (document.querySelector('.pb-seg-lin .info-btn').click(), document.querySelector('.info-bolha').innerText))), 'a tela explica (no "i") que dá para arrastar');
 await page.locator('[data-agcard="a:t1"]').dragTo(page.locator('[data-agcol="elaboracao"]'), { sourcePosition: { x: 30, y: 14 }, targetPosition: { x: 40, y: 22 } }); await page.waitForTimeout(1200);
 check((await doc('agenda', 't1')).situacao === 'elaboracao', 'arrastar “A fazer” → “Em andamento” muda a situação');
 await page.locator('[data-agcard="a:t1"]').dragTo(page.locator('[data-agcol="afazer"]'), { sourcePosition: { x: 30, y: 14 }, targetPosition: { x: 40, y: 22 } }); await page.waitForTimeout(1200);

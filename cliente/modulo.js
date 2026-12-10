@@ -215,8 +215,8 @@ function mdKpi(o){
   return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span></span><span class="md-seta" aria-hidden="true">›</span></div>' +
     '<b class="md-v' + (o.cls ? ' ' + o.cls : '') + '">' + o.v + '</b>' + (o.foot ? '<div class="md-foot">' + o.foot + '</div>' : '') + '</button>';
 }
-function mdCard(rot, corpo, acao){
-  return '<div class="md-card"><div class="md-h"><span class="md-k">' + rot + '</span>' + (acao ? '<button type="button" class="md-link" data-md-ir="' + acao[0] + '">' + acao[1] + ' ›</button>' : '') + '</div>' + corpo + '</div>';
+function mdCard(rot, corpo, acao, info){   /* info = explicação de uso: vira um "i" ao lado do título (cliente/info.js) */
+  return '<div class="md-card"><div class="md-h"><span class="md-k">' + rot + (info ? infoHtml(info) : '') + '</span>' + (acao ? '<button type="button" class="md-link" data-md-ir="' + acao[0] + '">' + acao[1] + ' ›</button>' : '') + '</div>' + corpo + '</div>';
 }
 function mdPer(){ return '<div class="md-per" role="group" aria-label="Período do gráfico"><button type="button" data-md-per="6" class="' + (mdS.per === 6 ? 'on' : '') + '">6 meses</button><button type="button" data-md-per="12" class="' + (mdS.per === 12 ? 'on' : '') + '">12 meses</button></div>'; }
 function mdLeg(itens){ return '<div class="md-leg">' + itens.map(function(x){ return '<span><i style="background:' + x[0] + '"></i>' + x[1] + '</span>'; }).join('') + '</div>'; }

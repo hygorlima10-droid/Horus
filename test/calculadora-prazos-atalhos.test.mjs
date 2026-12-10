@@ -42,7 +42,7 @@ for (const [vn, w, h, cel] of [['celular', 390, 844, true], ['tablet', 768, 1024
   }
   // layout da calculadora em cada situação
   await p.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await p.waitForTimeout(1200);
-  await p.evaluate(() => { const b = document.querySelector('[data-ag="calc"]'); if (b) b.click(); }); await p.waitForTimeout(700);
+  await p.evaluate(() => { const m = document.querySelector('[data-ag="menu"]'); if (m && !document.querySelector('[data-ag="calc"]')) m.click(); const b = document.querySelector('[data-ag="calc"]'); if (b) b.click(); }); await p.waitForTimeout(700);
   check(await p.evaluate(() => document.getElementById('overlayPz').classList.contains('show')), vn + ': a calculadora abre pela Agenda');
   await p.fill('#pz_data', '2026-12-07'); await aud('calculadora: Publicação no DJe (o caso da foto)', 'dje');
   check(await p.evaluate(() => { const a = document.getElementById('pz_data').getBoundingClientRect(), b = document.getElementById('pz_dias').getBoundingClientRect(); return a.right <= b.left + 1 || a.bottom <= b.top + 1; }), vn + ': o campo de data e o de prazo não se sobrepõem');

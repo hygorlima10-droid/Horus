@@ -17,7 +17,7 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').
 const txt = (s) => page.evaluate((s) => (document.querySelector(s) || {}).innerText || '', s).then(t => t.replace(/\s+/g, ' '));
 const set = async (id, v, ev = 'input') => { await page.evaluate(([id, v, ev]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event(ev, { bubbles: true })); }, [id, v, ev]); await page.waitForTimeout(150); };
 
-check(await page.evaluate(() => !!document.querySelector('#agWrap [data-ag="calc"]')), 'a Agenda tem o botão "Calculadora de prazos"');
+check(await page.evaluate(() => { document.querySelector('#agWrap [data-ag="menu"]').click(); return !!document.querySelector('#agWrap [data-ag="calc"]'); }), 'a Agenda tem o botão "Calculadora de prazos" (no menu ⋯)');
 await page.evaluate(() => document.querySelector('#agWrap > [data-ag="calc"], #agWrap [data-ag="calc"]').click()); await page.waitForTimeout(500);
 check(await page.evaluate(() => document.getElementById('overlayPz').classList.contains('show')), 'o botão abre a calculadora');
 const regs = await page.evaluate(() => Array.from(document.querySelectorAll('#pz_regime option')).map(o => o.textContent));

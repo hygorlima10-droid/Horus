@@ -27,10 +27,10 @@ const txt = (s) => page.evaluate((s) => (document.querySelector(s) || {}).innerT
 const sel = (t) => page.evaluate((t) => { const e = Array.from(document.querySelectorAll('#agCorpo .agsel')).find(x => x.querySelector('.agc-t') && x.querySelector('.agc-t').innerText === t); if (e) e.click(); return !!e; }, t);
 const barra = (a) => page.evaluate((a) => { const b = document.querySelector('#agSelBarra [data-lt="' + a + '"]'); if (b && !b.disabled) b.click(); return !!b && !b.disabled; }, a);
 const sair = async () => { await page.evaluate(() => { const b = document.querySelector('#agSelBarra [data-lt="sair"]'); if (b) b.click(); }); await page.waitForTimeout(300); };
-const entrar = async () => { await page.evaluate(() => document.querySelector('[data-ag="selmodo"]').click()); await page.waitForTimeout(500); };
+const entrar = async () => { await page.evaluate(() => { if (!document.querySelector('[data-ag="selmodo"]')) document.querySelector('[data-ag="menu"]').click(); document.querySelector('[data-ag="selmodo"]').click(); }); await page.waitForTimeout(500); };
 const espera = (ms = 1300) => page.waitForTimeout(ms);
 
-check(await page.evaluate(() => !!document.querySelector('[data-ag="selmodo"]')), 'a Lista tem o botão "Selecionar"');
+check(await page.evaluate(() => { document.querySelector('[data-ag="menu"]').click(); const ok = !!document.querySelector('[data-ag="selmodo"]'); document.querySelector('[data-ag="menu"]').click(); return ok; }), 'a Lista tem o botão "Selecionar" (no menu ⋯)');
 await entrar();
 check(await page.evaluate(() => !!document.getElementById('agSelBarra') && document.querySelectorAll('#agCorpo .agsel').length >= 6), 'ao selecionar, aparece a barra de ações e cada cartão ganha a caixinha');
 await sel('Lote P1'); await sel('Lote P2'); await sel('Lote T1');
@@ -63,7 +63,7 @@ await page.evaluate(() => { document.querySelector('#ltC [data-ltr="11111/GO"]')
 t1 = await por('Lote T1'); p1 = await por('Lote P1');
 check(JSON.stringify(t1.resp) === '["11111/GO"]' && JSON.stringify(p1.resp) === '["11111/GO"]', 'Responsável: acrescenta a pessoa nos 2 itens');
 // a tarefa agora é de outra pessoa: sai da "Minha agenda" (que é por responsável) e é acompanhada no Escritório
-await page.click('#esBarra .es-b[data-k="escritorio"]'); await page.waitForTimeout(600);
+await page.click('#esTitulo .es-b[data-k="escritorio"]'); await page.waitForTimeout(600);
 await sel('Lote T1'); await sel('Lote P1'); await barra('resp'); await page.waitForTimeout(400);
 await page.evaluate(() => { document.querySelector('#ltC [data-ltr="22222/GO"]').click(); document.querySelector('#ltRespModo [data-ltm="subst"]').click(); document.querySelector('[data-ltf="resp-ok"]').click(); }); await espera();
 t1 = await por('Lote T1'); check(JSON.stringify(t1.resp) === '["22222/GO"]', 'Substituir troca o responsável');

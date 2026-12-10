@@ -303,6 +303,13 @@ if '/*BP-INICIO*/' in s:
 else:
     assert s.count('/*PV-FIM*/\n') == 1
     s = s.replace('/*PV-FIM*/\n', '/*PV-FIM*/\n' + bloco_bp)
+ii_js = open(R + 'cliente/info.js', encoding='utf-8').read()
+bloco_ii = '/*II-INICIO*/\n' + ii_js + '\n/*II-FIM*/\n'
+if '/*II-INICIO*/' in s:
+    s = re.sub(r'/\*II-INICIO\*/.*?/\*II-FIM\*/\n', lambda m: bloco_ii, s, flags=re.S)
+else:
+    assert s.count('/*BP-FIM*/\n') == 1
+    s = s.replace('/*BP-FIM*/\n', '/*BP-FIM*/\n' + bloco_ii)
 def repm(marcador, old, new):
     if marcador in s: return
     rep(old, new)

@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39113 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39220 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -11,7 +11,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 |---|---|---|---|
 | agenda-detalhe.js | 330 | agd | AGENDA: DETALHES AO TOCAR, ATALHOS DE STATUS, COPIAR O NÚMERO E MENSAGENS DE WHATSAPP |
 | agenda-importar.js | 329 | agi | IMPORTAR COMPROMISSOS DA AGENDA POR ARQUIVO |
-| agenda.js | 1071 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
+| agenda.js | 1092 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
@@ -49,6 +49,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | futuro.js | 136 | fut | FUTURO — Fase 3, etapa 3.7 (Análises > Futuro; só o proprietário) |
 | icones.js | 92 | ic | BANCO CENTRAL DE ÍCONES — base técnica, sem efeito visual (Fase 2, etapa 2.1) |
 | importacao.js | 567 | imp | IMPORTAR PROCESSOS DO DIÁRIO OFICIAL |
+| info.js | 89 |  | "i" ÚNICO do app (10/12, decisão do proprietário: legenda que ensina a usar vira um "i" com bolha; nada de tex |
 | leitor-geral.js | 798 |  | LEITOR GERAL DE DOCUMENTOS (objeto LeitorGeral) — lê extrato, boleto e comprovante SEM modelo por banco, para  |
 | ligacoes.js | 158 | lg | LIGAÇÃO ENTRE OS ATOS E O PROCESSO — correções da análise de interligação (12/11/2026) |
 | linha-cliente.js | 219 | lc | LINHA DO TEMPO DO CLIENTE — tudo o que aconteceu com o cliente, numa tela só. |
@@ -79,7 +80,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | relatorios.js | 224 |  | RELATÓRIOS PARA IMPRIMIR (ou salvar em PDF) |
 | repasses.js | 275 | rc | DIVISÃO DOS HONORÁRIOS E REPASSES ENTRE ADVOGADOS — Fase 5, etapa 5.6 |
 | repetir.js | 133 | rp | TAREFAS QUE SE REPETEM |
-| responsaveis.js | 225 | es | ADVOGADOS RESPONSÁVEIS E ESCOPO "MEUS / ESCRITÓRIO" — Fase 5, etapa 5.4 |
+| responsaveis.js | 234 | es | ADVOGADOS RESPONSÁVEIS E ESCOPO "MEUS / ESCRITÓRIO" — Fase 5, etapa 5.4 |
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
 | revisoes.js | 202 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |

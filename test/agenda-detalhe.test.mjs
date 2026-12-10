@@ -66,7 +66,7 @@ await page.evaluate(() => document.querySelector('#overlayAgDet [data-agd="fecha
 check(!/Contestação/.test(await t('#agCorpo')), 'cancelado sai da lista de compromissos em aberto (e não conta como atraso)');
 check(!/Atrasado/.test(await t('#agCorpo')) || !/Contestação/.test(await t('#agCorpo')), 'não aparece mais como atrasado');
 /* filtro de situação */
-await page.click('[data-ag="flt"]'); await page.waitForTimeout(300); await page.click('[data-agf="sit"][data-v="cancelados"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.waitForTimeout(300); await page.click('[data-agf="sit"][data-v="cancelados"]'); await page.waitForTimeout(300);
 check(/Ver 1 compromisso/.test(await t('#agfC')), 'filtro Situação › Cancelados conta 1 compromisso');
 await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
 check(/Contestação/.test(await t('#agCorpo')) && !/audiência de conciliação/.test(await t('#agCorpo')) && /Filtros · 1/.test(await t('.ag-filtros')), 'a lista mostra só os cancelados; o botão Filtros indica 1 filtro ativo');
@@ -79,7 +79,7 @@ await page.fill('#agp_data', dia(-1)); await page.click('#agpOk'); await page.wa
 p1 = (await ag()).find(d => d.id === 'p1'); check(p1.concluido === true && p1.situacao === 'feito' && p1.protocoladoEm === dia(-1) && !p1.cancelado, 'Concluído grava com a data do protocolo');
 await page.click('#agdC [data-v="afazer"]'); await page.waitForTimeout(900);
 await page.evaluate(() => document.querySelector('#overlayAgDet [data-agd="fechar"]').click());
-await page.click('[data-ag="flt"]'); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(400);
+await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(400);
 check(!/Filtros ·/.test(await t('.ag-filtros')) && /Contestação/.test(await t('#agCorpo')), 'Limpar remove os filtros e o compromisso reaberto volta à lista');
 /* ✓ no cartão */
 await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Juntar planilha/.test(x.innerText)).querySelector('.agc-ok').click()); await page.waitForTimeout(900);
@@ -116,20 +116,20 @@ await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x =
 check(/ainda não está cadastrado/.test(await t('#agdC')) && await vis('#agdC [data-agd="proc-novo"]'), 'processo não cadastrado: avisa e oferece cadastrar');
 await page.evaluate(() => document.querySelector('#overlayAgDet [data-agd="fechar"]').click()); await page.waitForTimeout(300);
 /* 6) busca e filtros */
-await page.fill('#agBusca', '5392788'); await page.waitForTimeout(400);
+await (async () => { if (!(await page.$('#agBusca'))) await page.click('[data-ag="busca"]'); })(); await page.fill('#agBusca', '5392788'); await page.waitForTimeout(400);
 check(/Contestação/.test(await t('#agCorpo')) && !/audiência CEJUS/.test(await t('#agCorpo')) && (await page.evaluate(() => document.activeElement.id)) === 'agBusca', 'busca pelo número do processo (parte dele) filtra a lista e mantém o cursor na caixa');
-await page.fill('#agBusca', 'cooperativa'); await page.waitForTimeout(400);
+await (async () => { if (!(await page.$('#agBusca'))) await page.click('[data-ag="busca"]'); })(); await page.fill('#agBusca', 'cooperativa'); await page.waitForTimeout(400);
 check(/audiência de conciliação/.test(await t('#agCorpo')) && !/Contestação/.test(await t('#agCorpo')), 'busca pelo nome do cliente');
-await page.fill('#agBusca', ''); await page.waitForTimeout(300);
-await page.click('[data-ag="flt"]'); await page.waitForTimeout(300); await foto('filtros');
+await (async () => { if (!(await page.$('#agBusca'))) await page.click('[data-ag="busca"]'); })(); await page.fill('#agBusca', ''); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.waitForTimeout(300); await foto('filtros');
 check(/Murilo Falone Rocha/.test(await t('#agfC')) && /Hygor Lima Andrade/.test(await t('#agfC')) && /Estagiários/.test(await t('#agfC')), 'o filtro de responsável lista a equipe que aparece nos compromissos');
 await page.click('[data-agf="resp"][data-v="Murilo Falone Rocha"]'); await page.waitForTimeout(300);
 check(/Ver 2 compromissos/.test(await t('#agfC')), 'filtro Responsável › Murilo: 2 compromissos');
 await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
 check(/audiência CEJUS/.test(await t('#agCorpo')) && /manifestar saneamento/.test(await t('#agCorpo')) && !/audiência de conciliação/.test(await t('#agCorpo')), 'a lista mostra só os do Murilo');
-await page.click('[data-ag="flt"]'); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="per"][data-v="hoje"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="per"][data-v="hoje"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
 check(/Contestação/.test(await t('#agCorpo')) && !/audiência CEJUS/.test(await t('#agCorpo')), 'período Hoje: esconde o futuro, mas o que está atrasado continua aparecendo');
-await page.click('[data-ag="flt"]'); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
+await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
 /* 7) calendário: contagem, carga e conflito */
 await page.click('[data-ag="vista"][data-v="mes"]'); await page.waitForTimeout(500);
 const celula = await page.evaluate((d) => { const c = document.querySelector('.ag-c[data-v="' + d + '"]'); return c ? { n: (c.querySelector('.ag-n') || {}).innerText, cls: c.className } : null; }, dia(2));

@@ -80,21 +80,22 @@ if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/q-alv
 await page.click('#headAlvaras .q-amplo-btn'); await page.waitForTimeout(300); check((await mw()).menu === 264 && /Ampliar quadro/.test(await t(page, '#headAlvaras .q-amplo-btn')), '"Restaurar menu" devolve o menu ao normal');
 await page.evaluate(() => { const b = Array.from(document.querySelectorAll('.md-abas button')).find(x => x.offsetParent && /Lista/.test(x.innerText)); b && b.click(); }); await page.waitForTimeout(500);
 check(!(await page.locator('#editarColunasAlvara').isVisible()), '"Editar colunas" não aparece na Lista (só nos quadros)');
-// Agenda › Lista: Novo compromisso, Selecionar e Calculadora de prazos na mesma linha
+// Agenda › Lista: barra única (vistas, buscar, filtros, Novo e ⋯) na mesma linha, sem rolagem lateral
 for (const w of [1280, 1000]) {
   await page.setViewportSize({ width: w, height: 800 }); await aba(page, 'agenda'); await page.evaluate(() => { const b = document.querySelector('[data-ag="vista"][data-v="lista"]'); b && b.click(); }); await page.waitForTimeout(700);
-  const bt = await page.evaluate(() => Array.from(document.querySelectorAll('.ag-acoes .acao')).map(b => ({ t: b.innerText.trim(), y: Math.round(b.getBoundingClientRect().top), x: Math.round(b.getBoundingClientRect().right) })));
-  check(bt.length === 3 && Math.max(...bt.map(b => b.y)) - Math.min(...bt.map(b => b.y)) <= 2 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Agenda › Lista em ' + w + ' px: os 3 botões ficam na mesma linha (' + bt.map(b => b.t + ' y=' + b.y).join('; ') + ')');
+  const bt = await page.evaluate(() => ['[data-ag="busca"]', '[data-ag="filtros"]', '[data-ag="novo"]', '[data-ag="menu"]'].map(s => { const e = document.querySelector(s); const r = e ? e.getBoundingClientRect() : null; return { s, y: r ? Math.round(r.top) : -1, h: r ? Math.round(r.height) : 0 }; }));
+  check(bt.every(b => b.y >= 0 && b.h >= 36) && Math.max(...bt.map(b => b.y)) - Math.min(...bt.map(b => b.y)) <= 2 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Agenda › Lista em ' + w + ' px: os 4 botões da barra ficam na mesma linha (' + bt.map(b => b.s.slice(10, -2) + ' y=' + b.y).join('; ') + ')');
 }
 // Agenda › Quadro: botões coloridos por função
 await aba(page, 'agenda'); await page.evaluate(() => { const b = document.querySelector('[data-ag="vista"][data-v="quadro"]'); b && b.click(); }); await page.waitForTimeout(900);
 const ac = async (a) => page.evaluate(a => { const e = Array.from(document.querySelectorAll('.ag-quadro .kc-acoes [data-ag="' + a + '"]')).find(x => x.offsetParent); if (!e) return null; const c = getComputedStyle(e), m = c.backgroundColor.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], raio: c.borderRadius, h: Math.round(e.getBoundingClientRect().height), t: e.innerText.trim() }; }, a);
+await page.evaluate(() => document.querySelectorAll('.ag-quadro .kc-mm').forEach(b => b.click())); await page.waitForTimeout(200);
 const kc = await ac('concluir'), ka = await ac('adiar'), ke = await ac('abrir');
 check(kc && kc.g > kc.r && kc.g > kc.b && kc.raio === '9px' && kc.h === 28, 'Agenda: "' + (kc && kc.t) + '" (concluir) é um cartãozinho verde: ' + JSON.stringify(kc));
 check(ka && ka.b > ka.r && ka.b > 100 && ka.raio === '9px', 'Agenda: "Adiar" é azul: ' + JSON.stringify(ka));
 check(ke && ke.r > 240 && ke.raio === '9px' && ke.h === 28, 'Agenda: "Editar" é cinza/neutro, do mesmo tamanho: ' + JSON.stringify(ke));
 if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/q-agenda-botoes.png' });
-check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('.ag-quadro .kanban-card')).find(c => c.querySelector('.kc-acoes [data-ag="concluir"]')); const bs = Array.from(l.querySelectorAll('.kc-acoes > *')).map(b => Math.round(b.getBoundingClientRect().top)); return bs.length >= 3; }), 'Agenda: o cartão tem os botões Marcar protocolada, Adiar e Editar');
+check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('.ag-quadro .kanban-card')).find(c => c.querySelector('.kc-acoes [data-ag="concluir"]')); const bs = Array.from(l.querySelectorAll('.kc-acoes > *')).map(b => Math.round(b.getBoundingClientRect().top)); return bs.length >= 3; }), 'Agenda: o cartão tem os botões Marcar protocolada, ⋯, Adiar e Editar');
 await page.setViewportSize({ width: 1440, height: 900 });
 check(erros.length === 0, 'computador: sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await page.close();
