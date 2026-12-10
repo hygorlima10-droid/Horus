@@ -705,3 +705,9 @@ Deck antes×depois publicado (Artifact) a partir de `test/esbocos-minimalismo.te
 - **"i" com área de toque de 36 px** (`cliente/info.js`: margens negativas mantêm o desenho pequeno); no celular os cartões usam letras mais juntas para caber.
 - Medição (auditoria, 1280 px, palavras de legenda fixa): Visão geral 69→20 · PJ 50→12 · PF 17→0 · Orçamento 145→10 · Obra 22→0 · Extratos 46→13.
 - Testes: novo `financas-enxutas` (inclui guarda: ≤ 30 palavras de legenda por tela de Finanças); ajustados `modulo-financeiro`, `orcamento`, `familiar-fin-tela`. Passaram: toque, financas-botoes, info, agenda-enxuta, obra-layout, auditoria-botoes, botoes-guarda, padrao-visual, financas-geral, financas-patrimonio, metas-futuras, homologacao, notif, pergunte, saude-dados e `verificar:rapido` 22/22.
+
+## 10/12/2026 — D0: medidor único do R2 + aviso acima de 8 GB
+- **O quê:** o medidor de armazenamento (antes só das petições) agora soma tudo que fica no R2: petições, áudios de atendimentos e extratos recebidos. `src/peticoes.js`: `FONTES_R2` (lista de coleções com arquivo no R2; D1 acrescenta documentos), `usoOutros`, `usoCompleto`, `calcularUso(lista, uso, outros)` com `partes` por tipo, `avisarUso`. `r2Bloqueado` passa a considerar o total. Chamadas de `avisarUso` após enviar petição, trecho de áudio (`src/atendimentos.js`) e extrato (`src/index.js`).
+- **Regra do dono:** plano gratuito do R2 = 10 GB guardados/mês (1 mi gravações, 10 mi leituras); aviso ao proprietário ao passar de 8 GB (80%), de novo em 95% e 100%, uma vez por mês e por nível; a partir de 10 GB trava novos envios (baixar continua). Se passar de ~8 GB de forma constante, segue a opção de ligar a conta paga/2º bucket (D5).
+- **Tela:** Configurações → "Armazenamento de arquivos" (`ptUsoAbrir` em `cliente/peticoes.js`) lista GB por tipo; chip da Central de atenção só para o proprietário.
+- **Teste:** `peticoes-uso` (soma por tipo, nível 8 GB, aviso único).

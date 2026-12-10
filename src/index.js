@@ -18,7 +18,7 @@ import { atualizacaoRotas, buscarAtualizacao } from './indices-atualizacao.js';
 import { calendarioRotas, calendarioFeed } from './calendario.js';
 import { planilhaRotas } from './planilha.js';
 import { equipeRotas, semAdvogadoRotas, agendaRotas } from './responsaveis.js';
-import { peticoesRotas, somarOp, r2Bloqueado } from './peticoes.js';
+import { peticoesRotas, somarOp, r2Bloqueado, avisarUso } from './peticoes.js';
 import { minutasRotas } from './minutas.js';
 import { conversaRotas } from './conversa.js';
 import { atendimentosRotas, limparAudiosAntigos } from './atendimentos.js';
@@ -287,6 +287,7 @@ async function enviar(request, env, sessao, pronto) {
     reg.b64 = b64;
   }
   await gravar(env, '_recebidos', id, reg);
+  if (reg.r2) await avisarUso(env, { enviarAviso, donoId });
   try { await registrarUso(env, uid, reg.nome); } catch (e) { console.error('uso do atalho', e); }
   return json({ ok: true, id, nome: nome || 'arquivo', recebido: true });
 }
@@ -727,7 +728,7 @@ const ROTAS = {
   peticoes: ['sessao', (r, e, p, a) => peticoesRotas(r, e, p, a, { enviarAviso, donoId })],
   conversa: ['sessao', (r, e, p, a) => conversaRotas(r, e, p, a, { enviarAviso })],   // conversa dentro de um passo ou de uma revisão (quem vê é conferido dentro)
   minutas: ['sessao', (r, e, p, a) => minutasRotas(r, e, p, a)],   // minutas em PDF (Browser Run); só o proprietário e os advogados (conferido dentro)
-  atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a)],
+  atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a, { enviarAviso, donoId })],
   'indices-atualizacao': ['sessao', (r, e, p, a) => (ehFamiliarAuth(a) ? erro(403, 'forbidden', 'Esta ferramenta não está liberada para o seu acesso.') : atualizacaoRotas(r, e))],
   eu: ['sessao', (r, e, p, a) => json(a && a.usuario ? (({ id, papel, nome, oabs, permissoes, modulos }) => ({ id, papel, nome, oabs, permissoes, modulos }))(normalizarUsuario(a.usuario)) : { papel: 'proprietario', nome: '', oabs: [], permissoes: { excluir: true, verTotais: true } })],   // quem está usando (a tela esconde o que é só do proprietário)
 };

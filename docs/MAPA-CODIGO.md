@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39225 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39226 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -69,7 +69,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | pendencias.js | 56 | pd | PENDÊNCIAS — Onda 2 da auditoria |
 | pergunte.js | 438 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
-| peticoes.js | 282 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
+| peticoes.js | 283 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1180 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
 | proximos-passos.js | 333 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
@@ -105,7 +105,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/conversa.js | 178 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
-| src/index.js | 804 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/index.js | 805 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
@@ -114,7 +114,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/paginas.js | 44 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
-| src/peticoes.js | 401 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
+| src/peticoes.js | 429 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
 | src/planilha.js | 17 | Planilha do Google (Controle de Petições): a ligação foi DESATIVADA por decisão do dono (9/12) — hoje as taref |
 | src/politica.js | 274 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |

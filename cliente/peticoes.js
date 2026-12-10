@@ -82,7 +82,7 @@ function ptUsoAlerta(){
 function ptUsoChip(u){
   var r = u.nivel === 'bloqueado' ? 'Novos envios bloqueados' : (u.nivel === 'critico' ? 'Quase no limite' : 'Aproximando-se do limite');
   return '<div class="stall-chip pt-central pt-alerta ' + (u.nivel === 'atencao' ? 'pt-a-ouro' : 'pt-a-verm') + '" data-pt-uso="1"><div class="up-data"><b>' + Math.round(u.pct) + '%</b><span>do limite</span></div>' +
-    '<div class="up-top"><span>Arquivos das petições: ' + r + '</span></div><div class="up-when">Limite gratuito do mês (' + (u.qual === 'armazenamento' ? 'espaço' : (u.qual === 'gravacoes' ? 'envios' : 'leituras')) + '). Toque para ver os detalhes.</div></div>';
+    '<div class="up-top"><span>Arquivos do escritório: ' + r + '</span></div><div class="up-when">Limite gratuito do mês (' + (u.qual === 'armazenamento' ? 'espaço' : (u.qual === 'gravacoes' ? 'envios' : 'leituras')) + '). Toque para ver os detalhes.</div></div>';
 }
 /* ---------- folha da petição ---------- */
 function ptRevisoresCarregar(){
@@ -240,22 +240,23 @@ function ptDelegarGravar(){
 /* ---------- armazenamento (só o proprietário) ---------- */
 function ptBarra(rot, usado, lim, txt){ var pc = Math.min(100, usado / lim * 100); return '<div class="pt-bar"><div class="pt-bar-t"><span>' + rot + '</span><span>' + txt + '</span></div><div class="pt-bar-f"><i style="width:' + Math.max(pc, usado > 0 ? 1 : 0) + '%" class="' + (pc >= 95 ? 'pt-b-verm' : (pc >= 80 ? 'pt-b-ouro' : '')) + '"></i></div></div>'; }
 function ptUsoAbrir(){
-  var ov = sgMontar('overlayPetUso', 'Armazenamento das petições');
+  var ov = sgMontar('overlayPetUso', 'Armazenamento de arquivos');
   ov.classList.add('show'); qs('overlayPetUsoC').innerHTML = '<div class="pt-vazio">Carregando…</div>';
   esJson('/api/peticoes/uso').then(function(u){
     ptS.uso = u;
-    var msg = u.nivel === 'bloqueado' ? '<div class="pt-nota pt-nota-verm"><b>Limite atingido.</b> Novos envios estão bloqueados para não gerar cobrança. Baixar e comentar continuam funcionando. Apague petições antigas ou amplie o plano do R2.</div>' : (u.nivel === 'critico' ? '<div class="pt-nota pt-nota-verm"><b>Quase no limite (' + u.pct + '%).</b> Novos envios param em 100%.</div>' : (u.nivel === 'atencao' ? '<div class="pt-nota"><b>Atenção: ' + u.pct + '% do limite gratuito.</b> O aviso aparece uma vez por faixa a cada mês.</div>' : '<div class="pt-nota pt-nota-ok">Tudo certo: bem abaixo do limite gratuito.</div>'));
+    var msg = u.nivel === 'bloqueado' ? '<div class="pt-nota pt-nota-verm"><b>Limite atingido.</b> Novos envios estão bloqueados para não gerar cobrança. Baixar e comentar continuam funcionando. Apague arquivos antigos (petições, áudios ou extratos) ou amplie o plano do R2.</div>' : (u.nivel === 'critico' ? '<div class="pt-nota pt-nota-verm"><b>Quase no limite (' + u.pct + '%).</b> Novos envios param em 100%.</div>' : (u.nivel === 'atencao' ? '<div class="pt-nota"><b>Atenção: ' + u.pct + '% do limite gratuito (' + ptTam(u.bytes) + ' de ' + ptTam(u.limiteBytes) + ').</b> Passou de 8 GB: apague o que não precisa mais ou amplie o plano. O aviso aparece uma vez por faixa a cada mês.</div>' : '<div class="pt-nota pt-nota-ok">Tudo certo: bem abaixo do limite gratuito.</div>'));
     qs('overlayPetUsoC').innerHTML = msg +
       ptBarra('Espaço usado', u.bytes, u.limiteBytes, ptTam(u.bytes) + ' de ' + ptTam(u.limiteBytes)) +
+      '<div class="pt-linha ptu-partes">' + Object.keys(u.partes || {}).map(function(k){ var x = u.partes[k]; return '<div class="ptu-p"><span>' + escapeHtml(x.rotulo) + '</span><b>' + ptTam(x.bytes) + '</b></div>'; }).join('') + '</div>' +
       ptBarra('Gravações no mês (envios)', u.classeA, u.limiteA, u.classeA.toLocaleString('pt-BR') + ' de ' + u.limiteA.toLocaleString('pt-BR')) +
       ptBarra('Leituras no mês (downloads)', u.classeB, u.limiteB, u.classeB.toLocaleString('pt-BR') + ' de ' + u.limiteB.toLocaleString('pt-BR')) +
-      '<div class="pt-linha" style="margin-top:10px">' + u.arquivos + (u.arquivos === 1 ? ' arquivo guardado' : ' arquivos guardados') + '. Limite gratuito do R2: 10 GB guardados, 1 milhão de gravações e 10 milhões de leituras por mês. Ao protocolar, só a versão final de cada petição é mantida.</div>';
+      '<div class="pt-linha" style="margin-top:10px">' + u.arquivos + (u.arquivos === 1 ? ' arquivo guardado' : ' arquivos guardados') + '. Limite gratuito do R2: 10 GB guardados, 1 milhão de gravações e 10 milhões de leituras por mês. Soma petições, áudios de atendimentos e extratos recebidos. Ao protocolar, só a versão final de cada petição é mantida.</div>';
   }).catch(function(e){ qs('overlayPetUsoC').innerHTML = '<div class="pt-nota pt-nota-verm">' + escapeHtml(e.message) + '</div>'; });
 }
 /* ---------- ligações ---------- */
 (function(){
   var st = document.createElement('style');
-  st.textContent = '.pt-chip{display:inline-block;border:0;border-radius:999px;padding:3px 10px;font-size:var(--t1);font-weight:700;background:var(--surface-2);color:var(--ink);cursor:pointer;font-family:inherit}' +
+  st.textContent = '.ptu-partes{margin:6px 0 2px}.ptu-p{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.pt-chip{display:inline-block;border:0;border-radius:999px;padding:3px 10px;font-size:var(--t1);font-weight:700;background:var(--surface-2);color:var(--ink);cursor:pointer;font-family:inherit}' +
     '.pt-e-a_corrigir{background:#FBEFD2;color:#8A5A0B}.pt-e-devolvida{background:#FDE3E3;color:#B42323}.pt-e-aprovada{background:#DDF3E5;color:#16683A}.pt-e-protocolada{background:#E3E8FB;color:#2F3E9E}' +
     '.pt-cab{font-size:var(--t4);margin-bottom:8px}.pt-sec{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}.pt-t{font-size:var(--t1);font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}' +
     '.pt-vazio,.pt-linha{font-size:var(--t2);color:var(--ink-soft);line-height:1.45}.pt-linha b{color:var(--ink)}.pt-in{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit;font-size:var(--t3);background:var(--bg);color:var(--ink);margin-bottom:8px}' +
@@ -276,7 +277,7 @@ function ptUsoAbrir(){
     if (b){ var d = b.closest ? b.closest('details') : null; if (d) d.removeAttribute('open'); e.stopPropagation(); ptAbrir(b.getAttribute('data-pt-abrir')); return; }
     var u = e.target.closest ? e.target.closest('[data-pt-uso]') : null; if (u) ptUsoAbrir();
   }, true);
-  if (typeof CF_LINHAS !== 'undefined') CF_LINHAS.splice(3, 0, { id: 'petarm', ic: 'archive', t: 'Armazenamento das petições', s: 'espaço usado e limite gratuito do mês', go: function(){ ptUsoAbrir(); } });
+  if (typeof CF_LINHAS !== 'undefined') CF_LINHAS.splice(3, 0, { id: 'petarm', ic: 'archive', t: 'Armazenamento de arquivos', s: 'espaço usado e limite gratuito do mês', go: function(){ ptUsoAbrir(); } });
   if (window.__SERVIDOR){ setTimeout(ptCarregar, 1500); setInterval(function(){ if (!document.hidden) ptCarregar(); }, 60000); document.addEventListener('visibilitychange', function(){ if (!document.hidden) ptCarregar(); }); }
   window.__horusTeste = Object.assign(window.__horusTeste || {}, { ptS: ptS, ptCarregar: ptCarregar, ptAbrir: ptAbrir, ptAbrirNova: ptAbrirNova, ptAtencao: ptAtencao, ptUsoAlerta: ptUsoAlerta, ptUsoAbrir: ptUsoAbrir, ptUsoChip: ptUsoChip, ptCentralChip: ptCentralChip });
 })();

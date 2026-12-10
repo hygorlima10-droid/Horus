@@ -55,16 +55,50 @@ export async function somarOp(env, campo, n = 1) {
   await env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(COL, ID_USO, JSON.stringify(u), Date.now()).run();
   return u;
 }
-/* o limite gratuito do R2 foi atingido? (vale também para os extratos recebidos pelo Atalho) */
-export async function r2Bloqueado(env) { return calcularUso(await todas(env), await lerUso(env)).bloqueado; }
-export function calcularUso(lista, uso) {
+/* ---------- medidor único do R2 ----------
+   Soma TUDO o que está guardado no bucket: petições, áudios de atendimentos, extratos recebidos e, nas próximas etapas, documentos do cliente.
+   Cada módulo novo que guardar arquivo no R2 acrescenta UMA linha em FONTES_R2 (coleção + como achar o tamanho nos registros dela). */
+export const GB = 1024 ** 3, AVISO_BYTES = 8 * GB;   // aviso ao proprietário a partir de 8 GB (o plano gratuito vai até 10 GB)
+export const FONTES_R2 = [
+  { id: 'audios', rotulo: 'Áudios de atendimentos', colecao: '_atendimentos', ignorar: '_cfg', itens: (d) => (d.trechos || []).filter((t) => t.r2).map((t) => t.tam || 0) },
+  { id: 'extratos', rotulo: 'Extratos recebidos', colecao: '_recebidos', itens: (d) => (d.r2 ? [d.tam || 0] : []) },
+];
+export async function usoOutros(env) {
+  const partes = {}; let bytes = 0, arquivos = 0;
+  for (const f of FONTES_R2) {
+    const q = f.ignorar ? env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id != ?').bind(f.colecao, f.ignorar) : env.DB.prepare('SELECT dados FROM docs WHERE colecao = ?').bind(f.colecao);
+    const { results } = await q.all(); let b = 0, n = 0;
+    for (const r of results) { let d; try { d = JSON.parse(r.dados); } catch (e) { continue; } for (const t of f.itens(d)) { b += t; n++; } }
+    partes[f.id] = { rotulo: f.rotulo, bytes: b, arquivos: n }; bytes += b; arquivos += n;
+  }
+  return { bytes, arquivos, partes };
+}
+export async function usoCompleto(env, lista) { return calcularUso(lista || await todas(env), await lerUso(env), await usoOutros(env)); }
+/* o limite gratuito do R2 foi atingido? (vale para petições, áudios e extratos recebidos pelo Atalho) */
+export async function r2Bloqueado(env) { return (await usoCompleto(env)).bloqueado; }
+export function calcularUso(lista, uso, outros) {
   let bytes = 0, arquivos = 0;
   for (const p of lista) for (const v of p.versoes || []) { bytes += v.tam || 0; arquivos++; }
+  const partes = { peticoes: { rotulo: 'Petições', bytes, arquivos }, ...((outros && outros.partes) || {}) };
+  if (outros) { bytes += outros.bytes || 0; arquivos += outros.arquivos || 0; }
   const pct = { bytes: bytes / LIM.bytes, classeA: (uso.classeA || 0) / LIM.classeA, classeB: (uso.classeB || 0) / LIM.classeB };
   const maior = Math.max(pct.bytes, pct.classeA, pct.classeB);
   const nivel = maior >= 1 ? 'bloqueado' : maior >= 0.95 ? 'critico' : maior >= 0.8 ? 'atencao' : 'ok';
   const qual = pct.bytes >= pct.classeA && pct.bytes >= pct.classeB ? 'armazenamento' : (pct.classeA >= pct.classeB ? 'gravacoes' : 'leituras');
-  return { mes: uso.mes, bytes, arquivos, limiteBytes: LIM.bytes, classeA: uso.classeA || 0, limiteA: LIM.classeA, classeB: uso.classeB || 0, limiteB: LIM.classeB, pct: Math.round(maior * 1000) / 10, nivel, qual, bloqueado: nivel === 'bloqueado', maxArquivo: MAX_ARQUIVO };
+  return { mes: uso.mes, bytes, arquivos, partes, limiteBytes: LIM.bytes, avisoBytes: AVISO_BYTES, classeA: uso.classeA || 0, limiteA: LIM.classeA, classeB: uso.classeB || 0, limiteB: LIM.classeB, pct: Math.round(maior * 1000) / 10, nivel, qual, bloqueado: nivel === 'bloqueado' };
+}
+/* aviso ao proprietário quando o consumo cruza 80% (8 GB de 10) e de novo em 95% e 100% — uma vez por mês e por nível; vale para qualquer envio ao R2 */
+export async function avisarUso(env, deps) {
+  try {
+    const novo = await usoCompleto(env); if (novo.nivel === 'ok' || !deps || !deps.donoId) return novo;
+    const u = await lerUso(env); if ((u.avisos || {})[novo.nivel]) return novo;
+    u.avisos = { ...(u.avisos || {}), [novo.nivel]: true };
+    await env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(COL, ID_USO, JSON.stringify(u), Date.now()).run();
+    const gb = (n) => (n / GB).toFixed(1).replace('.', ',');
+    const corpo = novo.qual === 'armazenamento' ? 'Os arquivos do escritório já ocupam ' + gb(novo.bytes) + ' GB dos 10 GB gratuitos (' + novo.pct + '%). Apague o que não precisa mais ou fale comigo para ampliar.' : 'Você já usou ' + novo.pct + '% do limite gratuito do mês (' + (novo.qual === 'gravacoes' ? 'envios' : 'leituras') + ').';
+    await aviso(env, deps, await deps.donoId(env), 'Arquivos do escritório: limite gratuito', corpo, 'pet-uso-' + novo.nivel);
+    return novo;
+  } catch (e) { console.error('aviso de uso do R2', e); return null; }
 }
 
 
@@ -210,9 +244,9 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     try { await sincronizarTarefas(env, lista); } catch (e) { console.error('tarefas das petições', e); }
     const vis = [], ctx = {}; for (const p of lista) if (await podeVerPet(env, auth, p, ctx)) vis.push(vista(p, auth));
     vis.sort((a, b) => String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)));
-    return json({ itens: vis, uso: calcularUso(lista, await lerUso(env)) });
+    return json({ itens: vis, uso: await usoCompleto(env, lista) });
   }
-  if (sub === 'uso' && m === 'GET') { const lista = await todas(env); return json(calcularUso(lista, await lerUso(env))); }
+  if (sub === 'uso' && m === 'GET') return json(await usoCompleto(env));
   if (sub === 'revisores' && m === 'GET') return json({ revisores: await revisoresValidos(env) });
 
   /* ----- enviar (nova petição ou nova versão) ----- */
@@ -237,7 +271,7 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     }
     const tam = Number(request.headers.get('content-length') || 0);
     if (tam > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB. Salve o PDF reduzido ou o Word sem imagens pesadas.');
-    const lista = await todas(env), uso = calcularUso(lista, await lerUso(env));
+    const lista = await todas(env), uso = await usoCompleto(env, lista);
     if (uso.bloqueado) return erro(507, 'limite_gratuito', 'O limite gratuito do armazenamento foi atingido. Peça ao proprietário para liberar espaço ou ampliar o plano.');
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB.');
@@ -268,17 +302,11 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
     p.atualizadoEm = agora; evento(p, auth, n === 1 ? 'Enviou a petição para ' + p.revisor.nome + '.' : 'Enviou a versão ' + n + (p.estado === 'a_corrigir' ? ' para ' + p.revisor.nome + '.' : '.'));
     await stmtPet(env, p).run();
     if (reenvio) await concluirTarefas(env, p.id, 'ajuste');   // quem fez a Inicial mandou a versão ajustada: a linha em Delegadas se conclui
-    const u2 = await somarOp(env, 'classeA');
+    await somarOp(env, 'classeA');
     const cols = p.casoId ? await garantirColunas(env) : [];   // peça avulsa não mexe no quadro de Iniciais
     if (p.casoId) await moverCaso(env, casoId, 'a_corrigir', auth);
     if (p.estado === 'a_corrigir' && !mesmo(p.revisor, a.id)) await aviso(env, deps, p.revisor.id, 'Petição para revisar', (a.nome + ' enviou "' + p.titulo + '" (' + quem(p) + ') para você revisar.'), 'pet-' + p.id);
-    /* aviso ao proprietário quando o consumo cruza 80% (uma vez por mês) */
-    const novo = calcularUso(await todas(env), u2);
-    if (novo.nivel !== 'ok' && !(u2.avisos || {})[novo.nivel] && deps && deps.donoId) {
-      u2.avisos = { ...(u2.avisos || {}), [novo.nivel]: true };
-      await env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(COL, ID_USO, JSON.stringify(u2), Date.now()).run();
-      await aviso(env, deps, await deps.donoId(env), 'Arquivos das petições: limite gratuito', 'Você já usou ' + novo.pct + '% do limite gratuito do mês (' + novo.qual + ').', 'pet-uso-' + novo.nivel);
-    }
+    await avisarUso(env, deps);   // aviso ao proprietário se o consumo cruzou 80% (8 GB)
     return json({ ok: true, peticao: vista(p, auth), colunas: cols.length });
   }
 

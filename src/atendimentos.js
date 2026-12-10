@@ -19,7 +19,7 @@
      DELETE /api/atendimentos/<id>?soAudio=1        apaga o áudio (e mantém a transcrição) ou, sem soAudio, tudo
    ============================================================ */
 import { ehDono } from './politica.js';
-import { somarOp, r2Bloqueado, MAX_ARQUIVO } from './peticoes.js';
+import { somarOp, r2Bloqueado, avisarUso, MAX_ARQUIVO } from './peticoes.js';
 import { transcrever, provedoresDisponiveis, PROVEDORES, ORDEM_PADRAO } from './transcricao.js';
 import { resumir, resumosDisponiveis, PROVEDORES_RESUMO, ORDEM_RESUMO } from './resumo-atendimento.js';
 
@@ -76,7 +76,7 @@ const completo = (d, env) => ({ ...resumo(d), trechos: (d.trechos || []).map((t)
 
 async function bytesGuardados(env) { return (await todos(env)).reduce((s, d) => s + (d.trechos || []).reduce((a, t) => a + (t.r2 ? t.tam || 0 : 0), 0), 0); }
 
-export async function atendimentosRotas(request, env, partes, auth) {
+export async function atendimentosRotas(request, env, partes, auth, deps) {
   if (!podeUsarAtendimentos(auth)) return erro(403, 'forbidden', 'Só o proprietário e os advogados usam os atendimentos.');
   if (!env.ARQUIVOS) return erro(503, 'sem_r2', 'O armazenamento de arquivos (R2) ainda não está ligado.');
   const m = request.method, id = partes[1] || '', sub = partes[2] || '', url = new URL(request.url);
@@ -151,7 +151,7 @@ export async function atendimentosRotas(request, env, partes, auth) {
       const reg = { i: n, dur, tam: bytes.byteLength, mime, r2: chave, em: new Date().toISOString() };
       d.trechos = (d.trechos || []).filter((t) => t.i !== n).concat([reg]).sort((a, b) => a.i - b.i);
       delete (d.transc || {})[n];   // áudio novo: a transcrição antiga deste trecho deixa de valer
-      await gravar(env, d); return json({ ok: true, trecho: n, tam: reg.tam, status: statusDe(d) });
+      await gravar(env, d); await avisarUso(env, deps); return json({ ok: true, trecho: n, tam: reg.tam, status: statusDe(d) });
     }
     if (m === 'GET') {
       const t = (d.trechos || []).find((x) => x.i === n); if (!t || !t.r2) return erro(404, 'not_found', 'O áudio deste trecho não está mais guardado.');
