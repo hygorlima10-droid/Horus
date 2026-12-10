@@ -205,6 +205,7 @@ paMontarTela();
 /* ---------- alertas que pensam (calculados pelo app, sem IA) — aparecem como linhas da Central de atenção ---------- */
 function paAlertas(){
   var a = [], hoje = todayISO(), m0 = hoje.slice(0, 7);
+  if (typeof ppDono === 'function' && !ppDono()) return a;   /* caixa, reserva e despesas são finanças do proprietário: estagiário, advogado e familiar não veem (o cálculo no navegador usaria só os dados parciais que eles enxergam) */
   var proj; try{ proj = anProjecao(4); }catch(e){ return a; }
   var neg = proj.linhas.filter(function(l){ return l.saldoBase < 0; })[0];
   if (neg) a.push({ chave: 'caixa|' + neg.m, nivel: 'alto', titulo: 'Caixa previsto negativo em ' + mesLabel(neg.m), detalhe: 'Só com parcelas e receitas fixas, sem contar alvarás.', valor: neg.saldoBase, q: 'O que posso fazer para o caixa não ficar negativo em ' + mesLabel(neg.m) + '?' });
@@ -434,3 +435,4 @@ function paBackupsRender(){
     }).then(function(ok){ msg(ok ? 'Arquivo salvo.' : ''); }).catch(function(){ msg('Não consegui baixar essa cópia.'); });
   });
 })();
+window.__paAlertas = paAlertas;   /* só para os testes conferirem quem recebe os alertas */

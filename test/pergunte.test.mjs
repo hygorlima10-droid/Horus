@@ -38,6 +38,8 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]') 
 const alertas = await texto('#atencaoLista');
 check(await page.evaluate(() => document.querySelectorAll('#atencaoLista [data-pa-alerta]').length) >= 1 && /parcelas vencidas|negativo|Reserva/i.test(alertas) && !(await page.evaluate(() => document.getElementById('paAlertas'))), 'alertas aparecem como linhas da Central de atenção (sem cartão separado): ' + alertas.replace(/\n/g, ' | ').slice(0, 120));
 check(await page.evaluate(() => { const l = document.getElementById('atencaoLista'); return l.firstElementChild && l.firstElementChild.hasAttribute('data-pa-alerta'); }), 'os alertas ficam no topo da Central');
+const alertasPorPapel = await page.evaluate(() => { const p0 = window.__papel, r = {}; for (const p of ['estagiario', 'advogado', 'familiar']) { window.__papel = p; r[p] = window.__paAlertas().length; } window.__papel = p0; return r; });
+check(alertasPorPapel.estagiario === 0 && alertasPorPapel.advogado === 0 && alertasPorPapel.familiar === 0, 'alertas de caixa/reserva/despesas só para o proprietário (estagiário, advogado e familiar não recebem): ' + JSON.stringify(alertasPorPapel));
 // --- dispensar alertas
 const temAlerta = ch => page.evaluate(c => !!document.querySelector('#atencaoLista [data-pa-disp="' + c + '"]'), ch);
 check(await temAlerta('cliente|Joana Murilo'), 'alerta de cliente tem o botão Dispensar');

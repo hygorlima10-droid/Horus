@@ -678,3 +678,7 @@ Pedido do dono: na ficha do novo cliente, só o CPF é obrigatório (nem todo cl
 - Servidor: `pessoaOk` e `repOk` (`src/minutas.js`) aceitam RG vazio; mensagem de erro sem "RG".
 - Minutas (procuração, contrato, declaração, recibo etc.): sem RG, a frase ", portador do RG com o n.º …" some e o texto segue com o CPF, sem vírgula sobrando (`src/minutas/contrato.js`, `modelos.js`, `partes.js`).
 - Testes: novo `rg-opcional`; `qualificacao` ajustado (lista de faltas sem RG; "incompleto" agora usa CPF vazio); regressão `cliente-ficha`, `cliente-pj`, `contratos-*`, `documentos-simples`, `procuracao-uma-pagina`, `minutas-aba`.
+
+## 10/12 — Alerta "Caixa previsto negativo" aparecia para a estagiária
+Causa: `paAlertas()` (cliente/pergunte.js) monta os alertas da Central de atenção (caixa previsto, reserva de emergência, despesa mais cara, cliente com parcelas vencidas, alvará previsto) no próprio navegador, sem checar o papel. A estagiária lê os honorários do escritório mas não as finanças pessoais, então o caixa era calculado com dados parciais (-R$ 785,65) e mostrava um alerta que é do proprietário. As notificações (`notificacoes.js`) já filtravam por proprietário; a Central não.
+Correção: `paAlertas()` retorna vazio quando `ppDono()` é falso. Teste: `pergunte` (estagiário, advogado e familiar recebem 0 alertas); regressão dos 14 testes que olham a Central.
