@@ -687,3 +687,6 @@ Correção: `paAlertas()` retorna vazio quando `ppDono()` é falso. Teste: `perg
 Pedido do dono: auditar as telas (Agenda, Finanças e jurídico), trocar legendas por ícone "i" sem retirar ferramentas e estudar guardar procurações assinadas, contratos e provas no R2, nas fichas do cliente e do processo.
 Resultado em `docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md`: ~240 legendas fixas (~4.000 palavras) e 3 jeitos diferentes de "ajuda" (i nas Finanças antigas/Obra, "?" em Revisões/Passos, texto solto); proposta de componente único; Documentos como aba nas duas fichas, servidor próprio (`_documentos`, chave imutável `doc/…`), lacunas (R2 fora do backup, medidor de uso só soma petições). Ordem recomendada na seção 4; decisões do dono na seção 5.
 Ferramenta nova: `test/auditoria-minimalismo.test.mjs` (grupo `auditoria`; relatório `minimalismo.json` + prints 1280/390).
+
+## 10/12/2026 — Esboços do minimalismo (aprovação)
+Deck antes×depois publicado (Artifact) a partir de `test/esbocos-minimalismo.test.mjs`, que simula o desenho novo sobre as telas reais (1280/390 px). Nenhum código do app alterado. Regra: texto com dado fica; explicação vira "i"; repetição some; vazio curto; aviso acionável fica. Aguarda aprovação.
