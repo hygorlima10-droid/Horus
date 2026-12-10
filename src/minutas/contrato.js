@@ -56,7 +56,7 @@ export function blocosContrato(d, { assinaturaSrc } = {}) {
   const num2 = (n) => String(n).padStart(2, '0');
 
   // ---- qualificação das partes ----
-  const qual = (p) => nomeSL(p.nome) + R(`, ${[p.nacionalidade, p.estadoCivil, p.profissao].filter(Boolean).join(', ')}, portador${o(p, '', 'a')} do RG com o n.º ${p.rg}, inscrit${o(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
+  const qual = (p) => nomeSL(p.nome) + R(`, ${[p.nacionalidade, p.estadoCivil, p.profissao].filter(Boolean).join(', ')}${p.rg ? `, portador${o(p, '', 'a')} do RG com o n.º ${p.rg}` : ''}, inscrit${o(p, 'o', 'a')} no CPF sob o n.º ${p.cpf}`);
   const contratantes = partesTexto(d.contratantes, d.endereco, { nome: nomeSL, txt: R });   // pessoa física ou jurídica (src/minutas/partes.js)
   const qualContratado = (c, fim) => nomeSL(c.sociedade.nome) + R(`, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º ${c.sociedade.cnpj}, com sede na ${c.sociedade.sede}, representada por seu titular `) + nomeSL(c.titular.nome) +
     R(`, ${c.titular.nacionalidade}, ${c.titular.estadoCivil}, advogad${o(c.titular, 'o', 'a')} inscrit${o(c.titular, 'o', 'a')} na OAB/${c.titular.oab.uf} n.º ${c.titular.oab.numero}, com endereço profissional na ${c.titular.escritorio}${fim}`);

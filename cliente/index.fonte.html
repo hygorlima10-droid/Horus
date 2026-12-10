@@ -32832,7 +32832,6 @@ function qlFaltando(c){
   if (!qlSexo(q)) f.push('sexo');
   if (!qlTitulo(q.nacionalidade)) f.push('nacionalidade');
   if (!qlCpfValido(q.cpf)) f.push('CPF');
-  if (!qlTitulo(q.rg)) f.push('RG');
   if (!qlTitulo(q.logradouro) || !qlTitulo(q.cidade) || qlDigitos(q.cep).length !== 8) f.push('endereço completo');
   return f;
 }
@@ -33057,7 +33056,7 @@ function qlRepFaltando(r){
   r = r || {}; var f = [];
   if (!qlTitulo(r.cargo)) f.push('cargo'); if (!qlTitulo(r.nome)) f.push('nome'); if (!qlSexo(r)) f.push('sexo');
   if (!qlTitulo(r.nacionalidade)) f.push('nacionalidade');
-  if (!qlCpfValido(r.cpf)) f.push('CPF'); if (!qlTitulo(r.rg)) f.push('RG');
+  if (!qlCpfValido(r.cpf)) f.push('CPF');
   return f;
 }
 /* idx: só confere os representantes escolhidos (sem idx, todos) */
@@ -33108,7 +33107,7 @@ function cfqSecaoHtml(){
       cfqCampo('cfq_ec', 'Estado civil', '<select id="cfq_ec" class="filter-select" style="width:100%"><option value="">Não informado</option>' + QL_ESTADOS.map(function(e){ return '<option value="' + e[0] + '">' + e[1].charAt(0).toUpperCase() + e[1].slice(1) + '</option>'; }).join('') + '</select>') + '</div>' +
     cfqCampo('cfq_prof', 'Profissão', '<input type="text" id="cfq_prof" maxlength="80" placeholder="Ex.: produtor rural, comerciante, aposentada" autocomplete="off">') +
     '<div class="pb-dois">' + cfqCampo('cfq_cpf', 'CPF *', '<input type="text" id="cfq_cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">') +
-      cfqCampo('cfq_rg', 'RG (número) *', '<input type="text" id="cfq_rg" maxlength="30" placeholder="1234567" autocomplete="off">') + '</div>' +
+      cfqCampo('cfq_rg', 'RG (número)', '<input type="text" id="cfq_rg" maxlength="30" placeholder="1234567" autocomplete="off">') + '</div>' +
     cfqCampo('cfq_org', 'Órgão emissor do RG', '<input type="text" id="cfq_org" maxlength="20" list="cfq_orgaos" placeholder="Ex.: SSP/GO" autocomplete="off"><datalist id="cfq_orgaos">' + QL_ORGAOS.map(function(o){ return '<option value="' + o + '/GO">'; }).join('') + '</datalist>') +
     '<div class="f-sec-t" style="margin-top:12px">Endereço</div>' +
     cfqCampo('cfq_cep', 'CEP *', '<input type="text" id="cfq_cep" inputmode="numeric" maxlength="10" placeholder="00.000-000" autocomplete="off"><div class="saldo-data" id="cfq_cep_msg"></div>') +

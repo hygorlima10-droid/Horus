@@ -45,7 +45,6 @@ function qlFaltando(c){
   if (!qlSexo(q)) f.push('sexo');
   if (!qlTitulo(q.nacionalidade)) f.push('nacionalidade');
   if (!qlCpfValido(q.cpf)) f.push('CPF');
-  if (!qlTitulo(q.rg)) f.push('RG');
   if (!qlTitulo(q.logradouro) || !qlTitulo(q.cidade) || qlDigitos(q.cep).length !== 8) f.push('endereço completo');
   return f;
 }
@@ -270,7 +269,7 @@ function qlRepFaltando(r){
   r = r || {}; var f = [];
   if (!qlTitulo(r.cargo)) f.push('cargo'); if (!qlTitulo(r.nome)) f.push('nome'); if (!qlSexo(r)) f.push('sexo');
   if (!qlTitulo(r.nacionalidade)) f.push('nacionalidade');
-  if (!qlCpfValido(r.cpf)) f.push('CPF'); if (!qlTitulo(r.rg)) f.push('RG');
+  if (!qlCpfValido(r.cpf)) f.push('CPF');
   return f;
 }
 /* idx: só confere os representantes escolhidos (sem idx, todos) */

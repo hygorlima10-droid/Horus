@@ -28,7 +28,8 @@ check(Q.qlRgTexto({ rg: '1234567', rgOrgao: 'ssp / go' }) === '1234567 SSP/GO' &
 console.log('\n— o que falta e o formato do motor de minutas');
 const comp = { nome: 'João Carlos da Silva', qual: { sexo: 'M', nacionalidade: 'brasileiro', estadoCivil: 'casado', profissao: 'produtor rural', cpf: '529.982.247-25', rg: '1234567', rgOrgao: 'SSP/GO', logradouro: 'Fazenda Exemplo', numero: 's/n', cidade: 'Cidade', uf: 'GO', cep: '00.000-000' } };
 check(Q.qlFaltando(comp).length === 0, 'ficha completa: nada falta');
-check(Q.qlFaltando({ nome: 'X' }).join(',') === 'sexo,nacionalidade,CPF,RG,endereço completo', 'cliente só com nome: lista o que falta (estado civil e profissão podem ficar em branco)');
+check(Q.qlFaltando({ nome: 'X' }).join(',') === 'sexo,nacionalidade,CPF,endereço completo', 'cliente só com nome: lista o que falta (estado civil e profissão podem ficar em branco)');
+check(Q.qlFaltando({ nome: 'X', qual: { sexo: 'F', nacionalidade: 'brasileira', cpf: '529.982.247-25', logradouro: 'Rua A', cidade: 'Morrinhos', cep: '75650-000' } }).length === 0, 'RG não é obrigatório: cliente completo sem RG não tem pendência');
 check(Q.qlFaltando({ nome: 'X', qual: { ...comp.qual, cpf: '111.111.111-11' } }).join(',') === 'CPF', 'CPF inválido conta como faltando');
 const m = Q.qlParaMinuta(comp);
 check(JSON.stringify(Object.keys(m.pessoa).sort()) === JSON.stringify(Object.keys(ex.outorgantes[0]).sort()), 'a pessoa sai com os mesmos campos que o motor de minutas lê: ' + Object.keys(m.pessoa).join(', '));
@@ -102,7 +103,7 @@ check(pm.tipo === 'pj' && pm.sexo === 'F' && pm.conjunta === true && pm.represen
 check(Q.qlParaMinuta(coop, [0]).pessoa.representantes.length === 1 && Q.qlParaMinuta(coop, [0]).pessoa.conjunta === false, 'escolhendo só um representante: não é "em conjunto"');
 check(Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, assinatura: 'isolada' } }).pessoa.representantes.length === 1, 'assinatura isolada: sem escolha, usa o primeiro');
 check(Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, genero: 'M' } }).pessoa.sexo === 'M', 'tratamento "O" (sindicato, banco): sexo M para concordar o texto');
-check(Q.qlParaMinuta(coop, [1]).faltando.length === 0 && Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, rg: '' }] } }, [0]).faltando.length === 0 && Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, rg: '' }] } }, [0, 1]).faltando.length === 1, 'só os representantes escolhidos precisam estar completos');
+check(Q.qlParaMinuta(coop, [1]).faltando.length === 0 && Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, cpf: '' }] } }, [0]).faltando.length === 0 && Q.qlParaMinuta({ ...coop, pj: { ...coop.pj, representantes: [repA, { ...repB, cpf: '' }] } }, [0, 1]).faltando.length === 1, 'só os representantes escolhidos precisam estar completos');
 const lp = Q.qlPJLimpar({ cnpj: '00000000000191', genero: 'x', assinatura: 'y', end: { cep: '75650079', uf: 'go' }, representantes: [{ cargo: ' Presidente ', nome: ' João  Silva ', sexo: 'M', cpf: '52998224725' }, {}] });
 check(lp.cnpj === '00.000.000/0001-91' && lp.genero === 'F' && lp.assinatura === 'conjunta' && lp.end.cep === '75.650-079' && lp.end.uf === 'GO' && lp.representantes.length === 1 && lp.representantes[0].nome === 'João Silva' && lp.representantes[0].cpf === '529.982.247-25', 'ao salvar: normaliza e descarta representante vazio');
 let mp = Q.qlMontarMinuta('contrato', { principal: coop, outros: [], advogados: [advA, advC], titular: advA, firma: firma2, form: fc });

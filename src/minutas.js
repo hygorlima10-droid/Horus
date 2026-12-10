@@ -86,10 +86,10 @@ function limpar(x, prof = 0) {
 }
 const ehPJ = (p) => !!p && p.tipo === 'pj';
 const temPF = (ps) => (Array.isArray(ps) ? ps : [ps]).some((p) => !ehPJ(p));   // o endereço de residência só é exigido quando há pessoa física
-const repOk = (r) => !!r && typeof r === 'object' && txt(r.nome, 120) && txt(r.cargo, 60) && txt(r.nacionalidade, 40) && opc(r.estadoCivil, 40) && opc(r.profissao, 80) && SEXO(r.sexo) && txt(r.rg, 40) && txt(r.cpf, 20) && (!r.endereco || txt(r.endereco, 300));
+const repOk = (r) => !!r && typeof r === 'object' && txt(r.nome, 120) && txt(r.cargo, 60) && txt(r.nacionalidade, 40) && opc(r.estadoCivil, 40) && opc(r.profissao, 80) && SEXO(r.sexo) && opc(r.rg, 40) && txt(r.cpf, 20) && (!r.endereco || txt(r.endereco, 300));
 const pjOk = (p, rot) => (txt(p.nome, 160) && txt(p.cnpj, 20) && txt(p.sede, 300) && SEXO(p.sexo) && Array.isArray(p.representantes) && p.representantes.length >= 1 && p.representantes.length <= 4 && p.representantes.every(repOk)) ? null
-  : `Faltam dados de ${rot} (razão social, CNPJ, sede e ao menos um representante completo, com cargo, nacionalidade, sexo, RG e CPF).`;
-const pessoaOk = (p, rot) => ehPJ(p) ? pjOk(p, rot) : (p && typeof p === 'object' && txt(p.nome, 120) && txt(p.nacionalidade, 40) && opc(p.estadoCivil, 40) && opc(p.profissao, 80) && SEXO(p.sexo) && txt(p.rg, 40) && txt(p.cpf, 20)) ? null : `Faltam dados de ${rot} (nome, nacionalidade, sexo, RG e CPF).`;
+  : `Faltam dados de ${rot} (razão social, CNPJ, sede e ao menos um representante completo, com cargo, nacionalidade, sexo e CPF).`;
+const pessoaOk = (p, rot) => ehPJ(p) ? pjOk(p, rot) : (p && typeof p === 'object' && txt(p.nome, 120) && txt(p.nacionalidade, 40) && opc(p.estadoCivil, 40) && opc(p.profissao, 80) && SEXO(p.sexo) && opc(p.rg, 40) && txt(p.cpf, 20)) ? null : `Faltam dados de ${rot} (nome, nacionalidade, sexo e CPF).`;
 const advOk = (a, rot) => (a && typeof a === 'object' && txt(a.nome, 120) && txt(a.nacionalidade, 40) && txt(a.estadoCivil, 40) && SEXO(a.sexo) && a.oab && txt(a.oab.uf, 2) && txt(a.oab.numero, 12) && txt(a.escritorio, 300)) ? null
   : `Faltam dados d${rot} (nome, nacionalidade, estado civil, sexo, OAB e endereço profissional).`;
 const MODAL = ['fixo', 'fixo_exito', 'exito', 'fixo_no_exito', 'desfecho'];

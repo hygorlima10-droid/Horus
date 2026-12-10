@@ -671,3 +671,10 @@ Pedido do dono: no quadro (kanban) da Agenda, clicar no cartão abre a ficha da 
 - `cliente/agenda.js` `agCartaoQuadro`: botão copiar (`pbBtnCopiar`, o mesmo das Publicações; toast "Número copiado.") ao lado do nome do cliente, número do processo inteiro na linha de baixo (quebra só no hífen); sem processo, sem atalho.
 - Listener `click` no `agWrap`: clique no cartão → `agdAbrir(key)`; cliques em botões/links/campos, `[data-ag]` e `[data-pbcp]` são ignorados (Adiar, Editar, Marcar protocolada, Concluir e copiar continuam fazendo só o seu trabalho). O cartão segue `draggable` (arrasto/soltar em `agSoltar` não foi tocado).
 - Testes: novo `agenda-cartao-ficha` (1440 e 390 px: atalho, tamanho tocável ≥32px, copiar não abre ficha, Adiar não abre ficha, clique abre `#overlayAgDet`, arrastável); regressão `agenda`, `quadros`, `largura-kanban`, `botoes-guarda`, `agenda-detalhe`, `toque`.
+
+## 10/12 — RG deixa de ser obrigatório no cadastro do cliente
+Pedido do dono: na ficha do novo cliente, só o CPF é obrigatório (nem todo cliente tem RG).
+- Cliente: rótulo sem asterisco (`cfq_rg`), `qlFaltando` e o faltante de representante PJ não pedem mais RG; o RG continua aceito e aparece quando preenchido.
+- Servidor: `pessoaOk` e `repOk` (`src/minutas.js`) aceitam RG vazio; mensagem de erro sem "RG".
+- Minutas (procuração, contrato, declaração, recibo etc.): sem RG, a frase ", portador do RG com o n.º …" some e o texto segue com o CPF, sem vírgula sobrando (`src/minutas/contrato.js`, `modelos.js`, `partes.js`).
+- Testes: novo `rg-opcional`; `qualificacao` ajustado (lista de faltas sem RG; "incompleto" agora usa CPF vazio); regressão `cliente-ficha`, `cliente-pj`, `contratos-*`, `documentos-simples`, `procuracao-uma-pagina`, `minutas-aba`.
