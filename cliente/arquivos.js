@@ -69,7 +69,7 @@ function dkLinha(d, esc, lix){
     var itens = lix
       ? '<button type="button" data-dk="restaurar" data-id="' + e(d.id) + '">Restaurar</button>' + (ppDono() ? '<button type="button" class="dk-perigo" data-dk="ap" data-id="' + e(d.id) + '">Apagar de vez</button>' : '')
       : '<button type="button" data-dk="abrir" data-id="' + e(d.id) + '">' + (dkVePrevia(d) ? 'Abrir' : 'Baixar') + '</button>' + (dkVePrevia(d) ? '<button type="button" data-dk="baixar" data-id="' + e(d.id) + '">Baixar</button>' : '') +
-        '<button type="button" data-dk="ren" data-id="' + e(d.id) + '">Renomear</button><button type="button" data-dk="cat" data-id="' + e(d.id) + '">Mudar categoria</button><button type="button" data-dk="assina" data-id="' + e(d.id) + '">' + (d.assinado ? 'Tirar a marca de assinada' : 'Marcar como assinada') + '</button>' + (d.podeExcluir ? '<button type="button" class="dk-perigo" data-dk="exc" data-id="' + e(d.id) + '">Excluir</button>' : '');
+        '<button type="button" data-dk="ren" data-id="' + e(d.id) + '">Renomear</button><button type="button" data-dk="cat" data-id="' + e(d.id) + '">Mudar categoria</button>' + (/^c:/.test(esc) && typeof lpPodeLer === 'function' && lpPodeLer(d) ? '<button type="button" data-dk="ler" data-id="' + e(d.id) + '">Ler dados do documento</button>' : '') + '<button type="button" data-dk="assina" data-id="' + e(d.id) + '">' + (d.assinado ? 'Tirar a marca de assinada' : 'Marcar como assinada') + '</button>' + (d.podeExcluir ? '<button type="button" class="dk-perigo" data-dk="exc" data-id="' + e(d.id) + '">Excluir</button>' : '');
     corpo = (lix ? '<div class="dk-nm"><b>' + e(d.nome) + '</b><small>' + sub + '</small></div>' : '<button type="button" class="dk-nm dk-abre" data-dk="abrir" data-id="' + e(d.id) + '"><b>' + e(d.nome) + '</b><small>' + sub + '</small></button>') +
       '<details class="dk-mais"><summary aria-label="Mais ações" title="Mais ações">⋯</summary><div class="dk-menu">' + itens + '</div></details>';
   }
@@ -196,6 +196,7 @@ function dkAcao(b){
     window.open('/api/documentos/' + encodeURIComponent(d.id) + '/arquivo?baixar=1', '_blank', 'noopener'); return;
   }
   if (a === 'baixar'){ window.open('/api/documentos/' + encodeURIComponent(d.id) + '/arquivo?baixar=1', '_blank', 'noopener'); return; }
+  if (a === 'ler'){ if (typeof lpLerDoc === 'function') lpLerDoc(esc.slice(2), d); return; }
   if (a === 'ren'){ dkS.ren = d.id; dkS.cat = dkS.exc = dkS.ap = ''; dkRefazer(esc); return; }
   if (a === 'cat'){ dkS.cat = d.id; dkS.ren = dkS.exc = dkS.ap = ''; dkRefazer(esc); return; }
   if (a === 'exc'){ dkS.exc = d.id; dkS.ren = dkS.cat = dkS.ap = ''; dkRefazer(esc); return; }

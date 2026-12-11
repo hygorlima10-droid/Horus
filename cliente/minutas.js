@@ -434,7 +434,7 @@ function mnPessoaHtml(c, principal){
   var pj = qlEhPJ(c), sel = pj && !leve ? mnAssinam(c) : [], f = leve ? qlFaltandoLeve(c) : (pj ? qlPJFaltando(c, sel) : qlFaltando(c));
   var reps = pj ? ((c.pj && c.pj.representantes) || []) : [];
   return '<div class="esq-card" style="flex-wrap:wrap"><div><b>' + escapeHtml(c.nome) + '</b>' + (pj ? '<small class="saldo-data">pessoa jurídica' + (c.pj && c.pj.cnpj ? ' · ' + escapeHtml(c.pj.cnpj) : '') + '</small>' : '') + '<small class="' + (f.length ? 'esq-falta' : 'esq-ok') + '">' + (f.length ? 'falta: ' + escapeHtml(f.join('; ')) : 'ficha completa') + '</small></div>' +
-    '<div style="display:flex;gap:6px;flex-shrink:0">' + (f.length ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ficha" data-v="' + escapeHtml(c.id) + '">Completar</button>' : '') + (principal ? '<button type="button" class="btn-text pb-b" data-mna="trocar">Trocar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mna="tirar" data-v="' + escapeHtml(c.id) + '">Tirar</button>') + '</div>' +
+    '<div style="display:flex;gap:6px;flex-shrink:0">' + (f.length && !pj && typeof lpEscolher === 'function' ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ler" data-v="' + escapeHtml(c.id) + '">Ler de um documento</button>' : '') + (f.length ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ficha" data-v="' + escapeHtml(c.id) + '">Completar</button>' : '') + (principal ? '<button type="button" class="btn-text pb-b" data-mna="trocar">Trocar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mna="tirar" data-v="' + escapeHtml(c.id) + '">Tirar</button>') + '</div>' +
     (pj && !leve ? '<div style="flex-basis:100%"><div class="saldo-data" style="margin:6px 0 2px">Quem assina pela empresa' + ((c.pj && c.pj.assinatura === 'isolada') ? ' (basta um)' : ' (em conjunto)') + ':</div>' + (reps.length ? reps.map(function(r, i){ return '<label class="ad-it" style="border:0;padding:4px 0"><input type="checkbox" data-mna="rep" data-cid="' + escapeHtml(c.id) + '" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(r.nome || 'Representante ' + (i + 1)) + '</b> <small class="saldo-data">' + escapeHtml(r.cargo || '') + '</small></span></label>'; }).join('') : '<div class="saldo-data">Nenhum representante cadastrado.</div>') + '</div>' : '') + '</div>';
 }
 function mnResultadoHtml(){
@@ -486,6 +486,7 @@ function mnClique(ev){
   else if (a === 'usarinicial') mnUsarInicial();
   else if (a === 'atualizarinicial') mnAtualizarInicial();
   else if (a === 'abrircaso'){ qs('overlayMn').classList.remove('show'); var cs0 = casos.filter(function(x){ return x.id === v; })[0]; try{ if (cs0 && !cs0.doProcesso && activeTab !== 'peticoes' && typeof setActiveTab === 'function') setActiveTab('peticoes'); }catch(e){} abrirEdicao(v); }
+  else if (a === 'ler'){ lpEscolher(v); }
   else if (a === 'ficha'){ mnEditarCliente({ id: v }); }
   else if (a === 'cliente'){ mnEscolherCliente(v); mnDesenhar(); }
   else if (a === 'trocar'){ mnS.cid = ''; mnS.outros = []; mnDesenhar(); }

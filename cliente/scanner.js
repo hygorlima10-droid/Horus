@@ -164,9 +164,9 @@ function scFiltrar(cv, modo){
 /* ---------- tela ---------- */
 function scAtual(){ return scS.i >= 0 ? scS.pags[scS.i] : null; }
 function scTopo(titulo, sub){ return '<div class="sc-top"><b>' + escapeHtml(titulo) + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</b><button type="button" class="sc-x" data-sc="fechar" aria-label="Fechar o escaneador">×</button></div>'; }
-function scAbrir(esc){
+function scAbrir(esc, opc){   /* opc.soLer: não guarda nada; só lê os dados do documento e entrega o texto a opc.aoLer (cadastro de cliente novo) */
   if (scEl('scOv')) return;
-  scCss(); scS = { esc: esc, pags: [], i: -1, fase: 'lista', filtro: 'doc', cat: '', busy: '', hist: false, temp: null, ocr: true };
+  scCss(); scS = { esc: esc, opc: opc || null, pags: [], i: -1, fase: 'lista', filtro: 'doc', cat: '', busy: '', hist: false, temp: null, ocr: true };
   var ov = document.createElement('div'); ov.id = 'scOv'; ov.className = 'sc'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Escanear documento');
   ov.innerHTML = '<div id="scTopo"></div><div class="sc-corpo" id="scCorpo"></div><div class="sc-pe" id="scPe"></div>' +
     '<input type="file" id="scCam" accept="image/*" capture="environment" hidden><input type="file" id="scGal" accept="image/*" multiple hidden>';
@@ -196,16 +196,16 @@ function scDesenhar(){
     var rs = scEl('scRes'); if (p.out) rs.appendChild(p.out);
     pe.innerHTML = '<button type="button" class="btn" data-sc="refazer">Refazer o recorte</button><button type="button" class="btn btn-primary" data-sc="usar">Usar esta página</button>'; return;
   }
-  topo.innerHTML = scTopo('Escanear documento', n ? n + (n === 1 ? ' página' : ' páginas') : '');
+  topo.innerHTML = scTopo(scS.opc && scS.opc.soLer ? 'Ler dados do documento' : 'Escanear documento', n ? n + (n === 1 ? ' página' : ' páginas') : '');
   var h = '';
   if (!n) h += '<div class="sc-vazio">Fotografe a folha sobre uma mesa, com boa luz. O app acha as pontas, endireita e deixa o fundo branco. Pode juntar várias páginas num só PDF.</div>';
   else h += '<div class="sc-grade" id="scGrade">' + scS.pags.map(function(q, i){ return '<div class="sc-mini" data-sc="abrir" data-i="' + i + '" role="button" tabindex="0" aria-label="Ajustar a página ' + (i + 1) + '"><img src="' + e(q.thumb) + '" alt="Página ' + (i + 1) + '"><b>' + (i + 1) + '</b><button type="button" data-sc="remover" data-i="' + i + '" aria-label="Remover a página ' + (i + 1) + '">×</button></div>'; }).join('') + '</div>';
   if (scS.msg) h += '<div class="sc-st sc-erro" role="alert">' + e(scS.msg) + '</div>';
   if (scS.busy) h += '<div class="sc-st" role="status">' + e(scS.busy) + '</div>';
-  if (n) h += '<div class="sc-op"><label>Tipo do documento <select id="scCat">' + scCatOpcoes() + '</select></label><label><input type="checkbox" id="scOcr"' + (scS.ocr ? ' checked' : '') + '> Ler o texto das páginas (o PDF fica pesquisável; leva alguns segundos por página)</label></div>';
+  if (n && !(scS.opc && scS.opc.soLer)) h += '<div class="sc-op"><label>Tipo do documento <select id="scCat">' + scCatOpcoes() + '</select></label><label><input type="checkbox" id="scOcr"' + (scS.ocr ? ' checked' : '') + '> Ler o texto das páginas (o PDF fica pesquisável; leva alguns segundos por página)</label></div>';
   corpo.innerHTML = h;
   pe.innerHTML = '<button type="button" class="btn' + (n ? '' : ' btn-primary') + '" data-sc="camera"' + (scS.busy ? ' disabled' : '') + '>' + (n ? '+ Fotografar outra página' : 'Fotografar a página') + '</button><button type="button" class="btn" data-sc="galeria"' + (scS.busy ? ' disabled' : '') + '>Escolher da galeria</button>' +
-    (n ? '<button type="button" class="btn btn-primary" data-sc="guardar"' + (scS.busy ? ' disabled' : '') + '>Guardar como PDF</button>' : '');
+    (n ? '<button type="button" class="btn btn-primary" data-sc="guardar"' + (scS.busy ? ' disabled' : '') + '>' + (scS.opc && scS.opc.soLer ? 'Ler os dados' : 'Guardar como PDF') + '</button>' : '');
 }
 function scCatOpcoes(){
   var cats = (typeof dkS !== 'undefined' && dkS.cats && dkS.cats.length) ? dkS.cats : [{ id: 'outros', nome: 'Outros' }], sel = scS.cat || 'outros';
@@ -280,6 +280,7 @@ function scAcao(b){
 }
 function scGuardar(){
   var pg = scS.pags.filter(function(p){ return p.bytes; }); if (!pg.length || scS.lendo) return;
+  if (scS.opc && scS.opc.soLer) scS.ocr = true;
   if (!scS.ocr || typeof dcmOcrCarregar !== 'function') return scFinalizar(pg);
   var tok = scS.ocrTok = (scS.ocrTok || 0) + 1, ov = scEl('scOv'), box = document.createElement('div'); box.className = 'sc-oc'; box.id = 'scOc';
   box.innerHTML = '<div><b id="scOcT">Preparando a leitura do texto…</b><div class="sc-bar"><i id="scOcB"></i></div><small style="color:var(--ink-soft)">Na primeira vez o app baixa o leitor de texto (cerca de 12 MB). Tudo é lido aqui no seu aparelho.</small><button type="button" class="btn" data-sc="semler">Guardar sem ler</button></div>';
@@ -305,6 +306,7 @@ function scLer(pg, tok, prog){
           var d = (r && r.data) || {}, ws = d.words || [];
           pg[i].palavras = ws.filter(function(x){ return x && x.bbox && String(x.text || '').trim() && (x.confidence == null || x.confidence >= 30); }).map(function(x){ return { t: x.text, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }; });
           pg[i].texto = String(d.text || '').replace(/\s+/g, ' ').trim();
+          pg[i].bruto = String(d.text || '');   /* com as quebras de linha: é o que o leitor de dados pessoais usa (cliente/ler-documento.js) */
           return uma(i + 1);
         });
       }
@@ -321,10 +323,12 @@ function scSemLer(){
 }
 function scFinalizar(pg){
   var esc = scS.esc, cat = scS.cat || 'outros', d = new Date(), p2 = function(v){ return ('0' + v).slice(-2); }, nome = 'Documento escaneado ' + p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + d.getFullYear() + '.pdf';
-  var texto = pg.map(function(p){ return p.texto || ''; }).join('\n').trim();
+  var texto = pg.map(function(p){ return p.texto || ''; }).join('\n').trim(), bruto = pg.map(function(p){ return p.bruto || p.texto || ''; }).join('\n').trim();
+  if (scS.opc && scS.opc.soLer){ var ao = scS.opc.aoLer; scFechar(); if (ao) ao(bruto, 'Documento escaneado'); return; }
   var arq = new File([dkPdfMontar(pg.map(function(p){ return { w: p.w, h: p.h, dados: p.bytes, palavras: p.palavras || [] }; }))], nome, { type: 'application/pdf' });
   scFechar();
   dkEnviar(esc, [arq], { categoria: cat, texto: texto });
+  try{ if (/^c:/.test(String(esc || '')) && typeof lpOferecer === 'function') lpOferecer(esc.slice(2), bruto, nome); }catch(x){ console.error('ler dados do documento', x); }   /* achou RG/CPF/endereço: abre a conferência */
 }
 (function(){
   document.addEventListener('click', function(ev){ var b = ev.target.closest ? ev.target.closest('#scOv [data-sc]') : null; if (!b) return; if (b.getAttribute('data-sc') === 'remover'){ ev.stopPropagation(); } scAcao(b); });

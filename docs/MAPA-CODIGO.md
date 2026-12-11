@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (40403 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (40961 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -15,7 +15,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
-| arquivos.js | 638 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
+| arquivos.js | 639 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
 | atalho.js | 155 | atl | ATALHO DO IPHONE — Configurações › Atalho do iPhone |
 | atendimentos.js | 713 | at | ATENDIMENTOS: gravar a reunião com o cliente, guardar o áudio, transcrever e gerar a "Ficha de atendimento". |
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
@@ -25,7 +25,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | calendario.js | 42 | cl | AUDIÊNCIAS NO CALENDÁRIO DO IPHONE |
 | catalogo.js | 443 | cat | CATÁLOGO ÚNICO DE CATEGORIAS DE DESPESA |
 | categorias.js | 308 |  | CATEGORIAS: ícones e cores, lançamentos dentro de cada categoria (Análises) |
-| cliente-ficha.js | 283 |  | Ficha ampliada do cliente: a seção "Qualificação para procurações e contratos" no cadastro do cliente (sexo, n |
+| cliente-ficha.js | 284 |  | Ficha ampliada do cliente: a seção "Qualificação para procurações e contratos" no cadastro do cliente (sexo, n |
 | cliente-pj.js | 96 |  | Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa f |
 | conferencia.js | 186 | cx | CONFERIR COM O EXTRATO — o caminho de VOLTA da leitura de extratos. |
 | configuracoes.js | 54 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
@@ -40,6 +40,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | documentos.js | 299 | dcm | DOCUMENTOS — "Enviar documentos": além do extrato, o app lê boleto, Pix "copia e cola" e comprovante de pagame |
 | duplicidade.js | 82 | dup | TAREFA OU PRAZO JÁ EXISTENTE — antes de cadastrar, o app olha o MESMO PROCESSO e avisa se já há algo parecido: |
 | escritorio.js | 218 |  | Configurações › Advogados e escritório (só o proprietário muda): a qualificação de cada advogado para as procu |
+| extrator-pessoa.js | 219 |  | Extrator de dados pessoais a partir do texto lido de um documento (RG/CIN, CNH, CPF, comprovante de residência |
 | extratos-contas.js | 180 | exc | EXTRATOS: CONTAS COM LOGO E RECONHECIMENTO EM 3 NÍVEIS — Fase 3, etapa 3.9 |
 | familiar-fin.js | 103 | ffn | FINANÇAS DO FAMILIAR — o familiar com o módulo "Finanças pessoais" liberado vê só a parte pessoal (PF): |
 | familiar-inicio.js | 108 | fmi | INÍCIO DO FAMILIAR — tela enxuta: saudação + Central de atenção com os próximos vencimentos (esboço aprovado e |
@@ -52,11 +53,12 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | importacao.js | 567 | imp | IMPORTAR PROCESSOS DO DIÁRIO OFICIAL |
 | info.js | 117 |  | "i" ÚNICO do app (10/12, decisão do proprietário: legenda que ensina a usar vira um "i" com bolha; nada de tex |
 | leitor-geral.js | 798 |  | LEITOR GERAL DE DOCUMENTOS (objeto LeitorGeral) — lê extrato, boleto e comprovante SEM modelo por banco, para  |
+| ler-documento.js | 330 | ld | Ler dados de um documento (RG/CIN, CNH, CPF, comprovante de residência) e preencher a ficha do cliente.  Prefi |
 | ligacoes.js | 158 | lg | LIGAÇÃO ENTRE OS ATOS E O PROCESSO — correções da análise de interligação (12/11/2026) |
 | linha-cliente.js | 219 | lc | LINHA DO TEMPO DO CLIENTE — tudo o que aconteceu com o cliente, numa tela só. |
 | lote-agenda.js | 202 | lt | AÇÕES EM VÁRIOS ITENS DA AGENDA |
 | minutas-aba.js | 215 |  | Aba MINUTAS (menu lateral): as minutas geradas ou guardadas como rascunho, com busca e filtro por modelo, e o  |
-| minutas.js | 507 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
+| minutas.js | 508 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
 | modulo-financeiro.js | 440 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 232 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 399 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
@@ -85,7 +87,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
 | revisoes.js | 202 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |
-| scanner.js | 342 | sc | ESCANEADOR — "Scanner › Escanear documento": a câmera do celular vira um scanner. |
+| scanner.js | 346 | sc | ESCANEADOR — "Scanner › Escanear documento": a câmera do celular vira um scanner. |
 | seguranca.js | 178 | sg | LIXEIRA E REGISTRO DE AÇÕES — telas de Configurações |
 | simulador.js | 226 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; proprietário, advogado e familiar) |
 | tela-iphone.js | 19 |  | TELA DO IPHONE (app na tela de início, 1/12): depois de fechar o teclado, o Safari às vezes deixa a "área da p |
