@@ -224,8 +224,8 @@ function mdLeg(itens){ return '<div class="md-leg">' + itens.map(function(x){ re
 function mdFases(itens, vazio){
   var max = Math.max.apply(null, itens.map(function(x){ return x.n; }).concat([1]));
   if (!itens.some(function(x){ return x.n > 0; })) return '<div class="md-vazio">' + vazio + '</div>';
-  return itens.map(function(x){ return '<button type="button" class="md-fase" data-md-fase="' + escapeHtml(x.k) + '"><span>' + escapeHtml(x.rot) + '</span><span class="tr"><i style="width:' + Math.round(x.n / max * 100) + '%;background:' + x.cor + '"></i></span><b>' + x.n + '</b></button>'; }).join('') +
-    '<div class="md-foot">Toque numa fase para abrir a lista só com ela.</div>';
+  return itens.map(function(x){ return '<button type="button" class="md-fase" data-md-fase="' + escapeHtml(x.k) + '"><span>' + escapeHtml(x.rot) + '</span><span class="tr"><i style="width:' + Math.round(x.n / max * 100) + '%;background:' + x.cor + '"></i></span><b>' + x.n + '</b></button>'; }).join('') 
+    ;
 }
 function mdDiasTxt(iso){
   var d = Math.round((new Date(iso + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 86400000);
@@ -291,7 +291,7 @@ function mdResumo(mod){
   return h;
 }
 function mdDicaMes(sel, meses){
-  return '<div class="md-foot">' + (sel != null && meses[sel] ? 'Toque de novo em <b>' + escapeHtml(mdMesAno(meses[sel])) + '</b> para abrir os recebimentos desse mês.' : 'Toque num mês para ver os valores.') + '</div>';
+  return sel != null && meses[sel] ? '<div class="md-foot">Toque de novo em <b>' + escapeHtml(mdMesAno(meses[sel])) + '</b> para abrir os recebimentos desse mês.</div>' : '';
 }
 function mdSituacao(mod, L){
   if (discreto) return mdCard('Situação das parcelas', mdOculto());
@@ -301,7 +301,7 @@ function mdSituacao(mod, L){
   var fat = [['Já recebido', r2(rec), MD_COR.verde, 'receb:recebido'], ['A vencer', aVencer, MD_COR.ouro, 'receb:aberto'], ['Vencido', venc, MD_COR.verm, 'receb:vencido']];
   var corpo = '<div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center">' + mdRosca(fat, tot > 0 ? Math.round(rec / tot * 100) + '%' : '–', 'já recebido') + '<div style="flex:1;min-width:170px">' +
     fat.map(function(x){ return '<button type="button" class="md-fase" style="grid-template-columns:minmax(0,1fr) auto" data-md-ir="' + x[3] + '"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + x[2] + ';margin-right:7px"></i>' + x[0] + '</span><b>' + fmtMoeda(x[1]) + '</b></button>'; }).join('') + '</div></div>';
-  return mdCard('Situação das parcelas', corpo + '<div class="md-foot">Soma de todos os termos de acordo, incluindo os arquivados que ainda têm valor a receber.</div>');
+  return mdCard('Situação das parcelas', corpo, null, 'Soma de todos os termos de acordo, incluindo os arquivados que ainda têm valor a receber.');
 }
 
 /* ---------- sub-aba Recebimentos ---------- */

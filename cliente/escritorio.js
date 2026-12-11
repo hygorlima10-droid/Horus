@@ -32,7 +32,7 @@ function esqDesenhar(){
         '<button type="button" class="btn btn-ghost pb-b" data-esq="adv" data-id="' + escapeHtml(x.id) + '">' + (x.existe ? 'Editar' : 'Cadastrar') + '</button></div>';
     }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">＋ Outro advogado</button></div></div>' +
     '<div class="pb-painel"><div class="pb-sec-t">Gerador de minutas (PDF)</div>' + esqAtivosHtml() + '</div>' +
-    '<div class="pb-aviso" style="margin:10px 4px">Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
+    '<div class="pb-aviso" style="margin:10px 4px" data-ii>Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
   qs('overlayEsqC').innerHTML = h;
 }
 /* ---------- gerador de minutas: fontes (Segoe UI, no R2) e o renderizador (Browser Run) ---------- */
@@ -79,7 +79,7 @@ function esqAbrirFirma(){
     '<div class="pb-dois">' + esqCampo('esqf_tel', 'Telefone', '<input type="text" id="esqf_tel" maxlength="30" autocomplete="off" value="' + escapeHtml(f.telefone || '') + '">') + esqCampo('esqf_zapg', 'WhatsApp geral', '<input type="text" id="esqf_zapg" maxlength="30" autocomplete="off" value="' + escapeHtml(f.whatsapp || '') + '" placeholder="(64) 99999-9999">') + '</div>' +
     '<div class="pb-dois">' + esqCampo('esqf_mail', 'E-mail', '<input type="email" id="esqf_mail" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.email || '') + '">') + '</div>' +
     esqCampo('esqf_site', 'Site', '<input type="text" id="esqf_site" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.site || '') + '">') +
-    esqCampo('esqf_local', 'Cidade da assinatura', '<input type="text" id="esqf_local" maxlength="60" autocomplete="off" value="' + escapeHtml(f.local || '') + '" placeholder="Ex.: Morrinhos"><div class="saldo-data">Aparece antes da data nas procurações e declarações (“Morrinhos, 1 de dezembro de 2026”).</div>') +
+    esqCampo('esqf_local', 'Cidade da assinatura', '<input type="text" id="esqf_local" maxlength="60" autocomplete="off" value="' + escapeHtml(f.local || '') + '" placeholder="Ex.: Morrinhos"><div class="saldo-data" data-ii>Aparece antes da data nas procurações e declarações (“Morrinhos, 1 de dezembro de 2026”).</div>') +
     esqCampo('esqf_rodape', 'Texto do rodapé (opcional)', '<textarea id="esqf_rodape" rows="2" maxlength="300" placeholder="Deixe em branco para montar com o endereço, telefone, e-mail e site acima">' + escapeHtml(f.rodape || '') + '</textarea><div class="saldo-data">Como fica no rodapé das minutas:</div><div class="esq-rodape" id="esqf_rodape_prev"></div>') +
     '<div class="form-error" id="esqf_erro"></div><div class="f-rod-in"><button type="button" class="btn btn-ghost" data-esq="cancelar">Cancelar</button><button type="button" class="btn btn-primary" data-esq="salvar">Salvar</button></div>';
   ov.classList.add('show'); esqPreviaRodape();

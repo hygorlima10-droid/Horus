@@ -15,7 +15,7 @@ function mjBarrasH(itens, vazio, dica){
   if (!itens.length) return '<div class="md-vazio">' + vazio + '</div>';
   return itens.map(function(x){
     return '<button type="button" class="md-fase"' + (x.ir ? ' data-md-ir="' + escapeHtml(x.ir) + '"' : ' disabled style="cursor:default"') + '><span title="' + escapeHtml(x.rot) + '">' + escapeHtml(x.rot) + '</span><span class="tr"><i style="width:' + Math.round(x.n / max * 100) + '%;background:' + x.cor + '"></i></span><b>' + (x.txt || x.n) + '</b></button>';
-  }).join('') + (dica ? '<div class="md-foot">' + dica + '</div>' : '');
+  }).join('');   /* a dica de uso virou "i" no cartão (M4); o 3º parâmetro fica só por compatibilidade */
 }
 /* linha da área "precisa de atenção" */
 function mjLin(ic, cor, titulo, sub, valor, ir, neg){
@@ -82,8 +82,8 @@ function mjPublicacoes(){
   var porTrib = Object.keys(tr).sort(function(a, b){ return tr[b] - tr[a]; }).slice(0, 6).map(function(t){ return { rot: t, n: tr[t], cor: MD_COR.verde, ir: t === 'Sem tribunal' ? '' : 'trib:' + t }; });
   var vinc = vis.filter(function(p){ return !!pbVinculo(p.processo); }).length, sem = vis.length - vinc;
   return '<div class="md-kpis">' + kp.map(mdKpi).join('') + '</div><div class="md-grid">' +
-    mdCard('Por OAB monitorada', mjBarrasH(porOab, 'Nenhuma OAB ativa.', 'Últimos 90 dias. Toque para ver só as dessa OAB.'), ['oabs', 'OABs']) +
-    mdCard('Por tribunal', mjBarrasH(porTrib, 'Nenhuma publicação nos últimos 90 dias.', 'Toque para ver só as desse tribunal.')) +
+    mdCard('Por OAB monitorada', mjBarrasH(porOab, 'Nenhuma OAB ativa.'), ['oabs', 'OABs'], 'Últimos 90 dias. Toque numa OAB para ver só as dela.') +
+    mdCard('Por tribunal', mjBarrasH(porTrib, 'Nenhuma publicação nos últimos 90 dias.'), null, 'Toque num tribunal para ver só as dele.') +
     mdCard('Ligadas a processo cadastrado', vis.length ? mjRoscaCard([['De processos meus', vinc, MD_COR.verde], ['Sem processo cadastrado', sem, MD_COR.ouro]], Math.round(vinc / vis.length * 100) + '%', 'com processo', ['filtro:meus', 'filtro:todas']) + '<div class="md-foot">' + mjN(vis.length, 'publicação', 'publicações') + ' nos últimos 90 dias.</div>' : '<div class="md-vazio">Nenhuma publicação nos últimos 90 dias.</div>') + '</div>';
 }
 
@@ -189,7 +189,7 @@ function mjClientesHtml(D){
     return mjLin('triangle-alert', MD_COR.verm, x.c.nome, 'atraso de ' + mjN(x.r.diasAtraso, 'dia', 'dias') + (x.prom ? ' · tem promessa de pagamento' : (x.ult ? ' · já cobrado' : ' · ainda não cobrado')), fmtMoeda(x.r.atrasado), 'perfil:' + x.c.id, true);
   }).join('') || '<div class="md-vazio">Nenhum cliente com parcela vencida.</div>';
   return '<div class="md-kpis">' + kp.map(mdKpi).join('') + '</div><div class="md-grid">' +
-    mdCard('Maiores valores a receber', mjBarrasH(maiores, 'Nenhum cliente com valor a receber.', 'Em vermelho: tem parcela vencida. Toque para abrir o cliente.'), ['tipo:cobrar', 'ver todos']) +
+    mdCard('Maiores valores a receber', mjBarrasH(maiores, 'Nenhum cliente com valor a receber.'), ['tipo:cobrar', 'ver todos'], 'Em vermelho: tem parcela vencida. Toque para abrir o cliente.') +
     mdCard('Clientes cadastrados por mês', mdLinha(meses, novos, MD_COR.azul, { id: 'c', titulo: 'Clientes cadastrados por mês' }) + '<div class="md-foot">' + mjN(novos.reduce(function(t, x){ return t + x; }, 0), 'cadastro', 'cadastros') + ' em 6 meses.</div>', ['tipo:lista', 'ver a lista']) +
     mdCard('Para cobrar agora' + (atras.length ? ' · ' + atras.length : ''), '<div class="md-ats">' + cob + '</div>', atras.length > 4 ? ['tipo:atraso', 'ver todos'] : null) + '</div>';
 }

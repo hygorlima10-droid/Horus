@@ -18517,7 +18517,7 @@ function pbSisLinhas(q){
 }
 function pbTiposHtml(){
   var man = pbManuais(), sis = pbCatSistema();
-  var h = '<div class="pb-sec"><div class="pb-sec-t">Cadastrar novo tipo de prazo</div><div class="saldo-data">Para o que não está na lista do sistema (por exemplo, memoriais). O tipo passa a aparecer na escolha de peças das publicações e na sugestão ao digitar na Agenda.</div>' +
+  var h = '<div class="pb-sec"><div class="pb-sec-t">Cadastrar novo tipo de prazo</div><div class="saldo-data" data-ii>Para o que não está na lista do sistema (por exemplo, memoriais). O tipo passa a aparecer na escolha de peças das publicações e na sugestão ao digitar na Agenda.</div>' +
     '<div class="field"><label class="field-label" for="pcs_nt_peca">Peça ou tipo de prazo</label><input type="text" id="pcs_nt_peca" maxlength="90" placeholder="Ex.: Memoriais (alegações finais)" autocomplete="off"></div>' +
     '<div class="pb-dois"><div class="field"><label class="field-label" for="pcs_nt_dias">Prazo (dias)</label><input type="number" id="pcs_nt_dias" min="1" max="365" value="15" inputmode="numeric"></div><div class="field"><label class="field-label" for="pcs_nt_cont">Contagem</label><select id="pcs_nt_cont"><option value="uteis">Dias úteis</option><option value="corridos">Dias corridos</option></select></div></div>' +
     '<div class="pb-dois"><div class="field"><label class="field-label" for="pcs_nt_cat">Tipo</label><select id="pcs_nt_cat">' + Object.keys(PB_CAT_NOMES).map(function(k){ return '<option value="' + k + '">' + PB_CAT_NOMES[k] + '</option>'; }).join('') + '</select></div><div class="field"><label class="field-label" for="pcs_nt_base">Base legal (opcional)</label><input type="text" id="pcs_nt_base" maxlength="60" placeholder="Ex.: CPC 364, §2º" autocomplete="off"></div></div>' +
@@ -18528,7 +18528,7 @@ function pbTiposHtml(){
       '<div class="pb-dois"><div class="field"><label class="field-label" for="pcs_td_' + id + '">Prazo (dias)</label><input type="number" id="pcs_td_' + id + '" min="1" max="365" value="' + (e.dias || '') + '" inputmode="numeric"></div><div class="field"><label class="field-label" for="pcs_tc_' + id + '">Contagem</label><select id="pcs_tc_' + id + '"><option value="uteis"' + (e.contagem === 'corridos' ? '' : ' selected') + '>Dias úteis</option><option value="corridos"' + (e.contagem === 'corridos' ? ' selected' : '') + '>Dias corridos</option></select></div></div>' +
       '<div class="pb-acts" style="margin:0"><button type="button" class="btn btn-ghost pb-b" data-pcs="tsalvar" data-id="' + id + '">Salvar prazo</button><button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-pcs="tapagar" data-id="' + id + '">Apagar</button></div></div>';
   }).join('') : '<div class="saldo-data">Nenhum ainda. Cadastre acima o primeiro.</div>') + '</div>';
-  h += '<details class="pb-sec"><summary class="pb-sec-t" style="cursor:pointer">Lista de peças do sistema (' + sis.length + ')</summary><div class="saldo-data">Estas já vêm prontas, com o prazo e a base legal. Para um prazo diferente, cadastre um tipo seu acima.</div><input type="search" id="pcsBusca" class="pb-cat-busca" placeholder="Digite para filtrar as peças…" autocomplete="off"><div id="pcsSisLista">' + pbSisLinhas('') + '</div></details>';
+  h += '<details class="pb-sec"><summary class="pb-sec-t" style="cursor:pointer">Lista de peças do sistema (' + sis.length + ')</summary><div class="saldo-data" data-ii>Estas já vêm prontas, com o prazo e a base legal. Para um prazo diferente, cadastre um tipo seu acima.</div><input type="search" id="pcsBusca" class="pb-cat-busca" placeholder="Digite para filtrar as peças…" autocomplete="off"><div id="pcsSisLista">' + pbSisLinhas('') + '</div></details>';
   return h;
 }
 function pbDesenharPecas(){
@@ -18543,7 +18543,7 @@ function pbDesenharPecas(){
   }).join('') + '<div class="pb-acts"><button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-pcs="zerar">Desfazer tudo o que aprendeu</button></div>' : '<div class="saldo-data">Ainda nada. Confirme prazos escolhendo a peça e o app começa a aprender.</div>') + '</div>';
   var vistos = {}, regras = [];
   PC_REGRAS.forEach(function(r){ if (vistos[r.id]) return; vistos[r.id] = 1; regras.push(r); });
-  h += '<div class="pb-sec"><div class="pb-sec-t">Regras do sistema (' + regras.length + ')</div><div class="saldo-data">Desative as que você não quer ver sugeridas.</div>' + regras.map(function(r){
+  h += '<div class="pb-sec"><div class="pb-sec-t">Regras do sistema (' + regras.length + ')</div><div class="saldo-data" data-ii>Desative as que você não quer ver sugeridas.</div>' + regras.map(function(r){
     var o = pbRegraOver(r.id), it = r.itens[0];
     return '<div class="pb-lin"><span><b style="color:var(--ink)">' + escapeHtml(it.peca) + '</b><br><span class="saldo-data">' + escapeHtml((typeof it.dias === 'number' ? it.dias + ' dias · ' : (it.dias === 'texto' ? 'prazo do texto · ' : '')) + it.base) + ' · ' + escapeHtml(r.id) + '</span></span><button type="button" class="btn btn-ghost pb-b" data-pcs="regra" data-rid="' + escapeHtml(r.id) + '">' + (o && o.desativada ? 'Ativar' : 'Desativar') + '</button></div>';
   }).join('') + '</div>';
@@ -18633,7 +18633,7 @@ function pbPecaHtml(p, pc){
   (pc.avisos || []).forEach(function(a){ h += '<div class="saldo-data">' + escapeHtml(a) + '</div>'; });
   var sel = idx >= 0 ? pc.itens[idx] : null;
   if (sel && !sel.dias) h += '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-pbd="registrar">Registrar no processo</button></div>';
-  return h + '<div class="pb-aviso">O app só sugere. Escolha a peça, ajuste os dias abaixo se precisar e confirme.</div></div>';
+  return h + '<div class="pb-aviso" data-ii>O app só sugere. Escolha a peça, ajuste os dias abaixo se precisar e confirme.</div></div>';
 }
 /* audiência encontrada no texto da publicação (só se for futura) e se já está na Agenda */
 function pbAudDe(p){
@@ -18763,9 +18763,9 @@ function pbPainelHtml(){
   return '<div class="pb-painel"><div class="field"><label class="field-label" for="pbf_q">Cliente, partes ou processo</label><input type="text" id="pbf_q" data-pbf="q" value="' + escapeHtml(f.q) + '" placeholder="Ex.: Cooperativa, 5368644…" autocomplete="off"></div>' +
     '<div class="pb-dois"><div class="field"><label class="field-label" for="pbf_de">Data de</label><input type="date" id="pbf_de" data-pbf="de" value="' + escapeHtml(f.de) + '"></div><div class="field"><label class="field-label" for="pbf_ate">Data até</label><input type="date" id="pbf_ate" data-pbf="ate" value="' + escapeHtml(f.ate) + '"></div></div>' +
     '<div class="field"><label class="field-label" for="pbOabSel">OAB monitorada</label><select id="pbOabSel" class="filter-select" data-pbf="oab" style="width:100%"><option value="todas">Todas as OABs</option>' + pbS.oabs.map(function(o){ return '<option value="' + escapeHtml(o.id) + '"' + (f.oab === o.id ? ' selected' : '') + '>' + escapeHtml(o.nome) + ' · ' + escapeHtml(o.numero + '/' + o.uf) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="field"><label class="field-label" for="pbf_adv">Advogado (nome ou nº da OAB)</label><input type="text" id="pbf_adv" data-pbf="adv" value="' + escapeHtml(f.adv) + '" placeholder="Ex.: Murilo, 49308" autocomplete="off"><div class="saldo-data">Procura entre os advogados citados na publicação (inclusive da parte contrária).</div></div>' +
+    '<div class="field"><label class="field-label" for="pbf_adv">Advogado (nome ou nº da OAB)</label><input type="text" id="pbf_adv" data-pbf="adv" value="' + escapeHtml(f.adv) + '" placeholder="Ex.: Murilo, 49308" autocomplete="off"><div class="saldo-data" data-ii>Procura entre os advogados citados na publicação (inclusive da parte contrária).</div></div>' +
     '<div class="field"><label class="field-label" for="pbf_trib">Tribunal</label><select id="pbf_trib" class="filter-select" data-pbf="trib" style="width:100%"><option value="">Todos</option>' + tribs.map(function(t){ return '<option value="' + escapeHtml(t) + '"' + (f.trib === t ? ' selected' : '') + '>' + escapeHtml(t) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-pb="limpar">Limpar filtros</button><button type="button" class="btn btn-primary pb-b" data-pb="painel">Fechar</button></div><div class="saldo-data">Mostra as publicações dos últimos 90 dias.</div></div>';
+    '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-pb="limpar">Limpar filtros</button><button type="button" class="btn btn-primary pb-b" data-pb="painel">Fechar</button></div><div class="saldo-data" data-ii>Mostra as publicações dos últimos 90 dias.</div></div>';
 }
 function pbListaHtml(){
   var lista = pbListaFiltrada(), limite = pbS.mais * 30, ultimoDia = '', h = '', n = pbFiltrosAtivos();
@@ -18891,7 +18891,7 @@ function pbRapDesenhar(){
     (pad.r.obs.length ? '<div class="pb-obs">Atenção: ' + escapeHtml(pad.r.obs.join('; ')) + ' no período.</div>' : '') +
     '<div class="form-error" id="pbrErro"></div>' +
     '<div class="pb-acts pbr-acts"><button type="button" class="btn pb-b pb-verde" data-pbr="ok">Confirmar prazo</button><button type="button" class="btn btn-ghost pb-b" data-pbr="ajustar">Ajustar tudo…</button><button type="button" class="btn btn-ghost pb-b" data-pbr="naoe">Não é prazo</button></div>' +
-    '<div class="pb-aviso">O app só sugere. Confira a contagem antes de confirmar.</div>';
+    '<div class="pb-aviso" data-ii>O app só sugere. Confira a contagem antes de confirmar.</div>';
   c.innerHTML = h;
 }
 function pbRapConfirmar(b){
@@ -19052,7 +19052,7 @@ function pbDesenharDetalhe(){
   var v = pbVinculo(p.processo), t = pbTextos[p.id], pz = pbPrazoGrupo(p), sug = (t && t.ok && t.sug) || p.sug, mem = pbMembros(p);
   var pc = pz ? null : pbPecasDe(p), stp = pbPeca[p.id] || {}, pcSel = pz ? null : (pc ? pbPecaSel(p) : (stp.cat || null)), usaPc = !!(pcSel && pcSel.dias);
   var h = '<div class="pb-cab"><div class="pb-l1"><span>' + escapeHtml(fmtData(p.data) + ' · ' + (p.tribunal || '') + ' · ' + (p.orgao || '')) + '</span></div><div class="pb-cli">' + escapeHtml(pbNomeParte(p, v)) + '</div><div class="pb-proc pb-proc-cp"><span>' + escapeHtml(p.numero || '') + (p.classe ? ' · ' + escapeHtml(pbClasse(p.classe)) : '') + '</span>' + pbBtnCopiar(p) + '</div><div class="pb-tags"><span class="pb-tipo ' + pbClasseTipo(p.tipo) + '">' + escapeHtml(p.tipo || 'Publicação') + '</span>' + (v ? '<span class="pb-tg ok">' + ico('check', 12) + escapeHtml(v.cadastro) + ': ' + escapeHtml(v.cliente) + '</span>' : '<span class="pb-tg nv">Processo novo</span>') + '</div></div>';
-  if (mem.length > 1) h += '<div class="pb-sec"><div class="pb-sec-t">' + mem.length + ' publicações idênticas reunidas</div><div class="saldo-data">Mesmo processo, dia e texto; só muda o destinatário ou a OAB que a encontrou. Elas são marcadas como lidas juntas.</div><div class="txt">' + escapeHtml(pbDestinatarios(p).join(', ')) + '</div></div>';
+  if (mem.length > 1) h += '<div class="pb-sec"><div class="pb-sec-t">' + mem.length + ' publicações idênticas reunidas</div><div class="saldo-data" data-ii>Mesmo processo, dia e texto; só muda o destinatário ou a OAB que a encontrou. Elas são marcadas como lidas juntas.</div><div class="txt">' + escapeHtml(pbDestinatarios(p).join(', ')) + '</div></div>';
   h += '<div class="pb-sec"><div class="pb-sec-t">Texto da publicação</div>';
   if (!t) h += '<div class="saldo-data">Buscando o texto completo no Diário Oficial…</div><div class="pb-texto">' + escapeHtml(p.trecho || '') + '</div>';
   else if (t.ok) h += '<div class="pb-texto">' + escapeHtml(t.texto) + '</div>';
@@ -19075,7 +19075,7 @@ function pbDesenharDetalhe(){
       '<div class="pb-calc" id="pbCalc"></div><button type="button" class="btn-text" data-pbd="manual">Corrigir a data manualmente</button><div class="field" id="pbManualBox" style="display:none;"><label class="field-label" for="pbf_manual">Data do vencimento (substitui o cálculo)</label><input type="date" id="pbf_manual"></div>' +
       '<div class="field" id="pbTrabBox"><label class="field-label" for="pbf_trab">Dia para trabalhar na peça (opcional)</label><input type="date" id="pbf_trab"><div class="saldo-data" id="pbTrabInfo">Em branco, o app marca 2 dias úteis antes do prazo fatal.</div></div>' +
       '<div class="field" id="esResp_agendapub"></div>' +
-      '<div class="pb-aviso">O app só sugere. Confira a contagem (data da publicação, feriados, suspensões e o tipo de prazo) antes de confirmar. Nada entra na Central de atenção sem o seu OK.</div><div class="form-error" id="pbErro"></div>' +
+      '<div class="pb-aviso" data-ii>O app só sugere. Confira a contagem (data da publicação, feriados, suspensões e o tipo de prazo) antes de confirmar. Nada entra na Central de atenção sem o seu OK.</div><div class="form-error" id="pbErro"></div>' +
       '<div class="pb-acts"><button type="button" class="btn pb-b pb-verde" data-pbd="confirmar">Confirmar prazo</button>' + (!p.semPrazo ? '<button type="button" class="btn btn-ghost pb-b" data-pbd="naoe">Não é prazo</button>' : '') + '</div>';
   }
   h += '</div>';
@@ -19083,7 +19083,7 @@ function pbDesenharDetalhe(){
   if (au){
     var naAg = pbAudNaAgenda(p, au);
     h += '<div class="pb-sec pb-ia"><div class="pb-sec-t">' + ico('calendar-days', 14) + 'Audiência no texto</div><div class="pb-frase">“…' + escapeHtml(au.frase) + '…”</div><div class="pb-lin"><span>Data e hora</span><b>' + escapeHtml(fmtData(au.data) + (au.hora ? ' às ' + au.hora : ' (hora não encontrada)')) + '</b></div>' + (au.tipo ? '<div class="pb-lin"><span>Tipo</span><b>' + escapeHtml(au.tipo) + '</b></div>' : '') + (au.modalidade ? '<div class="pb-lin"><span>Modalidade</span><b>' + escapeHtml(au.modalidade === 'online' ? 'Online' : 'Presencial') + '</b></div>' : '') + (au.link ? '<div class="pb-lin"><span>Link</span><b style="overflow-wrap:anywhere">' + escapeHtml(au.link) + '</b></div>' : '') +
-      (naAg ? '<div class="saldo-data">' + ico('check', 14) + 'Esta audiência já está na Agenda.</div>' : '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-pbd="aud">Criar audiência na Agenda</button></div><div class="pb-aviso">O app só sugere. Confira data, hora e local no texto antes de salvar.</div>') + '</div>';
+      (naAg ? '<div class="saldo-data">' + ico('check', 14) + 'Esta audiência já está na Agenda.</div>' : '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-pbd="aud">Criar audiência na Agenda</button></div><div class="pb-aviso" data-ii>O app só sugere. Confira data, hora e local no texto antes de salvar.</div>') + '</div>';
   }
   c.innerHTML = h;
   try{ if (qs('esResp_agendapub')){ if (esS.respPubId !== p.id){ var sg = agChavesProcesso(p.numero || p.processo), me = esMinhasChaves(); esRespIniciarAg('agendapub', sg.length ? sg : (me.length ? [me[0]] : []), sg.length ? 'proc' : 'eu'); esS.respPubId = p.id; } else esRespDesenhar('agendapub'); } }catch(e){ console.error('responsáveis do prazo', e); }
@@ -20844,7 +20844,7 @@ function prTimelineHtml(r){
   if (fut.length) h += '<div class="pr-tl-g">Próximos</div>' + fut.slice(0, lim).map(linha).join('');
   if (pas.length) h += '<div class="pr-tl-g">Anteriores</div>' + pas.slice(0, lim).map(linha).join('');
   if (!prS.tlTudo && (fut.length > lim || pas.length > lim)) h += '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="tl-tudo">Mostrar tudo (' + ev.length + ')</button></div>';
-  h += '<div class="saldo-data">Publicações: dos últimos 90 dias. Prazos e audiências de processo arquivado não aparecem.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="pubs-todas" data-v="' + escapeHtml(r.num) + '">Ver todas as publicações deste processo</button></div></div>';
+  h += '<div class="saldo-data" data-ii>Publicações: dos últimos 90 dias. Prazos e audiências de processo arquivado não aparecem.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="pubs-todas" data-v="' + escapeHtml(r.num) + '">Ver todas as publicações deste processo</button></div></div>';
   return h;
 }
 /* histórico do processo: quem fez o quê em todos os registros daquele número (a partir da 5.8) */
@@ -20933,7 +20933,7 @@ function prDesenhar(){
   h += '<div class="field"><label class="field-label" for="pr_obs">Observações</label><textarea id="pr_obs" rows="3" maxlength="600" placeholder="Anotações sobre o processo">' + escapeHtml(novo ? '' : ((doc && doc.obs) || '')) + '</textarea></div>';
   hObs = h; h = ho0; }
   var hHonNovo = ''; { var hn0 = h; h = '';
-  if (novo) h += '<div class="field"><label class="field-label" for="pr_hon">Honorários</label><select id="pr_hon" class="filter-select" style="width:100%">' + ['sem', 'quitados'].map(function(k){ return '<option value="' + k + '">' + PR_HON[k] + '</option>'; }).join('') + '<option value="receber">Tenho honorários a receber (fixo, êxito…)</option></select><div class="saldo-data">Ao escolher a última opção, os campos dos honorários aparecem logo abaixo, nesta mesma ficha.</div><div id="pr_honSlot" style="display:none;margin-top:10px"></div></div>';
+  if (novo) h += '<div class="field"><label class="field-label" for="pr_hon">Honorários</label><select id="pr_hon" class="filter-select" style="width:100%">' + ['sem', 'quitados'].map(function(k){ return '<option value="' + k + '">' + PR_HON[k] + '</option>'; }).join('') + '<option value="receber">Tenho honorários a receber (fixo, êxito…)</option></select><div class="saldo-data" data-ii>Ao escolher a última opção, os campos dos honorários aparecem logo abaixo, nesta mesma ficha.</div><div id="pr_honSlot" style="display:none;margin-top:10px"></div></div>';
   hHonNovo = h; h = hn0; }
   var hResp = '<div class="field" id="esResp_processos"></div>';
   var hErro = '<div class="form-error" id="pr_erro"></div>', hSalvar = '<button type="button" class="btn btn-primary" data-prf="salvar" style="width:100%;justify-content:center;">' + (novo ? 'Cadastrar processo' : 'Salvar') + '</button>';
@@ -21194,11 +21194,11 @@ function prAbrirArquivar(num){
   var h = '<div class="parcela-sum"><b>' + escapeHtml(prTitulo(r)) + '</b><br>' + escapeHtml(r.numero) + '</div>' +
     '<div class="pb-sec"><div class="pb-sec-t">Antes de arquivar</div><div class="pb-lin"><span>Prazos abertos na Agenda</span><b style="color:' + (pz ? 'var(--urgente)' : 'var(--ink)') + '">' + pz + '</b></div><div class="pb-lin"><span>Publicações não lidas</span><b>' + nl + '</b></div><div class="pb-lin"><span>Honorários ainda a receber</span><b>' + fmtMoeda(rec) + '</b></div></div>' +
     (pz ? '<div class="form-error">Há prazo aberto. Enquanto o processo estiver arquivado, ele some da Agenda e dos avisos.</div>' : '') +
-    (rec > 0.004 ? '<div class="saldo-data">Os honorários a receber continuam na Central de atenção mesmo com o processo arquivado.</div>' : '') +
+    (rec > 0.004 ? '<div class="saldo-data" data-ii>Os honorários a receber continuam na Central de atenção mesmo com o processo arquivado.</div>' : '') +
     '<div class="field"><label class="field-label">Motivo</label>' + PR_MOTIVOS.map(function(m, i){ return '<label class="ad-it" style="border:0;padding:6px 0;"><input type="radio" name="pra_mot" value="' + escapeHtml(m) + '"' + (i === 0 ? ' checked' : '') + '><span class="ad-t">' + escapeHtml(m) + '</span></label>'; }).join('') + '</div>' +
     '<div class="field"><label class="field-label" for="pra_res">Resultado (para as análises)</label><select id="pra_res" class="filter-select" style="width:100%"><option value="">Informar depois</option>' + Object.keys(PR_RES).map(function(k){ return '<option value="' + k + '">' + PR_RES[k] + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label class="field-label" for="pra_data">Data</label><input type="date" id="pra_data" value="' + todayISO() + '"></div>' +
-    '<div class="saldo-data">Se chegar publicação nova deste processo, o app avisa e você pode reabrir.</div><div class="form-error" id="pra_erro"></div><button type="button" class="btn btn-primary" id="praOk" style="width:100%;justify-content:center;">Arquivar processo</button>';
+    '<div class="saldo-data" data-ii>Se chegar publicação nova deste processo, o app avisa e você pode reabrir.</div><div class="form-error" id="pra_erro"></div><button type="button" class="btn btn-primary" id="praOk" style="width:100%;justify-content:center;">Arquivar processo</button>';
   qs('praCorpo').innerHTML = h; adAbrirData(qs('pra_data')); qs('overlayPrArq').classList.add('show');
 }
 function prConfirmarArq(){
@@ -21265,7 +21265,7 @@ function prAprenderApelido(clienteId, nomePub){
 }
 function prPartesPubHtml(){
   var nomes = (prEd.pre && prEd.pre.nomes) || []; if (!nomes.length) return '';
-  var h = '<div class="pb-sec"><div class="pb-sec-t">Partes que aparecem na publicação</div><div class="saldo-data">Vincule cada parte ao cliente certo, ou cadastre as que ainda não são clientes.</div>';
+  var h = '<div class="pb-sec"><div class="pb-sec-t">Partes que aparecem na publicação</div><div class="saldo-data" data-ii>Vincule cada parte ao cliente certo, ou cadastre as que ainda não são clientes.</div>';
   nomes.forEach(function(n, i){
     var ms = cliParecidos(n), ligado = ms.filter(function(m){ return prEd.ids.indexOf(m.c.id) >= 0; })[0];
     h += '<div class="pb-lin" style="flex-direction:column;align-items:stretch;gap:6px"><b style="color:var(--ink)">' + escapeHtml(n) + '</b>';
@@ -21806,7 +21806,7 @@ function panDados(op){
 /* ---------- tela ---------- */
 var AN_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 function panBarra(rot, v, max, cor){ return '<div class="pan-bar" title="' + escapeHtml(rot + ': ' + v) + '"><span>' + escapeHtml(rot) + '</span><div class="pan-tr"><div class="pan-f" style="width:' + (max ? Math.max(2, Math.round(v * 100 / max)) : 0) + '%;background:' + cor + '"></div></div><b>' + v + '</b></div>'; }
-function panCard(titulo, corpo, nota){ return '<div class="card pan-card"><div class="pb-sec-t">' + titulo + '</div>' + corpo + (nota ? '<div class="saldo-data">' + nota + '</div>' : '') + '</div>'; }
+function panCard(titulo, corpo, nota, dado){ return '<div class="card pan-card"><div class="pb-sec-t">' + titulo + (nota ? infoHtml(nota) : '') + '</div>' + corpo + (dado ? '<div class="saldo-data">' + dado + '</div>' : '') + '</div>'; }   /* nota = como ler o gráfico (vira "i"); dado = contagem que fica à vista */   /* a nota que ensina a ler o gráfico virou "i" ao lado do título (M4) */
 function panColunas(itens, rotulo){
   var mx = Math.max.apply(null, itens.map(function(x){ return x.n; }).concat([1]));
   return '<div class="pan-cols">' + itens.map(function(x){ return '<div class="pan-col" title="' + escapeHtml(rotulo(x) + ': ' + x.n) + '"><i>' + (x.n || '') + '</i><div style="height:' + Math.round(x.n * 64 / mx) + 'px"></div><span>' + escapeHtml(rotulo(x)) + '</span></div>'; }).join('') + '</div>';
@@ -21826,10 +21826,10 @@ function panHtml(D, op){
   h += panCard('Processos por área', D.porArea.length ? D.porArea.map(function(x){ return panBarra(x[0], x[1], mxA, 'var(--an1)'); }).join('') : '<div class="saldo-data">Nenhum processo em andamento.</div>', 'A área é sugerida pelo tribunal e pela classe; corrija na ficha do processo.');
   h += panCard('Por procedimento', D.porProc.length ? D.porProc.map(function(x){ return panBarra(x[0], x[1], mxP, 'var(--an1)'); }).join('') : '<div class="saldo-data">Nenhum processo em andamento.</div>');
   var chaves = Object.keys(PR_RES), mxR = Math.max.apply(null, chaves.map(function(k){ return D.res[k] || 0; }).concat([1]));
-  h += panCard('Resultado dos encerrados', D.resComRes ? chaves.filter(function(k){ return D.res[k]; }).map(function(k){ return panBarra(PR_RES[k], D.res[k], mxR, PR_RES_EXITO[k] ? 'var(--an1)' : 'var(--an0)'); }).join('') + '<div class="pan-leg"><span><i style="background:var(--an1)"></i>Êxito ' + D.resExito + ' (' + pct(D.resExito, D.resComRes) + ')</span><span><i style="background:var(--an0)"></i>Sem êxito ' + (D.resComRes - D.resExito) + '</span></div>' : '<div class="saldo-data">Nenhum processo arquivado com resultado neste período. Informe o resultado ao arquivar (ou na ficha do processo arquivado).</div>', D.encerrados > D.resComRes ? (D.encerrados - D.resComRes) + ' arquivado(s) sem resultado informado.' : '');
+  h += panCard('Resultado dos encerrados', D.resComRes ? chaves.filter(function(k){ return D.res[k]; }).map(function(k){ return panBarra(PR_RES[k], D.res[k], mxR, PR_RES_EXITO[k] ? 'var(--an1)' : 'var(--an0)'); }).join('') + '<div class="pan-leg"><span><i style="background:var(--an1)"></i>Êxito ' + D.resExito + ' (' + pct(D.resExito, D.resComRes) + ')</span><span><i style="background:var(--an0)"></i>Sem êxito ' + (D.resComRes - D.resExito) + '</span></div>' : '<div class="saldo-data">Nenhum processo arquivado com resultado neste período. Informe o resultado ao arquivar (ou na ficha do processo arquivado).</div>', '', D.encerrados > D.resComRes ? (D.encerrados - D.resComRes) + ' arquivado(s) sem resultado informado.' : '');
   h += panCard('Processos novos por mês (pelo cadastro)', panColunas(D.meses, function(m){ return AN_MES[Number(m.k.slice(5, 7)) - 1]; }));
   var aud = D.semanas.reduce(function(s, x){ return s + x.aud; }, 0);
-  h += panCard('Carga de prazos nas próximas 8 semanas', panColunas(D.semanas, function(s){ return fmtData(s.ini).slice(0, 5); }), 'Prazos em aberto por semana (a semana começa na segunda)' + (aud ? '; mais ' + aud + (aud === 1 ? ' audiência' : ' audiências') + ' no período' : '') + '.');
+  h += panCard('Carga de prazos nas próximas 8 semanas', panColunas(D.semanas, function(s){ return fmtData(s.ini).slice(0, 5); }), 'Prazos em aberto por semana (a semana começa na segunda).', aud ? 'No período, mais ' + aud + (aud === 1 ? ' audiência' : ' audiências') + '.' : '');
   h += panCard('Quem pede atenção', '<div class="pb-lin"><span>Processos parados há mais de 60 dias</span><b>' + a.parado + '</b></div><div class="pb-lin"><span>Prazos protocolados fora do prazo</span><b>' + D.protFora + '</b></div><div class="pb-lin"><span>Processos sem cliente vinculado</span><b>' + D.semProcCliente + '</b></div>');
   h += '<button type="button" class="btn btn-ghost" data-pan="rel" style="width:100%;justify-content:center;margin-top:4px">' + ico('printer') + 'Relatório das análises</button>';
   return h;
@@ -22801,8 +22801,7 @@ function cfRender(){
     w.innerHTML = '<div class="pb-painel pb-menu">' + cfLinha(CF_LINHAS[0], false) + cfLinha({ id: 'seguranca', ic: 'lock', t: 'Minha conta', s: 'trocar a senha, aparelhos conectados, avisos de acesso' }, false) + cfLinha({ id: 'notif', ic: 'bell', t: 'Avisos neste celular', s: (typeof ppFamiliar === 'function' && ppFamiliar()) ? 'vencimentos da obra e das contas' : 'resumo do dia, prazos, indicações e repasses' }, false) + ((typeof ppFamiliar === 'function' && ppFamiliar()) ? '' : cfLinha({ id: 'cal', ic: 'calendar-days', t: 'Audiências no calendário', s: 'assinar no Calendário do iPhone (só audiências)' }, false)) + (cfPodeRegras() ? cfLinha(CF_LINHAS.filter(function(x){ return x.id === 'extregras'; })[0], false) + cfLinha(CF_LINHAS.filter(function(x){ return x.id === 'extapl'; })[0], false) : '') + ((typeof atPode === 'function' && atPode()) ? cfLinha(CF_LINHAS.filter(function(x){ return x.id === 'transcricao'; })[0], false) : '') + '</div>';
     return;
   }
-  w.innerHTML = '<div class="pb-painel pb-menu">' + CF_LINHAS.map(function(l){ return cfLinha(l, false); }).join('') + '</div>' +
-    '<div class="pb-aviso" style="margin:10px 4px">Cada linha abre a tela que já existia, só que agora por aqui.</div>';
+  w.innerHTML = '<div class="pb-painel pb-menu">' + CF_LINHAS.map(function(l){ return cfLinha(l, false); }).join('') + '</div>';
 }
 (function(){
   var st = document.createElement('style');
@@ -23063,7 +23062,7 @@ function usHtmlLista(){
     }).join('');
   }
   h += '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-us="convidar">Convidar pessoa</button></div>' +
-    '<div class="pb-aviso" style="margin:8px 4px">Cada pessoa cria a própria senha pelo link. Você nunca vê nem define a senha de ninguém.</div>';
+    '<div class="pb-aviso" style="margin:8px 4px" data-ii>Cada pessoa cria a própria senha pelo link. Você nunca vê nem define a senha de ninguém.</div>';
   return h;
 }
 /* ---------- convidar ---------- */
@@ -23081,14 +23080,14 @@ function usPermsHtml(papel, perm, atr){
 }
 function usHtmlConvidar(){
   var f = usS.form;
-  return usVoltar() + '<div class="pb-sec"><div class="pb-sec-t">Convidar pessoa</div><div class="pb-aviso">Ela recebe um link e cria a própria senha. O e-mail que você informar será o login dela, e ela não consegue trocá-lo.</div></div>' +
+  return usVoltar() + '<div class="pb-sec"><div class="pb-sec-t">Convidar pessoa</div><div class="pb-aviso" data-ii>Ela recebe um link e cria a própria senha. O e-mail que você informar será o login dela, e ela não consegue trocá-lo.</div></div>' +
     fSec('Quem é', '<div class="field"><label class="field-label" for="usNome">Nome</label><input type="text" id="usNome" data-usf="nome" maxlength="80" value="' + escapeHtml(f.nome) + '" autocomplete="off"></div>' +
     '<div class="field"><label class="field-label" for="usEmail">E-mail (será o login)</label><input type="email" id="usEmail" data-usf="email" maxlength="120" value="' + escapeHtml(f.email) + '" autocomplete="off"></div>' +
     '<div class="field"><label class="field-label">Papel</label><div class="pb-acts" style="justify-content:flex-start;margin:0"><button type="button" class="btn ' + (f.papel === 'advogado' ? 'btn-primary' : 'btn-ghost') + ' pb-b" data-us="papel" data-k="advogado">Advogado</button><button type="button" class="btn ' + (f.papel === 'estagiario' ? 'btn-primary' : 'btn-ghost') + ' pb-b" data-us="papel" data-k="estagiario">Estagiário</button><button type="button" class="btn ' + (f.papel === 'familiar' ? 'btn-primary' : 'btn-ghost') + ' pb-b" data-us="papel" data-k="familiar">Familiar</button></div></div>') +
-    (f.papel === 'familiar' ? fSec('Módulos liberados', usModulosHtml(f.modulos, 'data-usmn') + '<div class="saldo-data" style="margin-top:4px">Os dados dele ficam separados dos seus e você não os vê pelo app. Você liga ou desliga cada módulo quando quiser.</div>') : '') +
-    (f.papel === 'advogado' ? fSec('OAB', '<div class="field"><label class="field-label">De quem é a OAB?</label>' + usOabsCampo(f.oabs, 'novo') + '<div class="saldo-data" style="margin-top:4px">É o que decide quais processos ele enxerga. Marque quantas forem necessárias.</div></div>') : '') +
+    (f.papel === 'familiar' ? fSec('Módulos liberados', usModulosHtml(f.modulos, 'data-usmn') + '<div class="saldo-data" style="margin-top:4px" data-ii>Os dados dele ficam separados dos seus e você não os vê pelo app. Você liga ou desliga cada módulo quando quiser.</div>') : '') +
+    (f.papel === 'advogado' ? fSec('OAB', '<div class="field"><label class="field-label">De quem é a OAB?</label>' + usOabsCampo(f.oabs, 'novo') + '<div class="saldo-data" style="margin-top:4px" data-ii>É o que decide quais processos ele enxerga. Marque quantas forem necessárias.</div></div>') : '') +
     (f.papel === 'familiar' ? '' : fSec('O que ' + (f.papel === 'advogado' ? 'o advogado' : 'o estagiário') + ' pode', usPermsHtml(f.papel, f.perm, 'data-usp'))) +
-    '<div class="pb-aviso" style="margin:6px 4px">' + (f.papel === 'familiar' ? 'O familiar não abre nada do escritório (clientes, processos, publicações, agenda) nem as suas finanças: só os módulos marcados acima, com os dados dele.' : f.papel === 'advogado' ? 'O advogado vê, lança e cobra só os processos em que está cadastrado e marca o recebimento dos honorários deles.' : 'O estagiário lança e edita Iniciais, Acordos e Alvarás e faz cobrança, mas <b>não marca recebimento</b> de honorários e <b>não abre</b> finanças, configurações nem backup.') + (f.papel === 'familiar' ? '' : ' Nenhum dos dois abre as suas finanças pessoais.') + '</div>' +
+    '<div class="pb-aviso" style="margin:6px 4px" data-ii>' + (f.papel === 'familiar' ? 'O familiar não abre nada do escritório (clientes, processos, publicações, agenda) nem as suas finanças: só os módulos marcados acima, com os dados dele.' : f.papel === 'advogado' ? 'O advogado vê, lança e cobra só os processos em que está cadastrado e marca o recebimento dos honorários deles.' : 'O estagiário lança e edita Iniciais, Acordos e Alvarás e faz cobrança, mas <b>não marca recebimento</b> de honorários e <b>não abre</b> finanças, configurações nem backup.') + (f.papel === 'familiar' ? '' : ' Nenhum dos dois abre as suas finanças pessoais.') + '</div>' +
     (f.erro ? '<div class="form-error">' + escapeHtml(f.erro) + '</div>' : '') +
     '<div class="f-rod-in"><button type="button" class="btn btn-primary" data-us="gerar">Gerar link de convite</button></div>';
 }
@@ -23118,7 +23117,7 @@ function usAbrirFicha(id){ usS.sel = id; usS.tela = 'ficha'; usS.sessoes = []; u
 function usHtmlFicha(){
   var u = usPessoa(usS.sel); if (!u) return usVoltar() + '<div class="pb-aviso">Pessoa não encontrada.</div>';
   var h = usVoltar() + '<div class="pb-sec"><div class="pb-sec-t">' + escapeHtml(u.nome) + '</div><div class="pb-aviso">' + escapeHtml(u.email) + ' · ' + US_PAPEL[u.papel] + (u.ativo ? '' : ' · <b>desativado</b>') + (u.criadoEm ? ' · entrou em ' + escapeHtml(new Date(u.criadoEm).toLocaleDateString('pt-BR')) : '') + '</div></div>';
-  if (u.papel === 'familiar') h += fSec('Módulos liberados', usModulosHtml(u.modulos || [], 'data-usm') + '<div class="saldo-data" style="margin-top:4px">Marcar ou desmarcar vale na hora. Os dados dele continuam guardados mesmo com o módulo desligado.</div>');
+  if (u.papel === 'familiar') h += fSec('Módulos liberados', usModulosHtml(u.modulos || [], 'data-usm') + '<div class="saldo-data" style="margin-top:4px" data-ii>Marcar ou desmarcar vale na hora. Os dados dele continuam guardados mesmo com o módulo desligado.</div>');
   else h += fSec('Papel e OAB', '<div class="field"><label class="field-label" for="usPapelFicha">Papel</label><select id="usPapelFicha" class="filter-select" data-usf="papel-ficha" style="width:100%"><option value="advogado"' + (u.papel === 'advogado' ? ' selected' : '') + '>Advogado</option><option value="estagiario"' + (u.papel === 'estagiario' ? ' selected' : '') + '>Estagiário</option></select></div>' + (u.papel === 'advogado' ? '<div class="field"><label class="field-label">OABs vinculadas</label>' + usOabsCampo(u.oabs, 'ficha') + '</div>' : ''));
   if (u.papel !== 'familiar') h += fSec('Permissões', usPermsHtml(u.papel, u.permissoes, 'data-usp'));
  h += fSec('Aparelhos conectados', (usS.sessoes.length ? usS.sessoes.map(function(s){
@@ -23126,7 +23125,7 @@ function usHtmlFicha(){
   }).join('') : '<div class="saldo-data">Nenhum aparelho conectado agora.</div>'));
   h += '<div class="pb-acts">' + (usS.sessoes.length > 1 ? '<button type="button" class="btn btn-ghost pb-b" data-us="encerrar-todas">Encerrar todas as sessões</button>' : '') +
     (u.ativo ? (usS.msg === 'desativar' ? '<button type="button" class="btn btn-primary pb-b" data-us="desativar-ok">Confirmar: desativar agora</button><button type="button" class="btn btn-ghost pb-b" data-us="desativar-nao">Cancelar</button>' : '<button type="button" class="btn btn-ghost pb-b" data-us="desativar">Desativar acesso</button>') : '<button type="button" class="btn btn-primary pb-b" data-us="reativar">Reativar acesso</button>') + '</div>' +
-    '<div class="pb-aviso" style="margin:6px 4px">Desativar tira o acesso na hora e encerra as sessões, mas guarda o histórico do que a pessoa fez. Dá para reativar. Não existe “excluir pessoa”.</div>';
+    '<div class="pb-aviso" style="margin:6px 4px" data-ii>Desativar tira o acesso na hora e encerra as sessões, mas guarda o histórico do que a pessoa fez. Dá para reativar. Não existe “excluir pessoa”.</div>';
   return h;
 }
 function usHtmlConvitePendente(){
@@ -23939,9 +23938,9 @@ function dgAbertasHtml(){
   if (cand) h += '<div class="pb-aviso dg-conv-av"><span>' + dgPin(14) + ' <b>' + cand + (cand === 1 ? ' tarefa diz' : ' tarefas dizem') + ' “Tarefa Fixa”.</b> Quer transformar em fixas (repetem sozinhas, nas primeiras linhas)?</span> <button type="button" class="btn btn-primary pb-b" data-dg="convlista">Revisar e converter</button></div>';
   var totalAbertas = dgTarefas().filter(function(d){ return !dgFeita(d); }).length;
   h += dgContaBusca(l.length, totalAbertas, l.length === 1 ? 'tarefa' : 'tarefas');
-  h += '<div class="dg-desk"><div class="dg-tw"><table class="dg-t dg-ta"><thead><tr><th>Tarefa *</th><th>Cliente / processo</th><th>Responsável</th><th>Prior.</th><th>Status</th><th>Prazos</th><th></th></tr></thead><tbody>' + dgLinhaNova() + l.map(dgLinha).join('') + '</tbody></table></div>' +
+  h += '<div class="dg-desk"><div class="dg-tw"><table class="dg-t dg-ta"><thead><tr><th>Tarefa *' + infoHtml('Digite a tarefa e tecle <b>Enter</b> (ou toque em Lançar). <b>Tab</b> passa para a célula ao lado; <b>Esc</b> limpa a linha. Para corrigir, toque na célula: grava na hora.', 'Como lançar uma tarefa') + '</th><th>Cliente / processo</th><th>Responsável</th><th>Prior.</th><th>Status</th><th>Prazos</th><th></th></tr></thead><tbody>' + dgLinhaNova() + l.map(dgLinha).join('') + '</tbody></table></div>' +
     (l.length ? '' : dgVazioBusca('tarefa aberta')) +
-    '<div class="saldo-data dg-dica">Digite a tarefa e tecle <b>Enter</b> (ou toque em Lançar). <b>Tab</b> passa para a célula ao lado; <b>Esc</b> limpa a linha. Para corrigir, toque na célula: grava na hora.</div></div>';
+    '</div>';
   /* celular: cartões por atraso */
   var grupos = [['Atrasadas', function(d){ return d.fatal && d.fatal < hoje; }], ['Esta semana', function(d){ return d.fatal && d.fatal >= hoje && d.fatal <= pbSoma(hoje, 7); }], ['Depois', function(d){ return d.fatal && d.fatal > pbSoma(hoje, 7); }], ['Sem prazo', function(d){ return !d.fatal; }]];
   var lc = l.filter(function(d){ return !dgEhFixaT(d); }), lfx = l.filter(dgEhFixaT);
@@ -30468,8 +30467,8 @@ function mdLeg(itens){ return '<div class="md-leg">' + itens.map(function(x){ re
 function mdFases(itens, vazio){
   var max = Math.max.apply(null, itens.map(function(x){ return x.n; }).concat([1]));
   if (!itens.some(function(x){ return x.n > 0; })) return '<div class="md-vazio">' + vazio + '</div>';
-  return itens.map(function(x){ return '<button type="button" class="md-fase" data-md-fase="' + escapeHtml(x.k) + '"><span>' + escapeHtml(x.rot) + '</span><span class="tr"><i style="width:' + Math.round(x.n / max * 100) + '%;background:' + x.cor + '"></i></span><b>' + x.n + '</b></button>'; }).join('') +
-    '<div class="md-foot">Toque numa fase para abrir a lista só com ela.</div>';
+  return itens.map(function(x){ return '<button type="button" class="md-fase" data-md-fase="' + escapeHtml(x.k) + '"><span>' + escapeHtml(x.rot) + '</span><span class="tr"><i style="width:' + Math.round(x.n / max * 100) + '%;background:' + x.cor + '"></i></span><b>' + x.n + '</b></button>'; }).join('') 
+    ;
 }
 function mdDiasTxt(iso){
   var d = Math.round((new Date(iso + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 86400000);
@@ -30535,7 +30534,7 @@ function mdResumo(mod){
   return h;
 }
 function mdDicaMes(sel, meses){
-  return '<div class="md-foot">' + (sel != null && meses[sel] ? 'Toque de novo em <b>' + escapeHtml(mdMesAno(meses[sel])) + '</b> para abrir os recebimentos desse mês.' : 'Toque num mês para ver os valores.') + '</div>';
+  return sel != null && meses[sel] ? '<div class="md-foot">Toque de novo em <b>' + escapeHtml(mdMesAno(meses[sel])) + '</b> para abrir os recebimentos desse mês.</div>' : '';
 }
 function mdSituacao(mod, L){
   if (discreto) return mdCard('Situação das parcelas', mdOculto());
@@ -30545,7 +30544,7 @@ function mdSituacao(mod, L){
   var fat = [['Já recebido', r2(rec), MD_COR.verde, 'receb:recebido'], ['A vencer', aVencer, MD_COR.ouro, 'receb:aberto'], ['Vencido', venc, MD_COR.verm, 'receb:vencido']];
   var corpo = '<div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center">' + mdRosca(fat, tot > 0 ? Math.round(rec / tot * 100) + '%' : '–', 'já recebido') + '<div style="flex:1;min-width:170px">' +
     fat.map(function(x){ return '<button type="button" class="md-fase" style="grid-template-columns:minmax(0,1fr) auto" data-md-ir="' + x[3] + '"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + x[2] + ';margin-right:7px"></i>' + x[0] + '</span><b>' + fmtMoeda(x[1]) + '</b></button>'; }).join('') + '</div></div>';
-  return mdCard('Situação das parcelas', corpo + '<div class="md-foot">Soma de todos os termos de acordo, incluindo os arquivados que ainda têm valor a receber.</div>');
+  return mdCard('Situação das parcelas', corpo, null, 'Soma de todos os termos de acordo, incluindo os arquivados que ainda têm valor a receber.');
 }
 
 /* ---------- sub-aba Recebimentos ---------- */
@@ -30659,7 +30658,7 @@ function mjBarrasH(itens, vazio, dica){
   if (!itens.length) return '<div class="md-vazio">' + vazio + '</div>';
   return itens.map(function(x){
     return '<button type="button" class="md-fase"' + (x.ir ? ' data-md-ir="' + escapeHtml(x.ir) + '"' : ' disabled style="cursor:default"') + '><span title="' + escapeHtml(x.rot) + '">' + escapeHtml(x.rot) + '</span><span class="tr"><i style="width:' + Math.round(x.n / max * 100) + '%;background:' + x.cor + '"></i></span><b>' + (x.txt || x.n) + '</b></button>';
-  }).join('') + (dica ? '<div class="md-foot">' + dica + '</div>' : '');
+  }).join('');   /* a dica de uso virou "i" no cartão (M4); o 3º parâmetro fica só por compatibilidade */
 }
 /* linha da área "precisa de atenção" */
 function mjLin(ic, cor, titulo, sub, valor, ir, neg){
@@ -30726,8 +30725,8 @@ function mjPublicacoes(){
   var porTrib = Object.keys(tr).sort(function(a, b){ return tr[b] - tr[a]; }).slice(0, 6).map(function(t){ return { rot: t, n: tr[t], cor: MD_COR.verde, ir: t === 'Sem tribunal' ? '' : 'trib:' + t }; });
   var vinc = vis.filter(function(p){ return !!pbVinculo(p.processo); }).length, sem = vis.length - vinc;
   return '<div class="md-kpis">' + kp.map(mdKpi).join('') + '</div><div class="md-grid">' +
-    mdCard('Por OAB monitorada', mjBarrasH(porOab, 'Nenhuma OAB ativa.', 'Últimos 90 dias. Toque para ver só as dessa OAB.'), ['oabs', 'OABs']) +
-    mdCard('Por tribunal', mjBarrasH(porTrib, 'Nenhuma publicação nos últimos 90 dias.', 'Toque para ver só as desse tribunal.')) +
+    mdCard('Por OAB monitorada', mjBarrasH(porOab, 'Nenhuma OAB ativa.'), ['oabs', 'OABs'], 'Últimos 90 dias. Toque numa OAB para ver só as dela.') +
+    mdCard('Por tribunal', mjBarrasH(porTrib, 'Nenhuma publicação nos últimos 90 dias.'), null, 'Toque num tribunal para ver só as dele.') +
     mdCard('Ligadas a processo cadastrado', vis.length ? mjRoscaCard([['De processos meus', vinc, MD_COR.verde], ['Sem processo cadastrado', sem, MD_COR.ouro]], Math.round(vinc / vis.length * 100) + '%', 'com processo', ['filtro:meus', 'filtro:todas']) + '<div class="md-foot">' + mjN(vis.length, 'publicação', 'publicações') + ' nos últimos 90 dias.</div>' : '<div class="md-vazio">Nenhuma publicação nos últimos 90 dias.</div>') + '</div>';
 }
 
@@ -30833,7 +30832,7 @@ function mjClientesHtml(D){
     return mjLin('triangle-alert', MD_COR.verm, x.c.nome, 'atraso de ' + mjN(x.r.diasAtraso, 'dia', 'dias') + (x.prom ? ' · tem promessa de pagamento' : (x.ult ? ' · já cobrado' : ' · ainda não cobrado')), fmtMoeda(x.r.atrasado), 'perfil:' + x.c.id, true);
   }).join('') || '<div class="md-vazio">Nenhum cliente com parcela vencida.</div>';
   return '<div class="md-kpis">' + kp.map(mdKpi).join('') + '</div><div class="md-grid">' +
-    mdCard('Maiores valores a receber', mjBarrasH(maiores, 'Nenhum cliente com valor a receber.', 'Em vermelho: tem parcela vencida. Toque para abrir o cliente.'), ['tipo:cobrar', 'ver todos']) +
+    mdCard('Maiores valores a receber', mjBarrasH(maiores, 'Nenhum cliente com valor a receber.'), ['tipo:cobrar', 'ver todos'], 'Em vermelho: tem parcela vencida. Toque para abrir o cliente.') +
     mdCard('Clientes cadastrados por mês', mdLinha(meses, novos, MD_COR.azul, { id: 'c', titulo: 'Clientes cadastrados por mês' }) + '<div class="md-foot">' + mjN(novos.reduce(function(t, x){ return t + x; }, 0), 'cadastro', 'cadastros') + ' em 6 meses.</div>', ['tipo:lista', 'ver a lista']) +
     mdCard('Para cobrar agora' + (atras.length ? ' · ' + atras.length : ''), '<div class="md-ats">' + cob + '</div>', atras.length > 4 ? ['tipo:atraso', 'ver todos'] : null) + '</div>';
 }
@@ -33534,7 +33533,7 @@ function esqDesenhar(){
         '<button type="button" class="btn btn-ghost pb-b" data-esq="adv" data-id="' + escapeHtml(x.id) + '">' + (x.existe ? 'Editar' : 'Cadastrar') + '</button></div>';
     }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">＋ Outro advogado</button></div></div>' +
     '<div class="pb-painel"><div class="pb-sec-t">Gerador de minutas (PDF)</div>' + esqAtivosHtml() + '</div>' +
-    '<div class="pb-aviso" style="margin:10px 4px">Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
+    '<div class="pb-aviso" style="margin:10px 4px" data-ii>Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
   qs('overlayEsqC').innerHTML = h;
 }
 /* ---------- gerador de minutas: fontes (Segoe UI, no R2) e o renderizador (Browser Run) ---------- */
@@ -33581,7 +33580,7 @@ function esqAbrirFirma(){
     '<div class="pb-dois">' + esqCampo('esqf_tel', 'Telefone', '<input type="text" id="esqf_tel" maxlength="30" autocomplete="off" value="' + escapeHtml(f.telefone || '') + '">') + esqCampo('esqf_zapg', 'WhatsApp geral', '<input type="text" id="esqf_zapg" maxlength="30" autocomplete="off" value="' + escapeHtml(f.whatsapp || '') + '" placeholder="(64) 99999-9999">') + '</div>' +
     '<div class="pb-dois">' + esqCampo('esqf_mail', 'E-mail', '<input type="email" id="esqf_mail" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.email || '') + '">') + '</div>' +
     esqCampo('esqf_site', 'Site', '<input type="text" id="esqf_site" maxlength="80" autocapitalize="off" autocomplete="off" value="' + escapeHtml(f.site || '') + '">') +
-    esqCampo('esqf_local', 'Cidade da assinatura', '<input type="text" id="esqf_local" maxlength="60" autocomplete="off" value="' + escapeHtml(f.local || '') + '" placeholder="Ex.: Morrinhos"><div class="saldo-data">Aparece antes da data nas procurações e declarações (“Morrinhos, 1 de dezembro de 2026”).</div>') +
+    esqCampo('esqf_local', 'Cidade da assinatura', '<input type="text" id="esqf_local" maxlength="60" autocomplete="off" value="' + escapeHtml(f.local || '') + '" placeholder="Ex.: Morrinhos"><div class="saldo-data" data-ii>Aparece antes da data nas procurações e declarações (“Morrinhos, 1 de dezembro de 2026”).</div>') +
     esqCampo('esqf_rodape', 'Texto do rodapé (opcional)', '<textarea id="esqf_rodape" rows="2" maxlength="300" placeholder="Deixe em branco para montar com o endereço, telefone, e-mail e site acima">' + escapeHtml(f.rodape || '') + '</textarea><div class="saldo-data">Como fica no rodapé das minutas:</div><div class="esq-rodape" id="esqf_rodape_prev"></div>') +
     '<div class="form-error" id="esqf_erro"></div><div class="f-rod-in"><button type="button" class="btn btn-ghost" data-esq="cancelar">Cancelar</button><button type="button" class="btn btn-primary" data-esq="salvar">Salvar</button></div>';
   ov.classList.add('show'); esqPreviaRodape();
@@ -33903,7 +33902,7 @@ function mnCamposSimples(mod){
     h += mnSelect('mn_reserva', 'reserva', 'Reserva de poderes', [['com', 'Com reserva de poderes'], ['sem', 'Sem reserva de poderes']]) +
       mnIn('autos', 'Número dos autos (opcional)', { max: 60, list: 'mn_autos', ph: '0000000-00.0000.0.00.0000', extra: '<datalist id="mn_autos">' + pr.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' }) +
       mnIn('observacao', 'Observação (opcional)', { max: 400, ph: 'Ex.: para atuar apenas na audiência do dia 10/12' }) +
-      '<div class="f-sec-t" style="margin-top:12px">Substabelecido de fora do escritório (opcional)</div><div class="saldo-data" style="margin-bottom:6px">Preencha só se o advogado que recebe não está cadastrado em Configurações.</div>' +
+      '<div class="f-sec-t" style="margin-top:12px">Substabelecido de fora do escritório (opcional)</div><div class="saldo-data" style="margin-bottom:6px" data-ii>Preencha só se o advogado que recebe não está cadastrado em Configurações.</div>' +
       mnIn('extNome', 'Nome do advogado', { max: 120 }) + '<div class="pb-dois">' + mnSelect('mn_extsexo', 'extSexo', 'Sexo', [['', 'Escolha'], ['M', 'Masculino'], ['F', 'Feminino']]) + mnIn('extEC', 'Estado civil', { max: 40, ph: 'casado' }) + '</div>' +
       '<div class="pb-dois">' + mnIn('extOabNumero', 'OAB n.º', { mode: 'numeric', max: 12 }) + mnIn('extOabUf', 'UF', { max: 2, ph: 'GO' }) + '</div>' + mnIn('extNac', 'Nacionalidade (opcional)', { max: 40, ph: 'brasileiro' }) + mnIn('extEnd', 'Endereço profissional', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' });
   } else if (mod.id === 'residencia'){
@@ -33941,7 +33940,7 @@ function mnDesenhar(){
     (mod.max > 1 && mnS.outros.length + 1 < mod.max ? '<div id="mn_add_box"><button type="button" class="btn btn-ghost pb-b" data-mna="addabrir">＋ Incluir outra pessoa (cônjuge, sócio…)</button></div>' : '') + '</div>';
   /* advogados */
   var advLista = function(tipo, titulo, sel){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="' + tipo + '" value="' + escapeHtml(p._id) + '"' + (sel.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
-  var advMulti = function(titulo){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div><div class="saldo-data" style="margin-bottom:4px">Marque um ou mais advogados: cada um entra no contrato com a sua sociedade e o seu CNPJ.</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="titular" value="' + escapeHtml(p._id) + '"' + (mnS.titulares.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (p.sociedade && p.sociedade.nome ? escapeHtml(p.sociedade.nome) + ' · ' : 'sem sociedade · ') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + (p.assinatura ? ' · assinatura' : ' · sem assinatura') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
+  var advMulti = function(titulo){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div><div class="saldo-data" style="margin-bottom:4px" data-ii>Marque um ou mais advogados: cada um entra no contrato com a sua sociedade e o seu CNPJ.</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="titular" value="' + escapeHtml(p._id) + '"' + (mnS.titulares.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (p.sociedade && p.sociedade.nome ? escapeHtml(p.sociedade.nome) + ' · ' : 'sem sociedade · ') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + (p.assinatura ? ' · assinatura' : ' · sem assinatura') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
   var advRadio = function(titulo){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="radio" name="mn_tit" data-mna="titular" value="' + escapeHtml(p._id) + '"' + (mnS.titular === p._id ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (p.sociedade && p.sociedade.nome ? '' : 'sem sociedade · ') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + (p.assinatura ? ' · assinatura' : ' · sem assinatura') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
   if (mod.id === 'contrato'){
     h += advMulti('Advogados contratados (titulares)') +
@@ -33952,7 +33951,7 @@ function mnDesenhar(){
   else if (mod.id !== 'declaracao' && mod.id !== 'residencia') h += advLista('adv', 'Advogados outorgados', mnS.advs);
   /* dados da minuta */
   h += '<div class="f-sec"><div class="f-sec-t">Dados da minuta</div><div class="pb-dois">' + mnIn('local', 'Cidade', { max: 60 }) + mnIn('data', 'Data', { tipo: 'date' }) + '</div>' +
-    (mod.leve ? '' : mnTemPF() ? mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) : '<div class="saldo-data">A pessoa jurídica usa o endereço da sede, do cadastro.</div>');
+    (mod.leve ? '' : mnTemPF() ? mnIn('endereco', 'Endereço de residência', { max: 300, ph: 'Rua, n.º, bairro, cidade-UF, CEP' }) : '<div class="saldo-data" data-ii>A pessoa jurídica usa o endereço da sede, do cadastro.</div>');
   h += mnCamposSimples(mod);
   if (mod.id === 'procuracao') h += mnIn('acao', 'Objeto / ação (opcional)', { max: 300, ph: 'Ex.: Ação de Cobrança contra o Banco X (deixe em branco para uma procuração geral)' }) + mnCampo('mn_especial', 'Poderes especiais (opcional)', '<textarea id="mn_especial" rows="3" data-mnf="especial" maxlength="800" placeholder="Ex.: poderes para desistir, firmar compromisso…">' + escapeHtml(mnS.f.especial || '') + '</textarea>');
   if (mod.id === 'vistas'){ var pr = mnProcessosDoCliente(); h += mnIn('autos', 'Número dos autos', { max: 60, list: 'mn_autos', ph: '0000000-00.0000.0.00.0000', extra: '<datalist id="mn_autos">' + pr.map(function(n){ return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' }); }
@@ -34146,7 +34145,7 @@ function mnPerguntarCadastro(){
     '<p>Assim ele entra na ficha de <b>' + escapeHtml(nomes) + '</b>, com as parcelas e o que já foi pago.</p>' +
     '<div class="mn-res"><b>' + escapeHtml(qlTitulo(mnS.f.acao) || 'Contrato de honorários') + '</b><br>' + (m === 'fixo' ? fmtMoeda(total) + ' · ' + (n === 1 ? 'pagamento único' : n + ' parcelas de ' + fmtMoeda(l[0].valor)) : escapeHtml(mnResumoForm(mnS.f).replace(/ em (\d+)/, function(x, k){ return k === '1' ? ' (pagamento único)' : ' em ' + k + ' parcelas'; }))) + (mnTemFixo(m) ? '<br><small>' + (n === 1 ? 'vencimento ' : '1.º vencimento ') + escapeHtml(fmtData(prim)) + (forma ? ' · ' + forma : '') + '</small>' : '<br><small>êxito: recebido pelo escritório e destacado do valor</small>') + '</div>' +
     '<div class="mn-dlg-b"><button type="button" class="btn btn-primary" data-mna="cad-gerar">Cadastrar e gerar PDF</button><button type="button" class="btn btn-ghost" data-mna="so-gerar">Só gerar o PDF (cadastro depois)</button><button type="button" class="btn-text" data-mna="cad-cancelar">Cancelar</button></div>' +
-    '<div class="saldo-data" style="margin-top:6px">“Cadastrar” abre a ficha completa de honorários (origem, quem recebe e divisão), já preenchida.</div></div>';
+    '<div class="saldo-data" style="margin-top:6px" data-ii>“Cadastrar” abre a ficha completa de honorários (origem, quem recebe e divisão), já preenchida.</div></div>';
   ov.appendChild(d);
 }
 function mnSemPerfis(){ return '<div class="saldo-data">Nenhum advogado cadastrado ainda. O proprietário cadastra em Configurações › Advogados e escritório.</div>'; }
@@ -34162,7 +34161,7 @@ function mnResultadoHtml(){
   var r = mnS.resultado;
   return '<div class="f-sec"><div class="f-sec-t">Minuta pronta</div><div class="esq-card"><div><b>' + escapeHtml(r.nome) + '</b><small>' + Math.round(r.tamanho / 1024) + ' KB · PDF · guardada na aba Minutas</small></div></div>' +
     '<div class="pb-acts"><a class="btn btn-primary pb-b" href="' + r.url + '" target="_blank" rel="noopener" data-mna="aberto">Abrir o PDF</a><a class="btn btn-ghost pb-b" href="' + r.url + '" download="' + escapeHtml(r.nome) + '.pdf">Baixar</a></div>' +
-    '<div class="saldo-data">Confira o texto antes de imprimir ou mandar para assinatura.</div>' + (typeof dkResultadoHtml === 'function' ? dkResultadoHtml() : '') + '</div>' + mnFinHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
+    '<div class="saldo-data" data-ii>Confira o texto antes de imprimir ou mandar para assinatura.</div>' + (typeof dkResultadoHtml === 'function' ? dkResultadoHtml() : '') + '</div>' + mnFinHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
 }
 /* a minuta fica guardada (aba Minutas): o que foi escolhido, para reabrir, ajustar e gerar de novo */
 function mnDocAtual(gerou){
@@ -38318,7 +38317,7 @@ function auListaHtml(){
   var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">＋ Novo cálculo</button></div>' + auSerieAviso();
   if (auS.erro) h += '<div class="au-av">' + escapeHtml(auS.erro) + '</div>';
   if (!auS.ok) return h + '<div class="financeiro-vazio">Carregando…</div>';
-  if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>: os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.</div>';
+  if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>.' + infoHtml('Os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.') + '</div>';
   var n = auContagens(), fl = function(k, rot, c){ return '<button type="button" class="' + (auS.filtro === k ? 'on' : '') + '" data-au-a="filtro" data-v="' + k + '">' + rot + ' (' + c + ')</button>'; };
   h += '<div class="au-bar"><input type="search" id="auBusca" value="' + escapeHtml(auS.q) + '" placeholder="Buscar por cliente ou nº do processo" autocomplete="off" aria-label="Buscar cálculos por cliente ou número do processo"></div>' +
     '<div class="au-seg au-fil">' + fl('todos', 'Todos', n.todos) + fl('defasados', 'Desatualizados', n.defasados) + (n.arquivados ? fl('arquivados', 'Arquivados', n.arquivados) : '') + '</div>' +
@@ -39301,6 +39300,28 @@ function infoAplicar(nota, ancora, rotulo){
   window.addEventListener('resize', infoFechar);
   window.addEventListener('scroll', function(ev){ if (iiAberto && !(ev.target && ev.target.closest && ev.target.closest('.info-bolha'))) infoFechar(); }, true);
 })();
+/* M4/M5 (11/12): marque a legenda com o atributo data-ii e ela vira "i" sozinha, no título que vem antes dela (irmão anterior que seja título/rótulo, ou o título da seção).
+   Sem título por perto a legenda continua à vista (nunca some sem "i"). Funciona também em telas que se redesenham: um observador cuida das legendas novas. */
+var II_TITULO = '.pb-sec-t,.fsec-t,.md-k,.mf-t,legend,label,h1,h2,h3,h4,.msub,.sec-t';
+function infoLegendas(raiz){
+  Array.prototype.forEach.call((raiz || document).querySelectorAll('[data-ii]'), function(n){
+    if (n.__infoFeito) return;
+    var anc = null, p = n.previousElementSibling;
+    while (p && !anc){ if (p.matches && p.matches(II_TITULO)) anc = p; else if (p.querySelector && p.children.length <= 2) anc = p.querySelector(II_TITULO); p = anc ? null : p.previousElementSibling; }
+    if (!anc){ var sec = n.closest('.pb-sec,.fsec,.field,.modal'); if (sec){ anc = sec.querySelector(':scope > ' + II_TITULO.split(',').join(', :scope > ')) || sec.querySelector(II_TITULO); } }
+    if (anc && !anc.contains(n)) infoAplicar(n, anc, n.getAttribute('data-ii') || undefined);
+  });
+}
+(function(){
+  var agendado = false;
+  function roda(){ agendado = false; try { infoLegendas(document); } catch (e) {} }
+  var obs = new MutationObserver(function(ms){
+    if (agendado) return;
+    for (var i = 0; i < ms.length; i++){ var a = ms[i].addedNodes; for (var j = 0; j < a.length; j++){ var n = a[j]; if (n.nodeType === 1 && (n.hasAttribute('data-ii') || (n.querySelector && n.querySelector('[data-ii]')))){ agendado = true; (window.requestAnimationFrame || setTimeout)(roda); return; } } }
+  });
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
+window.infoLegendas = infoLegendas;
 window.infoHtml = infoHtml; window.infoAplicar = infoAplicar; window.infoFechar = infoFechar;   /* para testes e para os outros módulos */
 
 /*II-FIM*/

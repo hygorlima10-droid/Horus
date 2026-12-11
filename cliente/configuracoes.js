@@ -40,8 +40,7 @@ function cfRender(){
     w.innerHTML = '<div class="pb-painel pb-menu">' + cfLinha(CF_LINHAS[0], false) + cfLinha({ id: 'seguranca', ic: 'lock', t: 'Minha conta', s: 'trocar a senha, aparelhos conectados, avisos de acesso' }, false) + cfLinha({ id: 'notif', ic: 'bell', t: 'Avisos neste celular', s: (typeof ppFamiliar === 'function' && ppFamiliar()) ? 'vencimentos da obra e das contas' : 'resumo do dia, prazos, indicações e repasses' }, false) + ((typeof ppFamiliar === 'function' && ppFamiliar()) ? '' : cfLinha({ id: 'cal', ic: 'calendar-days', t: 'Audiências no calendário', s: 'assinar no Calendário do iPhone (só audiências)' }, false)) + (cfPodeRegras() ? cfLinha(CF_LINHAS.filter(function(x){ return x.id === 'extregras'; })[0], false) + cfLinha(CF_LINHAS.filter(function(x){ return x.id === 'extapl'; })[0], false) : '') + ((typeof atPode === 'function' && atPode()) ? cfLinha(CF_LINHAS.filter(function(x){ return x.id === 'transcricao'; })[0], false) : '') + '</div>';
     return;
   }
-  w.innerHTML = '<div class="pb-painel pb-menu">' + CF_LINHAS.map(function(l){ return cfLinha(l, false); }).join('') + '</div>' +
-    '<div class="pb-aviso" style="margin:10px 4px">Cada linha abre a tela que já existia, só que agora por aqui.</div>';
+  w.innerHTML = '<div class="pb-painel pb-menu">' + CF_LINHAS.map(function(l){ return cfLinha(l, false); }).join('') + '</div>';
 }
 (function(){
   var st = document.createElement('style');

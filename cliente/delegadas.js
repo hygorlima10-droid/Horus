@@ -332,9 +332,9 @@ function dgAbertasHtml(){
   if (cand) h += '<div class="pb-aviso dg-conv-av"><span>' + dgPin(14) + ' <b>' + cand + (cand === 1 ? ' tarefa diz' : ' tarefas dizem') + ' “Tarefa Fixa”.</b> Quer transformar em fixas (repetem sozinhas, nas primeiras linhas)?</span> <button type="button" class="btn btn-primary pb-b" data-dg="convlista">Revisar e converter</button></div>';
   var totalAbertas = dgTarefas().filter(function(d){ return !dgFeita(d); }).length;
   h += dgContaBusca(l.length, totalAbertas, l.length === 1 ? 'tarefa' : 'tarefas');
-  h += '<div class="dg-desk"><div class="dg-tw"><table class="dg-t dg-ta"><thead><tr><th>Tarefa *</th><th>Cliente / processo</th><th>Responsável</th><th>Prior.</th><th>Status</th><th>Prazos</th><th></th></tr></thead><tbody>' + dgLinhaNova() + l.map(dgLinha).join('') + '</tbody></table></div>' +
+  h += '<div class="dg-desk"><div class="dg-tw"><table class="dg-t dg-ta"><thead><tr><th>Tarefa *' + infoHtml('Digite a tarefa e tecle <b>Enter</b> (ou toque em Lançar). <b>Tab</b> passa para a célula ao lado; <b>Esc</b> limpa a linha. Para corrigir, toque na célula: grava na hora.', 'Como lançar uma tarefa') + '</th><th>Cliente / processo</th><th>Responsável</th><th>Prior.</th><th>Status</th><th>Prazos</th><th></th></tr></thead><tbody>' + dgLinhaNova() + l.map(dgLinha).join('') + '</tbody></table></div>' +
     (l.length ? '' : dgVazioBusca('tarefa aberta')) +
-    '<div class="saldo-data dg-dica">Digite a tarefa e tecle <b>Enter</b> (ou toque em Lançar). <b>Tab</b> passa para a célula ao lado; <b>Esc</b> limpa a linha. Para corrigir, toque na célula: grava na hora.</div></div>';
+    '</div>';
   /* celular: cartões por atraso */
   var grupos = [['Atrasadas', function(d){ return d.fatal && d.fatal < hoje; }], ['Esta semana', function(d){ return d.fatal && d.fatal >= hoje && d.fatal <= pbSoma(hoje, 7); }], ['Depois', function(d){ return d.fatal && d.fatal > pbSoma(hoje, 7); }], ['Sem prazo', function(d){ return !d.fatal; }]];
   var lc = l.filter(function(d){ return !dgEhFixaT(d); }), lfx = l.filter(dgEhFixaT);

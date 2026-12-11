@@ -92,4 +92,26 @@ function infoAplicar(nota, ancora, rotulo){
   window.addEventListener('resize', infoFechar);
   window.addEventListener('scroll', function(ev){ if (iiAberto && !(ev.target && ev.target.closest && ev.target.closest('.info-bolha'))) infoFechar(); }, true);
 })();
+/* M4/M5 (11/12): marque a legenda com o atributo data-ii e ela vira "i" sozinha, no título que vem antes dela (irmão anterior que seja título/rótulo, ou o título da seção).
+   Sem título por perto a legenda continua à vista (nunca some sem "i"). Funciona também em telas que se redesenham: um observador cuida das legendas novas. */
+var II_TITULO = '.pb-sec-t,.fsec-t,.md-k,.mf-t,legend,label,h1,h2,h3,h4,.msub,.sec-t';
+function infoLegendas(raiz){
+  Array.prototype.forEach.call((raiz || document).querySelectorAll('[data-ii]'), function(n){
+    if (n.__infoFeito) return;
+    var anc = null, p = n.previousElementSibling;
+    while (p && !anc){ if (p.matches && p.matches(II_TITULO)) anc = p; else if (p.querySelector && p.children.length <= 2) anc = p.querySelector(II_TITULO); p = anc ? null : p.previousElementSibling; }
+    if (!anc){ var sec = n.closest('.pb-sec,.fsec,.field,.modal'); if (sec){ anc = sec.querySelector(':scope > ' + II_TITULO.split(',').join(', :scope > ')) || sec.querySelector(II_TITULO); } }
+    if (anc && !anc.contains(n)) infoAplicar(n, anc, n.getAttribute('data-ii') || undefined);
+  });
+}
+(function(){
+  var agendado = false;
+  function roda(){ agendado = false; try { infoLegendas(document); } catch (e) {} }
+  var obs = new MutationObserver(function(ms){
+    if (agendado) return;
+    for (var i = 0; i < ms.length; i++){ var a = ms[i].addedNodes; for (var j = 0; j < a.length; j++){ var n = a[j]; if (n.nodeType === 1 && (n.hasAttribute('data-ii') || (n.querySelector && n.querySelector('[data-ii]')))){ agendado = true; (window.requestAnimationFrame || setTimeout)(roda); return; } } }
+  });
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
+window.infoLegendas = infoLegendas;
 window.infoHtml = infoHtml; window.infoAplicar = infoAplicar; window.infoFechar = infoFechar;   /* para testes e para os outros módulos */

@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39824 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39845 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -28,7 +28,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | cliente-ficha.js | 283 |  | Ficha ampliada do cliente: a seção "Qualificação para procurações e contratos" no cadastro do cliente (sexo, n |
 | cliente-pj.js | 96 |  | Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa f |
 | conferencia.js | 186 | cx | CONFERIR COM O EXTRATO — o caminho de VOLTA da leitura de extratos. |
-| configuracoes.js | 55 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
+| configuracoes.js | 54 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
 | conflito.js | 68 | cfl | CONFLITO DE EDIÇÃO E CARGA SEM TETO — Fase 3, etapa 3.10 |
 | contracheque.js | 324 | ccq | CONTRACHEQUE — perfil familiar com Finanças: salário de servidor com descontos em folha, serviços extras e con |
 | conversa.js | 369 |  | CONVERSA: botão flutuante 💬 (folha compacta com "Ampliar"), dentro de um item (botão "Conversa" no cartão do P |
@@ -50,7 +50,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | futuro.js | 136 | fut | FUTURO — Fase 3, etapa 3.7 (Análises > Futuro; só o proprietário) |
 | icones.js | 92 | ic | BANCO CENTRAL DE ÍCONES — base técnica, sem efeito visual (Fase 2, etapa 2.1) |
 | importacao.js | 567 | imp | IMPORTAR PROCESSOS DO DIÁRIO OFICIAL |
-| info.js | 95 |  | "i" ÚNICO do app (10/12, decisão do proprietário: legenda que ensina a usar vira um "i" com bolha; nada de tex |
+| info.js | 117 |  | "i" ÚNICO do app (10/12, decisão do proprietário: legenda que ensina a usar vira um "i" com bolha; nada de tex |
 | leitor-geral.js | 798 |  | LEITOR GERAL DE DOCUMENTOS (objeto LeitorGeral) — lê extrato, boleto e comprovante SEM modelo por banco, para  |
 | ligacoes.js | 158 | lg | LIGAÇÃO ENTRE OS ATOS E O PROCESSO — correções da análise de interligação (12/11/2026) |
 | linha-cliente.js | 219 | lc | LINHA DO TEMPO DO CLIENTE — tudo o que aconteceu com o cliente, numa tela só. |

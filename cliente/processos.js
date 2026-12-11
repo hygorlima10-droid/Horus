@@ -529,7 +529,7 @@ function prTimelineHtml(r){
   if (fut.length) h += '<div class="pr-tl-g">Próximos</div>' + fut.slice(0, lim).map(linha).join('');
   if (pas.length) h += '<div class="pr-tl-g">Anteriores</div>' + pas.slice(0, lim).map(linha).join('');
   if (!prS.tlTudo && (fut.length > lim || pas.length > lim)) h += '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="tl-tudo">Mostrar tudo (' + ev.length + ')</button></div>';
-  h += '<div class="saldo-data">Publicações: dos últimos 90 dias. Prazos e audiências de processo arquivado não aparecem.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="pubs-todas" data-v="' + escapeHtml(r.num) + '">Ver todas as publicações deste processo</button></div></div>';
+  h += '<div class="saldo-data" data-ii>Publicações: dos últimos 90 dias. Prazos e audiências de processo arquivado não aparecem.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-prf="pubs-todas" data-v="' + escapeHtml(r.num) + '">Ver todas as publicações deste processo</button></div></div>';
   return h;
 }
 /* histórico do processo: quem fez o quê em todos os registros daquele número (a partir da 5.8) */
@@ -618,7 +618,7 @@ function prDesenhar(){
   h += '<div class="field"><label class="field-label" for="pr_obs">Observações</label><textarea id="pr_obs" rows="3" maxlength="600" placeholder="Anotações sobre o processo">' + escapeHtml(novo ? '' : ((doc && doc.obs) || '')) + '</textarea></div>';
   hObs = h; h = ho0; }
   var hHonNovo = ''; { var hn0 = h; h = '';
-  if (novo) h += '<div class="field"><label class="field-label" for="pr_hon">Honorários</label><select id="pr_hon" class="filter-select" style="width:100%">' + ['sem', 'quitados'].map(function(k){ return '<option value="' + k + '">' + PR_HON[k] + '</option>'; }).join('') + '<option value="receber">Tenho honorários a receber (fixo, êxito…)</option></select><div class="saldo-data">Ao escolher a última opção, os campos dos honorários aparecem logo abaixo, nesta mesma ficha.</div><div id="pr_honSlot" style="display:none;margin-top:10px"></div></div>';
+  if (novo) h += '<div class="field"><label class="field-label" for="pr_hon">Honorários</label><select id="pr_hon" class="filter-select" style="width:100%">' + ['sem', 'quitados'].map(function(k){ return '<option value="' + k + '">' + PR_HON[k] + '</option>'; }).join('') + '<option value="receber">Tenho honorários a receber (fixo, êxito…)</option></select><div class="saldo-data" data-ii>Ao escolher a última opção, os campos dos honorários aparecem logo abaixo, nesta mesma ficha.</div><div id="pr_honSlot" style="display:none;margin-top:10px"></div></div>';
   hHonNovo = h; h = hn0; }
   var hResp = '<div class="field" id="esResp_processos"></div>';
   var hErro = '<div class="form-error" id="pr_erro"></div>', hSalvar = '<button type="button" class="btn btn-primary" data-prf="salvar" style="width:100%;justify-content:center;">' + (novo ? 'Cadastrar processo' : 'Salvar') + '</button>';
@@ -879,11 +879,11 @@ function prAbrirArquivar(num){
   var h = '<div class="parcela-sum"><b>' + escapeHtml(prTitulo(r)) + '</b><br>' + escapeHtml(r.numero) + '</div>' +
     '<div class="pb-sec"><div class="pb-sec-t">Antes de arquivar</div><div class="pb-lin"><span>Prazos abertos na Agenda</span><b style="color:' + (pz ? 'var(--urgente)' : 'var(--ink)') + '">' + pz + '</b></div><div class="pb-lin"><span>Publicações não lidas</span><b>' + nl + '</b></div><div class="pb-lin"><span>Honorários ainda a receber</span><b>' + fmtMoeda(rec) + '</b></div></div>' +
     (pz ? '<div class="form-error">Há prazo aberto. Enquanto o processo estiver arquivado, ele some da Agenda e dos avisos.</div>' : '') +
-    (rec > 0.004 ? '<div class="saldo-data">Os honorários a receber continuam na Central de atenção mesmo com o processo arquivado.</div>' : '') +
+    (rec > 0.004 ? '<div class="saldo-data" data-ii>Os honorários a receber continuam na Central de atenção mesmo com o processo arquivado.</div>' : '') +
     '<div class="field"><label class="field-label">Motivo</label>' + PR_MOTIVOS.map(function(m, i){ return '<label class="ad-it" style="border:0;padding:6px 0;"><input type="radio" name="pra_mot" value="' + escapeHtml(m) + '"' + (i === 0 ? ' checked' : '') + '><span class="ad-t">' + escapeHtml(m) + '</span></label>'; }).join('') + '</div>' +
     '<div class="field"><label class="field-label" for="pra_res">Resultado (para as análises)</label><select id="pra_res" class="filter-select" style="width:100%"><option value="">Informar depois</option>' + Object.keys(PR_RES).map(function(k){ return '<option value="' + k + '">' + PR_RES[k] + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label class="field-label" for="pra_data">Data</label><input type="date" id="pra_data" value="' + todayISO() + '"></div>' +
-    '<div class="saldo-data">Se chegar publicação nova deste processo, o app avisa e você pode reabrir.</div><div class="form-error" id="pra_erro"></div><button type="button" class="btn btn-primary" id="praOk" style="width:100%;justify-content:center;">Arquivar processo</button>';
+    '<div class="saldo-data" data-ii>Se chegar publicação nova deste processo, o app avisa e você pode reabrir.</div><div class="form-error" id="pra_erro"></div><button type="button" class="btn btn-primary" id="praOk" style="width:100%;justify-content:center;">Arquivar processo</button>';
   qs('praCorpo').innerHTML = h; adAbrirData(qs('pra_data')); qs('overlayPrArq').classList.add('show');
 }
 function prConfirmarArq(){
@@ -950,7 +950,7 @@ function prAprenderApelido(clienteId, nomePub){
 }
 function prPartesPubHtml(){
   var nomes = (prEd.pre && prEd.pre.nomes) || []; if (!nomes.length) return '';
-  var h = '<div class="pb-sec"><div class="pb-sec-t">Partes que aparecem na publicação</div><div class="saldo-data">Vincule cada parte ao cliente certo, ou cadastre as que ainda não são clientes.</div>';
+  var h = '<div class="pb-sec"><div class="pb-sec-t">Partes que aparecem na publicação</div><div class="saldo-data" data-ii>Vincule cada parte ao cliente certo, ou cadastre as que ainda não são clientes.</div>';
   nomes.forEach(function(n, i){
     var ms = cliParecidos(n), ligado = ms.filter(function(m){ return prEd.ids.indexOf(m.c.id) >= 0; })[0];
     h += '<div class="pb-lin" style="flex-direction:column;align-items:stretch;gap:6px"><b style="color:var(--ink)">' + escapeHtml(n) + '</b>';

@@ -257,7 +257,7 @@ function auListaHtml(){
   var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">＋ Novo cálculo</button></div>' + auSerieAviso();
   if (auS.erro) h += '<div class="au-av">' + escapeHtml(auS.erro) + '</div>';
   if (!auS.ok) return h + '<div class="financeiro-vazio">Carregando…</div>';
-  if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>: os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.</div>';
+  if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>.' + infoHtml('Os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.') + '</div>';
   var n = auContagens(), fl = function(k, rot, c){ return '<button type="button" class="' + (auS.filtro === k ? 'on' : '') + '" data-au-a="filtro" data-v="' + k + '">' + rot + ' (' + c + ')</button>'; };
   h += '<div class="au-bar"><input type="search" id="auBusca" value="' + escapeHtml(auS.q) + '" placeholder="Buscar por cliente ou nº do processo" autocomplete="off" aria-label="Buscar cálculos por cliente ou número do processo"></div>' +
     '<div class="au-seg au-fil">' + fl('todos', 'Todos', n.todos) + fl('defasados', 'Desatualizados', n.defasados) + (n.arquivados ? fl('arquivados', 'Arquivados', n.arquivados) : '') + '</div>' +
