@@ -751,3 +751,10 @@ Deck antes×depois publicado (Artifact) a partir de `test/esbocos-minimalismo.te
 - Fundo dos ícones: azul-marinho `#12151c` (`manifest.webmanifest` background_color igual; theme_color mantido). Maskable com a marca a 50% (zona segura).
 - Cache: ícones `?v=3`→`?v=4`; logos `?v=1`→`?v=2` em `cliente/index.fonte.html`, `src/index.js`, `src/paginas.js`, `cliente/relatorios.js`, manifest. iPhone só troca o ícone da Tela de Início ao remover e adicionar o atalho de novo.
 - Correção D0: `calcularUso` (src/peticoes.js:90) voltou a devolver `maxArquivo` (campo perdido no commit D0).
+
+## 2026-12-11 — Limite de documentos: 25 MB → 100 MB (pedido do dono)
+- Estado antes: `MAX_ARQUIVO` = 25 MB (src/peticoes.js:31), só vídeo/áudio passavam disso (até 500 MB em partes).
+- Agora: qualquer tipo aceito (PDF, foto, Word, Excel, texto) vai até **100 MB** (`MAX_DOC` em src/documentos.js); vídeo/áudio continuam até 500 MB. Até 25 MB o envio é de uma vez; acima disso o app usa o envio em partes de 8 MB (`/api/documentos/grande`), que não carrega o arquivo inteiro na memória do Worker (128 MB). Tipo continua conferido nos bytes da parte 1; extensões fora da lista (.exe etc.) seguem recusadas.
+- Cliente (`cliente/arquivos.js`): `dkLimite(nome)`, `dkEnviarGrande(esc,f,cat,prog,extra)` com `extra` (processo/minuta/assinado); vale para a aba Documentos, anexos de passo/publicação e "Anexar assinada" (o servidor `grande` agora guarda `assinado`). Textos "25 MB" → "100 MB".
+- Não mudou (não foi pedido): petições (.docx/.pdf), trechos de áudio de atendimento e extratos do Compartilhar/atalho continuam em 25 MB; o envio comum `POST /api/documentos` para em 25 MB.
+- Testes: `documentos-grande` (PDF 30/100 MB aceitos, 100 MB+1 recusado, .exe recusado, PDF real de 17 MB em 3 partes, PDF falso derrubado na parte 1), `documentos-tela` (PDF de 30 MB nas duas telas).

@@ -308,6 +308,11 @@ for (const [vn, w, h, cel] of [['desktop', 1280, 900, false], ['celular', 390, 8
   check(await linhas(p) === antes + 1 && new RegExp('Gravação da audiência ' + vn).test(tl) && /VÍDEO/.test(tl), vn + ': vídeo de 26 MB (acima do limite comum) foi enviado em partes e aparece como VÍDEO');
   const lg = await api('dono', 'GET', '/api/documentos?cliente=' + CID), vg = lg.j.itens.find((d) => d.nome === 'Gravação da audiência ' + vn + '.mp4');
   check(!!vg && vg.tam === 26 * 1024 * 1024 && vg.categoria === 'provas' && vg.tipo === 'mp4', vn + ': no servidor: 26 MB inteiros, categoria Provas');
+  const antesPdf = await linhas(p), pdfG = Buffer.alloc(30 * 1024 * 1024, 32); pdfG.write('%PDF-1.7\n', 0); pdfG.write('\n%%EOF', pdfG.length - 6);
+  await p.setInputFiles('#perfilBody .prp.on .dk-file', [arq('Processo digitalizado ' + vn + '.pdf', pdfG, 'application/pdf')]);
+  await p.waitForFunction((n) => document.querySelectorAll('#perfilBody .prp.on .dk-lin').length === n + 1, antesPdf, { timeout: 60000 }).catch(() => { });
+  const lg2 = await api('dono', 'GET', '/api/documentos?cliente=' + CID), pg = lg2.j.itens.find((d) => d.nome === 'Processo digitalizado ' + vn + '.pdf');
+  check(await linhas(p) === antesPdf + 1 && !!pg && pg.tam === 30 * 1024 * 1024 && pg.tipo === 'pdf', vn + ': PDF de 30 MB (acima de 25) também vai em partes e fica guardado inteiro');
   const MSG = await txt(p, '#perfilBody .prp.on .dk-st'); check(/enviado/i.test(MSG) || !/Não enviei/.test(MSG), vn + ': sem mensagem de erro (' + MSG.slice(0, 80) + ')');
   await foto(p, vn + '-video-busca');
   relatar(check, vn + ': layout da aba com busca e vídeo', await auditar(p, R, { celular: cel }));

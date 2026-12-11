@@ -53,7 +53,7 @@ const TIPOS = {   // tipo detectado → extensões permitidas, content-type de e
   wav: { exts: ['wav'], mime: 'audio/wav', inline: true, midia: true },
   ogg: { exts: ['ogg', 'oga', 'opus'], mime: 'audio/ogg', inline: true, midia: true },   // WhatsApp grava .opus dentro de Ogg
 };
-export const MAX_GRANDE = 500 * 1024 * 1024, PARTE_GRANDE = 8 * 1024 * 1024;   // vídeo/áudio: até 500 MB, em partes de 8 MB (o R2 exige ao menos 5 MB por parte, menos na última)
+export const MAX_DOC = 100 * 1024 * 1024, MAX_GRANDE = 500 * 1024 * 1024, PARTE_GRANDE = 8 * 1024 * 1024;   // qualquer documento: até 100 MB; vídeo/áudio: até 500 MB. Acima de 25 MB tudo vai em partes de 8 MB (o R2 exige ao menos 5 MB por parte, menos na última)
 const ascii = (u, ini, s) => { for (let i = 0; i < s.length; i++) if (u[ini + i] !== s.charCodeAt(i)) return false; return true; };
 export function detectarTipo(bytes, ext) {
   const u = new Uint8Array(bytes.byteLength > 8192 ? bytes.slice(0, 8192) : bytes);
@@ -200,13 +200,13 @@ export async function documentosRotas(request, env, partes, auth, deps) {
     if (m === 'POST') {
       const clienteId0 = txt(cab(request, 'x-cliente'), 64), casoId0 = txt(cab(request, 'x-caso'), 64), proc0 = digitos(cab(request, 'x-processo'));
       if (!clienteId0 && !casoId0 && proc0.length < 15) return erro(400, 'invalid', 'Diga a que cliente ou processo o arquivo pertence.');
-      if (Number(request.headers.get('content-length') || 0) > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB. Salve o PDF reduzido ou a foto em tamanho menor.');
+      if (Number(request.headers.get('content-length') || 0) > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB: envie pelo envio em partes (o aplicativo faz isso sozinho até 100 MB).');
       if (await r2Bloqueado(env)) return erro(507, 'limite_gratuito', 'O limite gratuito de armazenamento foi atingido. Peça ao proprietário para liberar espaço ou ampliar o plano.');
       const nome = nomeLimpo(cab(request, 'x-nome')), ext = extDe(nome);
       if (!nome || !ext) return erro(400, 'invalid', 'Dê um nome ao arquivo, com a extensão (por exemplo procuracao.pdf).');
       const bytes = await request.arrayBuffer();
       if (!bytes.byteLength) return erro(400, 'invalid', 'O arquivo veio vazio.');
-      if (bytes.byteLength > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB. Salve o PDF reduzido ou a foto em tamanho menor.');
+      if (bytes.byteLength > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB: envie pelo envio em partes (o aplicativo faz isso sozinho até 100 MB).');
       const tipo = detectarTipo(bytes, ext);
       if (!tipo || !TIPOS[tipo].exts.includes(ext)) return erro(415, 'tipo', 'Esse tipo de arquivo não é aceito. Envie PDF, foto (JPG, PNG, HEIC), Word, Excel ou texto.');
       /* o vínculo: cliente e/ou Inicial e/ou processo; o que a pessoa não pode ver, ela não pode ligar */
@@ -328,9 +328,11 @@ async function grande(request, env, partes, auth, deps, u) {
     if (!clienteId0 && !casoId0 && proc0.length < 15) return erro(400, 'invalid', 'Diga a que cliente ou processo o arquivo pertence.');
     const nome = nomeLimpo(b.nome), ext = extDe(nome), tam = Math.floor(Number(b.tam) || 0);
     if (!nome || !ext) return erro(400, 'invalid', 'Dê um nome ao arquivo, com a extensão (por exemplo audiencia.mp4).');
-    if (!Object.values(TIPOS).some((t) => t.midia && t.exts.includes(ext))) return erro(415, 'tipo', 'Arquivos acima de 25 MB só são aceitos se forem vídeo ou áudio (MP4, MOV, 3GP, WEBM, MP3, M4A, WAV, OGG/OPUS).');
+    const tipoExt = Object.values(TIPOS).find((t) => t.exts.includes(ext));
+    if (!tipoExt) return erro(415, 'tipo', 'Esse tipo de arquivo não é aceito. Envie PDF, foto (JPG, PNG, HEIC), Word, Excel, texto, vídeo ou áudio.');
     if (tam <= 0) return erro(400, 'invalid', 'Tamanho do arquivo inválido.');
-    if (tam > MAX_GRANDE) return erro(413, 'quota_exceeded', 'O arquivo passa de 500 MB. Corte ou comprima o vídeo antes de enviar.');
+    const teto = tipoExt.midia ? MAX_GRANDE : MAX_DOC;
+    if (tam > teto) return erro(413, 'quota_exceeded', tipoExt.midia ? 'O arquivo passa de 500 MB. Corte ou comprima o vídeo antes de enviar.' : 'O arquivo passa de 100 MB. Divida o PDF em partes ou reduza o tamanho.');
     if (await r2Bloqueado(env)) return erro(507, 'limite_gratuito', 'O limite gratuito de armazenamento foi atingido. Peça ao proprietário para liberar espaço ou ampliar o plano.');
     let clienteId = clienteId0, casoId = casoId0, processo = proc0.length >= 15 ? proc0 : '';
     if (clienteId && !(await lerOutro(env, 'clientes', clienteId))) return erro(404, 'not_found', 'Cliente não encontrado.');
@@ -344,7 +346,7 @@ async function grande(request, env, partes, auth, deps, u) {
     const cats = await categoriasAtuais(env), c0 = txt(b.categoria, 40), categoria = cats.some((c) => c.id === c0) ? c0 : 'outros';
     const novoId = aleat(), dono = clienteId || (processo ? 'p' + processo : 'avulso'), chave = `doc/${dono}/${novoId}-${chaveSegura(nome)}`;
     const mp = await env.ARQUIVOS.createMultipartUpload(chave); await somarOp(env, 'classeA');
-    const d = { id: novoId, nome, categoria, clienteId, casoId, processo, minutaId: txt(b.minuta, 64), ref: txt(b.ref, 80), status: 'enviando', tamAlvo: tam, tam: 0, chave, uploadId: mp.uploadId, partes: [], enviadoPor: { id: u.id, nome: u.nome }, em: new Date().toISOString(), descricao: txt(b.descricao, 300) };
+    const d = { id: novoId, nome, categoria, clienteId, casoId, processo, minutaId: txt(b.minuta, 64), ref: txt(b.ref, 80), assinado: b.assinado === true, status: 'enviando', tamAlvo: tam, tam: 0, chave, uploadId: mp.uploadId, partes: [], enviadoPor: { id: u.id, nome: u.nome }, em: new Date().toISOString(), descricao: txt(b.descricao, 300) };
     await gravarDoc(env, d);
     return json({ id: novoId, parte: PARTE_GRANDE, partes: Math.ceil(tam / PARTE_GRANDE) }, 201);
   }
@@ -361,7 +363,7 @@ async function grande(request, env, partes, auth, deps, u) {
     if (bytes.byteLength !== esperado) return erro(400, 'invalid', 'A parte ' + n + ' veio com ' + bytes.byteLength + ' bytes; esperava ' + esperado + '.');
     if (n === 1) {   // o tipo vem dos primeiros bytes, nunca do que o navegador diz
       const tipo = detectarTipo(bytes, extDe(d.nome));
-      if (!tipo || !TIPOS[tipo].midia || !TIPOS[tipo].exts.includes(extDe(d.nome))) { try { await mp().abort(); } catch (e) { /* ok */ } await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, d.id).run(); return erro(415, 'tipo', 'O conteúdo não parece ser um vídeo ou áudio do tipo do arquivo (' + extDe(d.nome) + ').'); }
+      if (!tipo || !TIPOS[tipo].exts.includes(extDe(d.nome))) { try { await mp().abort(); } catch (e) { /* ok */ } await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, d.id).run(); return erro(415, 'tipo', 'O conteúdo não parece ser do tipo do arquivo (' + extDe(d.nome) + ').'); }
       d.tipo = tipo; d.mime = TIPOS[tipo].mime;
     }
     const r = await mp().uploadPart(n, bytes); await somarOp(env, 'classeA');

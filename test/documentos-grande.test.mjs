@@ -1,4 +1,4 @@
-// Documentos (D7): vídeo/áudio de prova (envio em partes até 500 MB), tipos de mídia conferidos pelos bytes, vínculo a publicação/passo (ref).
+// Documentos (D7): vídeo/áudio de prova (envio em partes: documentos até 100 MB, vídeo/áudio até 500 MB), tipos de mídia conferidos pelos bytes, vínculo a publicação/passo (ref).
 // Grupo 'documentos' (porta 8825):  node test/rodar.mjs documentos-grande
 const B = process.env.BASE || 'http://127.0.0.1:8825';
 const TOK = { dono: 'tok-dono-0000000000000000000000000001', ana: 'tok-adv-ana-00000000000000000000000002', bruno: 'tok-adv-bruno-000000000000000000000003', caio: 'tok-est-caio-0000000000000000000000004' };
@@ -48,8 +48,28 @@ const uso = await api('dono', 'GET', '/api/peticoes/uso');
 check(uso.s === 200 && uso.j.partes && uso.j.partes.documentos && uso.j.partes.documentos.bytes >= TAM, 'o medidor do R2 já conta o vídeo (' + (uso.j.partes && uso.j.partes.documentos ? Math.round(uso.j.partes.documentos.bytes / MB) + ' MB' : JSON.stringify(uso.j).slice(0, 100)) + ')');
 
 console.log('— recusas');
-r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Contrato.pdf', tam: 30 * MB, cliente: 'cl1' }); check(r.s === 415, 'arquivo acima de 25 MB que não é vídeo/áudio é recusado (PDF)');
-r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Enorme.mp4', tam: 600 * MB, cliente: 'cl1' }); check(r.s === 413, 'acima de 500 MB é recusado');
+r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Contrato.pdf', tam: 30 * MB, cliente: 'cl1' }); check(r.s === 201, 'PDF de 30 MB (acima de 25) agora entra em partes (' + r.s + ')');
+if (r.j.id) await api('dono', 'DELETE', '/api/documentos/grande/' + r.j.id);
+r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Contrato.pdf', tam: 100 * MB, cliente: 'cl1' }); check(r.s === 201, 'PDF de exatamente 100 MB é aceito');
+if (r.j.id) await api('dono', 'DELETE', '/api/documentos/grande/' + r.j.id);
+r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Contrato.pdf', tam: 100 * MB + 1, cliente: 'cl1' }); check(r.s === 413 && /100 MB/.test(JSON.stringify(r.j)), 'PDF acima de 100 MB é recusado (' + r.s + ')');
+r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Programa.exe', tam: 30 * MB, cliente: 'cl1' }); check(r.s === 415, 'tipo não aceito (.exe) continua recusado, mesmo grande');
+r = await api('dono', 'POST', '/api/documentos', new Uint8Array(26 * MB), { 'x-nome': 'Grande.pdf', 'x-cliente': 'cl1' }); check(r.s === 413, 'o envio comum continua parando em 25 MB (' + r.s + ')');
+r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Enorme.mp4', tam: 600 * MB, cliente: 'cl1' }); check(r.s === 413, 'vídeo acima de 500 MB é recusado');
+// PDF de verdade em partes (17 MB = 3 partes): o tipo é conferido nos bytes da parte 1
+{
+  const T = 17 * MB, pdf = new Uint8Array(T); pdf.set(new TextEncoder().encode('%PDF-1.7\n')); pdf.set(new TextEncoder().encode('\n%%EOF'), T - 7);
+  const ini = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Processo digitalizado.pdf', tam: T, categoria: 'outros', cliente: 'cl1' });
+  check(ini.s === 201 && ini.j.partes === 3, 'PDF de 17 MB: início devolve 3 partes');
+  for (let n = 1; n <= 3; n++) { const x = await api('dono', 'PUT', '/api/documentos/grande/' + ini.j.id + '/' + n, pdf.subarray((n - 1) * PARTE, Math.min(T, n * PARTE))); if (x.s !== 200) check(false, 'parte ' + n + ' do PDF (' + x.s + ')'); }
+  const fim = await api('dono', 'POST', '/api/documentos/grande/' + ini.j.id + '/concluir');
+  check(fim.s === 201 && fim.j.tipo === 'pdf' && fim.j.tam === T, 'PDF grande concluído: tipo pdf, ' + fim.j.tam + ' bytes');
+  const bx = await raw('dono', 'GET', '/api/documentos/' + ini.j.id + '/arquivo?baixar=1'); const bb = new Uint8Array(await bx.arrayBuffer());
+  check(bx.status === 200 && bb.length === T && bb[0] === 0x25, 'o PDF grande baixa inteiro');
+  const falso = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Falso.pdf', tam: 17 * MB, cliente: 'cl1' });
+  const x1 = await api('dono', 'PUT', '/api/documentos/grande/' + falso.j.id + '/1', new TextEncoder().encode('x'.repeat(PARTE)));
+  check(x1.s === 415, 'PDF falso (conteúdo qualquer) é derrubado na parte 1');
+}
 r = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Sem vínculo.mp4', tam: 20 * MB }); check(r.s === 400, 'sem cliente ou processo é recusado');
 r = await api('ana', 'POST', '/api/documentos/grande', { nome: 'Do outro.mp4', tam: 20 * MB, cliente: 'cl3' }); check(r.s === 403, 'advogada sem acesso ao cliente é recusada (' + r.s + ')');
 const f = await api('dono', 'POST', '/api/documentos/grande', { nome: 'Falso grande.mp4', tam: 20 * MB, cliente: 'cl1' });

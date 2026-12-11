@@ -34450,7 +34450,8 @@ document.addEventListener('click', function(ev){ var b = ev.target.closest ? ev.
    Lista simples (tipo · nome · categoria · data · ⋯), "Enviar arquivo" (vários de uma vez; no computador também arrasta e solta), filtro por categoria.
    A categoria sai do nome do arquivo (procuração, contrato, RG…) ou do filtro escolhido; dá para trocar no ⋯. Nada é excluído de vez sem passar pela lixeira.
    ============================================================ */
-var DK_MAX = 25 * 1024 * 1024, DK_MAX_GRANDE = 500 * 1024 * 1024;   /* vídeo e áudio de prova passam de 25 MB: vão em partes de 8 MB (D7) */
+var DK_MAX = 25 * 1024 * 1024, DK_MAX_DOC = 100 * 1024 * 1024, DK_MAX_GRANDE = 500 * 1024 * 1024;   /* até 25 MB vai de uma vez; acima disso vai em partes de 8 MB: documentos até 100 MB, vídeo e áudio de prova até 500 MB */
+function dkLimite(nome){ return dkEhMidia(nome) ? DK_MAX_GRANDE : DK_MAX_DOC; }
 function dkEhMidia(nome){ return /\.(mp4|m4v|mov|3gp|webm|mp3|m4a|wav|ogg|oga|opus)$/i.test(String(nome || '')); }
 var dkS = { q: {}, fotos: {}, zip: {}, cats: [], lista: {}, t: {}, carregado: {}, carregando: {}, filtro: {}, lix: {}, enviando: {}, msg: {}, ren: '', cat: '', exc: '', ap: '' };
 
@@ -34522,7 +34523,7 @@ function dkLinha(d, esc, lix){
 function dkNorm(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 function dkInner(esc){
   var e = escapeHtml, lix = !!dkS.lix[esc], L = dkDoEscopo(esc), f = dkS.filtro[esc] || '', env = dkS.enviando[esc], m = dkS.msg[esc];
-  var info = (typeof infoHtml === 'function') ? infoHtml('Aceita PDF, fotos, Word, Excel e texto, até 25 MB cada. Vídeo e áudio de prova (MP4, MOV, MP3, WhatsApp…) podem ter até 500 MB: o envio é feito em partes e mostra o andamento. No computador também dá para arrastar os arquivos para esta área. O que você exclui fica 30 dias na lixeira.', 'Sobre os documentos') : '';
+  var info = (typeof infoHtml === 'function') ? infoHtml('Aceita PDF, fotos, Word, Excel e texto, até 100 MB cada. Vídeo e áudio de prova (MP4, MOV, MP3, WhatsApp…) podem ter até 500 MB. Arquivo grande é enviado em partes e mostra o andamento. No computador também dá para arrastar os arquivos para esta área. O que você exclui fica 30 dias na lixeira.', 'Sobre os documentos') : '';
   var h = '<div class="dk-bar"><button type="button" class="btn btn-primary dk-env" data-dk="enviar"' + (env ? ' disabled' : '') + '>Enviar arquivo</button><button type="button" class="btn dk-cam-bt" data-dk="foto"' + (env ? ' disabled' : '') + '>Fotografar</button>' + info + '<input type="file" class="dk-cam" accept="image/*" capture="environment" multiple hidden><input type="file" class="dk-file" multiple accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.docx,.doc,.xlsx,.xls,.txt,.rtf,.csv" hidden></div>';
   h += dkBandejaHtml(esc);
   if (env) h += '<div class="dk-st" role="status">Enviando ' + e(env.fez + 1 > env.total ? env.total : env.fez + 1) + ' de ' + e(env.total) + '… ' + e(env.nome || '') + '</div>';
@@ -34567,8 +34568,9 @@ function dkRefazer(esc){
 
 /* ---------- envio ---------- */
 /* vídeo/áudio grande: o servidor abre o envio, recebe partes de 8 MB (cada uma tenta até 3 vezes) e junta tudo ao concluir; se falhar, cancela e não deixa resto guardado */
-function dkEnviarGrande(esc, f, cat, prog){
+function dkEnviarGrande(esc, f, cat, prog, extra){
   var tipo = esc.charAt(0), v = esc.slice(2), corpo = { nome: f.name, tam: f.size, categoria: cat || 'provas' }; corpo[tipo === 'c' ? 'cliente' : 'processo'] = v;
+  if (extra) for (var k in extra) if (extra[k]) corpo[k] = extra[k];
   if (dkS.refNovo && dkS.refNovo[esc]) corpo.ref = dkS.refNovo[esc];
   return dkApi('/grande', 'POST', corpo).then(function(r){
     var id = r.id, P = r.parte, N = r.partes;
@@ -34585,9 +34587,8 @@ function dkEnviar(esc, arquivos){
     if (i >= arquivos.length) return Promise.resolve();
     var f = arquivos[i]; dkS.enviando[esc].fez = i; dkS.enviando[esc].nome = f.name; dkRefazer(esc);
     if (f.size > DK_MAX){
-      if (!dkEhMidia(f.name)){ falhas.push(f.name + ': passa de 25 MB (só vídeo e áudio podem ser maiores)'); return proximo(i + 1); }
-      if (f.size > DK_MAX_GRANDE){ falhas.push(f.name + ': passa de 500 MB'); return proximo(i + 1); }
-      return dkEnviarGrande(esc, f, filtro || 'provas', function(pc){ if (dkS.enviando[esc]){ dkS.enviando[esc].nome = f.name + ' (' + pc + '%)'; dkRefazer(esc); } }).then(function(){ ok++; }).catch(function(er){ falhas.push(f.name + ': ' + (er.message || 'não enviou')); }).then(function(){ return proximo(i + 1); });
+      if (f.size > dkLimite(f.name)){ falhas.push(f.name + ': passa de ' + (dkEhMidia(f.name) ? '500' : '100') + ' MB'); return proximo(i + 1); }
+      return dkEnviarGrande(esc, f, filtro || (dkEhMidia(f.name) ? 'provas' : (dkAdivinha(f.name) || 'outros')), function(pc){ if (dkS.enviando[esc]){ dkS.enviando[esc].nome = f.name + ' (' + pc + '%)'; dkRefazer(esc); } }).then(function(){ ok++; }).catch(function(er){ falhas.push(f.name + ': ' + (er.message || 'não enviou')); }).then(function(){ return proximo(i + 1); });
     }
     var cab = { 'x-nome': encodeURIComponent(f.name), 'x-categoria': filtro || dkAdivinha(f.name) || 'outros', 'content-type': f.type || 'application/octet-stream' };
     cab[tipo === 'c' ? 'x-cliente' : 'x-processo'] = v;
@@ -34717,8 +34718,9 @@ function dkAnexarAssinada(minId){
   var d = (typeof mnT !== 'undefined' ? mnT.docs.filter(function(x){ return x.id === minId; })[0] : null) || (mnS && mnS.docId === minId ? { id: minId, cid: mnS.cid, modelo: mnS.modelo, processo: mnS.ctx && mnS.ctx.processo } : null);
   if (!d || !d.cid) return;
   dkEscolherArquivo(function(f){
-    if (f.size > DK_MAX){ dkMsgMn('O arquivo passa de 25 MB.'); return; }
-    dkSubir(f, f.name, { cliente: d.cid, processo: dkProcDigitos(d.processo), categoria: dkCatDoModelo(d.modelo), minuta: d.id, assinado: true, mime: f.type })
+    if (f.size > dkLimite(f.name)){ dkMsgMn('O arquivo passa de ' + (dkEhMidia(f.name) ? '500' : '100') + ' MB.'); return; }
+    var envio = f.size > DK_MAX ? dkEnviarGrande('c:' + d.cid, f, dkCatDoModelo(d.modelo), function(pc){ dkMsgMn('Enviando… ' + pc + '%'); }, { processo: dkProcDigitos(d.processo), minuta: d.id, assinado: true }).then(function(r){ dkT.itens = (dkT.itens || []).concat([r]); dkS.carregado = {}; return r; }) : null;
+    (envio || dkSubir(f, f.name, { cliente: d.cid, processo: dkProcDigitos(d.processo), categoria: dkCatDoModelo(d.modelo), minuta: d.id, assinado: true, mime: f.type }))
       .then(function(){ dkMsgMn('Cópia assinada guardada na ficha do cliente.'); try{ if (mnS && mnS.resultado) mnDesenhar(); }catch(e){} dkRefazMinutas(); })
       .catch(function(e){ dkMsgMn('Não consegui anexar: ' + (e.message || 'erro')); });
   });
@@ -34993,9 +34995,9 @@ document.addEventListener('change', function(ev){
   var btn = box.querySelector('.dk-anx-n'); if (btn){ btn.disabled = true; btn.textContent = 'Enviando…'; }
   var go;
   if (f.size > DK_MAX){
-    if (!dkEhMidia(f.name) || f.size > DK_MAX_GRANDE){ try{ toast('Esse arquivo é grande demais: o limite é 25 MB (vídeo e áudio até 500 MB).'); }catch(x){} dkAnexoRefazer(ref); return; }
+    if (f.size > dkLimite(f.name)){ try{ toast('Esse arquivo é grande demais: o limite é 100 MB (vídeo e áudio até 500 MB).'); }catch(x){} dkAnexoRefazer(ref); return; }
     dkS.refNovo = dkS.refNovo || {}; dkS.refNovo[esc] = ref;
-    go = dkEnviarGrande(esc, f, 'provas', function(pc){ if (btn) btn.textContent = 'Enviando… ' + pc + '%'; }).then(function(){ delete dkS.refNovo[esc]; }, function(er){ delete dkS.refNovo[esc]; throw er; });
+    go = dkEnviarGrande(esc, f, dkEhMidia(f.name) ? 'provas' : (dkAdivinha(f.name) || 'outros'), function(pc){ if (btn) btn.textContent = 'Enviando… ' + pc + '%'; }).then(function(){ delete dkS.refNovo[esc]; }, function(er){ delete dkS.refNovo[esc]; throw er; });
   } else go = dkApi('', 'POST', f, { 'x-nome': encodeURIComponent(f.name), 'x-categoria': dkAdivinha(f.name) || 'outros', 'x-processo': dig, 'x-ref': ref, 'content-type': f.type || 'application/octet-stream' });
   go.then(function(){ dkS.carregado = {}; try{ toast('Documento anexado.'); }catch(x){} return dkAposMudar(); }).catch(function(er){ try{ toast('Não anexei: ' + (er.message || 'erro')); }catch(x){} }).then(function(){ dkAnexoRefazer(ref); });
 });
