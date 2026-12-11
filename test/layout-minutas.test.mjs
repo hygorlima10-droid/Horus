@@ -107,7 +107,7 @@ for (const [vn, w, h, cel] of VIEWS) {
   if (await page.locator('#mnDlg').count()) await aud('pergunta ao gerar o contrato: cadastrar os honorários?', '#mnDlg .mn-dlgbox', 'pergunta-honorarios'); else check(false, vn + ': a pergunta não abriu');
   await fecharTudo(); await page.evaluate(() => { const d = document.getElementById('mnDlg'); if (d) d.remove(); });
   await fecharTudo(); await irAba('minutas'); await aud('lista de Minutas com a situação financeira dos contratos', '#bodyMinutas', 'aba-financeira');
-  await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idCoop); await page.waitForTimeout(800); await page.click('#perfilBody [data-pf="aba"][data-v="min"]').catch(() => { }); await aud('perfil com o aviso de contrato sem lançamento', '#overlayClientePerfil .modal', 'perfil-aviso');
+  await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idCoop); await page.waitForTimeout(800); await page.click('#perfilBody [data-pf="aba"][data-v="doc"]').catch(() => { }); await aud('perfil com o aviso de contrato sem lançamento', '#overlayClientePerfil .modal', 'perfil-aviso');
   await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idMaria); await page.waitForTimeout(800); await aud('perfil: cartão da Inicial com o contrato ligado', '#overlayClientePerfil .modal', 'perfil-contrato');
   // ---- cadastro do cliente (PF e PJ) ----
   await fecharTudo();
@@ -116,7 +116,7 @@ for (const [vn, w, h, cel] of VIEWS) {
   await page.evaluate((c) => window.__horusTeste.fichas.abrirClienteEdit({ id: c }), idCoop); await page.waitForTimeout(500); await page.evaluate(() => document.querySelector('#overlayClienteEdit details.f-mais').open = true); await aud('cadastro do cliente: pessoa jurídica com 2 representantes', '#overlayClienteEdit .modal', 'cad-pj');
   // ---- seções nos perfis e fichas ----
   await fecharTudo(); await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idMaria); await page.waitForTimeout(700);
-  await page.click('#perfilBody [data-pf="aba"][data-v="min"]').catch(() => { }); await aud('perfil do cliente com a seção Minutas aberta', '#overlayClientePerfil .modal', 'perfil');
+  await page.click('#perfilBody [data-pf="aba"][data-v="doc"]').catch(() => { }); await aud('perfil do cliente com a seção Minutas aberta', '#overlayClientePerfil .modal', 'perfil');
   await irAba('processos'); await page.evaluate((n) => window.__horusTeste.prAbrir(n), NUM.replace(/\D/g, '')); await page.waitForTimeout(900);
   await page.click('#mnPrBox summary').catch(() => { }); await aud('ficha do processo com a seção Minutas', '#overlayPr .modal', 'processo');
   if (atId) { await irAba('atendimentos'); await page.evaluate((id) => window.__horusTeste.atAbrir(id), atId); await page.waitForTimeout(1200); await aud('ficha do atendimento com o chip "Gerar minuta"', '#overlayAt .modal', 'atendimento'); }

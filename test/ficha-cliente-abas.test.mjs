@@ -30,7 +30,7 @@ await api('POST', '/api/atendimentos', { titulo: 'TESTE-FA Consulta sobre o cont
 
 const br = await chromium.launch(); const erros = [];
 const VIEWS = [['celular', 390, 844, true], ['tablet', 768, 1024, false], ['desktop', 1280, 900, false]];
-const ABAS = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos'], ['min', 'Minutas'], ['atend', 'Atendimentos'], ['cobr', 'Cobrança'], ['dados', 'Dados'], ['hist', 'Histórico']];
+const ABAS = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos'], ['doc', 'Documentos'], ['atend', 'Atendimentos'], ['cobr', 'Cobrança'], ['dados', 'Dados'], ['hist', 'Histórico']];
 for (const [vn, w, h, cel] of VIEWS) {
   console.log('\n══ ' + vn + ' ══');
   const ctx = await br.newContext({ viewport: { width: w, height: h }, hasTouch: cel, isMobile: cel, timezoneId: 'America/Sao_Paulo' });
@@ -61,7 +61,7 @@ for (const [vn, w, h, cel] of VIEWS) {
     await confere('hon', 'Honorários', /Contratado/i); check(await p.locator('#perfilBody .prp.on .hn-card').count() === 2, 'Honorários: dois cartões (a Inicial e o contrato)');
     check(/Pagamentos recebidos/i.test(await txt('#perfilBody .prp.on')), 'Honorários: pagamentos recebidos junto');
     await confere('proc', 'Processos', /Processos e atos/i);
-    await confere('min', 'Minutas', /Minutas \(3\)/); check(await p.locator('#perfilBody .prp.on [data-mnt="abrir"]').count() >= 3, 'Minutas: as 3 minutas, com Abrir');
+    await confere('doc', 'Documentos', /Minutas \(3\)/); check(await p.locator('#perfilBody .prp.on [data-mnt="abrir"]').count() >= 3, 'Minutas: as 3 minutas, com Abrir');
     await confere('atend', 'Atendimentos', /Atendimentos \(1\)/);
     await confere('cobr', 'Cobrança', /pix até sexta/); check(/WhatsApp/.test(await txt('#perfilBody .prp.on')), 'Cobrança: histórico de cobranças (WhatsApp)');
     await confere('dados', 'Dados', /CPF/); check(/529\.982\.247-25/.test(await txt('#perfilBody .prp.on')) && await p.locator('#perfilBody .prp.on [data-pf="editar"]').count() >= 1, 'Dados: a qualificação e "Editar cadastro"');

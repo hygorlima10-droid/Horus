@@ -250,11 +250,11 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
   var nMin = 0, nAt = 0, nCobr = promessasAbertas(c).length;
   try{ if (mnT.ok) nMin = mnDocsDoCliente(c.id).length; }catch(x){}
   try{ if (atL.itens) nAt = atDoCliente(c.id).length; }catch(x){}
-  var abas = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos', nProc || ''], ['min', 'Minutas', nMin || ''], ['atend', 'Atendimentos', nAt || ''], ['cobr', 'Cobrança', nCobr || ''], ['dados', 'Dados'], ['hist', 'Histórico']];
+  var abas = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos', nProc || ''], ['doc', 'Documentos', (typeof dkContagem === 'function' ? dkContagem(dkEscCli(c.id)) : 0) || ''], ['atend', 'Atendimentos', nAt || ''], ['cobr', 'Cobrança', nCobr || ''], ['dados', 'Dados'], ['hist', 'Histórico']];
   if (!abas.some(function(a){ return a[0] === aba; })) aba = 'resumo';
   var pane = function(k, html){ return '<div class="prp' + (aba === k ? ' on' : '') + '" data-pn="' + k + '">' + html + '</div>'; };
   return '<div class="pr-cab pf-cab">' + meta + '</div>' + acoes + kpis + '<div id="pfAbas">' + mdBarraHtml(abas, aba, function(k){ return 'data-pf="aba" data-v="' + k + '"'; }) + '</div>' +
-    pane('resumo', pfResumoHtml(c, r, us, hoje)) + pane('hon', P.hon) + pane('proc', P.proc + P.calc) + pane('min', P.min) + pane('atend', P.atend) + pane('cobr', P.cobr) +
+    pane('resumo', pfResumoHtml(c, r, us, hoje)) + pane('hon', P.hon) + pane('proc', P.proc + P.calc) + pane('doc', (typeof dkAreaHtml === 'function' ? dkAreaHtml(dkEscCli(c.id)) : '') + (P.min ? '<div class="pf-st">Gerados pelo Horus</div>' + P.min : '')) + pane('atend', P.atend) + pane('cobr', P.cobr) +
     pane('dados', P.dados + '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-pf="editar">Editar cadastro</button></div>') + pane('hist', P.hist);
 }
 (function(){

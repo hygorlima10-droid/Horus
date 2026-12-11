@@ -90,7 +90,7 @@ await page.click('#overlayMn [data-mna="fechar"]');
 console.log('\n— atalhos: perfil do cliente, processo e atendimento');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(400);
 await page.evaluate((id) => window.__horusTeste.abrirPerfilCliente(id), idMaria); await page.waitForTimeout(800);
-await page.click('#perfilBody [data-pf="aba"][data-v="min"]'); await page.waitForTimeout(300);
+await page.click('#perfilBody [data-pf="aba"][data-v="doc"]'); await page.waitForTimeout(300);
 check(await page.evaluate(() => !!document.querySelector('#perfilBody [data-pf="minuta"]')) && /Minutas \(\d+\)/.test(await txt('#perfilBody')), 'o perfil do cliente tem o botão "Gerar minuta" e a seção "Minutas (n)"');
 await page.waitForTimeout(200);   /* a seção já abre sozinha dentro da aba Minutas */
 check(/Procuração|Vistas|Procuração para vistas/.test(await txt('#perfilBody details[data-sec^="minutas-"]')), 'a seção lista as minutas do cliente');
@@ -104,6 +104,7 @@ const temPr = await page.evaluate(() => !!document.querySelector('#mnPrBox'));
 check(temPr, 'a ficha do processo tem a seção "Minutas"');
 if (temPr) {
   check(/Minutas \(1\)/.test(await txt('#mnPrBox')), 'a seção do processo lista a minuta ligada ao processo (a de vistas, com o número dos autos)');
+  await page.click('#prAbas [data-v="docs"]'); await page.waitForTimeout(300);   /* as minutas do processo ficam na aba Documentos */
   await page.click('#mnPrBox summary'); await page.click('#mnPrBox [data-mnt="nova"]'); await page.waitForTimeout(1500);
   const s = await page.evaluate(() => window.__horusTeste.mnS());
   check(await aba() === 'minutas' && s.ctx.processo.replace(/\D/g, '') === NUM.replace(/\D/g, ''), 'o botão do processo leva à aba Minutas com o número do processo no contexto');
