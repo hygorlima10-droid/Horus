@@ -69,7 +69,30 @@ function mdDicaRolar(){
     var sobra = b.scrollWidth - b.clientWidth;
     b.classList.toggle('md-dir', sobra > 4 && b.scrollLeft < sobra - 4); b.classList.toggle('md-esq', sobra > 4 && b.scrollLeft > 4);
     if (!b.getAttribute('data-mdrol')){ b.setAttribute('data-mdrol', '1'); b.addEventListener('scroll', mdDicaRolar, { passive: true }); }
+    mdSetas(b, sobra > 4);
   });
+}
+/* SETAS nas abas das fichas do processo e do cliente (#prAbas / #pfAbas): com muitas abas, o dedo/mouse não achava como andar para o lado.
+   As setas moram ao lado da barra (nas pontas, sem cobrir nenhuma aba) e só aparecem do lado em que ainda há abas escondidas; tocar rola a barra, a aba não muda. */
+function mdSetas(b, sobra){
+  var p = b.parentNode; if (!p || !/^(prAbas|pfAbas)$/.test(p.id || '')) return;
+  var e = p.querySelector('.md-aseta[data-lado="e"]'), d = p.querySelector('.md-aseta[data-lado="d"]');
+  if (!e || !d){
+    p.classList.add('md-comseta');
+    [['e', 'Abas anteriores', '‹'], ['d', 'Próximas abas', '›']].forEach(function(x){
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'md-aseta'; bt.setAttribute('data-lado', x[0]);
+      bt.setAttribute('aria-label', x[1]); bt.title = x[1]; bt.textContent = x[2];
+      bt.addEventListener('click', function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        var q = p.querySelector('.md-abas'); if (!q) return;
+        var passo = Math.max(120, Math.round(q.clientWidth * 0.7)) * (x[0] === 'e' ? -1 : 1);
+        try{ q.scrollBy({ left: passo, behavior: 'smooth' }); }catch(er){ q.scrollLeft += passo; }
+      });
+      if (x[0] === 'e') p.insertBefore(bt, p.firstChild); else p.appendChild(bt);
+    });
+    e = p.querySelector('.md-aseta[data-lado="e"]'); d = p.querySelector('.md-aseta[data-lado="d"]');
+  }
+  e.hidden = !(sobra && b.scrollLeft > 4); d.hidden = !(sobra && b.scrollLeft < b.scrollWidth - b.clientWidth - 4);
 }
 (function(){ var t = null; try{ new MutationObserver(function(){ clearTimeout(t); t = setTimeout(mdRolarAtivas, 60); }).observe(document.body, { childList: true, subtree: true }); }catch(e){} })();
 function mdCss(){
@@ -79,6 +102,8 @@ function mdCss(){
     '.md-abas{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;padding-bottom:1px;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border);margin:0 0 12px}.md-abas::-webkit-scrollbar{display:none}' +
     '.md-abas button{flex:none;appearance:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px 9px;font:inherit;font-size:var(--t3);font-weight:700;color:var(--ink-soft);white-space:nowrap;cursor:pointer;margin-bottom:-1px;border-radius:8px 8px 0 0}' +
     '.md-abas.md-dir{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)}.md-abas.md-esq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent)}.md-abas.md-dir.md-esq{-webkit-mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent)}' +
+    '.md-comseta{display:flex;align-items:stretch}.md-comseta>.md-abas{flex:1 1 auto;min-width:0}.md-aseta{flex:none;width:30px;margin:0 0 12px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:0;border-bottom:1px solid var(--border);font-size:24px;line-height:1;font-weight:700;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.md-aseta[hidden]{display:none}' +
+    '.md-aseta:hover{color:#C98500}.md-aseta:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}' +
     '.md-abas button:hover{color:var(--ink)}.md-abas button.on{color:var(--ink);border-bottom-color:#C98500}' +
     '.md-abas button:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}' +
     '.md-abas .md-n{display:inline-block;min-width:18px;padding:1px 6px;border-radius:99px;background:rgba(217,59,59,.14);color:var(--urgente,#D93B3B);font-size:11px;font-weight:800;text-align:center;margin-left:2px}' +
@@ -213,7 +238,7 @@ function mdSeries(mod, meses){
 
 /* ---------- peças ---------- */
 function mdKpi(o){
-  return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span>' + (o.info ? infoHtml(o.info, null, true) : '') + '</span><span class="md-seta" aria-hidden="true">›</span></div>' +
+  return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span>' + (o.info ? infoHtml(o.info, null, true) : '') + '</span><span class="md-aseta" aria-hidden="true">›</span></div>' +
     '<b class="md-v' + (o.cls ? ' ' + o.cls : '') + '">' + o.v + '</b>' + (o.foot ? '<div class="md-foot">' + o.foot + '</div>' : '') + '</button>';
 }
 function mdCard(rot, corpo, acao, info){   /* info = explicação de uso: vira um "i" ao lado do título (cliente/info.js) */

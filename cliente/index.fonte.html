@@ -1266,6 +1266,9 @@
   /* Central de atenção em linhas */
   .ini-atencao{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:20px 22px 12px;}
   #atencaoSection .upcoming-scroll{gap:0;}
+  #atencaoSection .pa-soneca{grid-column:2;justify-self:end;margin:6px 0 0 auto;display:block;appearance:none;background:none;border:1px solid var(--border);border-radius:99px;padding:3px 10px;font:inherit;font-size:var(--t1);font-weight:600;color:var(--ink-soft);cursor:pointer;min-height:26px}
+  #atencaoSection .pa-soneca:hover{color:var(--ink);border-color:var(--ink-soft)}
+  .pa-dispnota{font-size:var(--t2);color:var(--ink-soft);padding:8px 2px 2px}.pa-dispnota .btn-text{font-size:var(--t2)}
   #atencaoSection .up-chip,#atencaoSection .stall-chip{background:transparent;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:14px 2px 14px 18px;position:relative;}
   #atencaoSection .up-chip:last-child,#atencaoSection .stall-chip:last-child{border-bottom:none;}
   #atencaoSection .up-chip::before,#atencaoSection .stall-chip::before{content:"";position:absolute;left:2px;top:22px;width:8px;height:8px;border-radius:50%;background:var(--tutela);}
@@ -1930,6 +1933,7 @@ setTimeout(fechar,20000);})();
     <h2>Central de atenção<span class="count-badge" id="atencaoBadge"></span></h2>
     <div class="upcoming-hoje-resumo" id="atencaoHojeResumo" style="display:none;"></div>
     <div class="upcoming-scroll" id="atencaoLista"></div>
+    <div id="atencaoDisp" class="pa-dispnota" style="display:none"></div>
   </section>
         <button type="button" class="btn-text" id="atencaoMais" style="display:none;"></button>
         <div class="ini-card" id="atencaoVazio" style="display:none;"><b>Tudo em dia.</b> <span class="lbl">Nada precisa de atenção agora.</span></div>
@@ -4683,6 +4687,61 @@ setTimeout(fechar,20000);})();
     return items;
   }
 
+  /* ---------- DISPENSAR alertas da Central de atenção (volta sozinho depois de 5 dias) ----------
+     Cada alerta tem uma chave estável (paChaveItem). Dispensado, ele some por 5 dias; passados os 5 dias, se ainda existir, volta.
+     Fica guardado neste aparelho, por pessoa (não muda nada do que os outros veem). */
+  function paDias(){ return 5; }
+  var paDispQtd = 0;
+  function paChaveItem(x){
+    var o = x.origem, i = x.it || {};
+    if (o === 'upcoming') return 'u|' + i.chave;
+    if (o === 'despesa') return 'd|' + i.despesaId + '|' + i.vencimento;
+    if (o === 'parado' || o === 'murilo' || o === 'exito') return o + '|' + i.casoId;
+    if (o === 'relatorio') return 'rel|' + i.mes;
+    if (o === 'promessa') return 'pm|' + i.promessaId;
+    if (o === 'obra') return 'ob|' + (x.a && x.a.tipo) + '|' + (x.a && x.a.id);
+    if (o === 'fixa' || o === 'tfixa') return o + '|' + i.id + '|' + i.c;
+    if (o === 'pet') return 'pt|' + (x.p && x.p.id) + '|' + (x.p && x.p.estado);
+    if (o === 'petuso') return 'ptu|' + (x.u && x.u.nivel);
+    if (o === 'atend') return 'at|' + (x.a && x.a.tipo) + '|' + (x.a && x.a.a && x.a.a.id);
+    if (o === 'conf' || o === 'dkass' || o === 'passo' || o === 'revpar') return o;
+    return '';
+  }
+  function paDispChaveLS(){ var id = ''; try{ id = (typeof cvEu === 'function' ? cvEu().id : '') || ''; }catch(e){} return 'horus.central.dispensados.v1.' + id; }
+  function paDispLer(){
+    var o = {}; try{ o = JSON.parse(localStorage.getItem(paDispChaveLS()) || '{}') || {}; }catch(e){ o = {}; }
+    var hoje = todayISO(), mudou = false;
+    Object.keys(o).forEach(function(k){ if (!(o[k] > hoje)){ delete o[k]; mudou = true; } });   /* venceu a dispensa: o alerta volta */
+    if (mudou) paDispGravar(o);
+    return o;
+  }
+  function paDispGravar(o){ try{ localStorage.setItem(paDispChaveLS(), JSON.stringify(o)); }catch(e){} }
+  function paDispFiltrar(itens){
+    var o = paDispLer(), n = 0;
+    var v = itens.filter(function(x){ var k = paChaveItem(x); if (k && o[k]){ n++; return false; } return true; });
+    paDispQtd = n; return v;
+  }
+  /* o botão entra no fim do alerta (menos no que está pedindo confirmação) */
+  function paComDispensar(x, html){
+    var k = paChaveItem(x); if (!k || !html || html.indexOf('confirm-mode') >= 0) return html;
+    var i = html.lastIndexOf('</div>'); if (i < 0) return html;
+    return html.slice(0, i) + '<button type="button" class="pa-soneca" data-pa-soneca="' + escapeHtml(k) + '" title="Esconde este alerta por ' + paDias() + ' dias; se nada mudar, ele volta">Dispensar por ' + paDias() + ' dias</button>' + html.slice(i);
+  }
+  function paDispNota(){
+    var el = qs('atencaoDisp'); if (!el) return;
+    el.style.display = paDispQtd ? '' : 'none';
+    el.innerHTML = paDispQtd ? paDispQtd + (paDispQtd === 1 ? ' alerta dispensado' : ' alertas dispensados') + ' (volta em até ' + paDias() + ' dias) · <button type="button" class="btn-text" data-pa-soneca-voltar="1">Mostrar de novo</button>' : '';
+  }
+  document.addEventListener('click', function(ev){
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-pa-soneca], [data-pa-soneca-voltar]') : null; if (!t) return;
+    ev.stopPropagation(); ev.preventDefault();
+    var o = paDispLer();
+    if (t.hasAttribute('data-pa-soneca-voltar')){ paDispGravar({}); renderPainelAtencao(); return; }
+    var k = t.getAttribute('data-pa-soneca'); o[k] = somarDias(todayISO(), paDias()); paDispGravar(o);
+    renderPainelAtencao();
+    toast('Alerta dispensado por ' + paDias() + ' dias.', 'Desfazer', function(){ var q = paDispLer(); delete q[k]; paDispGravar(q); renderPainelAtencao(); });
+  }, true);
+
   function getPainelAtencao(){
     var hoje = todayISO();
     var itens = [];
@@ -4721,6 +4780,8 @@ setTimeout(fechar,20000);})();
     try{ if (typeof dkAtencao === 'function') dkAtencao().forEach(function(a){ itens.push({ origem:'dkass', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('minutas sem assinada', e); }
     try{ if (typeof ppAtencao === 'function') ppAtencao().forEach(function(x){ itens.push({ origem:'passo', ordem:0, dataOrdenacao:0, x: x }); }); }catch(e){ console.error('passos', e); }
     try{ if (typeof rwAtencao === 'function') rwAtencao().forEach(function(x){ itens.push({ origem:'revpar', ordem:0, dataOrdenacao:0, x: x }); }); }catch(e){ console.error('revisoes paradas', e); }
+    try{ itens = itens.filter(ppItemAtencaoOk); }catch(e){}
+    try{ itens = paDispFiltrar(itens); }catch(e){ console.error('dispensados', e); }
     try{ itens = itens.filter(ppItemAtencaoOk); }catch(e){}
     itens.sort(function(a,b){
       if (a.ordem !== b.ordem) return a.ordem - b.ordem;
@@ -4957,6 +5018,7 @@ setTimeout(fechar,20000);})();
       qs('atencaoBadge').textContent = '';
       resumoEl.style.display = 'none';
       confirmandoUpcomingKey = null;
+      paDispNota();
       return;
     }
     section.style.display = '';
@@ -4979,7 +5041,7 @@ setTimeout(fechar,20000);})();
       resumoEl.style.display = 'none';
     }
 
-    qs('atencaoLista').innerHTML = itens.slice(0, atencaoExpandida ? 40 : 5).map(function(x){
+    qs('atencaoLista').innerHTML = itens.slice(0, atencaoExpandida ? 40 : 5).map(function(x){ return paComDispensar(x, (function(x){
       if (x.origem === 'fixa') return dgFixaChip(x.it, x.atrasado);
       if (x.origem === 'tfixa') return dgTFixaCentralChip(x.it);
       if (x.origem === 'pet') return ptCentralChip(x.p);
@@ -5065,7 +5127,8 @@ setTimeout(fechar,20000);})();
           '</div>';
       }
       return '';
-    }).join('');
+    })(x)); }).join('');
+    paDispNota();
 
     var lista = qs('atencaoLista');
     Array.prototype.forEach.call(lista.querySelectorAll('[data-chave]'), function(el){
@@ -20029,6 +20092,7 @@ function agMontarEd(){
 function agAjustarCampos(){
   var t = agEditTipo, rot = { prazo: 'Peça / o que fazer', audiencia: 'Assunto da audiência', tarefa: 'Tarefa' };
   qs('age_tit_l').textContent = rot[t]; qs('age_data_l').textContent = t === 'prazo' ? 'Prazo fatal' : (t === 'audiencia' ? 'Data da audiência' : 'Fazer até');
+  if (qs('age_tit_box')){ var cs = agEditKey && agItens().filter(function(x){ return x.key === agEditKey; })[0]; qs('age_tit_box').style.display = (t === 'audiencia' || (cs && cs.fonte === 'caso')) ? 'none' : ''; }   /* audiência não tem "assunto": quem a define é o tipo (as sugestões do campo são peças processuais) */
   qs('age_hora_box').style.display = t === 'audiencia' ? '' : 'none'; qs('age_trab_box').style.display = t === 'prazo' ? '' : 'none';
   if (qs('age_calc_box')) qs('age_calc_box').style.display = t === 'prazo' && !(agEditKey && agItens().filter(function(x){ return x.key === agEditKey; })[0].fonte === 'caso') ? '' : 'none';
   qs('age_sit_box').style.display = t === 'audiencia' ? 'none' : '';
@@ -20053,7 +20117,7 @@ function agAbrir(key, pre){
   var SES = (i && i.doc && i.doc.sessao) || (P && P.sessao) || {};
   var h = '<div class="segmented" id="age_seg"' + (i ? ' style="display:none"' : '') + '>' + ['prazo', 'audiencia', 'tarefa'].map(function(t){ return '<button type="button" class="seg-btn' + (agEditTipo === t ? ' active' : '') + '" data-age="tipo" data-v="' + t + '">' + AG_TIPOS[t] + '</button>'; }).join('') + '</div>';
   if (caso) h += '<div class="parcela-sum">Este prazo é da inicial <b>' + escapeHtml(i.cliente) + '</b>. Aqui você muda a data e a situação; o texto se edita na própria ação.</div>';
-  h += fSec('O quê', '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" id="age_tit_l" for="age_tit">Peça</label><input type="text" id="age_tit" maxlength="90" value="' + escapeHtml(V('titulo')) + '" placeholder="Ex.: Contestação"' + (typeof pbNomesPecas === 'function' ? ' list="age_pecas" autocomplete="off"' : '') + '>' + (typeof pbNomesPecas === 'function' ? '<datalist id="age_pecas">' + pbNomesPecas().map(function(n){ return '<option value="' + escapeHtml(n) + '"></option>'; }).join('') + '</datalist>' : '') + '</div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_proc">Processo (opcional)</label><input type="text" id="age_proc" maxlength="40" value="' + escapeHtml(V('processo')) + '" placeholder="0000000-00.0000.0.00.0000"><div class="saldo-data" id="age_dica"></div><div id="age_sug"></div></div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_cli">Cliente / partes</label><input type="text" id="age_cli" maxlength="90" value="' + escapeHtml(V('cliente')) + '"></div>' + '<div id="age_aud_box"><div class="pb-dois"><div class="field"><label class="field-label" for="age_audtipo">Tipo da audiência</label><select id="age_audtipo" class="filter-select" style="width:100%"><option value="">Não informado</option>' + AG_AUDS.map(function(t){ return '<option' + (V('audTipo') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div class="field"><label class="field-label" for="age_mod">Modalidade</label><select id="age_mod" class="filter-select" style="width:100%"><option value="">Não informada</option>' + Object.keys(AG_MODAL).map(function(k){ return '<option value="' + k + '"' + (V('modalidade') === k ? ' selected' : '') + '>' + AG_MODAL[k] + '</option>'; }).join('') + '</select></div></div>' + '<div class="field"><label class="field-label" for="age_local">Local</label><input type="text" id="age_local" maxlength="140" value="' + escapeHtml(V('local')) + '" placeholder="Ex.: Fórum de Morrinhos, sala 2"></div>' + '<div class="field"><label class="field-label" for="age_link">Link da sala virtual (opcional)</label><input type="text" inputmode="url" autocapitalize="off" id="age_link" maxlength="300" value="' + escapeHtml(V('link')) + '" placeholder="https://…"></div>' +
+  h += fSec('O quê', '<div class="field" id="age_tit_box"' + (caso || agEditTipo === 'audiencia' ? ' style="display:none"' : '') + '><label class="field-label" id="age_tit_l" for="age_tit">Peça</label><input type="text" id="age_tit" maxlength="90" value="' + escapeHtml(V('titulo')) + '" placeholder="Ex.: Contestação"' + (typeof pbNomesPecas === 'function' ? ' list="age_pecas" autocomplete="off"' : '') + '>' + (typeof pbNomesPecas === 'function' ? '<datalist id="age_pecas">' + pbNomesPecas().map(function(n){ return '<option value="' + escapeHtml(n) + '"></option>'; }).join('') + '</datalist>' : '') + '</div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_proc">Processo (opcional)</label><input type="text" id="age_proc" maxlength="40" value="' + escapeHtml(V('processo')) + '" placeholder="0000000-00.0000.0.00.0000"><div class="saldo-data" id="age_dica"></div><div id="age_sug"></div></div>' + '<div class="field"' + (caso ? ' style="display:none"' : '') + '><label class="field-label" for="age_cli">Cliente / partes</label><input type="text" id="age_cli" maxlength="90" value="' + escapeHtml(V('cliente')) + '"></div>' + '<div id="age_aud_box"><div class="pb-dois"><div class="field"><label class="field-label" for="age_audtipo">Tipo da audiência</label><select id="age_audtipo" class="filter-select" style="width:100%"><option value="">Não informado</option>' + AG_AUDS.map(function(t){ return '<option' + (V('audTipo') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div class="field"><label class="field-label" for="age_mod">Modalidade</label><select id="age_mod" class="filter-select" style="width:100%"><option value="">Não informada</option>' + Object.keys(AG_MODAL).map(function(k){ return '<option value="' + k + '"' + (V('modalidade') === k ? ' selected' : '') + '>' + AG_MODAL[k] + '</option>'; }).join('') + '</select></div></div>' + '<div class="field"><label class="field-label" for="age_local">Local</label><input type="text" id="age_local" maxlength="140" value="' + escapeHtml(V('local')) + '" placeholder="Ex.: Fórum de Morrinhos, sala 2"></div>' + '<div class="field"><label class="field-label" for="age_link">Link da sala virtual (opcional)</label><input type="text" inputmode="url" autocapitalize="off" id="age_link" maxlength="300" value="' + escapeHtml(V('link')) + '" placeholder="https://…"></div>' +
     '<div id="age_ses_box" class="pb-sec" style="display:none"><div class="pb-sec-t">Sessão de julgamento</div>' +
     '<div class="field"><label class="field-label" for="age_ses_org">Órgão julgador</label><input type="text" id="age_ses_org" maxlength="120" value="' + escapeHtml(SES.orgao || '') + '" placeholder="Ex.: 2ª Turma Cível — TJGO"></div>' +
     '<div class="field"><label class="field-label" for="age_ses_rel">Relator(a)</label><input type="text" id="age_ses_rel" maxlength="90" value="' + escapeHtml(SES.relator || '') + '" placeholder="Ex.: Des. Fulana de Tal"></div>' +
@@ -20123,9 +20187,17 @@ function agDicasConflito(){
   }
   el.innerHTML = out.map(function(x){ return '<div style="color:#8a5a00">' + ico('triangle-alert', 14) + x + '</div>'; }).join('');
 }
+/* o título da audiência sai do TIPO escolhido ("Audiência de conciliação"); sem tipo, mantém o que já havia (ex.: vindo da publicação) ou fica só "Audiência" */
+function agTituloAud(tipo, docAnt){
+  if (tipo === AG_SESSAO) return 'Sessão de julgamento';
+  if (tipo && tipo !== 'Outra') return 'Audiência de ' + tipo.charAt(0).toLowerCase() + tipo.slice(1);
+  var ant = docAnt && docAnt.titulo ? String(docAnt.titulo).trim() : '';
+  return ant && !/^(Audiência de |Sessão de julgamento$)/.test(ant) ? ant : 'Audiência';
+}
 function agSalvarEd(){
   var t = agEditTipo, tit = qs('age_tit').value.trim(), data = qs('age_data').value, err = qs('age_erro');
   var i = agEditKey ? agItens().filter(function(x){ return x.key === agEditKey; })[0] : null, caso = i && i.fonte === 'caso';
+  if (t === 'audiencia' && !caso) tit = agTituloAud(qs('age_audtipo').value, i && i.doc);
   if (!caso && !tit){ err.textContent = 'Escreva o que precisa ser feito.'; return; }
   if (!data){ err.textContent = 'Escolha a data.'; return; }
   var sit = t === 'audiencia' ? (i && i.concluido ? 'feito' : 'afazer') : qs('age_sit').value;
@@ -30312,7 +30384,30 @@ function mdDicaRolar(){
     var sobra = b.scrollWidth - b.clientWidth;
     b.classList.toggle('md-dir', sobra > 4 && b.scrollLeft < sobra - 4); b.classList.toggle('md-esq', sobra > 4 && b.scrollLeft > 4);
     if (!b.getAttribute('data-mdrol')){ b.setAttribute('data-mdrol', '1'); b.addEventListener('scroll', mdDicaRolar, { passive: true }); }
+    mdSetas(b, sobra > 4);
   });
+}
+/* SETAS nas abas das fichas do processo e do cliente (#prAbas / #pfAbas): com muitas abas, o dedo/mouse não achava como andar para o lado.
+   As setas moram ao lado da barra (nas pontas, sem cobrir nenhuma aba) e só aparecem do lado em que ainda há abas escondidas; tocar rola a barra, a aba não muda. */
+function mdSetas(b, sobra){
+  var p = b.parentNode; if (!p || !/^(prAbas|pfAbas)$/.test(p.id || '')) return;
+  var e = p.querySelector('.md-aseta[data-lado="e"]'), d = p.querySelector('.md-aseta[data-lado="d"]');
+  if (!e || !d){
+    p.classList.add('md-comseta');
+    [['e', 'Abas anteriores', '‹'], ['d', 'Próximas abas', '›']].forEach(function(x){
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'md-aseta'; bt.setAttribute('data-lado', x[0]);
+      bt.setAttribute('aria-label', x[1]); bt.title = x[1]; bt.textContent = x[2];
+      bt.addEventListener('click', function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        var q = p.querySelector('.md-abas'); if (!q) return;
+        var passo = Math.max(120, Math.round(q.clientWidth * 0.7)) * (x[0] === 'e' ? -1 : 1);
+        try{ q.scrollBy({ left: passo, behavior: 'smooth' }); }catch(er){ q.scrollLeft += passo; }
+      });
+      if (x[0] === 'e') p.insertBefore(bt, p.firstChild); else p.appendChild(bt);
+    });
+    e = p.querySelector('.md-aseta[data-lado="e"]'); d = p.querySelector('.md-aseta[data-lado="d"]');
+  }
+  e.hidden = !(sobra && b.scrollLeft > 4); d.hidden = !(sobra && b.scrollLeft < b.scrollWidth - b.clientWidth - 4);
 }
 (function(){ var t = null; try{ new MutationObserver(function(){ clearTimeout(t); t = setTimeout(mdRolarAtivas, 60); }).observe(document.body, { childList: true, subtree: true }); }catch(e){} })();
 function mdCss(){
@@ -30322,6 +30417,8 @@ function mdCss(){
     '.md-abas{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;padding-bottom:1px;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border);margin:0 0 12px}.md-abas::-webkit-scrollbar{display:none}' +
     '.md-abas button{flex:none;appearance:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px 9px;font:inherit;font-size:var(--t3);font-weight:700;color:var(--ink-soft);white-space:nowrap;cursor:pointer;margin-bottom:-1px;border-radius:8px 8px 0 0}' +
     '.md-abas.md-dir{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)}.md-abas.md-esq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent)}.md-abas.md-dir.md-esq{-webkit-mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent)}' +
+    '.md-comseta{display:flex;align-items:stretch}.md-comseta>.md-abas{flex:1 1 auto;min-width:0}.md-aseta{flex:none;width:30px;margin:0 0 12px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:0;border-bottom:1px solid var(--border);font-size:24px;line-height:1;font-weight:700;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.md-aseta[hidden]{display:none}' +
+    '.md-aseta:hover{color:#C98500}.md-aseta:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}' +
     '.md-abas button:hover{color:var(--ink)}.md-abas button.on{color:var(--ink);border-bottom-color:#C98500}' +
     '.md-abas button:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}' +
     '.md-abas .md-n{display:inline-block;min-width:18px;padding:1px 6px;border-radius:99px;background:rgba(217,59,59,.14);color:var(--urgente,#D93B3B);font-size:11px;font-weight:800;text-align:center;margin-left:2px}' +
@@ -30456,7 +30553,7 @@ function mdSeries(mod, meses){
 
 /* ---------- peças ---------- */
 function mdKpi(o){
-  return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span>' + (o.info ? infoHtml(o.info, null, true) : '') + '</span><span class="md-seta" aria-hidden="true">›</span></div>' +
+  return '<button type="button" class="md-card md-kpi" data-md-ir="' + o.ir + '"><div class="md-h"><span class="md-k">' + mdIc(o.ic, o.cor) + '<span>' + o.rot + '</span>' + (o.info ? infoHtml(o.info, null, true) : '') + '</span><span class="md-aseta" aria-hidden="true">›</span></div>' +
     '<b class="md-v' + (o.cls ? ' ' + o.cls : '') + '">' + o.v + '</b>' + (o.foot ? '<div class="md-foot">' + o.foot + '</div>' : '') + '</button>';
 }
 function mdCard(rot, corpo, acao, info){   /* info = explicação de uso: vira um "i" ao lado do título (cliente/info.js) */
