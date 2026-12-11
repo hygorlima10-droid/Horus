@@ -22,7 +22,7 @@ function dkApi(path, metodo, corpo, cab){
 function dkTam(b){ b = Number(b) || 0; return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 function dkCatNome(id){ var c = dkS.cats.filter(function(x){ return x.id === id; })[0]; return c ? c.nome : 'Outros'; }
 var DK_ROTULO = { pdf: 'PDF', jpeg: 'FOTO', png: 'FOTO', gif: 'FOTO', webp: 'FOTO', heic: 'FOTO', docx: 'DOC', doc: 'DOC', rtf: 'DOC', xlsx: 'XLS', xls: 'XLS', txt: 'TXT', csv: 'TXT', mp4: 'VÍDEO', mov: 'VÍDEO', '3gp': 'VÍDEO', webm: 'VÍDEO', mp3: 'ÁUDIO', m4a: 'ÁUDIO', wav: 'ÁUDIO', ogg: 'ÁUDIO' };
-function dkVePrevia(d){ return /^(pdf|jpeg|png|gif|webp|mp4|mov|3gp|webm|mp3|m4a|wav|ogg)$/.test(d.tipo); }
+function dkVePrevia(d){ return typeof vzPodeVer === 'function' ? vzPodeVer(d) : false; }   /* o que abre na janela "Conferir" (cliente/visualizador.js) */
 /* palpite de categoria pelo nome do arquivo (a pessoa troca depois no ⋯ se errar) */
 function dkAdivinha(nome){
   var n = String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -92,11 +92,12 @@ function dkInner(esc){
   }
   h += chips;
   var vis = (!lix && f) ? L.filter(function(d){ return d.categoria === f; }) : L, q = dkS.q[esc] || '';
+  dkS.vis = dkS.vis || {};
   if (!lix && L.length >= 8) h += '<input type="search" class="dk-q" data-dkq="' + e(esc) + '" placeholder="Buscar pelo nome do documento" aria-label="Buscar documento pelo nome" autocomplete="off" value="' + e(q) + '">';
   if (!lix && q){ var tq = dkNorm(q); vis = vis.filter(function(d){ return dkNorm(d.nome + ' ' + (d.descricao || '') + ' ' + dkCatNome(d.categoria)).indexOf(tq) >= 0; }); }
   if (!dkS.carregado[dkChave(esc)]) h += '<div class="dk-vazio">Carregando…</div>';
   else if (!vis.length) h += '<div class="dk-vazio">' + (lix ? 'A lixeira está vazia.' : (q ? 'Nenhum documento com esse nome.' : 'Nenhum documento ainda.')) + '</div>';
-  else h += '<div class="dk-lista">' + vis.map(function(d){ return dkLinha(d, esc, lix); }).join('') + '</div>';
+  else h += '<div class="dk-lista">' + (dkS.vis[esc] = vis).map(function(d){ return dkLinha(d, esc, lix); }).join('') + '</div>';
   var rod = (!lix && L.length ? '<button type="button" class="btn-text" data-dk="zip"' + (zp ? ' disabled' : '') + '>Baixar tudo (.zip)</button>' : '') + (dkPodeLixeira() ? '<button type="button" class="btn-text" data-dk="lixeira">' + (lix ? '← Voltar aos documentos' : 'Ver lixeira') + '</button>' : '');
   if (rod) h += '<div class="dk-rod">' + rod + '</div>';
   return h;
@@ -175,7 +176,10 @@ function dkAcao(b){
   if (a === 'zip'){ dkZipBaixar(esc); return; }
   if (a === 'cancelar'){ dkS.ren = dkS.cat = dkS.exc = dkS.ap = ''; dkRefazer(esc); return; }
   if (!d) return;
-  if (a === 'abrir'){ window.open('/api/documentos/' + encodeURIComponent(d.id) + '/arquivo' + (dkVePrevia(d) ? '' : '?baixar=1'), '_blank', 'noopener'); return; }
+  if (a === 'abrir'){
+    if (dkVePrevia(d)){ var vl = (dkS.vis && dkS.vis[esc]) || dkDoEscopo(esc); vzAbrir(vl.filter(dkVePrevia), d.id); return; }
+    window.open('/api/documentos/' + encodeURIComponent(d.id) + '/arquivo?baixar=1', '_blank', 'noopener'); return;
+  }
   if (a === 'baixar'){ window.open('/api/documentos/' + encodeURIComponent(d.id) + '/arquivo?baixar=1', '_blank', 'noopener'); return; }
   if (a === 'ren'){ dkS.ren = d.id; dkS.cat = dkS.exc = dkS.ap = ''; dkRefazer(esc); return; }
   if (a === 'cat'){ dkS.cat = d.id; dkS.ren = dkS.exc = dkS.ap = ''; dkRefazer(esc); return; }
@@ -540,7 +544,7 @@ function dkAnexoHtml(ref, proc){
 document.addEventListener('click', function(ev){
   var b = ev.target.closest ? ev.target.closest('[data-dkx2]') : null; if (!b) return;
   var a = b.getAttribute('data-dkx2'), box = b.closest('.dk-anx'); ev.preventDefault(); ev.stopPropagation();
-  if (a === 'abrir') window.open('/api/documentos/' + encodeURIComponent(b.getAttribute('data-id')) + '/arquivo', '_blank', 'noopener');
+  if (a === 'abrir'){ var did = b.getAttribute('data-id'), dd = (dkT.itens || []).filter(function(x){ return x.id === did; })[0]; if (dd && dkVePrevia(dd)) vzAbrir([dd], 0); else window.open('/api/documentos/' + encodeURIComponent(did) + '/arquivo' + (dd && !dkVePrevia(dd) ? '?baixar=1' : ''), '_blank', 'noopener'); }
   else if (a === 'anexar' && box){ var i = box.querySelector('.dk-anx-f'); if (i) i.click(); }
 }, true);
 document.addEventListener('change', function(ev){

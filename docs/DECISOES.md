@@ -771,3 +771,8 @@ Deck antes×depois publicado (Artifact) a partir de `test/esbocos-minimalismo.te
 ## 2026-12-11 — Ajustes vindos de prints do iPhone
 - Agenda › Editar item (audiência): a Hora vazava para fora do cartão "Quando" no iPhone, porque `cliente/agenda.js` (~822) trocava a grade por `1fr 1fr` (largura mínima própria dos campos de data/hora no Safari). Agora `minmax(0,1fr) minmax(0,1fr)`. Guarda em `test/agenda.test.mjs` (390 px: Hora dentro do cartão). Obs.: o Chromium dos testes não reproduz o vazamento do Safari; a guarda confere a regra e a geometria.
 - Processos › Análises: números dos 4 cartões usavam `--t8` (36 px) e tamanhos soltos no valor em R$; agora o mesmo padrão dos cartões dos módulos (`.md-v`: `clamp(1.02rem,4.6vw,1.28rem)`, peso 800). `cliente/analises.js` (`.pan-kpi b`).
+
+## 11/12 — Janela de conferência (visualizador interno de arquivos)
+- O quê: `cliente/visualizador.js` (prefixo `vz`): janela dentro do app para conferir arquivos sem baixar — foto (zoom, duplo toque), PDF (pdf.js, páginas desenhadas sob demanda, zoom), vídeo/áudio (Range), Word (.docx via leitor existente), texto/csv; setas e ‹ › entre os arquivos da lista; Esc e "voltar" do celular fecham; "Baixar" dentro da janela. Tipos sem prévia (xlsx, doc, xls, rtf) continuam baixando.
+- Onde: botão "Abrir" em `cliente/arquivos.js` (`dkVePrevia` = `vzPodeVer`, `dkS.vis`), anexos (`data-dkx2="abrir"`); `montar.py` inclui o módulo após `arquivos.js`.
+- Teste: `visualizador-tela` (7 arquivos reais, 1280 e 390 px) + grupo `documentos`; ajudante `test/_cdn.mjs` serve pdf.js/Tesseract locais (CDN bloqueado no ambiente de teste).
