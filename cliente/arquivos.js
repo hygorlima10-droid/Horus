@@ -8,7 +8,7 @@
 var DK_MAX = 25 * 1024 * 1024, DK_MAX_DOC = 100 * 1024 * 1024, DK_MAX_GRANDE = 500 * 1024 * 1024;   /* até 25 MB vai de uma vez; acima disso vai em partes de 8 MB: documentos até 100 MB, vídeo e áudio de prova até 500 MB */
 function dkLimite(nome){ return dkEhMidia(nome) ? DK_MAX_GRANDE : DK_MAX_DOC; }
 function dkEhMidia(nome){ return /\.(mp4|m4v|mov|3gp|webm|mp3|m4a|wav|ogg|oga|opus)$/i.test(String(nome || '')); }
-var dkS = { q: {}, fotos: {}, zip: {}, cats: [], lista: {}, t: {}, carregado: {}, carregando: {}, filtro: {}, lix: {}, enviando: {}, msg: {}, ren: '', cat: '', exc: '', ap: '' };
+var dkS = { q: {}, qt: {}, fotos: {}, zip: {}, cats: [], lista: {}, t: {}, carregado: {}, carregando: {}, filtro: {}, lix: {}, enviando: {}, msg: {}, ren: '', cat: '', exc: '', ap: '' };
 
 function dkPode(){ try{ var p = ppPapel(); return !!window.__SERVIDOR && (p === 'proprietario' || p === 'advogado' || p === 'estagiario'); }catch(e){ return false; } }
 function dkPodeLixeira(){ try{ if (ppDono()) return true; var e = window.__horusEu; return !!(e && e.permissoes && e.permissoes.excluir); }catch(e){ return false; } }
@@ -55,7 +55,7 @@ function dkContagem(esc){ return (dkS.lista['A' + esc] || []).length; }
 /* ---------- tela ---------- */
 function dkLinha(d, esc, lix){
   var e = escapeHtml, ref = d.doProcesso ? ' · do processo ' + e(typeof auFmtCnj === 'function' ? auFmtCnj(d.doProcesso) : d.doProcesso) : (d.doCliente ? ' · do cliente' : '');
-  var sub = e(dkCatNome(d.categoria)) + ' · ' + e(typeof fmtData === 'function' ? fmtData(String(d.dataDoDocumento || d.em).slice(0, 10)) : String(d.em).slice(0, 10)) + ' · ' + dkTam(d.tam) + ref + (d.assinado ? ' · <b class="dk-ok">Assinada ✓</b>' : '') + (lix && d.excluidoEm ? ' · na lixeira desde ' + e(String(d.excluidoEm).slice(0, 10).split('-').reverse().join('/')) : '');
+  var sub = e(dkCatNome(d.categoria)) + ' · ' + e(typeof fmtData === 'function' ? fmtData(String(d.dataDoDocumento || d.em).slice(0, 10)) : String(d.em).slice(0, 10)) + ' · ' + dkTam(d.tam) + ref + (d.assinado ? ' · <b class="dk-ok">Assinada ✓</b>' : '') + (d.temTexto ? ' · texto pesquisável' : '') + (lix && d.excluidoEm ? ' · na lixeira desde ' + e(String(d.excluidoEm).slice(0, 10).split('-').reverse().join('/')) : '');
   var corpo;
   if (dkS.ren === d.id){
     corpo = '<div class="dk-nm"><input type="text" class="dk-in" id="dkNovoNome" maxlength="120" value="' + e(d.nome) + '" aria-label="Novo nome"><div class="dk-acts"><button type="button" class="btn btn-primary" data-dk="ren-ok" data-id="' + e(d.id) + '">Salvar</button><button type="button" class="btn btn-ghost" data-dk="cancelar">Cancelar</button></div></div>';
@@ -79,7 +79,7 @@ function dkNorm(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u0
 function dkInner(esc){
   var e = escapeHtml, lix = !!dkS.lix[esc], L = dkDoEscopo(esc), f = dkS.filtro[esc] || '', env = dkS.enviando[esc], m = dkS.msg[esc];
   var info = (typeof infoHtml === 'function') ? infoHtml('Aceita PDF, fotos, Word, Excel e texto, até 100 MB cada. Vídeo e áudio de prova (MP4, MOV, MP3, WhatsApp…) podem ter até 500 MB. Arquivo grande é enviado em partes e mostra o andamento. No computador também dá para arrastar os arquivos para esta área. O que você exclui fica 30 dias na lixeira.', 'Sobre os documentos') : '';
-  var h = '<div class="dk-bar"><button type="button" class="btn btn-primary dk-env" data-dk="enviar"' + (env ? ' disabled' : '') + '>Enviar arquivo</button><button type="button" class="btn dk-cam-bt" data-dk="foto"' + (env ? ' disabled' : '') + '>Fotografar</button>' + info + '<input type="file" class="dk-cam" accept="image/*" capture="environment" multiple hidden><input type="file" class="dk-file" multiple accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.docx,.doc,.xlsx,.xls,.txt,.rtf,.csv" hidden></div>';
+  var h = '<div class="dk-bar"><button type="button" class="btn btn-primary dk-env" data-dk="enviar"' + (env ? ' disabled' : '') + '>Enviar arquivo</button><details class="dk-mais dk-scn"><summary' + (env ? ' aria-disabled="true"' : '') + '>Scanner</summary><div class="dk-menu"><button type="button" data-dk="escanear"' + (env ? ' disabled' : '') + '>Escanear documento</button><button type="button" data-dk="foto"' + (env ? ' disabled' : '') + '>Foto simples</button></div></details>' + info + '<input type="file" class="dk-cam" accept="image/*" capture="environment" multiple hidden><input type="file" class="dk-file" multiple accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.docx,.doc,.xlsx,.xls,.txt,.rtf,.csv" hidden></div>';
   h += dkBandejaHtml(esc);
   if (env) h += '<div class="dk-st" role="status">Enviando ' + e(env.fez + 1 > env.total ? env.total : env.fez + 1) + ' de ' + e(env.total) + '… ' + e(env.nome || '') + '</div>';
   var zp = dkS.zip[esc]; if (zp) h += '<div class="dk-st" role="status">Preparando o .zip: ' + zp.fez + ' de ' + zp.total + '…</div>';
@@ -93,10 +93,10 @@ function dkInner(esc){
   h += chips;
   var vis = (!lix && f) ? L.filter(function(d){ return d.categoria === f; }) : L, q = dkS.q[esc] || '';
   dkS.vis = dkS.vis || {};
-  if (!lix && L.length >= 8) h += '<input type="search" class="dk-q" data-dkq="' + e(esc) + '" placeholder="Buscar pelo nome do documento" aria-label="Buscar documento pelo nome" autocomplete="off" value="' + e(q) + '">';
-  if (!lix && q){ var tq = dkNorm(q); vis = vis.filter(function(d){ return dkNorm(d.nome + ' ' + (d.descricao || '') + ' ' + dkCatNome(d.categoria)).indexOf(tq) >= 0; }); }
+  if (!lix && L.length >= 8) h += '<input type="search" class="dk-q" data-dkq="' + e(esc) + '" placeholder="Buscar pelo nome ou pelo texto do documento" aria-label="Buscar documento pelo nome ou pelo texto" autocomplete="off" value="' + e(q) + '">';
+  if (!lix && q){ var tq = dkNorm(q), qt = dkS.qt[esc], pt = (qt && qt.q === q) ? qt.ids : {}; vis = vis.filter(function(d){ return pt[d.id] || dkNorm(d.nome + ' ' + (d.descricao || '') + ' ' + dkCatNome(d.categoria)).indexOf(tq) >= 0; }); }
   if (!dkS.carregado[dkChave(esc)]) h += '<div class="dk-vazio">Carregando…</div>';
-  else if (!vis.length) h += '<div class="dk-vazio">' + (lix ? 'A lixeira está vazia.' : (q ? 'Nenhum documento com esse nome.' : 'Nenhum documento ainda.')) + '</div>';
+  else if (!vis.length) h += '<div class="dk-vazio">' + (lix ? 'A lixeira está vazia.' : (q ? 'Nenhum documento com esse nome ou texto.' : 'Nenhum documento ainda.')) + '</div>';
   else h += '<div class="dk-lista">' + (dkS.vis[esc] = vis).map(function(d){ return dkLinha(d, esc, lix); }).join('') + '</div>';
   var rod = (!lix && L.length ? '<button type="button" class="btn-text" data-dk="zip"' + (zp ? ' disabled' : '') + '>Baixar tudo (.zip)</button>' : '') + (dkPodeLixeira() ? '<button type="button" class="btn-text" data-dk="lixeira">' + (lix ? '← Voltar aos documentos' : 'Ver lixeira') + '</button>' : '');
   if (rod) h += '<div class="dk-rod">' + rod + '</div>';
@@ -122,6 +122,20 @@ function dkRefazer(esc){
   });
 }
 
+/* busca pelo CONTEÚDO (texto lido pelo escaneador): depois de uma pausa na digitação o servidor diz quais documentos desta ficha têm todas as palavras */
+var dkBtT = {};
+function dkBuscaTexto(esc){
+  clearTimeout(dkBtT[esc]); var q = (dkS.q[esc] || '').trim();
+  if (q.length < 3){ delete dkS.qt[esc]; return; }
+  dkBtT[esc] = setTimeout(function(){
+    dkApi(dkQuery(esc, false) + '&q=' + encodeURIComponent(q)).then(function(j){
+      if ((dkS.q[esc] || '').trim() !== q) return;
+      var ids = {}; (j.itens || []).forEach(function(d){ ids[d.id] = true; }); dkS.qt[esc] = { q: dkS.q[esc], ids: ids };
+      var el = document.querySelector('[data-dkq="' + esc + '"]'), pos = el ? el.selectionStart : 0, tinha = el && document.activeElement === el;
+      dkRefazer(esc); if (tinha){ var n = document.querySelector('[data-dkq="' + esc + '"]'); if (n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(x){} } }
+    }).catch(function(){});
+  }, 350);
+}
 /* ---------- envio ---------- */
 /* vídeo/áudio grande: o servidor abre o envio, recebe partes de 8 MB (cada uma tenta até 3 vezes) e junta tudo ao concluir; se falhar, cancela e não deixa resto guardado */
 function dkEnviarGrande(esc, f, cat, prog, extra){
@@ -135,9 +149,9 @@ function dkEnviarGrande(esc, f, cat, prog, extra){
     return parte(1).then(function(){ return dkApi('/grande/' + id + '/concluir', 'POST', {}); }).catch(function(er){ dkApi('/grande/' + id, 'DELETE').catch(function(){}); throw er; });
   });
 }
-function dkEnviar(esc, arquivos){
+function dkEnviar(esc, arquivos, opc){
   arquivos = Array.prototype.slice.call(arquivos || []); if (!arquivos.length || dkS.enviando[esc]) return;
-  var tipo = esc.charAt(0), v = esc.slice(2), filtro = dkS.filtro[esc] || '', ok = 0, falhas = [];
+  var tipo = esc.charAt(0), v = esc.slice(2), filtro = (opc && opc.categoria) || dkS.filtro[esc] || '', ok = 0, falhas = [];
   dkS.enviando[esc] = { fez: 0, total: arquivos.length, nome: '' }; delete dkS.msg[esc]; if (dkS.lix[esc]) dkS.lix[esc] = false; dkRefazer(esc);
   function proximo(i){
     if (i >= arquivos.length) return Promise.resolve();
@@ -148,7 +162,7 @@ function dkEnviar(esc, arquivos){
     }
     var cab = { 'x-nome': encodeURIComponent(f.name), 'x-categoria': filtro || dkAdivinha(f.name) || 'outros', 'content-type': f.type || 'application/octet-stream' };
     cab[tipo === 'c' ? 'x-cliente' : 'x-processo'] = v;
-    return dkApi('', 'POST', f, cab).then(function(){ ok++; }).catch(function(er){ falhas.push(f.name + ': ' + (er.message || 'não enviou')); }).then(function(){ return proximo(i + 1); });
+    return dkApi('', 'POST', f, cab).then(function(r){ ok++; if (opc && opc.texto && r && r.id) return dkApi('/' + encodeURIComponent(r.id), 'PUT', { texto: opc.texto }).catch(function(){}); }).catch(function(er){ falhas.push(f.name + ': ' + (er.message || 'não enviou')); }).then(function(){ return proximo(i + 1); });
   }
   proximo(0).then(function(){
     delete dkS.enviando[esc];
@@ -167,6 +181,7 @@ function dkAcao(b){
   function recarregar(msg){ dkS.ren = dkS.cat = dkS.exc = dkS.ap = ''; if (msg) dkS.msg[esc] = msg; else delete dkS.msg[esc]; dkS.carregado['A' + esc] = false; dkS.carregado['L' + esc] = false; dkCarregar(esc, true); try{ if (typeof dkAposMudar === 'function') dkAposMudar(esc); }catch(x){} }
   function falhou(er){ dkS.ren = dkS.cat = dkS.exc = dkS.ap = ''; dkS.msg[esc] = { erro: er.message || 'Não deu certo.' }; dkRefazer(esc); }
   if (a === 'enviar'){ var inp = box.querySelector('.dk-file'); if (inp) inp.click(); return; }
+  if (a === 'escanear'){ if (typeof scAbrir === 'function') scAbrir(esc); return; }
   if (a === 'foto'){ var cam = box.querySelector('.dk-cam'); if (cam) cam.click(); return; }
   if (a === 'foto-x'){ var fl = dkS.fotos[esc] || [], ix = +b.getAttribute('data-i'); if (fl[ix]){ try{ URL.revokeObjectURL(fl[ix].url); }catch(x){} fl.splice(ix, 1); } dkRefazer(esc); return; }
   if (a === 'foto-limpar'){ dkFotosLimpar(esc); dkRefazer(esc); return; }
@@ -194,7 +209,7 @@ function dkAcao(b){
 }
 (function(){
   document.addEventListener('click', function(ev){ var b = ev.target.closest ? ev.target.closest('.dk-box [data-dk]') : null; if (b){ ev.preventDefault(); dkAcao(b); } });
-  document.addEventListener('input', function(ev){ var t = ev.target; if (t && t.classList && t.classList.contains('dk-q')){ var esc = t.getAttribute('data-dkq'), pos = t.selectionStart; dkS.q[esc] = t.value; dkRefazer(esc); var n = document.querySelector('[data-dkq="' + esc + '"]'); if (n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(x){} } } });
+  document.addEventListener('input', function(ev){ var t = ev.target; if (t && t.classList && t.classList.contains('dk-q')){ var esc = t.getAttribute('data-dkq'), pos = t.selectionStart; dkS.q[esc] = t.value; dkBuscaTexto(esc); dkRefazer(esc); var n = document.querySelector('[data-dkq="' + esc + '"]'); if (n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(x){} } } });
   document.addEventListener('change', function(ev){ var t = ev.target; if (t && t.classList && t.classList.contains('dk-cam')){ var bx = t.closest('[data-dkbox]'); if (bx){ dkFotosAdd(bx.getAttribute('data-dkbox'), t.files); t.value = ''; } return; } if (t && t.classList && t.classList.contains('dk-file')){ var box = t.closest('[data-dkbox]'); if (box){ dkEnviar(box.getAttribute('data-dkbox'), t.files); t.value = ''; } } });
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' && ev.target && ev.target.id === 'dkNovoNome'){ var ok = ev.target.closest('.dk-lin').querySelector('[data-dk="ren-ok"]'); if (ok){ ev.preventDefault(); dkAcao(ok); } } });
   function alvo(ev){ return ev.target.closest ? ev.target.closest('.dk-box') : null; }
@@ -212,6 +227,7 @@ function dkAcao(b){
     '.dk-abre{border:0;background:transparent;font:inherit;color:inherit;padding:2px 0;min-height:44px;cursor:pointer;justify-content:center}' +
     '.dk-in{width:100%;box-sizing:border-box;min-height:44px;border:1.5px solid var(--border);border-radius:10px;padding:0 10px;font:inherit;background:var(--surface);color:var(--ink)}.dk-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.dk-acts .btn{min-height:44px;flex:1 1 auto}.dk-del{background:#b42318;color:#fff;border-color:#b42318}' +
     '.dk-mais{position:relative;flex:0 0 auto}.dk-mais summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:20px;font-weight:700}.dk-mais summary::-webkit-details-marker{display:none}' +
+    '.dk-scn summary{font-size:var(--t3);font-weight:600;padding:0 16px;border:1.5px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;min-height:44px}' +
     '.dk-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;min-width:200px;display:flex;flex-direction:column}.dk-menu button{min-height:44px;border:0;background:transparent;text-align:left;font:inherit;padding:0 12px;border-radius:10px;cursor:pointer;color:var(--ink)}.dk-menu button:hover{background:var(--surface-2,#f3f4f6)}.dk-perigo{color:#b42318!important}' +
     '.dk-q{width:100%;box-sizing:border-box;min-height:44px;border:1.5px solid var(--border);border-radius:10px;padding:0 12px;font:inherit;font-size:var(--t3);background:var(--surface);color:inherit;margin:0 0 8px}.dk-vazio{color:var(--ink-soft);font-size:var(--t3);padding:10px 2px}.dk-rod{margin-top:8px}' +
     '.dk-cam-bt{min-height:44px;flex:0 0 auto}.dk-foto{border:1.5px solid var(--border);border-radius:14px;padding:10px;margin:0 0 10px;background:var(--surface-2,#f3f4f6)}.dk-foto-t{font-size:var(--t3);font-weight:700;margin:0 0 8px}.dk-fotos{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch}.dk-fo{position:relative;flex:0 0 auto;width:84px;height:112px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}.dk-fo img{width:100%;height:100%;object-fit:cover;display:block}.dk-fo b{position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.65);color:#fff;border-radius:6px;font-size:11px;padding:1px 5px}.dk-fo button{position:absolute;right:0;top:0;width:40px;height:40px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:18px;line-height:1;border-radius:0 0 0 10px;cursor:pointer}.dk-foto-ac{display:flex;gap:8px;flex-wrap:wrap}.dk-foto-ac .btn{min-height:44px;flex:1 1 auto}' +
@@ -239,7 +255,7 @@ function dkTodosCarregar(forcar){
     .then(function(){ dkT.carregando = null; dkRefazMinutas(); });
   return dkT.carregando;
 }
-function dkAposMudar(){ dkT.em = 0; return dkTodosCarregar(true); }
+function dkAposMudar(){ dkT.em = 0; dkT.qp = ''; dkT.qt = null; return dkTodosCarregar(true); }
 function dkDaMinuta(id){ return (dkT.itens || []).filter(function(x){ return x.minutaId === id; }); }
 /* a minuta tem cópia assinada se há documento assinado ligado a ela, ou um assinado do mesmo cliente e da mesma categoria enviado depois de gerada */
 function dkMinAssinada(d){
@@ -404,7 +420,7 @@ function dkBandejaHtml(esc){
   var e = escapeHtml, busy = !!dkS.enviando[esc];
   return '<div class="dk-foto"><div class="dk-foto-t">' + l.length + (l.length === 1 ? ' página fotografada' : ' páginas fotografadas') + '</div><div class="dk-fotos">' +
     l.map(function(x, i){ return '<span class="dk-fo"><img src="' + e(x.url) + '" alt="Página ' + (i + 1) + '"><b>' + (i + 1) + '</b><button type="button" data-dk="foto-x" data-i="' + i + '" aria-label="Remover a página ' + (i + 1) + '">×</button></span>'; }).join('') +
-    '</div><div class="dk-foto-ac"><button type="button" class="btn" data-dk="foto"' + (busy ? ' disabled' : '') + '>Fotografar outra página</button><button type="button" class="btn btn-primary" data-dk="foto-pdf"' + (busy ? ' disabled' : '') + '>Enviar como PDF</button><button type="button" class="btn-text" data-dk="foto-limpar"' + (busy ? ' disabled' : '') + '>Descartar</button></div></div>';
+    '</div><div class="dk-foto-ac"><button type="button" class="btn" data-dk="foto"' + (busy ? ' disabled' : '') + '>Outra foto</button><button type="button" class="btn btn-primary" data-dk="foto-pdf"' + (busy ? ' disabled' : '') + '>Enviar como PDF</button><button type="button" class="btn-text" data-dk="foto-limpar"' + (busy ? ' disabled' : '') + '>Descartar</button></div></div>';
 }
 /* uma foto -> JPEG reduzido (lado maior até 1600 px, qualidade 0,8; fundo branco) */
 function dkFotoJpeg(file){
@@ -419,22 +435,38 @@ function dkFotoJpeg(file){
     im.src = u;
   });
 }
-/* PDF simples: uma imagem JPEG por página (A4, retrato ou paisagem conforme a foto, imagem centralizada e inteira) */
+/* PDF simples: uma imagem JPEG por página (A4, retrato ou paisagem conforme a foto, imagem centralizada e inteira).
+   Cada imagem pode trazer `palavras` ([{ t, x0, y0, x1, y1 }] em pixels da imagem, lidas pelo OCR do escaneador): viram texto INVISÍVEL por cima da foto
+   (fonte Helvetica, modo de desenho 3), então o PDF fica pesquisável e dá para copiar o texto, sem mudar a aparência da página. */
+function dkPdfTexto(im, sc, ox, oy){
+  if (!im.palavras || !im.palavras.length) return '';
+  function f2(v){ return (Math.round(v * 100) / 100).toString(); }
+  var s = '\nBT 3 Tr\n';
+  im.palavras.forEach(function(p){
+    var t = String(p.t || '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?').replace(/([\\()])/g, '\\$1');
+    if (!t.trim()) return;
+    var h = Math.max(1, (p.y1 - p.y0) * sc), w = Math.max(1, (p.x1 - p.x0) * sc), size = Math.max(4, h * 0.85), nat = t.length * size * 0.5, tz = Math.max(10, Math.min(400, w / nat * 100));
+    s += '/F1 ' + f2(size) + ' Tf ' + f2(tz) + ' Tz 1 0 0 1 ' + f2(ox + p.x0 * sc) + ' ' + f2(oy + (im.h - p.y1) * sc + h * 0.2) + ' Tm (' + t + ' ) Tj\n';
+  });
+  return s + 'ET';
+}
 function dkPdfMontar(imgs){
-  var enc = new TextEncoder(), partes = [], offs = [], pos = 0, n = imgs.length, tot = 2 + 3 * n;
-  function add(x){ var u = typeof x === 'string' ? enc.encode(x) : x; partes.push(u); pos += u.length; }
+  var partes = [], offs = [], pos = 0, n = imgs.length, temTxt = imgs.some(function(x){ return x.palavras && x.palavras.length; }), tot = 2 + 3 * n + (temTxt ? 1 : 0), fnt = 3 + 3 * n;
+  function lat1(t){ var u = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) u[i] = t.charCodeAt(i) & 255; return u; }   /* tudo ASCII, menos o texto lido (Latin-1/WinAnsi: acentos em 1 byte) */
+  function add(x){ var u = typeof x === 'string' ? lat1(x) : x; partes.push(u); pos += u.length; }
   function obj(num, corpo){ offs[num] = pos; add(num + ' 0 obj\n' + corpo + '\nendobj\n'); }
   function f2(v){ return (Math.round(v * 100) / 100).toString(); }
   add('%PDF-1.4\n');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, '<< /Type /Pages /Kids [' + imgs.map(function(x, i){ return (3 + 3 * i) + ' 0 R'; }).join(' ') + '] /Count ' + n + ' >>');
   imgs.forEach(function(im, i){
-    var pg = 3 + 3 * i, ct = 4 + 3 * i, ig = 5 + 3 * i, pw = im.h >= im.w ? 595 : 842, ph = im.h >= im.w ? 842 : 595, sc = Math.min(pw / im.w, ph / im.h), dw = im.w * sc, dh = im.h * sc;
-    var cont = 'q ' + f2(dw) + ' 0 0 ' + f2(dh) + ' ' + f2((pw - dw) / 2) + ' ' + f2((ph - dh) / 2) + ' cm /Im0 Do Q';
-    obj(pg, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + ig + ' 0 R >> >> /Contents ' + ct + ' 0 R >>');
+    var pg = 3 + 3 * i, ct = 4 + 3 * i, ig = 5 + 3 * i, pw = im.h >= im.w ? 595 : 842, ph = im.h >= im.w ? 842 : 595, sc = Math.min(pw / im.w, ph / im.h), dw = im.w * sc, dh = im.h * sc, ox = (pw - dw) / 2, oy = (ph - dh) / 2;
+    var cont = 'q ' + f2(dw) + ' 0 0 ' + f2(dh) + ' ' + f2(ox) + ' ' + f2(oy) + ' cm /Im0 Do Q' + dkPdfTexto(im, sc, ox, oy);
+    obj(pg, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + ig + ' 0 R >>' + (temTxt ? ' /Font << /F1 ' + fnt + ' 0 R >>' : '') + ' >> /Contents ' + ct + ' 0 R >>');
     obj(ct, '<< /Length ' + cont.length + ' >>\nstream\n' + cont + '\nendstream');
     offs[ig] = pos; add(ig + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.dados.length + ' >>\nstream\n'); add(im.dados); add('\nendstream\nendobj\n');
   });
+  if (temTxt) obj(fnt, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   var xr = pos; add('xref\n0 ' + (tot + 1) + '\n0000000000 65535 f \n');
   for (var k = 1; k <= tot; k++) add(('0000000000' + offs[k]).slice(-10) + ' 00000 n \n');
   add('trailer\n<< /Size ' + (tot + 1) + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF');
@@ -524,7 +556,7 @@ function dkChegou(n){
   }).catch(function(){ return false; });
 }
 window.dkChegou = dkChegou;
-window.__horusTeste = Object.assign(window.__horusTeste || {}, { dkChegou: dkChegou, dkPdfMontar: dkPdfMontar });
+window.__horusTeste = Object.assign(window.__horusTeste || {}, { dkChegou: dkChegou, dkPdfMontar: dkPdfMontar, dkBuscarExtra: dkBuscarExtra });
 
 /* ============ D7: anexar documento a uma publicação ou a um passo; busca por nome ============
    O documento continua sendo do processo (aparece na aba Documentos dele); `ref` ("pub:<id>" ou "passo:<id>") só marca de qual publicação/passo ele veio. */
@@ -566,12 +598,24 @@ function dkBuscarExtra(q){
   var jaTinha = !!dkT.itens && Date.now() - dkT.em < 120000;   /* só refaz a busca quando a lista acabou de chegar (senão a busca chamaria a si mesma sem parar) */
   dkTodosCarregar().then(function(){ if (jaTinha) return; var i = qs('buscaGlobalInput'); if (i && i.value && document.activeElement === i) i.dispatchEvent(new Event('input')); });
   var nq = dkNorm(q); if (!dkT.itens || nq.length < 2) return [];
+  /* conteúdo lido (escaneador): depois de uma pausa, o servidor diz quais documentos têm o texto; a busca é refeita sozinha quando a resposta chega */
+  var porTexto = (dkT.qt && dkT.qt.q === nq) ? dkT.qt.ids : {};
+  if (nq.length >= 3 && dkT.qp !== nq){
+    dkT.qp = nq; clearTimeout(dkT.qT);
+    dkT.qT = setTimeout(function(){
+      dkApi('?q=' + encodeURIComponent(q)).then(function(j){
+        var ids = {}; (j.itens || []).forEach(function(d){ ids[d.id] = true; }); dkT.qt = { q: nq, ids: ids };
+        var i = qs('buscaGlobalInput'); if (i && dkNorm(i.value) === nq && document.activeElement === i) i.dispatchEvent(new Event('input'));
+      }).catch(function(){});
+    }, 400);
+  }
   var out = [];
   dkT.itens.forEach(function(d){
     if (out.length >= 5 || d.status === 'lixeira') return;
-    if (dkNorm(d.nome + ' ' + (d.descricao || '')).indexOf(nq) < 0) return;
+    var noTexto = !!porTexto[d.id];
+    if (!noTexto && dkNorm(d.nome + ' ' + (d.descricao || '')).indexOf(nq) < 0) return;
     var onde = d.clienteId ? (function(){ try{ var c = clienteById(d.clienteId); return c ? c.nome : ''; }catch(x){ return ''; } })() : (d.processo ? auFmtCnj(d.processo) : '');
-    out.push({ tipo: 'documento', id: d.id, titulo: d.nome, sub: dkCatNome(d.categoria) + (onde ? ' · ' + onde : '') });
+    out.push({ tipo: 'documento', id: d.id, titulo: d.nome, sub: dkCatNome(d.categoria) + (onde ? ' · ' + onde : '') + (noTexto ? ' · achado no texto' : '') });
   });
   return out;
 }

@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (40016 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (40403 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -15,7 +15,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
-| arquivos.js | 594 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
+| arquivos.js | 638 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
 | atalho.js | 155 | atl | ATALHO DO IPHONE — Configurações › Atalho do iPhone |
 | atendimentos.js | 713 | at | ATENDIMENTOS: gravar a reunião com o cliente, guardar o áudio, transcrever e gerar a "Ficha de atendimento". |
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
@@ -85,6 +85,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
 | revisoes.js | 202 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |
+| scanner.js | 342 | sc | ESCANEADOR — "Scanner › Escanear documento": a câmera do celular vira um scanner. |
 | seguranca.js | 178 | sg | LIXEIRA E REGISTRO DE AÇÕES — telas de Configurações |
 | simulador.js | 226 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; proprietário, advogado e familiar) |
 | tela-iphone.js | 19 |  | TELA DO IPHONE (app na tela de início, 1/12): depois de fechar o teclado, o Safari às vezes deixa a "área da p |
@@ -107,7 +108,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/conversa.js | 178 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
-| src/documentos.js | 429 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
+| src/documentos.js | 440 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
 | src/index.js | 806 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |

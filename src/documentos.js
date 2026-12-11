@@ -27,6 +27,14 @@ const aleat = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
 const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const digitos = (v) => String(v || '').replace(/\D/g, '');
 const NOME_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+/* texto lido do documento (OCR do escaneador): guardado sem acento e em minúsculas (só serve para buscar), até 20 mil letras */
+const MAX_TEXTO = 20000;
+const normTexto = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXTO);
+async function idsComTexto(env, q) {   // ids dos documentos cujo texto lido tem TODAS as palavras da busca
+  const termos = normTexto(q).split(' ').filter((t) => t.length >= 2).slice(0, 6); if (!termos.length) return new Set();
+  const { results } = await env.DB.prepare('SELECT id FROM docs WHERE colecao = ? AND id != ? AND ' + termos.map(() => "instr(json_extract(dados, '$.texto'), ?) > 0").join(' AND ')).bind(COL, ID_CFG, ...termos).all();
+  return new Set(results.map((r) => r.id));
+}
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /* ---------- tipos aceitos (conferidos pelos primeiros bytes) ---------- */
@@ -90,7 +98,7 @@ const cab = (request, nome) => { const v = request.headers.get(nome); if (v == n
 /* ---------- banco ---------- */
 async function lerDoc(env, id) { const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL, id).first(); return r ? JSON.parse(r.dados) : null; }
 const gravarDoc = (env, d) => env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(COL, d.id, JSON.stringify(d), Date.now()).run();
-async function todosDocs(env) { const { results } = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id != ?').bind(COL, ID_CFG).all(); return results.map((r) => JSON.parse(r.dados)); }
+async function todosDocs(env) { const { results } = await env.DB.prepare("SELECT json_remove(dados, '$.texto') AS dados FROM docs WHERE colecao = ? AND id != ?").bind(COL, ID_CFG).all(); return results.map((r) => JSON.parse(r.dados)); }
 async function lerOutro(env, colecao, id) { const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(colecao, String(id)).first(); return r ? JSON.parse(r.dados) : null; }
 export async function categoriasAtuais(env) {
   const r = await lerDoc(env, ID_CFG), l = r && Array.isArray(r.categorias) ? r.categorias.filter((c) => c && NOME_ID.test(String(c.id)) && c.nome) : [];
@@ -122,7 +130,7 @@ const podeAbrir = async (env, auth, esc, d) => ehDono(auth) || quem(auth).papel 
 const podeApagar = (auth, d) => ehDono(auth) || podeExcluir(auth) || (quem(auth).papel === 'advogado' && ehDe(auth, d));
 
 /* o que a tela recebe: nunca a chave do arquivo no R2 */
-const vista = (d, auth, extra) => ({ id: d.id, nome: d.nome, categoria: d.categoria, clienteId: d.clienteId || '', processo: d.processo || '', casoId: d.casoId || '', minutaId: d.minutaId || '', ref: d.ref || '', tipo: d.tipo, mime: d.mime, tam: d.tam, sha256: d.sha256, enviadoPor: d.enviadoPor, em: d.em, descricao: d.descricao || '', dataDoDocumento: d.dataDoDocumento || '', assinado: !!d.assinado, status: d.status || 'ativo', excluidoEm: d.excluidoEm || '', excluidoPor: d.excluidoPor || null, podeExcluir: podeApagar(auth, d), ...(extra || {}) });
+const vista = (d, auth, extra) => ({ id: d.id, nome: d.nome, categoria: d.categoria, clienteId: d.clienteId || '', processo: d.processo || '', casoId: d.casoId || '', minutaId: d.minutaId || '', ref: d.ref || '', tipo: d.tipo, mime: d.mime, tam: d.tam, sha256: d.sha256, enviadoPor: d.enviadoPor, em: d.em, descricao: d.descricao || '', dataDoDocumento: d.dataDoDocumento || '', assinado: !!d.assinado, temTexto: !!d.temTexto, status: d.status || 'ativo', excluidoEm: d.excluidoEm || '', excluidoPor: d.excluidoPor || null, podeExcluir: podeApagar(auth, d), ...(extra || {}) });
 const aviso = (env, ev) => registrar(env, ev);
 const rotuloCat = (cats, id) => (cats.find((c) => c.id === id) || { nome: id }).nome;
 
@@ -180,6 +188,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
       const cliente = url.searchParams.get('cliente') || '', proc = digitos(url.searchParams.get('processo')), cat = url.searchParams.get('categoria') || '', lixeira = url.searchParams.get('lixeira') === '1';
       if (lixeira && !(ehDono(auth) || podeExcluir(auth))) return erro(403, 'forbidden', 'Só quem pode excluir vê a lixeira dos documentos.');
       const esc = await escopoDe(env, auth), todos = await todosDocs(env);
+      const q = url.searchParams.get('q') || '', porTexto = q ? await idsComTexto(env, q) : null;   // busca pelo conteúdo lido (só traz quem tem o texto)
       let doCliente = null;   // procuração do cliente aparece também no processo
       if (proc && !cliente) doCliente = await clientesDoProcesso(env, proc);
       const procsDoCliente = cliente ? await casosDoCliente(env, cliente) : null;
@@ -187,6 +196,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
       for (const d of todos) {
         if (d.status === 'enviando' || (d.status === 'lixeira') !== lixeira) continue;
         if (cat && d.categoria !== cat) continue;
+        if (porTexto && !porTexto.has(d.id)) continue;
         let extra = null;
         if (cliente) { if (d.clienteId === cliente) extra = {}; else if (d.processo && procsDoCliente.has(d.processo)) extra = { doProcesso: d.processo }; else continue; }
         else if (proc) { if (d.processo === proc) extra = {}; else if (d.categoria === 'procuracao' && d.clienteId && doCliente.has(String(d.clienteId))) extra = { doCliente: true }; else continue; }
@@ -288,6 +298,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
     if (b.dataDoDocumento !== undefined) d.dataDoDocumento = DATA_ISO.test(b.dataDoDocumento) ? b.dataDoDocumento : '';
     if (b.assinado !== undefined) d.assinado = b.assinado === true;
     if (b.minutaId !== undefined) d.minutaId = txt(b.minutaId, 64);
+    if (b.texto !== undefined) { const t = normTexto(b.texto); if (t) { d.texto = t; d.temTexto = true; } else { delete d.texto; d.temTexto = false; } }   // texto lido pelo escaneador (OCR): só para buscar
     if (b.ref !== undefined) d.ref = txt(b.ref, 80);   // D7: ligado a uma publicação (pub:<id>) ou a um passo do processo (passo:<id>)
     if (b.clienteId !== undefined || b.processo !== undefined || b.casoId !== undefined) {   // mudar o vínculo: a pessoa precisa enxergar o destino
       const clienteId = b.clienteId !== undefined ? txt(b.clienteId, 64) : d.clienteId, casoId = b.casoId !== undefined ? txt(b.casoId, 64) : d.casoId;
