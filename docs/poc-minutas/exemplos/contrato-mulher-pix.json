@@ -1,0 +1,62 @@
+{
+ "data": "2026-12-01T12:00:00",
+ "local": "Morrinhos",
+ "foro": "Morrinhos",
+ "contratantes": [
+  {
+   "nome": "Maria das Dores da Silva",
+   "nacionalidade": "brasileira",
+   "estadoCivil": "casada",
+   "profissao": "produtora rural",
+   "sexo": "F",
+   "rg": "7654321 DGPC/GO",
+   "cpf": "111.111.111-11"
+  }
+ ],
+ "endereco": "Fazenda Exemplo, Zona Rural, Cidade-GO, CEP: 00.000-000",
+ "contratado": {
+  "sociedade": {
+   "nome": "Souza Lima Sociedade Individual de Advocacia",
+   "cnpj": "00.000.000/0001-00",
+   "sede": "Rua Exemplo, n.º 100, Centro, Cidade-GO, CEP: 00.000-000"
+  },
+  "titular": {
+   "nome": "Ana Beatriz Souza Lima",
+   "nacionalidade": "brasileira",
+   "estadoCivil": "solteira",
+   "sexo": "F",
+   "oab": {
+    "uf": "GO",
+    "numero": "11.111"
+   },
+   "escritorio": "Rua Exemplo, n.º 100, Centro, Cidade-GO, CEP: 00.000-000"
+  }
+ },
+ "acao": "Ação Anulatória de Leilão Extrajudicial",
+ "objetoResumo": "propositura e acompanhamento de Ação Anulatória",
+ "honorarios": {
+  "total": 70000,
+  "parcelas": 7,
+  "primeiroVencimento": "2026-12-30T12:00:00"
+ },
+ "pagamento": "pix",
+ "canais": {
+  "geral": {
+   "telefone": "(00) 0000-0000",
+   "email": "contato@exemplo.com.br"
+  },
+  "advogados": [
+   {
+    "tratamento": "Dra.",
+    "nome": "Ana Beatriz",
+    "whatsapp": "(00) 90000-0000"
+   },
+   {
+    "tratamento": "Dr.",
+    "nome": "Carlos",
+    "whatsapp": "(00) 90000-1111"
+   }
+  ]
+ },
+ "chavePix": "00.000.000/0001-00"
+}

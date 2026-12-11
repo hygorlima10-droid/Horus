@@ -1,0 +1,18 @@
+{
+  /* Configuração SÓ dos testes do grupo "documentos": igual à principal, mais o 2º bucket de cópia (ARQUIVOS_COPIA) ligado. Em produção a ligação só entra depois que o bucket existir (ver wrangler.jsonc). */
+  "name": "controle-juridico",
+  "main": "../src/index.js",
+  "compatibility_date": "2025-01-01",
+  "keep_vars": true,
+  "assets": { "directory": "../public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "controle-juridico", "database_id": "6e63cb30-f3a4-4611-9b53-275284e1fbec" }
+  ],
+  "ai": { "binding": "AI" },
+  "r2_buckets": [
+    { "binding": "ARQUIVOS", "bucket_name": "horus-peticoes" },
+    { "binding": "ARQUIVOS_COPIA", "bucket_name": "horus-documentos-copia" }
+  ],
+  "triggers": { "crons": ["0 11 * * 1", "0 13 * * *", "0 15,17,19,21 * * *"] },
+  "observability": { "enabled": true }
+}
