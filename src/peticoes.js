@@ -62,6 +62,7 @@ export const GB = 1024 ** 3, AVISO_BYTES = 8 * GB;   // aviso ao proprietário a
 export const FONTES_R2 = [
   { id: 'audios', rotulo: 'Áudios de atendimentos', colecao: '_atendimentos', ignorar: '_cfg', itens: (d) => (d.trechos || []).filter((t) => t.r2).map((t) => t.tam || 0) },
   { id: 'documentos', rotulo: 'Documentos dos clientes', colecao: '_documentos', ignorar: '_cfg', itens: (d) => (d.r2 ? [d.tam || 0] : []) },   // inclui os que estão na lixeira (o arquivo só sai do R2 na limpeza)
+  { id: 'copiadocs', rotulo: 'Cópia dos documentos (2º bucket)', colecao: '_documentos', ignorar: '_cfg', itens: (d) => (d.r2 && d.copiadoEm ? [d.tam || 0] : []) },   // o 2º bucket gasta da mesma cota gratuita da conta
   { id: 'extratos', rotulo: 'Extratos recebidos', colecao: '_recebidos', itens: (d) => (d.r2 ? [d.tam || 0] : []) },
 ];
 export async function usoOutros(env) {
@@ -86,7 +87,7 @@ export function calcularUso(lista, uso, outros) {
   const maior = Math.max(pct.bytes, pct.classeA, pct.classeB);
   const nivel = maior >= 1 ? 'bloqueado' : maior >= 0.95 ? 'critico' : maior >= 0.8 ? 'atencao' : 'ok';
   const qual = pct.bytes >= pct.classeA && pct.bytes >= pct.classeB ? 'armazenamento' : (pct.classeA >= pct.classeB ? 'gravacoes' : 'leituras');
-  return { mes: uso.mes, bytes, arquivos, partes, limiteBytes: LIM.bytes, avisoBytes: AVISO_BYTES, classeA: uso.classeA || 0, limiteA: LIM.classeA, classeB: uso.classeB || 0, limiteB: LIM.classeB, pct: Math.round(maior * 1000) / 10, nivel, qual, bloqueado: nivel === 'bloqueado' };
+  return { mes: uso.mes, bytes, arquivos, partes, limiteBytes: LIM.bytes, avisoBytes: AVISO_BYTES, classeA: uso.classeA || 0, limiteA: LIM.classeA, classeB: uso.classeB || 0, limiteB: LIM.classeB, pct: Math.round(maior * 1000) / 10, nivel, qual, bloqueado: nivel === 'bloqueado', maxArquivo: MAX_ARQUIVO };
 }
 /* aviso ao proprietário quando o consumo cruza 80% (8 GB de 10) e de novo em 95% e 100% — uma vez por mês e por nível; vale para qualquer envio ao R2 */
 export async function avisarUso(env, deps) {

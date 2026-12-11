@@ -9,7 +9,7 @@ const envia = async (codigo, nome, tam, extra = {}) => { const bytes = Buffer.al
 let r = await api('ana', 'GET', '/api/atalho'); check(r.s === 200 && r.j.tem === false, 'a Ana ainda não tem código');
 r = await api('ana', 'POST', '/api/atalho/gerar'); const cAna = r.j.codigo; check(r.s === 200 && /^[a-z0-9]{4}(-[a-z0-9]{4}){3}$/.test(cAna), 'a Ana gera o código: ' + cAna);
 r = await api('ana', 'GET', '/api/atalho'); check(r.j.tem && r.j.codigo === cAna && r.j.esperando === 0, 'o código fica guardado e visível para ela (botão Mostrar)');
-check((await api('caio', 'GET', '/api/atalho')).s === 403 && (await api('caio', 'GET', '/api/recebidos')).s === 403 && (await api('caio', 'POST', '/api/atalho/gerar')).s === 403, 'estagiário não usa o atalho nem a caixa de entrada');
+check((await api('caio', 'GET', '/api/atalho')).s === 403 && (await api('caio', 'GET', '/api/recebidos')).s === 200 && (await api('caio', 'POST', '/api/atalho/gerar')).s === 403, 'estagiário não usa o código do atalho; a caixa de recebidos dele existe (vazia) para guardar o que compartilhar');
 r = await api('bruno', 'POST', '/api/atalho/gerar'); const cBruno = r.j.codigo; check(cBruno && cBruno !== cAna, 'o Bruno tem outro código');
 
 // envio: cai na caixa de quem enviou

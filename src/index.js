@@ -9,7 +9,7 @@ import { loteRotas } from './lote.js';
 import { checarColecao, resolverColecao, ehProprietario, doCofre, ehCofre, baseDoCofre, ehAdvogadoAuth, ehFamiliarAuth, familiarPodeUsar, PESSOAL } from './colecoes.js';
 import { checarRotaDjen, checarAcessoColecao, linhasVisiveis, autorizarGravacao, autorizarExclusao, normalizarUsuario, ehDono, carimbarAutor, escopoDoAdvogado } from './politica.js';
 import { garantirMigracoes } from './migracao.js';
-import { restauracaoRotas } from './restauracao.js';
+import { restauracaoRotas, SQL_NO_BACKUP } from './restauracao.js';
 import { usuariosRotas } from './usuarios.js';
 import { sincronizarPasso } from './passos.js';
 import { avisarAtividade, avisarRepasseA, avisarRecebimentoA, prefsDe, equipeDe, limparPrefs, PREFS_PADRAO, EQUIPE_PADRAO, textoSemanal, usuariosAtivos } from './avisos.js';
@@ -22,7 +22,7 @@ import { peticoesRotas, somarOp, r2Bloqueado, avisarUso } from './peticoes.js';
 import { minutasRotas } from './minutas.js';
 import { conversaRotas } from './conversa.js';
 import { atendimentosRotas, limparAudiosAntigos } from './atendimentos.js';
-import { documentosRotas, limparDocumentos } from './documentos.js';
+import { documentosRotas, limparDocumentos, copiarDocumentos } from './documentos.js';
 import { atalhoRotas, resolverCodigo, registrarUso, MAX_ARQ_EXTRATO } from './atalho.js';
 import { paginasDeAcesso, autenticar, segurancaRotas, temProprietario, proprietario } from './acesso.js';
 import { auditoriaRotas, historicoRotas, lixeiraRotas, limparSeguranca, stmtRegistro, stmtLixeira, registraColecao, vaiParaLixeira, tituloDe, mudancas, autorDe } from './auditoria.js';
@@ -71,7 +71,7 @@ const gravarTent = (env, chave, v) => gravar(env, '_sistema', chave, v);
 const limparTent = (env, chave) => env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind('_sistema', chave).run();
 
 const PAGINA = (msg) => `<!doctype html><html lang="pt-BR" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#18181b"><title>Horus</title>
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=3"><link rel="shortcut icon" href="/favicon.ico?v=3"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4"><link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4"><link rel="shortcut icon" href="/favicon.ico?v=4"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/tema.css?v=1">
 <style>
@@ -95,7 +95,7 @@ button.entrar[disabled]{filter:grayscale(.3) brightness(.95);cursor:wait}
 .erro{margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(220,47,47,.1);color:var(--urgente);font-size:.8125rem;font-weight:600;text-align:center}
 .rodape{margin-top:18px;color:var(--ink-soft);font-size:.75rem}
 </style></head><body>
-<main class="lg"><img class="marca" src="/logo/logo-dark.png?v=1" alt="Horus" width="96" height="96">
+<main class="lg"><img class="marca" src="/logo/logo-dark.png?v=2" alt="Horus" width="96" height="96">
 <form method="post" action="/login" id="f"><h1>Horus</h1><p class="sub">Digite a senha para entrar</p>
 <div class="campo"><input type="password" name="senha" id="s" autocomplete="current-password" placeholder="Senha" aria-label="Senha" autofocus required>
 <button type="button" class="olho" id="o" aria-label="Mostrar senha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
@@ -185,7 +185,7 @@ async function gunzipTexto(b64) {
   return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
 export async function fazerBackup(env) {
-  const { results } = await env.DB.prepare("SELECT colecao, id, dados FROM docs WHERE colecao NOT LIKE '\\_%' ESCAPE '\\' AND colecao NOT LIKE '%@%' ORDER BY colecao, id").all();
+  const { results } = await env.DB.prepare("SELECT colecao, id, dados FROM docs WHERE " + SQL_NO_BACKUP + " ORDER BY colecao, id").all();
   const docs = results.map((r) => ({ colecao: r.colecao, id: r.id, dados: JSON.parse(r.dados) }));
   const b64 = await gzipB64(JSON.stringify({ versao: 1, exportadoEm: new Date().toISOString(), docs }));
   const dia = new Date().toISOString().slice(0, 10);
@@ -215,7 +215,7 @@ const VERSAO_BACKUP_APP = 1;
 function backupNoFormatoDoApp(docs, exportadoEm) {
   const por = (c) => docs.filter((d) => d.colecao === c).map((d) => Object.assign({}, d.dados, { id: d.id }));
   const mapa = (c) => { const o = {}; docs.filter((d) => d.colecao === c).forEach((d) => { o[d.id] = d.dados; }); return o; };
-  return { versao: VERSAO_BACKUP_APP, exportadoEm, casos: por('casos'), acordos: por('termosAcordo'), alvaras: por('alvaras'), clientes: por('clientes'), despesas: por('despesas'), receitasManuais: por('receitasManuais'), saldos: mapa('saldos'), metas: por('metas'), extratos: por('extratos'), obraMov: por('obraMov'), processos: por('processos'), agenda: por('agenda'), delegadas: por('delegadas'), calculos: por('calculos'), escritorio: por('escritorio'), minutas: por('minutas'), proximosPassos: por('proximosPassos'), conversas: por('conversas'), pecasAprendidas: por('pecasAprendidas'), config: mapa('config') };
+  return { versao: VERSAO_BACKUP_APP, exportadoEm, casos: por('casos'), acordos: por('termosAcordo'), alvaras: por('alvaras'), clientes: por('clientes'), despesas: por('despesas'), receitasManuais: por('receitasManuais'), saldos: mapa('saldos'), metas: por('metas'), extratos: por('extratos'), obraMov: por('obraMov'), processos: por('processos'), agenda: por('agenda'), delegadas: por('delegadas'), calculos: por('calculos'), escritorio: por('escritorio'), minutas: por('minutas'), documentos: por('_documentos'), proximosPassos: por('proximosPassos'), conversas: por('conversas'), pecasAprendidas: por('pecasAprendidas'), config: mapa('config') };
 }
 async function backups(request, env, partes) {
   const dia = partes[1];
@@ -293,11 +293,11 @@ async function enviar(request, env, sessao, pronto) {
   return json({ ok: true, id, nome: nome || 'arquivo', recebido: true });
 }
 /* compartilhar do Android: o app instalado aparece no menu Compartilhar (share_target do manifesto) e o navegador envia os arquivos para cá (POST, formulário).
-   Vale a sessão de quem está logado; cada arquivo vai para a caixa DESSA pessoa (a mesma do atalho do iPhone). Estagiário e familiar sem Finanças não recebem. */
+   Vale a sessão de quem está logado; cada arquivo vai para a caixa DESSA pessoa (a mesma do atalho do iPhone). Familiar sem Finanças não recebe; o estagiário recebe para guardar em Documentos de cliente/processo (D6). */
 async function compartilhar(request, env, auth) {
   const volta = (ok, motivo) => new Response(null, { status: 303, headers: { location: '/?compartilhado=' + ok + (motivo ? '&motivo=' + encodeURIComponent(motivo) : '') } });
   const p = auth && auth.usuario ? normalizarUsuario(auth.usuario) : null;
-  if (p && (p.papel === 'estagiario' || (p.papel === 'familiar' && !p.modulos.includes('financas')))) return volta(0, 'Este acesso não recebe documentos.');
+  if (p && p.papel === 'familiar' && !p.modulos.includes('financas')) return volta(0, 'Este acesso não recebe documentos.');
   let f; try { f = await request.formData(); } catch (e) { return volta(0, 'Não consegui ler o que foi compartilhado.'); }
   const uid = auth && auth.usuario && auth.usuario.id ? auth.usuario.id : (await donoId(env)) || '';
   let ok = 0, motivo = '';
@@ -310,7 +310,6 @@ async function compartilhar(request, env, auth) {
 }
 /* caixa de entrada de cada pessoa: o proprietário e os advogados leem só os arquivos que chegaram com o código DELES (registro sem `uid` = do proprietário, de antes) */
 async function recebidos(request, env, partes, auth) {
-  if (auth && auth.usuario && normalizarUsuario(auth.usuario).papel === 'estagiario') return erro(403, 'forbidden', 'Estagiário não recebe extratos.');
   const ehDonoR = !auth || !auth.usuario || auth.usuario.papel === 'proprietario', uid = auth && auth.usuario && auth.usuario.id ? auth.usuario.id : (await donoId(env)) || '';
   const meu = (d) => (d.uid ? d.uid === uid : ehDonoR);
   const id = partes[1];
@@ -544,7 +543,7 @@ async function api(request, env, partes, auth) {
   // partes: ['db', colecao, id?]  |  ['backup']
   const metodo = request.method;
   if (partes[0] === 'backup' && metodo === 'GET') {
-    const { results } = await env.DB.prepare("SELECT colecao, id, dados FROM docs WHERE colecao NOT LIKE '\\_%' ESCAPE '\\' AND colecao NOT LIKE '%@%' ORDER BY colecao, id").all();
+    const { results } = await env.DB.prepare("SELECT colecao, id, dados FROM docs WHERE " + SQL_NO_BACKUP + " ORDER BY colecao, id").all();
     return json({ versao: 1, exportadoEm: new Date().toISOString(), docs: results.map((r) => ({ colecao: r.colecao, id: r.id, dados: JSON.parse(r.dados) })) });
   }
   if (partes[0] !== 'db' || !partes[1] || !NOME.test(partes[1])) return erro(404, 'not_found', 'Não encontrado.');
@@ -673,7 +672,7 @@ async function enviarSemanal(env) {
 }
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await limparDocumentos(env); } catch (e) { console.error('lixeira dos documentos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
+    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await limparDocumentos(env); } catch (e) { console.error('lixeira dos documentos', e); } try { await copiarDocumentos(env); } catch (e) { console.error('cópia dos documentos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
   },
   async fetch(request, env, ctx) {
     return comSeguranca(await tratar(request, env, ctx));

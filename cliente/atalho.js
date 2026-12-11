@@ -132,13 +132,13 @@ function atlAcao(a, bt){
     '.atl-in{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit;font-size:var(--t3);background:var(--bg);color:var(--ink)}.atl-conf{margin-top:10px;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:var(--t2)}.atl-conf ul{margin:6px 0 0;padding-left:18px;line-height:1.5}.atl-passos{margin:0 0 6px;padding-left:20px;font-size:var(--t2);line-height:1.5}.atl-bt[disabled]{opacity:.5}a.atl-bt{box-sizing:border-box}.atl-mini{border:1px solid var(--border);background:var(--surface);color:var(--urgente);border-radius:8px;padding:3px 9px;font:700 11px system-ui,sans-serif;cursor:pointer;margin-top:4px}';
   st.textContent += '.atl-seg{display:flex;background:var(--surface-2);border-radius:99px;padding:3px;width:fit-content;margin:0 0 10px}.atl-seg button{border:0;background:transparent;padding:7px 20px;min-height:40px;border-radius:99px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink-soft);cursor:pointer}.atl-seg button.on{background:#12172A;color:#fff}';
   document.head.appendChild(st);
-  /* voltou do compartilhar do Android: diz quantos arquivos chegaram e abre os extratos */
+  /* voltou do compartilhar do Android: abre a folha "para onde vão os arquivos" (documento de cliente/processo ou Extratos; D6) */
   try{
     var q = new URLSearchParams(location.search);
     if (q.has('compartilhado')){
       var n = parseInt(q.get('compartilhado'), 10) || 0, mot = q.get('motivo') || '';
       history.replaceState(null, '', location.pathname + location.hash);
-      var avisar = function(){ toast(n ? (n + (n === 1 ? ' arquivo recebido' : ' arquivos recebidos') + '. Confira em Extratos.') : (mot || 'Não consegui receber o arquivo.')); if (n){ try{ setActiveTab('extratos'); }catch(e){} } };
+      var avisar = function(){ if (n && typeof window.dkChegou === 'function'){ window.dkChegou(n).then(function(abriu){ if (!abriu){ toast(n + (n === 1 ? ' arquivo recebido' : ' arquivos recebidos') + '. Confira em Extratos.'); try{ setActiveTab('extratos'); }catch(e){} } }); return; } toast(n ? (n + (n === 1 ? ' arquivo recebido' : ' arquivos recebidos') + '. Confira em Extratos.') : (mot || 'Não consegui receber o arquivo.')); if (n){ try{ setActiveTab('extratos'); }catch(e){} } };
       if (window.__horusEu && window.__horusEu.pronto) setTimeout(avisar, 600); else window.addEventListener('horus-eu', function(){ setTimeout(avisar, 600); }, { once: true });
     }
   }catch(e){}

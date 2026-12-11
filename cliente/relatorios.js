@@ -39,7 +39,7 @@ function rptFechar(){ var d = qs('overlayRpt'); if (d) d.classList.remove('show'
 function rptGerar(){
   var r = rptCfg.gerar(rptLer()), agora = new Date();
   var carimbo = fmtData(todayISO()) + ' às ' + String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0');
-  qs('rptFolha').innerHTML = '<div class="rpt-cab"><div class="rpt-marca"><img src="/logo/logo-white.png?v=1" alt="" width="34" height="34">Horus</div><h1>' + rptE(rptCfg.titulo) + '</h1>' + (r.sub ? '<div class="rpt-sub">' + rptE(r.sub) + '</div>' : '') + '<div class="rpt-sub">Gerado em ' + rptE(carimbo) + '. Conferir sempre com o processo.</div></div>' + r.html;
+  qs('rptFolha').innerHTML = '<div class="rpt-cab"><div class="rpt-marca"><img src="/logo/logo-white.png?v=2" alt="" width="34" height="34">Horus</div><h1>' + rptE(rptCfg.titulo) + '</h1>' + (r.sub ? '<div class="rpt-sub">' + rptE(r.sub) + '</div>' : '') + '<div class="rpt-sub">Gerado em ' + rptE(carimbo) + '. Conferir sempre com o processo.</div></div>' + r.html;
 }
 function rptTabela(cols, linhas){
   if (!linhas.length) return '<div class="rpt-vazio">Nada para mostrar.</div>';

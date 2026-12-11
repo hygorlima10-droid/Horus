@@ -9,7 +9,7 @@
      nada de HTML/SVG/script; download sempre autenticado, com `nosniff` e, no PDF aberto no navegador, `sandbox`.
    Rotas (/api/documentos): GET ?cliente=&processo=&categoria=&lixeira=1 · POST (corpo = arquivo; dados em cabeçalhos x-*) ·
    GET /categorias · PUT /categorias (proprietário) · GET /<id> · GET /<id>/arquivo (Range) · PUT /<id> · DELETE /<id> (lixeira) ·
-   POST /<id>/restaurar · DELETE /<id>?definitivo=1 (só proprietário, só o que está na lixeira).
+   POST /<id>/restaurar · POST /grande (+ PUT /grande/<id>/<n>, POST /grande/<id>/concluir, DELETE /grande/<id>: vídeo/áudio até 500 MB em partes) · DELETE /<id>?definitivo=1 (só proprietário, só o que está na lixeira) · GET /copia e POST /copia/agora (proprietário: cópia no 2º bucket).
    ============================================================ */
 import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer, podeExcluir } from './politica.js';
 import { somarOp, r2Bloqueado, avisarUso, MAX_ARQUIVO } from './peticoes.js';
@@ -43,7 +43,17 @@ const TIPOS = {   // tipo detectado → extensões permitidas, content-type de e
   xls: { exts: ['xls'], mime: 'application/vnd.ms-excel', inline: false },
   rtf: { exts: ['rtf'], mime: 'application/rtf', inline: false },
   txt: { exts: ['txt', 'csv'], mime: 'text/plain; charset=utf-8', inline: false },
+  /* D7: vídeo e áudio de prova (o navegador toca direto; arquivos grandes entram em partes, ver `grande`) */
+  mp4: { exts: ['mp4', 'm4v'], mime: 'video/mp4', inline: true, midia: true },
+  mov: { exts: ['mov'], mime: 'video/quicktime', inline: true, midia: true },
+  '3gp': { exts: ['3gp'], mime: 'video/3gpp', inline: true, midia: true },
+  webm: { exts: ['webm'], mime: 'video/webm', inline: true, midia: true },
+  mp3: { exts: ['mp3'], mime: 'audio/mpeg', inline: true, midia: true },
+  m4a: { exts: ['m4a'], mime: 'audio/mp4', inline: true, midia: true },
+  wav: { exts: ['wav'], mime: 'audio/wav', inline: true, midia: true },
+  ogg: { exts: ['ogg', 'oga', 'opus'], mime: 'audio/ogg', inline: true, midia: true },   // WhatsApp grava .opus dentro de Ogg
 };
+export const MAX_GRANDE = 500 * 1024 * 1024, PARTE_GRANDE = 8 * 1024 * 1024;   // vídeo/áudio: até 500 MB, em partes de 8 MB (o R2 exige ao menos 5 MB por parte, menos na última)
 const ascii = (u, ini, s) => { for (let i = 0; i < s.length; i++) if (u[ini + i] !== s.charCodeAt(i)) return false; return true; };
 export function detectarTipo(bytes, ext) {
   const u = new Uint8Array(bytes.byteLength > 8192 ? bytes.slice(0, 8192) : bytes);
@@ -53,6 +63,16 @@ export function detectarTipo(bytes, ext) {
   if (ascii(u, 0, 'GIF87a') || ascii(u, 0, 'GIF89a')) return 'gif';
   if (ascii(u, 0, 'RIFF') && ascii(u, 8, 'WEBP')) return 'webp';
   if (ascii(u, 4, 'ftyp') && ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'heim', 'heis'].some((b) => ascii(u, 8, b))) return 'heic';
+  if (ascii(u, 4, 'ftyp')) {   // contêiner MP4/QuickTime: a extensão decide entre vídeo e áudio, o conteúdo confirma
+    if (ascii(u, 8, 'qt  ')) return ext === 'mov' ? 'mov' : null;
+    if (ascii(u, 8, '3gp') || ascii(u, 8, '3g2')) return ext === '3gp' ? '3gp' : (ext === 'mp4' ? 'mp4' : null);
+    if (ascii(u, 8, 'M4A ') || ascii(u, 8, 'M4B ')) return ext === 'm4a' ? 'm4a' : (ext === 'mp4' ? 'mp4' : null);
+    return ['mp4', 'm4v'].includes(ext) ? 'mp4' : (ext === 'm4a' ? 'm4a' : (ext === 'mov' ? 'mov' : null));
+  }
+  if (u[0] === 0x1a && u[1] === 0x45 && u[2] === 0xdf && u[3] === 0xa3) return ext === 'webm' ? 'webm' : null;
+  if (ascii(u, 0, 'OggS')) return ['ogg', 'oga', 'opus'].includes(ext) ? 'ogg' : null;
+  if (ascii(u, 0, 'RIFF') && ascii(u, 8, 'WAVE')) return ext === 'wav' ? 'wav' : null;
+  if (ext === 'mp3' && (ascii(u, 0, 'ID3') || (u[0] === 0xff && (u[1] & 0xe0) === 0xe0))) return 'mp3';
   if (ascii(u, 0, 'PK\u0003\u0004')) return ext === 'docx' ? 'docx' : (ext === 'xlsx' ? 'xlsx' : null);   // arquivo zip só vale se for Word ou Excel
   if (u[0] === 0xd0 && u[1] === 0xcf && u[2] === 0x11 && u[3] === 0xe0) return ext === 'xls' ? 'xls' : (ext === 'doc' ? 'doc' : null);
   if (ascii(u, 0, '{\\rtf')) return 'rtf';
@@ -102,7 +122,7 @@ const podeAbrir = async (env, auth, esc, d) => ehDono(auth) || quem(auth).papel 
 const podeApagar = (auth, d) => ehDono(auth) || podeExcluir(auth) || (quem(auth).papel === 'advogado' && ehDe(auth, d));
 
 /* o que a tela recebe: nunca a chave do arquivo no R2 */
-const vista = (d, auth, extra) => ({ id: d.id, nome: d.nome, categoria: d.categoria, clienteId: d.clienteId || '', processo: d.processo || '', casoId: d.casoId || '', minutaId: d.minutaId || '', tipo: d.tipo, mime: d.mime, tam: d.tam, sha256: d.sha256, enviadoPor: d.enviadoPor, em: d.em, descricao: d.descricao || '', dataDoDocumento: d.dataDoDocumento || '', assinado: !!d.assinado, status: d.status || 'ativo', excluidoEm: d.excluidoEm || '', excluidoPor: d.excluidoPor || null, podeExcluir: podeApagar(auth, d), ...(extra || {}) });
+const vista = (d, auth, extra) => ({ id: d.id, nome: d.nome, categoria: d.categoria, clienteId: d.clienteId || '', processo: d.processo || '', casoId: d.casoId || '', minutaId: d.minutaId || '', ref: d.ref || '', tipo: d.tipo, mime: d.mime, tam: d.tam, sha256: d.sha256, enviadoPor: d.enviadoPor, em: d.em, descricao: d.descricao || '', dataDoDocumento: d.dataDoDocumento || '', assinado: !!d.assinado, status: d.status || 'ativo', excluidoEm: d.excluidoEm || '', excluidoPor: d.excluidoPor || null, podeExcluir: podeApagar(auth, d), ...(extra || {}) });
 const aviso = (env, ev) => registrar(env, ev);
 const rotuloCat = (cats, id) => (cats.find((c) => c.id === id) || { nome: id }).nome;
 
@@ -124,6 +144,17 @@ export async function documentosRotas(request, env, partes, auth, deps) {
   if (!env.ARQUIVOS) return erro(503, 'sem_r2', 'O armazenamento de arquivos (R2) ainda não está ligado.');
   const m = request.method, id = partes[1] || '', sub = partes[2] || '', url = new URL(request.url);
 
+  /* ----- cópia em 2º bucket (só o proprietário) ----- */
+  if (id === 'copia') {
+    if (!ehDono(auth)) return erro(403, 'forbidden', 'Só o proprietário vê a cópia dos documentos.');
+    if (m === 'GET' && !sub) return json(await estadoCopia(env));
+    if (m === 'POST' && sub === 'agora') { const r = await copiarDocumentos(env); return json({ ...(await estadoCopia(env)), copiadosAgora: r.copiados, falhas: r.falhas }); }
+    return erro(405, 'method', 'Método não permitido.');
+  }
+  /* ----- D7: envio em partes (vídeo/áudio de prova até 500 MB) -----
+     POST /grande {nome, tam, categoria, cliente|caso|processo, minuta?} → { id, parte }  ·  PUT /grande/<id>/<n> (corpo = a parte, de 8 MB) ·
+     POST /grande/<id>/concluir  ·  DELETE /grande/<id> (cancela). O tipo é conferido pelos bytes da 1ª parte; sem `r2` no registro até concluir. */
+  if (id === 'grande') return grande(request, env, partes, auth, deps, u);
   /* ----- categorias ----- */
   if (id === 'categorias') {
     if (m === 'GET') return json({ categorias: await categoriasAtuais(env) });
@@ -154,7 +185,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
       const procsDoCliente = cliente ? await casosDoCliente(env, cliente) : null;
       const itens = [];
       for (const d of todos) {
-        if ((d.status === 'lixeira') !== lixeira) continue;
+        if (d.status === 'enviando' || (d.status === 'lixeira') !== lixeira) continue;
         if (cat && d.categoria !== cat) continue;
         let extra = null;
         if (cliente) { if (d.clienteId === cliente) extra = {}; else if (d.processo && procsDoCliente.has(d.processo)) extra = { doProcesso: d.processo }; else continue; }
@@ -195,7 +226,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
       const sha = hex(await crypto.subtle.digest('SHA-256', bytes));
       await env.ARQUIVOS.put(r2, bytes, { httpMetadata: { contentType: TIPOS[tipo].mime } }); await somarOp(env, 'classeA');
       const dd = cab(request, 'x-data-doc');
-      const d = { id: novoId, nome, categoria, clienteId, casoId, processo, minutaId: txt(cab(request, 'x-minuta'), 64), tipo, mime: TIPOS[tipo].mime, tam: bytes.byteLength, sha256: sha, r2, enviadoPor: { id: u.id, nome: u.nome }, em: new Date().toISOString(), descricao: txt(cab(request, 'x-descricao'), 300), dataDoDocumento: DATA_ISO.test(dd) ? dd : '', assinado: cab(request, 'x-assinado') === '1', status: 'ativo' };
+      const d = { id: novoId, nome, categoria, clienteId, casoId, processo, minutaId: txt(cab(request, 'x-minuta'), 64), ref: txt(cab(request, 'x-ref'), 80), tipo, mime: TIPOS[tipo].mime, tam: bytes.byteLength, sha256: sha, r2, enviadoPor: { id: u.id, nome: u.nome }, em: new Date().toISOString(), descricao: txt(cab(request, 'x-descricao'), 300), dataDoDocumento: DATA_ISO.test(dd) ? dd : '', assinado: cab(request, 'x-assinado') === '1', status: 'ativo' };
       await gravarDoc(env, d);
       await aviso(env, { op: 'criou', colecao: 'documentos', id: d.id, rotulo: 'Documento', titulo: nome + ' (' + rotuloCat(cats, categoria) + ')', proc: processo, ...autorDe(auth) });
       await avisarUso(env, deps);   // aviso ao proprietário se passou de 8 GB
@@ -206,7 +237,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
 
   if (!NOME_ID.test(id)) return erro(400, 'invalid', 'Identificador inválido.');
   const d = await lerDoc(env, id), esc = await escopoDe(env, auth);
-  if (!d || id === ID_CFG || !(await podeAbrir(env, auth, esc, d))) return erro(404, 'not_found', 'Documento não encontrado.');
+  if (!d || id === ID_CFG || d.status === 'enviando' || !(await podeAbrir(env, auth, esc, d))) return erro(404, 'not_found', 'Documento não encontrado.');
   const cats = await categoriasAtuais(env);
 
   /* ----- o arquivo (abrir/baixar) ----- */
@@ -257,6 +288,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
     if (b.dataDoDocumento !== undefined) d.dataDoDocumento = DATA_ISO.test(b.dataDoDocumento) ? b.dataDoDocumento : '';
     if (b.assinado !== undefined) d.assinado = b.assinado === true;
     if (b.minutaId !== undefined) d.minutaId = txt(b.minutaId, 64);
+    if (b.ref !== undefined) d.ref = txt(b.ref, 80);   // D7: ligado a uma publicação (pub:<id>) ou a um passo do processo (passo:<id>)
     if (b.clienteId !== undefined || b.processo !== undefined || b.casoId !== undefined) {   // mudar o vínculo: a pessoa precisa enxergar o destino
       const clienteId = b.clienteId !== undefined ? txt(b.clienteId, 64) : d.clienteId, casoId = b.casoId !== undefined ? txt(b.casoId, 64) : d.casoId;
       const processo = b.processo !== undefined ? (digitos(b.processo).length >= 15 ? digitos(b.processo) : '') : d.processo;
@@ -289,14 +321,107 @@ export async function documentosRotas(request, env, partes, auth, deps) {
   return erro(405, 'method', 'Método não permitido.');
 }
 
+async function grande(request, env, partes, auth, deps, u) {
+  const m = request.method, gid = partes[2] || '', sub = partes[3] || '';
+  if (!gid && m === 'POST') {
+    const b = await request.json().catch(() => ({})), clienteId0 = txt(b.cliente, 64), casoId0 = txt(b.caso, 64), proc0 = digitos(b.processo);
+    if (!clienteId0 && !casoId0 && proc0.length < 15) return erro(400, 'invalid', 'Diga a que cliente ou processo o arquivo pertence.');
+    const nome = nomeLimpo(b.nome), ext = extDe(nome), tam = Math.floor(Number(b.tam) || 0);
+    if (!nome || !ext) return erro(400, 'invalid', 'Dê um nome ao arquivo, com a extensão (por exemplo audiencia.mp4).');
+    if (!Object.values(TIPOS).some((t) => t.midia && t.exts.includes(ext))) return erro(415, 'tipo', 'Arquivos acima de 25 MB só são aceitos se forem vídeo ou áudio (MP4, MOV, 3GP, WEBM, MP3, M4A, WAV, OGG/OPUS).');
+    if (tam <= 0) return erro(400, 'invalid', 'Tamanho do arquivo inválido.');
+    if (tam > MAX_GRANDE) return erro(413, 'quota_exceeded', 'O arquivo passa de 500 MB. Corte ou comprima o vídeo antes de enviar.');
+    if (await r2Bloqueado(env)) return erro(507, 'limite_gratuito', 'O limite gratuito de armazenamento foi atingido. Peça ao proprietário para liberar espaço ou ampliar o plano.');
+    let clienteId = clienteId0, casoId = casoId0, processo = proc0.length >= 15 ? proc0 : '';
+    if (clienteId && !(await lerOutro(env, 'clientes', clienteId))) return erro(404, 'not_found', 'Cliente não encontrado.');
+    if (casoId) {
+      const c = await lerOutro(env, 'casos', casoId); if (!c) return erro(404, 'not_found', 'Inicial não encontrada.');
+      if (!clienteId && Array.isArray(c.clienteIds) && c.clienteIds[0] != null) clienteId = String(c.clienteIds[0]);
+      if (!processo) { const n = digitos(c.numeroProcesso || c.numero); if (n.length >= 15) processo = n; }
+    }
+    const esc = await escopoDe(env, auth);
+    if (!(await ligacaoPermitida(env, auth, esc, { clienteId, casoId, processo }))) return erro(403, 'forbidden', 'Você não tem acesso a este cliente ou processo.');
+    const cats = await categoriasAtuais(env), c0 = txt(b.categoria, 40), categoria = cats.some((c) => c.id === c0) ? c0 : 'outros';
+    const novoId = aleat(), dono = clienteId || (processo ? 'p' + processo : 'avulso'), chave = `doc/${dono}/${novoId}-${chaveSegura(nome)}`;
+    const mp = await env.ARQUIVOS.createMultipartUpload(chave); await somarOp(env, 'classeA');
+    const d = { id: novoId, nome, categoria, clienteId, casoId, processo, minutaId: txt(b.minuta, 64), ref: txt(b.ref, 80), status: 'enviando', tamAlvo: tam, tam: 0, chave, uploadId: mp.uploadId, partes: [], enviadoPor: { id: u.id, nome: u.nome }, em: new Date().toISOString(), descricao: txt(b.descricao, 300) };
+    await gravarDoc(env, d);
+    return json({ id: novoId, parte: PARTE_GRANDE, partes: Math.ceil(tam / PARTE_GRANDE) }, 201);
+  }
+  if (!NOME_ID.test(gid)) return erro(400, 'invalid', 'Identificador inválido.');
+  const d = await lerDoc(env, gid);
+  if (!d || d.status !== 'enviando' || !d.enviadoPor || d.enviadoPor.id !== u.id) return erro(404, 'not_found', 'Envio não encontrado (ele pode ter expirado). Comece o envio de novo.');
+  const mp = () => env.ARQUIVOS.resumeMultipartUpload(d.chave, d.uploadId);
+  if (m === 'DELETE' && !sub) { try { await mp().abort(); } catch (e) { /* já encerrado */ } await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, d.id).run(); return json({ ok: true }); }
+  if (m === 'PUT' && /^\d{1,5}$/.test(sub)) {
+    const n = Number(sub); if (n < 1 || n > Math.ceil(d.tamAlvo / PARTE_GRANDE)) return erro(400, 'invalid', 'Número de parte inválido.');
+    const cl = Number(request.headers.get('content-length') || 0); if (cl > PARTE_GRANDE + 1024) return erro(413, 'quota_exceeded', 'Parte grande demais.');
+    const bytes = await request.arrayBuffer(); if (!bytes.byteLength || bytes.byteLength > PARTE_GRANDE + 1024) return erro(400, 'invalid', 'Parte vazia ou grande demais.');
+    const esperado = n < Math.ceil(d.tamAlvo / PARTE_GRANDE) ? PARTE_GRANDE : d.tamAlvo - PARTE_GRANDE * (n - 1);
+    if (bytes.byteLength !== esperado) return erro(400, 'invalid', 'A parte ' + n + ' veio com ' + bytes.byteLength + ' bytes; esperava ' + esperado + '.');
+    if (n === 1) {   // o tipo vem dos primeiros bytes, nunca do que o navegador diz
+      const tipo = detectarTipo(bytes, extDe(d.nome));
+      if (!tipo || !TIPOS[tipo].midia || !TIPOS[tipo].exts.includes(extDe(d.nome))) { try { await mp().abort(); } catch (e) { /* ok */ } await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, d.id).run(); return erro(415, 'tipo', 'O conteúdo não parece ser um vídeo ou áudio do tipo do arquivo (' + extDe(d.nome) + ').'); }
+      d.tipo = tipo; d.mime = TIPOS[tipo].mime;
+    }
+    const r = await mp().uploadPart(n, bytes); await somarOp(env, 'classeA');
+    d.partes = (d.partes || []).filter((x) => x.n !== n).concat([{ n, etag: r.etag, tam: bytes.byteLength }]); await gravarDoc(env, d);
+    return json({ ok: true, n, enviado: d.partes.reduce((t, x) => t + x.tam, 0) });
+  }
+  if (m === 'POST' && sub === 'concluir') {
+    const total = Math.ceil(d.tamAlvo / PARTE_GRANDE), ps = (d.partes || []).slice().sort((a, b) => a.n - b.n);
+    if (ps.length !== total || ps.some((x, i) => x.n !== i + 1) || !d.tipo) return erro(400, 'invalid', 'Faltam partes do arquivo (' + ps.length + ' de ' + total + '). Tente enviar de novo.');
+    const o = await mp().complete(ps.map((x) => ({ partNumber: x.n, etag: x.etag }))); await somarOp(env, 'classeA');
+    d.r2 = d.chave; d.tam = o.size != null ? o.size : d.tamAlvo; d.status = 'ativo'; d.sha256 = '';
+    delete d.chave; delete d.uploadId; delete d.partes; delete d.tamAlvo; d.em = new Date().toISOString();
+    await gravarDoc(env, d);
+    const cats = await categoriasAtuais(env);
+    await aviso(env, { op: 'criou', colecao: 'documentos', id: d.id, rotulo: 'Documento', titulo: d.nome + ' (' + rotuloCat(cats, d.categoria) + ')', proc: d.processo, ...autorDe(auth) });
+    await avisarUso(env, deps);
+    return json(vista(d, auth), 201);
+  }
+  return erro(405, 'method', 'Método não permitido.');
+}
+
 async function apagarDeVez(env, d) {
-  if (d.r2) { await env.ARQUIVOS.delete(d.r2); await somarOp(env, 'classeA'); }
+  if (d.r2) { await env.ARQUIVOS.delete(d.r2); await somarOp(env, 'classeA'); if (env.ARQUIVOS_COPIA && d.copiadoEm) { try { await env.ARQUIVOS_COPIA.delete(d.r2); } catch (e) { console.error('cópia do documento', e); } } }
   await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, d.id).run();
 }
+/* ---------- D5: cópia dos arquivos em um 2º bucket (binding ARQUIVOS_COPIA, opcional) ----------
+   Como a chave do arquivo é imutável, cada arquivo é copiado UMA vez (o registro ganha `copiadoEm`). Roda todo dia depois da limpeza (em lotes, para não passar do tempo do Worker)
+   e sob demanda ("Copiar agora" nas Configurações). Sem o 2º bucket ligado, nada acontece e a tela avisa que a cópia não está ligada. A cópia entra no medidor do R2 (FONTES_R2). */
+export async function copiarDocumentos(env, { max = 25, bytesMax = 120 * 1024 * 1024 } = {}) {
+  if (!env.ARQUIVOS || !env.ARQUIVOS_COPIA) return { ligada: false, copiados: 0, faltam: 0, falhas: 0 };
+  let copiados = 0, bytes = 0, falhas = 0, faltam = 0;
+  for (const d of await todosDocs(env)) {
+    if (!d.r2 || d.copiadoEm) continue;
+    if (copiados >= max || bytes >= bytesMax) { faltam++; continue; }
+    try {
+      const o = await env.ARQUIVOS.get(d.r2); if (!o) { falhas++; continue; }
+      await env.ARQUIVOS_COPIA.put(d.r2, o.body, { httpMetadata: o.httpMetadata, customMetadata: { sha256: String(d.sha256 || '') } });
+      await somarOp(env, 'classeB'); await somarOp(env, 'classeA');
+      const atual = await lerDoc(env, d.id); if (atual) { atual.copiadoEm = new Date().toISOString(); await gravarDoc(env, atual); }
+      copiados++; bytes += d.tam || 0;
+    } catch (e) { falhas++; console.error('cópia do documento', d.id, e); }
+  }
+  return { ligada: true, copiados, faltam, falhas };
+}
+export async function estadoCopia(env) {
+  const todos = (await todosDocs(env)).filter((d) => d.r2);
+  const copiados = todos.filter((d) => d.copiadoEm).length, ultima = todos.map((d) => d.copiadoEm || '').sort().pop() || '';
+  return { ligada: !!env.ARQUIVOS_COPIA, total: todos.length, copiados, faltam: todos.length - copiados, ultima };
+}
+
 /* limpeza diária: o que ficou mais de 30 dias na lixeira é apagado de vez (arquivo e registro) */
 export async function limparDocumentos(env) {
   if (!env.ARQUIVOS) return 0;
   const limite = Date.now() - DIAS_LIXEIRA * 864e5; let n = 0;
-  for (const d of await todosDocs(env)) if (d.status === 'lixeira' && d.excluidoEm && Date.parse(d.excluidoEm) < limite) { await apagarDeVez(env, d); n++; }
+  for (const d of await todosDocs(env)) {
+    if (d.status === 'lixeira' && d.excluidoEm && Date.parse(d.excluidoEm) < limite) { await apagarDeVez(env, d); n++; }
+    else if (d.status === 'enviando' && Date.parse(d.em) < Date.now() - 864e5) {   // envio em partes abandonado: libera o que ficou guardado pela metade
+      try { await env.ARQUIVOS.resumeMultipartUpload(d.chave, d.uploadId).abort(); } catch (e) { /* já encerrado */ }
+      await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, d.id).run(); n++;
+    }
+  }
   return n;
 }

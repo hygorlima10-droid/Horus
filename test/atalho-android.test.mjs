@@ -14,7 +14,10 @@ check(r.status === 303 && /\/\?compartilhado=2$/.test(r.headers.get('location'))
 let c = await api('ana', '/api/recebidos'); check(c.j.itens.length === 2 && c.j.itens.some((x) => x.nome === 'Nubank_2026-12-02.csv'), 'os arquivos caem na caixa da Ana');
 c = await api('dono', '/api/recebidos'); check(!c.j.itens.some((x) => x.nome === 'Nubank_2026-12-02.csv'), 'o proprietário não vê a caixa da Ana');
 r = await compartilha('caio', [['x.pdf', 'application/pdf', '%PDF-1.4']]);
-check(r.status === 303 && /compartilhado=0/.test(r.headers.get('location')) && /motivo=/.test(r.headers.get('location')), 'estagiário: não recebe (volta com o motivo)');
+check(r.status === 303 && /compartilhado=1/.test(r.headers.get('location')), 'estagiário: recebe (vai para a caixa dele, para guardar em Documentos)');
+c = await api('caio', '/api/recebidos'); check(c.j.itens.length === 1 && c.j.itens[0].nome === 'x.pdf', 'a caixa do estagiário tem o arquivo');
+check((await api('ana', '/api/recebidos')).j.itens.every((x) => x.nome !== 'x.pdf'), 'a Ana não vê a caixa do estagiário');
+const dcaio = await fetch(B + '/api/recebidos/' + c.j.itens[0].id, { method: 'DELETE', headers: { cookie: 'sessao=' + TOK.caio } }); check(dcaio.status === 200, 'o estagiário apaga o recebido depois de guardar');
 r = await compartilha(null, [['x.pdf', 'application/pdf', '%PDF-1.4']]);
 check(r.status === 303 && /\/login/.test(r.headers.get('location')), 'sem sessão: vai para o login (nada é guardado)');
 r = await compartilha('dono', []);

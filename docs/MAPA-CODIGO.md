@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (39522 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (39822 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -15,7 +15,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
-| arquivos.js | 293 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
+| arquivos.js | 588 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
 | atalho.js | 155 | atl | ATALHO DO IPHONE — Configurações › Atalho do iPhone |
 | atendimentos.js | 713 | at | ATENDIMENTOS: gravar a reunião com o cliente, guardar o áudio, transcrever e gerar a "Ficha de atendimento". |
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
@@ -70,11 +70,11 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | pendencias.js | 56 | pd | PENDÊNCIAS — Onda 2 da auditoria |
 | pergunte.js | 438 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
-| peticoes.js | 283 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
+| peticoes.js | 284 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
 | processos.js | 1180 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
-| proximos-passos.js | 333 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
-| publicacoes.js | 1008 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
+| proximos-passos.js | 334 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
+| publicacoes.js | 1009 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
 | quadros.js | 108 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 304 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
 | redistribuir.js | 163 |  | Redistribuir saldo — parcelas dos honorários (ficha da Inicial) e do Acordo. |
@@ -106,8 +106,8 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/conversa.js | 178 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
-| src/documentos.js | 302 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
-| src/index.js | 807 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/documentos.js | 427 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
+| src/index.js | 806 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
@@ -116,12 +116,12 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/paginas.js | 44 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
-| src/peticoes.js | 430 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
+| src/peticoes.js | 431 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
 | src/planilha.js | 17 | Planilha do Google (Controle de Petições): a ligação foi DESATIVADA por decisão do dono (9/12) — hoje as taref |
 | src/politica.js | 274 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |
 | src/responsaveis.js | 156 | Advogados responsáveis (Fase 5, etapa 5.4): |
-| src/restauracao.js | 178 | Restauração segura de backup (rotas /api/restaurar/...). |
+| src/restauracao.js | 182 | Restauração segura de backup (rotas /api/restaurar/...). |
 | src/resumo-atendimento.js | 151 | FICHA DE ATENDIMENTO: resumo do caso narrado pelo cliente, feito a partir da transcrição. |
 | src/transcricao.js | 64 | TRANSCRIÇÃO DE ÁUDIO (atendimentos): provedores intercambiáveis. |
 | src/usuarios.js | 117 | Usuários e convites (Fase 5, etapa 5.2): rotas /api/usuarios, só do proprietário. |

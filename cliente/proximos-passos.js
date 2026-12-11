@@ -90,6 +90,7 @@ function ppCartao(p, semProc){
     '<div class="pp-x">' + escapeHtml(p.titulo || '') + '</div>' +
     (p.detalhe ? '<div class="pp-s">' + escapeHtml(p.detalhe) + '</div>' : '') +
     ((p.status === 'ajustar' || p.status === 'duvida') && p.nota ? '<div class="pp-nota"><b>' + (p.status === 'duvida' ? 'Dúvida' : 'Ajustar') + ':</b> ' + escapeHtml(p.nota) + '</div>' : '') +
+    ((typeof dkAnexoHtml === 'function') ? dkAnexoHtml('passo:' + p.id, p.processo) : '') +
     '<div class="pp-q">' + escapeHtml(ppQuem(p)) + '</div><div class="pp-m">' + meta + '</div>' +
     (b ? '<div class="pp-b">' + b + '</div>' : '') + '</div>';
 }

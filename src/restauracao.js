@@ -11,6 +11,9 @@ import { canon, registrar } from './auditoria.js';
 const NOME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const MAX_DOC = 900 * 1024, MAX_PROBLEMAS = 8, GUARDAR_COPIAS = 5, PARTE_B64 = 700 * 1024, LOTE = 90;
 const COL_COPIAS = '_seguranca', COL_ESPERA = '_restaurar';
+/* as áreas reservadas (_x) ficam fora do backup, EXCETO os dados dos documentos (nome, categoria, vínculo, hash): sem eles os arquivos do R2 ficariam sem dono */
+export const COL_NO_BACKUP = '_documentos';
+export const SQL_NO_BACKUP = "(colecao NOT LIKE '\\_%' ESCAPE '\\' OR colecao = '" + COL_NO_BACKUP + "') AND colecao NOT LIKE '%@%'";
 
 /* chave no arquivo do app → coleção no banco, forma (lista de registros com id, ou mapa id → registro) e nome para a tela */
 export const COLECOES_APP = [
@@ -18,7 +21,7 @@ export const COLECOES_APP = [
   ['clientes', 'clientes', 'lista', 'clientes'], ['despesas', 'despesas', 'lista', 'despesas'], ['receitasManuais', 'receitasManuais', 'lista', 'receitas'],
   ['saldos', 'saldos', 'mapa', 'saldos'], ['metas', 'metas', 'lista', 'metas'], ['extratos', 'extratos', 'lista', 'extratos do banco'],
   ['obraMov', 'obraMov', 'lista', 'lançamentos da obra'], ['processos', 'processos', 'lista', 'processos'], ['agenda', 'agenda', 'lista', 'itens da agenda'],
-  ['pecasAprendidas', 'pecasAprendidas', 'lista', 'peças aprendidas'], ['calculos', 'calculos', 'lista', 'cálculos de atualização'], ['escritorio', 'escritorio', 'lista', 'escritório e advogados'], ['minutas', 'minutas', 'lista', 'minutas'], ['proximosPassos', 'proximosPassos', 'lista', 'próximos passos'], ['conversas', 'conversas', 'lista', 'conversas'], ['delegadas', 'delegadas', 'lista', 'tarefas delegadas'], ['config', 'config', 'mapa', 'configurações'], ['configDono', 'configDono', 'mapa', 'configurações do proprietário'],
+  ['pecasAprendidas', 'pecasAprendidas', 'lista', 'peças aprendidas'], ['calculos', 'calculos', 'lista', 'cálculos de atualização'], ['escritorio', 'escritorio', 'lista', 'escritório e advogados'], ['minutas', 'minutas', 'lista', 'minutas'], ['documentos', '_documentos', 'lista', 'dados dos documentos'], ['proximosPassos', 'proximosPassos', 'lista', 'próximos passos'], ['conversas', 'conversas', 'lista', 'conversas'], ['delegadas', 'delegadas', 'lista', 'tarefas delegadas'], ['config', 'config', 'mapa', 'configurações'], ['configDono', 'configDono', 'mapa', 'configurações do proprietário'],
 ];
 const NOME_DA_COLECAO = Object.fromEntries(COLECOES_APP.map((c) => [c[1], c[3]]));
 
@@ -36,9 +39,10 @@ export function lerArquivo(corpo) {
   if (!ehObjeto(corpo)) return { docs, colecoes, problemas: ['Este arquivo não parece um backup deste sistema.'] };
   if (corpo.versao !== undefined && Number(corpo.versao) !== 1) prob('Este backup foi gerado por uma versão diferente do sistema (versão ' + corpo.versao + '). Não é seguro restaurá-lo aqui.');
   const add = (col, id, dados, nome) => {
-    if (!NOME.test(col)) { prob('Coleção inválida no arquivo: ' + String(col).slice(0, 40)); return; }
-    if (col.startsWith('_')) { prob('O arquivo tem registros de uma área reservada do sistema (' + col + ').'); return; }
-    if (!NOME.test(String(id))) { prob('A lista de ' + nome + ' tem um identificador inválido: ' + String(id).slice(0, 40)); return; }
+    const doc = col === COL_NO_BACKUP;
+    if (!doc && !NOME.test(col)) { prob('Coleção inválida no arquivo: ' + String(col).slice(0, 40)); return; }
+    if (col.startsWith('_') && !doc) { prob('O arquivo tem registros de uma área reservada do sistema (' + col + ').'); return; }
+    if (!NOME.test(String(id)) && !(doc && id === '_cfg')) { prob('A lista de ' + nome + ' tem um identificador inválido: ' + String(id).slice(0, 40)); return; }
     if (!ehObjeto(dados)) { prob('A lista de ' + nome + ' tem um registro inválido (' + String(id).slice(0, 30) + ').'); return; }
     const k = col + '|' + id;
     if (docs.has(k)) { prob('A lista de ' + nome + ' tem registros repetidos (' + String(id).slice(0, 30) + ').'); return; }
@@ -102,7 +106,7 @@ const carimbo = () => new Date().toISOString().replace(/\D/g, '').slice(0, 17); 
 const gravar = (env, colecao, id, dados) => env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(colecao, id, JSON.stringify(dados), Date.now());
 /* cópia de segurança de tudo (menos as áreas reservadas do sistema), guardada no banco em partes comprimidas; ficam as últimas GUARDAR_COPIAS */
 export async function copiaDeSeguranca(env, motivo) {
-  const { results } = await env.DB.prepare("SELECT colecao, id, dados FROM docs WHERE colecao NOT LIKE '\\_%' ESCAPE '\\' AND colecao NOT LIKE '%@%' ORDER BY colecao, id").all();
+  const { results } = await env.DB.prepare("SELECT colecao, id, dados FROM docs WHERE " + SQL_NO_BACKUP + " ORDER BY colecao, id").all();
   const docs = results.map((r) => ({ colecao: r.colecao, id: r.id, dados: JSON.parse(r.dados) }));
   const b64 = await gzipB64(JSON.stringify({ versao: 1, exportadoEm: new Date().toISOString(), docs }));
   const id = carimbo(), total = Math.ceil(b64.length / PARTE_B64) || 1, em = new Date().toISOString();
@@ -139,7 +143,7 @@ async function trocar(env, docs, colecoes, tudo) {
     if (n.n !== docs.size) throw new Error('A gravação na área de espera ficou incompleta (' + n.n + ' de ' + docs.size + ').');
   } catch (e) { await env.DB.prepare('DELETE FROM docs WHERE colecao = ?').bind(COL_ESPERA).run().catch(() => {}); throw e; }
   const nomes = [...colecoes];
-  const apaga = tudo ? env.DB.prepare("DELETE FROM docs WHERE colecao NOT LIKE '\\_%' ESCAPE '\\' AND colecao NOT LIKE '%@%'") : env.DB.prepare('DELETE FROM docs WHERE colecao IN (' + nomes.map(() => '?').join(',') + ')').bind(...nomes);
+  const apaga = tudo ? env.DB.prepare('DELETE FROM docs WHERE ' + SQL_NO_BACKUP) : env.DB.prepare('DELETE FROM docs WHERE colecao IN (' + nomes.map(() => '?').join(',') + ')').bind(...nomes);
   await env.DB.batch([   // uma única operação: se qualquer parte falhar, nada muda
     apaga,
     env.DB.prepare("INSERT INTO docs (colecao,id,dados,atualizado) SELECT substr(id,1,instr(id,'|')-1), substr(id,instr(id,'|')+1), dados, ? FROM docs WHERE colecao = ?").bind(agora, COL_ESPERA),

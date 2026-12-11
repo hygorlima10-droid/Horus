@@ -250,7 +250,8 @@ function ptUsoAbrir(){
       '<div class="pt-linha ptu-partes">' + Object.keys(u.partes || {}).map(function(k){ var x = u.partes[k]; return '<div class="ptu-p"><span>' + escapeHtml(x.rotulo) + '</span><b>' + ptTam(x.bytes) + '</b></div>'; }).join('') + '</div>' +
       ptBarra('Gravações no mês (envios)', u.classeA, u.limiteA, u.classeA.toLocaleString('pt-BR') + ' de ' + u.limiteA.toLocaleString('pt-BR')) +
       ptBarra('Leituras no mês (downloads)', u.classeB, u.limiteB, u.classeB.toLocaleString('pt-BR') + ' de ' + u.limiteB.toLocaleString('pt-BR')) +
-      '<div class="pt-linha" style="margin-top:10px">' + u.arquivos + (u.arquivos === 1 ? ' arquivo guardado' : ' arquivos guardados') + '. Limite gratuito do R2: 10 GB guardados, 1 milhão de gravações e 10 milhões de leituras por mês. Soma petições, áudios de atendimentos e extratos recebidos. Ao protocolar, só a versão final de cada petição é mantida.</div>';
+      '<div class="pt-linha" style="margin-top:10px">' + u.arquivos + (u.arquivos === 1 ? ' arquivo guardado' : ' arquivos guardados') + '. Limite gratuito do R2: 10 GB guardados, 1 milhão de gravações e 10 milhões de leituras por mês. Soma petições, áudios de atendimentos, documentos dos clientes e extratos recebidos. Ao protocolar, só a versão final de cada petição é mantida.</div>';
+    try{ if (typeof dkCopiaMontar === 'function') dkCopiaMontar(qs('overlayPetUsoC')); }catch(e){}
   }).catch(function(e){ qs('overlayPetUsoC').innerHTML = '<div class="pt-nota pt-nota-verm">' + escapeHtml(e.message) + '</div>'; });
 }
 /* ---------- ligações ---------- */

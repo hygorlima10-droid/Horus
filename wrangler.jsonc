@@ -12,6 +12,10 @@
   "ai": { "binding": "AI" },
   "r2_buckets": [
     { "binding": "ARQUIVOS", "bucket_name": "horus-peticoes" }
+    /* Cópia dos documentos em um 2º bucket (D5). Para ligar: crie o bucket "horus-documentos-copia" no painel da Cloudflare (R2) e troque a linha acima por:
+       { "binding": "ARQUIVOS", "bucket_name": "horus-peticoes" },
+       { "binding": "ARQUIVOS_COPIA", "bucket_name": "horus-documentos-copia" }
+       Sem o bucket criado, o deploy falha; por isso a ligação fica desligada até o bucket existir. O código já funciona com ou sem ela. */
   ],
   "triggers": { "crons": ["0 11 * * 1", "0 13 * * *", "0 15,17,19,21 * * *"] },
   "observability": { "enabled": true }
