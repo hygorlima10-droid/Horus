@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (41234 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (41255 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -87,7 +87,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | revisao-diario.js | 218 |  | Revisão de ligações assistida pelo Diário Oficial. |
 | revisoes.js | 202 |  | Aba REVISÕES (menu lateral): um lugar só para tudo que está em conferência. |
 | saude.js | 433 | sd | SAÚDE DOS DADOS — Configurações › Saúde dos dados. |
-| scanner.js | 619 | sc | ESCANEADOR — "Scanner › Escanear documento": a câmera do celular vira um scanner. |
+| scanner.js | 640 | sc | ESCANEADOR — "Scanner › Escanear documento": a câmera do celular vira um scanner. |
 | seguranca.js | 178 | sg | LIXEIRA E REGISTRO DE AÇÕES — telas de Configurações |
 | simulador.js | 226 | sim | SIMULADOR FINANCEIRO — Fase 3, etapa 3.6 (Análises > Simulador; proprietário, advogado e familiar) |
 | tela-iphone.js | 19 |  | TELA DO IPHONE (app na tela de início, 1/12): depois de fechar o teclado, o Safari às vezes deixa a "área da p |

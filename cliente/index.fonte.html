@@ -35436,15 +35436,28 @@ function scForma(q){
   return f;
 }
 /* a borda do quadrilátero separa mesmo duas cores? (fração dos pontos de cada lado com diferença dentro×fora; devolve { lados:[4], media }) */
+function scCorPagina(q, R, G, B, sw, sh){   /* cor típica do miolo do quadrilátero (mediana de uma grade de pontos) */
+  var xs = [], rs = [], gs = [], bs = [], i, j, N = 18;
+  for (i = 0; i < N; i++) for (j = 0; j < N; j++){
+    var u = 0.1 + 0.8 * (i + 0.5) / N, v = 0.1 + 0.8 * (j + 0.5) / N, tx = q[0][0] + (q[1][0] - q[0][0]) * u, ty = q[0][1] + (q[1][1] - q[0][1]) * u, bx = q[3][0] + (q[2][0] - q[3][0]) * u, by = q[3][1] + (q[2][1] - q[3][1]) * u;
+    var x = Math.round(tx + (bx - tx) * v), y = Math.round(ty + (by - ty) * v); if (x < 0 || y < 0 || x >= sw || y >= sh) continue;
+    var p = y * sw + x; rs.push(R[p]); gs.push(G[p]); bs.push(B[p]);
+  }
+  var md = function(a){ a.sort(function(m, n){ return m - n; }); return a.length ? a[a.length >> 1] : 0; };
+  return [md(rs), md(gs), md(bs)];
+}
+/* a borda do quadrilátero é mesmo a borda de uma folha? Em cada ponto dos 4 lados: por dentro a cor é a da folha e por fora é outra (um corte no meio de um carpete não passa) */
 function scBordas(q, R, G, B, sw, sh){
-  var lados = [], s, t;
+  var lados = [], s, t, pc = scCorPagina(q, R, G, B, sw, sh);
+  var dc = function(e, n){ return Math.hypot(e[0] / n - pc[0], e[1] / n - pc[1], e[2] / n - pc[2]) / 255; };
+  var cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
   for (s = 0; s < 4; s++){
     var P = q[s], Q = q[(s + 1) % 4], dx = Q[0] - P[0], dy = Q[1] - P[1], ln = Math.hypot(dx, dy) || 1, nx = dy / ln, ny = -dx / ln;
-    var cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
     if ((P[0] + dx / 2 - cx) * nx + (P[1] + dy / 2 - cy) * ny < 0){ nx = -nx; ny = -ny; }   /* normal para fora */
     var ok = 0, tot = 0, N = 28;
     for (t = 0; t < N; t++){
-      var u = 0.06 + 0.88 * t / (N - 1), bx = P[0] + dx * u, by = P[1] + dy * u, ei = [0, 0, 0], eo = [0, 0, 0], ni = 0, no = 0, dd, c;
+      var u = 0.06 + 0.88 * t / (N - 1), bx = P[0] + dx * u, by = P[1] + dy * u, ei = [0, 0, 0], eo = [0, 0, 0], ef = [0, 0, 0], ni = 0, no = 0, nf = 0, dd;
+      for (dd = 9; dd <= 12; dd += 1.5){ var xf = Math.round(bx - nx * dd), yf = Math.round(by - ny * dd); if (xf >= 0 && xf < sw && yf >= 0 && yf < sh){ var pf = yf * sw + xf; ef[0] += R[pf]; ef[1] += G[pf]; ef[2] += B[pf]; nf++; } }
       for (dd = 1.5; dd <= 4.5; dd += 1.5){
         var xi = Math.round(bx - nx * dd), yi = Math.round(by - ny * dd), xo = Math.round(bx + nx * dd), yo = Math.round(by + ny * dd);
         if (xi >= 0 && xi < sw && yi >= 0 && yi < sh){ var pi = yi * sw + xi; ei[0] += R[pi]; ei[1] += G[pi]; ei[2] += B[pi]; ni++; }
@@ -35452,9 +35465,10 @@ function scBordas(q, R, G, B, sw, sh){
       }
       tot++;
       if (!ni) continue;
-      if (!no){ ok += 0.3; continue; }   /* a borda da foto: a folha pode continuar para fora */
+      var dentro = nf ? Math.hypot(ei[0] / ni - ef[0] / nf, ei[1] / ni - ef[1] / nf, ei[2] / ni - ef[2] / nf) / 255 < 0.12 : true;   /* por dentro, a cor da folha segue igual (mesmo com sombra) */
+      if (!no){ if (dentro) ok += 0.3; continue; }   /* a borda da foto: a folha pode continuar para fora */
       var df = Math.hypot(ei[0] / ni - eo[0] / no, ei[1] / ni - eo[1] / no, ei[2] / ni - eo[2] / no) / 255;
-      if (df > 0.07) ok += 1;
+      if (dentro && df > 0.07) ok += 1;
     }
     lados.push(ok / Math.max(1, tot));
   }
@@ -35485,6 +35499,13 @@ function scAuto(cv){
     [2, 3, 4, 5, 6].forEach(function(kk){
       var lab = scGrupos(R, G, B, L, n, kk);
       for (j = 0; j < kk; j++) mascaras.push(mk(function(q){ return lab[q] === j; }));
+    });
+    /* cor "pura" (sem o efeito de luz e sombra): separa a folha amarela/rosa da mesa quando a sombra muda o brilho de um lado a outro */
+    var Rc = new Float32Array(n), Gc = new Float32Array(n), Bc = new Float32Array(n);
+    for (i = 0; i < n; i++){ var sm = R[i] + G[i] + B[i] + 30; Rc[i] = 700 * R[i] / sm; Gc[i] = 700 * G[i] / sm; Bc[i] = 0.35 * L[i]; }
+    [3, 4, 5].forEach(function(kk){
+      var lab2 = scGrupos(Rc, Gc, Bc, Bc, n, kk);
+      for (j = 0; j < kk; j++) mascaras.push(mk(function(q){ return lab2[q] === j; }));
     });
     var melhor = null, nota = 0.16;
     mascaras.forEach(function(Mk,mi){
