@@ -767,3 +767,7 @@ Deck antes×depois publicado (Artifact) a partir de `test/esbocos-minimalismo.te
 - Guarda: `test/juridico-enxuto.test.mjs` (≤ 30 palavras de legenda fixa por tela jurídica, 1280 e 390 px; textos removidos; "i" de Delegadas; mecanismo `data-ii`).
 - Medição (`auditoria-minimalismo`, 1280 px, todas as abas/sub-abas): palavras de legenda somadas 966 → 747 (−23%); pior tela 53 → 40. Correção junto: em Análises o que é contagem (arquivados sem resultado, audiências no período) continua à vista (`panCard(titulo, corpo, nota, dado)`).
 - Testes: grupo das telas tocadas 26/26 (financas-enxutas, juridico-enxuto, agenda-enxuta, info, analises*, delegadas*, publicacoes*, processos*, minutas*, escritorio, usuarios, atualizacao, configuracoes, toque, fichas) e `verificar:rapido` 22/22.
+
+## 2026-12-11 — Ajustes vindos de prints do iPhone
+- Agenda › Editar item (audiência): a Hora vazava para fora do cartão "Quando" no iPhone, porque `cliente/agenda.js` (~822) trocava a grade por `1fr 1fr` (largura mínima própria dos campos de data/hora no Safari). Agora `minmax(0,1fr) minmax(0,1fr)`. Guarda em `test/agenda.test.mjs` (390 px: Hora dentro do cartão). Obs.: o Chromium dos testes não reproduz o vazamento do Safari; a guarda confere a regra e a geometria.
+- Processos › Análises: números dos 4 cartões usavam `--t8` (36 px) e tamanhos soltos no valor em R$; agora o mesmo padrão dos cartões dos módulos (`.md-v`: `clamp(1.02rem,4.6vw,1.28rem)`, peso 800). `cliente/analises.js` (`.pan-kpi b`).

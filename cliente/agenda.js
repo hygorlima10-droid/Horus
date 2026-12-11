@@ -819,7 +819,7 @@ function agAjustarCampos(){
   if (qs('age_ses_box')){ qs('age_ses_box').style.display = sesOn ? '' : 'none'; qs('age_ses_insc').style.display = (sesOn && qs('age_ses_sust').checked) ? '' : 'none'; }
   if (sesOn) qs('age_data_l').textContent = 'Data da sessão';
   qs('age_prot_box').style.display = (t === 'prazo' && qs('age_sit').value === 'feito') ? '' : 'none';
-  qs('age_data').closest('.pb-dois').style.gridTemplateColumns = t === 'audiencia' ? '1fr 1fr' : '1fr';
+  qs('age_data').closest('.pb-dois').style.gridTemplateColumns = t === 'audiencia' ? 'minmax(0,1fr) minmax(0,1fr)' : 'minmax(0,1fr)';   /* minmax(0,…): no iPhone o campo de data/hora tem largura mínima própria e com só "1fr" a Hora vazava para fora do cartão */
   try{ rpEdAtualizar(); }catch(e){}
 }
 function agPresetAvisos(a){ var s = JSON.stringify(a || AG_PADRAO); return s === '[1,0]' ? 'umdia' : (s === '[0]' ? 'dia' : (s === '[]' ? 'nenhum' : 'padrao')); }
