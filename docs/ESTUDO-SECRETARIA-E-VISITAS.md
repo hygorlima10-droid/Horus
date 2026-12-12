@@ -29,3 +29,12 @@ S0 papel `secretaria` (servidor + convite + tela Usuários + visões e testes de
 4. Campos da visita (seção 2) e lista de motivos: está bom? Falta algo (ex.: "veio com quem", "documento deixado")?
 5. Relatório: toda segunda de manhã? Quem recebe o aviso? Prazo de guarda dos dados (12 meses)?
 6. Murilo vai **entrar no app** (qual papel?) ou recebe só o relatório impresso/WhatsApp?
+
+## 5. Decisões do dono (12/12) e o que foi feito
+1. **Processos liberado**; ela não vê Publicações, Iniciais, Revisões, Próximos passos, Termos de acordo, Alvarás, Atualização nem as finanças pessoais; configuração e Central só do que cabe a ela.
+2. **Cobrança:** só lembra e anota; marcar recebido é só do advogado e do proprietário.
+3. Vê documentos do cliente, a lista completa de clientes e as minutas.
+4. Campos da visita aprovados; botão "Registrar visita" **sem "+"**.
+5. **Relatório do dia obrigatório** no fim do expediente (aviso na Central de atenção se não for enviado); relatório semanal opcional (a pedido de um advogado); dados guardados **6 meses**.
+6. Murilo sem perfil por enquanto (só recebe); o relatório se chama só "Relatório de visitas".
+Implementado em 12/12 (ver `docs/DECISOES.md`, "PERFIL SECRETÁRIA"). Fica a confirmar: leitura das Iniciais só para a cobrança, edição do cadastro do processo, e o "enviar" ser por Compartilhar/WhatsApp (o app não manda e-mail).

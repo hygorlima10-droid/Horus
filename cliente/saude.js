@@ -8,7 +8,7 @@
    - As dispensas são da PESSOA, iguais no celular e no computador (guardadas no servidor, em /api/saude; cada aparelho também guarda uma cópia).
    ============================================================ */
 var SD_ABAS = [['fin', 'Finanças'], ['jur', 'Jurídico'], ['eq', 'Equipe'], ['sis', 'Sistema']];
-var SD_POR_PAPEL = { proprietario: ['fin', 'jur', 'eq', 'sis'], advogado: ['fin', 'jur'], estagiario: ['eq'], familiar: ['fin'] };
+var SD_POR_PAPEL = { proprietario: ['fin', 'jur', 'eq', 'sis'], advogado: ['fin', 'jur'], estagiario: ['eq'], secretaria: ['eq'], familiar: ['fin'] };
 var sdS = { aba: '', res: null, quando: 0, aberto: {}, todos: {}, mostrarDisp: false, rodando: false, backup: undefined, pendRecarga: false };
 
 function sdPapel(){ var e = window.__horusEu || {}; return e.papel || 'proprietario'; }

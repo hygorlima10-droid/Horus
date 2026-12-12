@@ -231,7 +231,7 @@ async function montar(env, modelo, dadosEntrada) {
 
 export async function minutasRotas(request, env, partes, auth) {
   const papel = auth && auth.usuario ? auth.usuario.papel : 'proprietario', dono = papel === 'proprietario';
-  if (!dono && papel !== 'advogado' && papel !== 'estagiario') return erro(403, 'forbidden', 'Só a equipe do escritório gera minutas.');
+  if (!dono && papel !== 'advogado' && papel !== 'estagiario' && papel !== 'secretaria') return erro(403, 'forbidden', 'Só a equipe do escritório gera minutas.');
   const sub = partes[1], met = request.method;
   if (sub === 'perfis') {   // os dados do escritório e dos advogados para montar a minuta, SEM a imagem da assinatura (o servidor a embute sozinho na hora de gerar): é o que o estagiário lê
     if (met !== 'GET') return erro(405, 'method', 'Método não permitido.');

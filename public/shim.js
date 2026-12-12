@@ -11,7 +11,7 @@
     if (j && j.papel) { EU.papel = j.papel; EU.nome = j.nome; EU.id = j.id; EU.oabs = j.oabs || []; EU.permissoes = j.permissoes || {}; EU.modulos = j.modulos || []; }
     window.__papel = EU.papel;
     var h = document.documentElement.classList, so = EU.papel !== 'proprietario';
-    h.toggle('so-central', so); h.toggle('papel-advogado', EU.papel === 'advogado'); h.toggle('papel-estagiario', EU.papel === 'estagiario');
+    h.toggle('so-central', so); h.toggle('papel-advogado', EU.papel === 'advogado'); h.toggle('papel-estagiario', EU.papel === 'estagiario'); h.toggle('papel-secretaria', EU.papel === 'secretaria');
     h.toggle('papel-familiar', EU.papel === 'familiar'); h.toggle('fam-obra', EU.papel === 'familiar' && EU.modulos.indexOf('obra') >= 0); h.toggle('fam-fin', EU.papel === 'familiar' && EU.modulos.indexOf('financas') >= 0);
     h.toggle('sem-totais', so && !EU.permissoes.verTotais);
   }).catch(function () { }).then(function () { EU.pronto = true; try { window.dispatchEvent(new CustomEvent('horus-eu')); } catch (e) { } });

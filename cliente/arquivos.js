@@ -10,7 +10,7 @@ function dkLimite(nome){ return dkEhMidia(nome) ? DK_MAX_GRANDE : DK_MAX_DOC; }
 function dkEhMidia(nome){ return /\.(mp4|m4v|mov|3gp|webm|mp3|m4a|wav|ogg|oga|opus)$/i.test(String(nome || '')); }
 var dkS = { q: {}, qt: {}, fotos: {}, zip: {}, cats: [], lista: {}, t: {}, carregado: {}, carregando: {}, filtro: {}, lix: {}, enviando: {}, msg: {}, ren: '', cat: '', exc: '', ap: '' };
 
-function dkPode(){ try{ var p = ppPapel(); return !!window.__SERVIDOR && (p === 'proprietario' || p === 'advogado' || p === 'estagiario'); }catch(e){ return false; } }
+function dkPode(){ try{ var p = ppPapel(); return !!window.__SERVIDOR && (p === 'proprietario' || p === 'advogado' || p === 'estagiario' || p === 'secretaria'); }catch(e){ return false; } }
 function dkPodeLixeira(){ try{ if (ppDono()) return true; var e = window.__horusEu; return !!(e && e.permissoes && e.permissoes.excluir); }catch(e){ return false; } }
 function dkEscCli(id){ return 'c:' + id; }
 function dkEscProc(num){ return 'p:' + String(num || '').replace(/\D/g, ''); }

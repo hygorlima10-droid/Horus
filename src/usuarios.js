@@ -11,7 +11,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, 
 const erro = (status, code, message) => json({ error: { code, message } }, status);
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const HORAS = 48, PAPEIS_CONVIDADO = ['advogado', 'estagiario', 'familiar'], ROTULO = { advogado: 'advogado', estagiario: 'estagiário', proprietario: 'proprietário', familiar: 'familiar' };
+const HORAS = 48, PAPEIS_CONVIDADO = ['advogado', 'estagiario', 'secretaria', 'familiar'], ROTULO = { advogado: 'advogado', estagiario: 'estagiário', secretaria: 'secretária', proprietario: 'proprietário', familiar: 'familiar' };
 const lerModulos = (m) => [...new Set((Array.isArray(m) ? m : []).filter((x) => MODULOS_FAMILIAR.includes(x)))];
 const SEM_SEGREDOS = (id, d) => ({ id, nome: d.nome || '', email: d.email || '', papel: d.papel, ativo: d.ativo !== false, criadoEm: d.criadoEm || '', convidadoPor: d.convidadoPor || '', ...(({ oabs, permissoes, modulos }) => ({ oabs, permissoes, modulos }))(normalizarUsuario({ ...d, id })) });
 
@@ -53,7 +53,7 @@ export async function usuariosRotas(request, env, partes, auth) {
     const b = await request.json().catch(() => null) || {}, nome = String(b.nome || '').trim().slice(0, 80), email = String(b.email || '').trim().toLowerCase();
     if (nome.length < 2) return erro(400, 'invalid', 'Informe o nome da pessoa.');
     if (!emailOk(email)) return erro(400, 'invalid', 'Informe um e-mail válido.');
-    if (!PAPEIS_CONVIDADO.includes(b.papel)) return erro(400, 'invalid', 'Escolha o papel: advogado, estagiário ou familiar.');
+    if (!PAPEIS_CONVIDADO.includes(b.papel)) return erro(400, 'invalid', 'Escolha o papel: advogado, estagiário, secretária ou familiar.');
     const oabs = b.papel === 'advogado' ? lerOabs(b.oabs) : [];
     if (oabs === null) return erro(400, 'invalid', 'Alguma OAB está em formato inválido (use número e UF, como 60456/GO).');
     if (b.papel === 'advogado' && !oabs.length) return erro(400, 'invalid', 'Para advogado, indique ao menos uma OAB.');

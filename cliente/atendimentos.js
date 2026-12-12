@@ -555,7 +555,7 @@ function atCentralChip(x){
 }
 
 /* a aba */
-function atTabAbrir(){ atCarregarLista(true); atTabRender(); }
+function atTabAbrir(){ atCarregarLista(true); try{ if (typeof vsCarregar === 'function') vsCarregar(true); }catch(e){} atTabRender(); }
 function atFiltrados(){
   var base = atT.achados || atL.itens || [], hoje = todayISO(), ini = atT.periodo === 'mes' ? hoje.slice(0, 7) + '-01' : (atT.periodo === 'semana' ? somarDias(hoje, -6) : '');
   return base.filter(function(a){
@@ -581,13 +581,15 @@ function atCartaoHtml(a){
 }
 function atTabRender(){
   var w = qs('atWrap'); if (!w) return;
+  if (typeof vsTabRender === 'function' && vsTabRender()) return;   /* sub-abas Visitas e Relatório (visitas.js); a secretária só tem essas */
   if (!atPode()){ w.innerHTML = ''; return; }
+  var bar = typeof vsBarraHtml === 'function' ? vsBarraHtml() : '';
   var td = atL.itens;
-  if (!td){ w.innerHTML = '<div class="financeiro-vazio">Carregando os atendimentos…</div>'; return; }
+  if (!td){ w.innerHTML = bar + '<div class="financeiro-vazio">Carregando os atendimentos…</div>'; return; }
   var foco = document.activeElement && document.activeElement.id === 'atTBusca', pos = foco ? document.activeElement.selectionStart : 0;
   var nSem = atSemCliente().length, nPend = td.filter(function(a){ return a.nComAudio > 0 && a.nTranscritos < a.nComAudio; }).length, nIni = td.filter(function(a){ return a.casoId; }).length;
   var F = [['todos', 'Todos ' + td.length], ['semcli', 'Sem cliente ' + nSem], ['pend', 'A transcrever ' + nPend], ['ini', 'Com Inicial ' + nIni]], P = [['todo', 'Todo o período'], ['mes', 'Este mês'], ['semana', 'Esta semana']];
-  var h = '<div class="at-topo"><button type="button" class="btn btn-primary" data-att="novo">● Novo atendimento</button></div>' +
+  var h = bar + '<div class="at-topo"><button type="button" class="btn btn-primary" data-att="novo">● Novo atendimento</button></div>' +
     '<input type="search" id="atTBusca" class="ext-sel at-busca-in" placeholder="Buscar: cliente, assunto, o que foi dito ou anotações" value="' + escapeHtml(atT.busca) + '" aria-label="Buscar atendimentos">' +
     '<div class="fl-filtros">' + F.map(function(f){ return '<button type="button" class="seg-btn' + (atT.filtro === f[0] ? ' active' : '') + '" data-att="filtro" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
     '<div class="fl-filtros">' + P.map(function(f){ return '<button type="button" class="seg-btn' + (atT.periodo === f[0] ? ' active' : '') + '" data-att="periodo" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';

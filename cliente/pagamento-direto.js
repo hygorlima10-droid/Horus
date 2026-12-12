@@ -239,7 +239,7 @@ function pdPainelAlternar(chave, oab){
     '#list .detail-actions .btn-danger-text,#listAcordos .detail-actions .btn-danger-text,#listAlvaras .detail-actions .btn-danger-text{background:var(--qb-verm-bg)!important;color:var(--qb-verm-fg)!important;border-color:var(--qb-verm-bd)!important}' +
     '#list .detail-actions,#listAcordos .detail-actions,#listAlvaras .detail-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}' +
     '#list .parcela-row:has(.btn-text.mini:not(:only-child)),#listAcordos .parcela-row:has(.btn-text.mini:not(:only-child)){display:flex;flex-wrap:wrap;gap:6px}' +
-    '.pd-chip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 2px}.pd-chip .pd-txt{font-size:var(--t2);color:var(--ink-soft)}.pd-chip .pd-bts{display:flex;flex-wrap:wrap;gap:6px}.papel-estagiario .pd-chip{display:none}' +
+    '.pd-chip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 2px}.pd-chip .pd-txt{font-size:var(--t2);color:var(--ink-soft)}.pd-chip .pd-bts{display:flex;flex-wrap:wrap;gap:6px}.papel-estagiario .pd-chip,.papel-secretaria .pd-chip{display:none}' +
     '#overlayPdPainel .pb-lin{align-items:center;gap:8px}#overlayPdPainel .pb-lin .pd-bt{margin-left:auto}' +
     '.rc-acts-pd{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}';
   document.head.appendChild(st);

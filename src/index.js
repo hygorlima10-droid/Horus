@@ -20,6 +20,7 @@ import { planilhaRotas } from './planilha.js';
 import { equipeRotas, semAdvogadoRotas, agendaRotas } from './responsaveis.js';
 import { peticoesRotas, somarOp, r2Bloqueado, avisarUso } from './peticoes.js';
 import { minutasRotas } from './minutas.js';
+import { limparVisitas } from './visitas.js';
 import { conversaRotas } from './conversa.js';
 import { atendimentosRotas, limparAudiosAntigos } from './atendimentos.js';
 import { documentosRotas, limparDocumentos, copiarDocumentos } from './documentos.js';
@@ -672,7 +673,7 @@ async function enviarSemanal(env) {
 }
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await limparDocumentos(env); } catch (e) { console.error('lixeira dos documentos', e); } try { await copiarDocumentos(env); } catch (e) { console.error('cópia dos documentos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
+    ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparVisitas(env); } catch (e) { console.error('visitas antigas', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await limparDocumentos(env); } catch (e) { console.error('lixeira dos documentos', e); } try { await copiarDocumentos(env); } catch (e) { console.error('cópia dos documentos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
   },
   async fetch(request, env, ctx) {
     return comSeguranca(await tratar(request, env, ctx));

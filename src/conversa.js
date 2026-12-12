@@ -41,7 +41,7 @@ async function itemDe(env, tipo, ref, auth, esc) {
   }
   if (tipo === 'processo') {   // conversa do processo: ref = só os números; quem vê o processo (proprietário, estagiária e o advogado dele) abre a conversa
     if (!/^\d{10,25}$/.test(ref)) return null;
-    if (!ehDono(auth)) { const u = normalizarUsuario(auth.usuario); if (u.papel === 'advogado' ? !(esc && esc.processos.has(ref)) : u.papel !== 'estagiario') return null; }
+    if (!ehDono(auth)) { const u = normalizarUsuario(auth.usuario); if (u.papel === 'advogado' ? !(esc && esc.processos.has(ref)) : u.papel !== 'estagiario' && u.papel !== 'secretaria') return null; }
     let partes = '', numero = '';
     for (const col of ['processos', 'casos']) {
       const { results } = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ?').bind(col).all();
@@ -87,7 +87,7 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
   const ator = eu(auth), esc = papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null, avisar = deps.enviarAviso;
   const aviso = async (uid, a) => { try { if (avisar) await avisar(env, a, uid === 'dono' ? undefined : uid, 'passos'); } catch (e) { console.error('aviso de conversa', e); } };
   const nomeDe = (us, id) => { const u = us.find((x) => x.id === id); return u ? String(u.nome || '').slice(0, 80) : ''; };
-  const vePessoa = (u) => ['proprietario', 'advogado', 'estagiario'].includes(u.norm.papel);
+  const vePessoa = (u) => ['proprietario', 'advogado', 'estagiario', 'secretaria'].includes(u.norm.papel);
 
   if (acao === 'pessoas' && m === 'GET') {
     const us = await usuariosAtivos(env);

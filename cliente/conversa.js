@@ -132,7 +132,7 @@ function cvPickHtml(d){
   if (!cvS.pessoas) return '<div class="cv-pick"><div class="cv-vazio">Procurando a equipe…</div></div>';
   var ja = {}; (d.participantes || []).forEach(function(p){ ja[p.id] = 1; });
   var l = cvS.pessoas.filter(function(p){ return !ja[p.id]; });
-  var rot = { proprietario: 'proprietário', advogado: 'advogado(a)', estagiario: 'estagiário(a)' };
+  var rot = { proprietario: 'proprietário', advogado: 'advogado(a)', estagiario: 'estagiário(a)', secretaria: 'secretária' };
   return '<div class="cv-pick">' + (l.length ? l.map(function(p){ return '<button type="button" class="cv-pi" data-cv="add" data-u="' + escapeHtml(p.id) + '"><b>' + escapeHtml(p.nome) + '</b><span>' + escapeHtml(rot[p.papel] || '') + '</span></button>'; }).join('') : '<div class="cv-vazio">Todos da equipe já estão na conversa.</div>') + '</div>';
 }
 function cvChamar(){

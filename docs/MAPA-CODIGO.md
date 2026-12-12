@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (41352 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (41754 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -17,7 +17,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
 | arquivos.js | 639 | dk | ARQUIVOS DO CLIENTE E DO PROCESSO: a aba "Documentos" das fichas (procuração, contrato, documentos pessoais, p |
 | atalho.js | 155 | atl | ATALHO DO IPHONE — Configurações › Atalho do iPhone |
-| atendimentos.js | 713 | at | ATENDIMENTOS: gravar a reunião com o cliente, guardar o áudio, transcrever e gerar a "Ficha de atendimento". |
+| atendimentos.js | 715 | at | ATENDIMENTOS: gravar a reunião com o cliente, guardar o áudio, transcrever e gerar a "Ficha de atendimento". |
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
 | atualizacao.js | 699 |  | ATUALIZAÇÃO MONETÁRIA (menu: Atualização): cálculo de débito atualizado, no formato do demonstrativo do TJDFT, |
 | backup.js | 77 | bk | BACKUP E RESTAURAÇÃO SEGURA |
@@ -67,7 +67,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
 | padrao-visual.js | 28 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
 | pagamento-direto.js | 250 | pd | PAGAMENTO SEPARADO — processos em que o pagador (ex.: o Murilo) paga a parte de cada advogado, direto a cada u |
-| papel.js | 127 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |
+| papel.js | 137 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |
 | pdf-simples.js | 54 |  | PDF SIMPLES (sem biblioteca): páginas A4 com texto pesquisável (Helvetica e Helvetica-Negrito, codificação Win |
 | pendencias.js | 56 | pd | PENDÊNCIAS — Onda 2 da auditoria |
 | pergunte.js | 438 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |
@@ -93,6 +93,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | tela-iphone.js | 19 |  | TELA DO IPHONE (app na tela de início, 1/12): depois de fechar o teclado, o Safari às vezes deixa a "área da p |
 | terceiros.js | 97 | ter | COMPRAS PARA TERCEIROS — "alguém me pede para comprar alguma coisa e me paga por Pix" |
 | usuarios.js | 191 | us | USUÁRIOS E CONVITES: Configurações › Usuários (só o proprietário) |
+| visitas.js | 383 | vs | VISITAS AO ESCRITÓRIO: sub-abas "Visitas" e "Relatório" dentro da aba Atendimentos (não existe aba nova). |
 | visualizador.js | 166 | vz | VISUALIZADOR DE ARQUIVOS — "Conferir": abre o documento DENTRO do app (sem baixar e sem sair para outra aba). |
 
 ## Servidor (`src/*.js` e `src/minutas/*.js`)
@@ -106,12 +107,13 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/auditoria.js | 134 | Registro de ações (rotas /api/auditoria) e a lixeira de 30 dias (rotas /api/lixeira). |
 | src/avisos.js | 168 | Avisos no celular de cada pessoa e rastro da equipe (Fase 5, etapa 5.8). |
 | src/calendario.js | 121 | Audiências no calendário do iPhone (e Google Agenda / Outlook): um link de calendário (.ics) só de leitura, po |
+| src/capacidades.js | 109 | CAPACIDADES (perfis personalizados): a lista de caixas de seleção que o proprietário marca em Configurações ›  |
 | src/colecoes.js | 51 | Tabela de coleções do banco: quem pode abrir cada uma pela API /api/db (e /api/lote). |
 | src/conversa.js | 178 | Conversa dentro de um item (próximo passo, revisão de Inicial, processo ou publicação): uma conversa por item, |
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
-| src/documentos.js | 440 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
-| src/index.js | 806 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/documentos.js | 441 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
+| src/index.js | 807 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
@@ -122,13 +124,14 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
 | src/peticoes.js | 431 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
 | src/planilha.js | 17 | Planilha do Google (Controle de Petições): a ligação foi DESATIVADA por decisão do dono (9/12) — hoje as taref |
-| src/politica.js | 274 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
+| src/politica.js | 288 | Política de acesso (Fase 5): o que cada papel pode ler e gravar. Tudo é decidido aqui, no servidor; a tela só  |
 | src/push.js | 54 | Notificações push (Web Push, RFC 8030/8291/8292) para o app instalado na tela de início. |
 | src/responsaveis.js | 156 | Advogados responsáveis (Fase 5, etapa 5.4): |
 | src/restauracao.js | 182 | Restauração segura de backup (rotas /api/restaurar/...). |
 | src/resumo-atendimento.js | 151 | FICHA DE ATENDIMENTO: resumo do caso narrado pelo cliente, feito a partir da transcrição. |
 | src/transcricao.js | 64 | TRANSCRIÇÃO DE ÁUDIO (atendimentos): provedores intercambiáveis. |
 | src/usuarios.js | 117 | Usuários e convites (Fase 5, etapa 5.2): rotas /api/usuarios, só do proprietário. |
+| src/visitas.js | 20 | VISITAS AO ESCRITÓRIO (coleções `visitas` e `relatoriosVisitas`): quem foi ao escritório, o que queria, quem p |
 | src/minutas/base.js | 244 | versaletes: letra por letra (o texto é escapado depois de separar as letras; senão o "amp" de "&amp;" virava l |
 | src/minutas/contrato.js | 202 | percentual por extenso: 30 → "trinta"; 12,5 → "doze vírgula cinco" */ |
 | src/minutas/extenso.js | 29 | Números e valores por extenso (português do Brasil) |

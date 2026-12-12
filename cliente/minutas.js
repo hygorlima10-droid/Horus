@@ -6,7 +6,7 @@
    cliente, o processo e o atendimento já preenchidos. Sem cliente (ou com cliente novo), a ficha começa escolhendo o cliente ou cadastrando um agora. Só proprietário e advogados usam. */
 var mnS = { cid: '', modelo: 'procuracao', outros: [], assinam: {}, advs: [], titular: '', canais: [], f: {}, firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: '', ctx: {}, doc: null, padrao: true };
 
-function mnPode(){ var p = typeof ppPapel === 'function' ? ppPapel() : 'proprietario'; return p === 'proprietario' || p === 'advogado' || p === 'estagiario'; }   /* toda a equipe (o familiar não) */
+function mnPode(){ var p = typeof ppPapel === 'function' ? ppPapel() : 'proprietario'; return p === 'proprietario' || p === 'advogado' || p === 'estagiario' || p === 'secretaria'; }   /* toda a equipe (o familiar não) */
 function mnBotaoPerfil(){ return mnPode() ? '<button type="button" class="btn btn-ghost" data-pf="minuta">Gerar minuta</button>' : ''; }
 function mnHoje(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function mnCliente(){ return mnS.cid ? clienteById(mnS.cid) : null; }

@@ -11,21 +11,24 @@
    - "Configurações" vira "Minha conta" (senha e aparelhos).
    O servidor continua sendo quem decide o que cada pessoa pode ler e gravar; isto aqui só tira da tela o que a pessoa não pode usar.
    ============================================================ */
-var PP_TELAS_DONO = { financeiro: 1, analises: 1, obra: 1, extratos: 1, atendimentos: 1 };   /* atendimentos: só proprietário e advogado (as minutas são de toda a equipe, estagiários inclusive) */
+var PP_TELAS_DONO = { financeiro: 1, analises: 1, obra: 1, extratos: 1, atendimentos: 1 };
+/* secretária: abre Processos, Clientes, Agenda, Minutas, Atendimentos (só Visitas e Relatório) e Delegadas; não abre o que é jurídico de peça e prazo, de dinheiro ou de acordo */
+var PP_TELAS_SEC = { financeiro: 1, analises: 1, obra: 1, extratos: 1, publicacoes: 1, peticoes: 1, revisoes: 1, passos: 1, acordos: 1, alvaras: 1, atualizacao: 1, arquivados: 1 };
+function ppSecretaria(){ return ppPapel() === 'secretaria'; }   /* atendimentos: só proprietário e advogado (as minutas são de toda a equipe, estagiários inclusive) */
 function ppPapel(){ return window.__papel || 'proprietario'; }
 function ppDono(){ return ppPapel() === 'proprietario'; }
 function ppVerTotais(){ if (ppDono()) return true; var e = window.__horusEu; return !!(e && e.permissoes && e.permissoes.verTotais); }
 /* cobrar clientes: o proprietário e o advogado (só os clientes dos processos dele, que são os que o servidor entrega); o estagiário não cobra */
 /* registrar ou desfazer recebimento: o estagiário não (o servidor também recusa); some o botão e os quadradinhos de "pago" ficam só para ver */
-function ppPodeReceber(){ return ppPapel() !== 'estagiario'; }
-function ppPodeCobrar(){ var p = ppPapel(); return p === 'proprietario' || p === 'advogado'; }
+function ppPodeReceber(){ var p = ppPapel(); return p !== 'estagiario' && p !== 'secretaria'; }
+function ppPodeCobrar(){ var p = ppPapel(); return p === 'proprietario' || p === 'advogado' || p === 'secretaria'; }   /* a secretária cobra (lembrar e anotar); marcar como recebido é só do advogado */
 /* o advogado tem Finanças, Análises e Extratos (no cofre dele); só a Construção é do proprietário */
 /* familiar: só os módulos que o proprietário liberou (Construção e/ou Finanças) e a conta dele */
 function ppFamiliar(){ return ppPapel() === 'familiar'; }
 function ppFamModulos(){ var e = window.__horusEu; return (e && e.modulos) || []; }
 function ppFamTela(tab){ var m = ppFamModulos(); if (tab === 'configuracoes') return true; if (tab === 'inicio') return m.length > 0; if (tab === 'obra') return m.indexOf('obra') >= 0; if (tab === 'financeiro' || tab === 'analises' || tab === 'extratos') return m.indexOf('financas') >= 0; return false; }
 function ppFamInicial(){ return ppFamTela('inicio') ? 'inicio' : (ppFamTela('obra') ? 'obra' : (ppFamTela('financeiro') ? 'financeiro' : 'configuracoes')); }
-function ppTelaPermitida(tab){ if (ppFamiliar()) return ppFamTela(tab); return ppDono() || (ppPapel() === 'advogado' ? tab !== 'obra' : !PP_TELAS_DONO[tab]); }
+function ppTelaPermitida(tab){ if (ppFamiliar()) return ppFamTela(tab); if (ppSecretaria()) return !PP_TELAS_SEC[tab]; return ppDono() || (ppPapel() === 'advogado' ? tab !== 'obra' : !PP_TELAS_DONO[tab]); }
 /* nome da PJ no menu e nos textos: o da pessoa logada (o proprietário continua "Hygor") */
 function ppNomePj(){ var e = window.__horusEu, n = e && e.papel !== 'proprietario' && e.nome ? String(e.nome).trim().split(/\s+/)[0] : 'Hygor'; return n + ' (PJ)'; }
 /* a aba de quem pediu: devolve uma aba que a pessoa pode abrir (usada ao trocar de aba) */
@@ -40,6 +43,8 @@ function ppAbaValida(tab){ return ppTelaPermitida(tab) ? tab : (ppFamiliar() ? p
 function ppItemAtencaoOk(x){
   if (ppDono()) return true;
   var o = x.origem;
+  if (o === 'visita') return ppSecretaria();   /* relatório do dia e retornos pedidos: só a secretária (e o proprietário) */
+  if (ppSecretaria()) return o === 'promessa' || o === 'dkass' || (o === 'upcoming' && !x.ehPrazo);   /* cobrança, documentos para assinar e vencimentos de clientes; prazos, peças, acordos e finanças não */
   if (o === 'atend') return ppPapel() === 'advogado';   /* atendimentos gravados: o estagiário não vê */
   if (o === 'fixa') return ppPapel() !== 'advogado';   /* contas fixas do escritório: estagiários e proprietário */
   if (o === 'despesa') return ppPapel() === 'advogado';   /* o advogado tem as próprias despesas */
@@ -92,6 +97,8 @@ function ppPor(n){
     '.so-central:not(.pd-murilo) #abrirRelMuriloBtn,.papel-estagiario #abrirRelMuriloBtn{display:none!important}' +
     '.papel-estagiario [data-baixa-doc],.papel-estagiario [data-pf="baixa"],.papel-estagiario [data-pf="docbaixa"],.papel-estagiario [data-arq-act="baixa"],.papel-estagiario [data-acordo-status],.papel-estagiario [data-alvara-status],.papel-estagiario [data-receita-receber]{display:none!important}' +
     '.papel-estagiario input[data-avista],.papel-estagiario input[data-parcela],.papel-estagiario input[data-acordo-parcela],.papel-estagiario input[data-exavista],.papel-estagiario input[data-exparcela]{pointer-events:none;opacity:.55}' +
+    '.papel-secretaria [data-baixa-doc],.papel-secretaria [data-pf="baixa"],.papel-secretaria [data-pf="docbaixa"],.papel-secretaria [data-arq-act="baixa"],.papel-secretaria [data-acordo-status],.papel-secretaria [data-alvara-status],.papel-secretaria [data-receita-receber],.papel-secretaria #abrirRelMuriloBtn,.papel-secretaria #drGrpPecas,.papel-secretaria .pd-chip{display:none!important}' +
+    '.papel-secretaria input[data-avista],.papel-secretaria input[data-parcela],.papel-secretaria input[data-acordo-parcela],.papel-secretaria input[data-exavista],.papel-secretaria input[data-exparcela]{pointer-events:none;opacity:.55}' +
     '.papel-estagiario #abrirCobrancaMenuBtn,.papel-estagiario #abrirCobrancaProprioBtn,.papel-estagiario [data-cli-cobrar],.papel-estagiario [data-pf="cobrar"]{display:none!important}' +
     '.sem-totais .ini-hero,.sem-totais .ini-kpi,.sem-totais #rsPainel,.sem-totais .rs-wrap,.sem-totais #stats{display:none!important}' +
     '#inicioAcoes{display:flex;flex-wrap:wrap;gap:8px;max-width:none}#inicioAcoes .acao{flex:0 0 auto;min-width:104px;padding:9px 16px}' +
@@ -106,7 +113,9 @@ function ppPor(n){
     '.bt-fam{display:none}' +
     '.papel-familiar [data-atualizar-saldo],.papel-familiar [data-ver-historico-saldo]{display:none!important}' +
     '.papel-familiar #btbar .bt-fam-i,.papel-familiar #btbar .bt-fam-f{display:none}' +
-    '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so{display:none!important}.papel-estagiario .bt-so{display:flex!important}';
+    '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so,.bt-sec{display:none!important}.papel-estagiario .bt-so,.papel-secretaria .bt-so,.papel-secretaria .bt-sec{display:flex!important}';
+  var ocSec = ['financeiro', 'analises', 'extratos', 'publicacoes', 'peticoes', 'revisoes', 'passos', 'acordos', 'alvaras', 'atualizacao', 'arquivados'].map(function(t){ return '[data-tab="' + t + '"]'; }).concat(['#inicioPrazos', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos']);
+  st.textContent += ocSec.map(function(sel){ return '.papel-secretaria ' + sel; }).join(',') + '{display:none!important}';
   document.head.appendChild(st);
   /* quando o servidor responde quem é a pessoa: sai de uma tela que não é dela e ajusta os rótulos */
   function aplicar(){
@@ -116,9 +125,10 @@ function ppPor(n){
     try{ if (typeof TITULOS_TELA !== 'undefined') TITULOS_TELA.configuracoes = 'Minha conta'; if (typeof atualizarTituloTela === 'function') atualizarTituloTela(); }catch(e){}
     try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
     try{ if (typeof MD_DEF !== 'undefined' && MD_DEF[activeTab]) mdRedesenhar(activeTab); }catch(e){}
+    if (ppSecretaria()){ try{ var bgs = document.getElementById('buscaGlobalInput'); if (bgs) bgs.placeholder = 'Buscar em tudo: clientes, processos, minutas…'; }catch(e){} }
     if (ppPapel() === 'estagiario'){ try{ var ft = document.getElementById('filtroClienteTipo'); if (ft) Array.prototype.slice.call(ft.options).forEach(function(o){ if (o.value === 'receber' || o.value === 'atraso') ft.removeChild(o); }); }catch(e){} }
     try{ var nPj = ppNomePj(); document.querySelectorAll('[data-fin="pj"],.seg-btn[data-value="pj"]').forEach(function(el){ var l = el.querySelector('.lab') || el; if (l.textContent.trim() === 'Hygor (PJ)') l.textContent = nPj; if (el.title === 'Hygor (PJ)') el.title = nPj; }); }catch(e){}
-    try{ var bg = document.getElementById('buscaGlobalInput'); if (bg) bg.placeholder = 'Buscar em tudo: clientes, processos, publicações…'; }catch(e){}
+    try{ var bg = document.getElementById('buscaGlobalInput'); if (bg) bg.placeholder = ppSecretaria() ? 'Buscar em tudo: clientes, processos, minutas…' : 'Buscar em tudo: clientes, processos, publicações…'; }catch(e){}
     try{ var m = document.getElementById('relModoSeg'); if (m && typeof relModo !== 'undefined') relModo = 'proprio'; }catch(e){}
   }
   window.addEventListener('horus-eu', function(){ aplicar(); try{ ppDesenharHon(); }catch(e){} });

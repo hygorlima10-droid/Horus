@@ -16,7 +16,7 @@ function esIniciar(){
   if (!window.__SERVIDOR) return;
   Promise.all([esJson('/api/eu'), esJson('/api/equipe').catch(function(){ return { advogados: [] }; }), esJson('/api/djen/estado').catch(function(){ return { oabs: [] }; }), esJson('/api/planilha/ligada').catch(function(){ return {}; })]).then(function(r){
     esS.eu = r[0]; esS.equipe = r[1].advogados || []; esS.nomesChave = (r[3] && r[3].mapa) || {};
-    esS.equipeAg = esS.equipe.concat((r[1].estagiarios || []).map(function(e){ return { oab: 'u:' + e.id, nome: e.nome + ' (estagiário)' }; })).concat(((r[3] && r[3].semAcesso) || []).map(function(n){ return { oab: 'n:' + n, nome: n }; }));   // estagiárias da planilha sem usuário: só o nome (chave n:Nome)   // quem pode ser responsável na Agenda: advogados (chave = OAB) e estagiários (chave = u:id)
+    esS.equipeAg = esS.equipe.concat((r[1].estagiarios || []).map(function(e){ return { oab: 'u:' + e.id, nome: e.nome + (e.papel === 'secretaria' ? ' (secretária)' : ' (estagiário)') }; })).concat(((r[3] && r[3].semAcesso) || []).map(function(n){ return { oab: 'n:' + n, nome: n }; }));   // estagiárias da planilha sem usuário: só o nome (chave n:Nome)   // quem pode ser responsável na Agenda: advogados (chave = OAB) e estagiários (chave = u:id)
     var E = esEsc(), dono = r[0].papel === 'proprietario';
     var oabs = (r[0].oabs || []).slice();
     if (!oabs.length && dono) (r[2].oabs || []).forEach(function(o){ if (o.principal && o.numero) oabs.push(String(o.numero).replace(/\D/g, '').replace(/^0+/, '') + '/' + String(o.uf).toUpperCase()); });

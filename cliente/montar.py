@@ -261,6 +261,13 @@ if '/*AT-INICIO*/' in s:
 else:
     assert s.count('/*LC-FIM*/\n') == 1
     s = s.replace('/*LC-FIM*/\n', '/*LC-FIM*/\n' + bloco_at)
+vs_js = open(R + 'cliente/visitas.js', encoding='utf-8').read()   # Visitas ao escritório e relatório do dia (sub-abas de Atendimentos)
+bloco_vs = '/*VS-INICIO*/\n' + vs_js + '\n/*VS-FIM*/\n'
+if '/*VS-INICIO*/' in s:
+    s = re.sub(r'/\*VS-INICIO\*/.*?/\*VS-FIM\*/\n', lambda m: bloco_vs, s, flags=re.S)
+else:
+    assert s.count('/*AT-FIM*/\n') == 1
+    s = s.replace('/*AT-FIM*/\n', '/*AT-FIM*/\n' + bloco_vs)
 au_js = open(R + 'cliente/atualizacao-motor.js', encoding='utf-8').read() + '\n' + open(R + 'cliente/pdf-simples.js', encoding='utf-8').read() + '\n' + open(R + 'cliente/atualizacao.js', encoding='utf-8').read()   # Atualização monetária: motor, PDF e tela
 bloco_au = '/*AU-INICIO*/\n' + au_js + '\n/*AU-FIM*/\n'
 if '/*AU-INICIO*/' in s:

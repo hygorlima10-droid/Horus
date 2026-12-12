@@ -41,7 +41,7 @@ function ntResumo(){
   var hoje = todayISO(), lim = somarDias(hoje, 45), itens = [];
   var papelNt = (typeof ppPapel === 'function') ? ppPapel() : 'proprietario';
   var fam = papelNt === 'familiar', famFin = fam && ffnAtivo(), famObra = fam && ppFamModulos().indexOf('obra') >= 0;   /* familiar: só vencimentos da obra e das contas dele */
-  if (papelNt !== 'estagiario' && !fam) listarUnidades().forEach(function(u){
+  if (papelNt !== 'estagiario' && papelNt !== 'secretaria' && !fam) listarUnidades().forEach(function(u){
     var d = anDocDaUnidade(u);
     if (restanteUn(u) <= 0.004 || !u.data || u.data < hoje || u.data > lim || u.arquivado || (d && d.atipica)) return;
     itens.push({ d: u.data, t: u.docTipo === 'alvara' ? 'alvara' : 'pagamento', n: u.cliente, l: u.labelAlerta || u.label, v: r2(restanteMeu(u)) });
@@ -140,7 +140,7 @@ function ntDesenhar(){
     (ntEstado.resumoEm ? '<div class="cli-linha"><span class="l">Lista de vencimentos atualizada em</span><span>' + escapeHtml(extFmtQuando(ntEstado.resumoEm)) + '</span></div>' : '') + '</div>' +
     (neste ? '<button type="button" class="btn btn-ghost" data-nt="desativar" style="width:100%;justify-content:center;">Desativar neste aparelho</button>' : '<button type="button" class="btn btn-primary" data-nt="ativar" style="width:100%;justify-content:center;">Ativar avisos neste aparelho</button>') +
     '<div class="pb-sec-t" style="margin:14px 4px 4px">O que receber neste celular</div><div class="nt-lista">' +
-    NT_AVISOS.filter(function(x){ return famNt ? x[0] === 'resumo' : !(x[0] === 'repasses' && ntEstado.papel === 'estagiario'); }).map(function(x){ return ntSwitch('data-ntav', x[0], av[x[0]] !== false, famNt ? 'Vencimentos de hoje · 10:00' : x[1], famNt ? 'contas a pagar, parcela do consórcio e medições da obra' : ((dono && x[0] === 'resumo') ? 'o que vence hoje e nos próximos dias' : x[2])); }).join('') +
+    NT_AVISOS.filter(function(x){ return famNt ? x[0] === 'resumo' : !(x[0] === 'repasses' && (ntEstado.papel === 'estagiario' || ntEstado.papel === 'secretaria')); }).map(function(x){ return ntSwitch('data-ntav', x[0], av[x[0]] !== false, famNt ? 'Vencimentos de hoje · 10:00' : x[1], famNt ? 'contas a pagar, parcela do consórcio e medições da obra' : ((dono && x[0] === 'resumo') ? 'o que vence hoje e nos próximos dias' : x[2])); }).join('') +
     (dono ? '<label class="nt-op"><span class="nt-tx"><b>Alertas do app</b><small>caixa previsto, reserva, despesas e alvarás</small></span><input type="checkbox" class="nt-sw" id="ntAlertas"' + (ntEstado.config.alertas ? ' checked' : '') + '></label>' : '') +
     '<label class="nt-op"><span class="nt-tx"><b>Esconder nomes e valores</b><small>a notificação só diz quantos itens vencem</small></span><input type="checkbox" class="nt-sw" id="ntEsconder"' + (ntEstado.config.esconder ? ' checked' : '') + '></label></div>' +
     (dono && ntEstado.equipe ? '<div class="pb-sec-t" style="margin:14px 4px 4px">Avisos da equipe · me avise quando…</div><div class="nt-lista">' + NT_EQUIPE.map(function(x){ return ntSwitch('data-nteq', x[0], eq[x[0]] === true, x[1], x[2]); }).join('') + '</div>' : '') +

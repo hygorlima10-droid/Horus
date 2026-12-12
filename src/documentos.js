@@ -106,13 +106,14 @@ export async function categoriasAtuais(env) {
 }
 
 /* ---------- quem pode o quê ---------- */
+const equipeTotal = (p) => p === 'estagiario' || p === 'secretaria';   // estagiária e secretária enxergam os documentos de todos os clientes e processos
 const quem = (auth) => (auth && auth.usuario ? { id: auth.usuario.id || '', nome: auth.usuario.nome || 'Você', papel: normalizarUsuario(auth.usuario).papel } : { id: '', nome: 'Proprietário', papel: 'proprietario' });
 const ehDe = (auth, d) => { const u = quem(auth); return !!u.id && !!d.enviadoPor && d.enviadoPor.id === u.id; };
 /* o escritório conferido para esta pessoa: o do advogado (processos e clientes dele); os demais não precisam */
 async function escopoDe(env, auth) { return quem(auth).papel === 'advogado' ? escopoDoAdvogado(env, auth) : null; }
 /* o registro do cliente / da Inicial a que o arquivo se liga é visível para esta pessoa? (a regra de leitura é a mesma da coleção) */
 async function ligacaoVisivel(env, auth, esc, { clienteId, casoId, processo }) {
-  if (ehDono(auth) || quem(auth).papel === 'estagiario') return true;
+  if (ehDono(auth) || equipeTotal(quem(auth).papel)) return true;
   if (clienteId) { const c = await lerOutro(env, 'clientes', clienteId); if (c && podeVer('clientes', { id: clienteId, ...c }, auth, esc)) return true; }
   if (casoId) { const c = await lerOutro(env, 'casos', casoId); if (c && podeVer('casos', { id: casoId, ...c }, auth, esc)) return true; }
   if (processo && esc && esc.processos.has(processo)) return true;
@@ -120,13 +121,13 @@ async function ligacaoVisivel(env, auth, esc, { clienteId, casoId, processo }) {
 }
 /* para GRAVAR um vínculo, a pessoa precisa enxergar CADA destino que informou (não basta um deles) */
 async function ligacaoPermitida(env, auth, esc, { clienteId, casoId, processo }) {
-  if (ehDono(auth) || quem(auth).papel === 'estagiario') return true;
+  if (ehDono(auth) || equipeTotal(quem(auth).papel)) return true;
   if (clienteId && !(await ligacaoVisivel(env, auth, esc, { clienteId }))) return false;
   if (casoId && !(await ligacaoVisivel(env, auth, esc, { casoId }))) return false;
   if (processo && !(await ligacaoVisivel(env, auth, esc, { processo }))) return false;
   return true;
 }
-const podeAbrir = async (env, auth, esc, d) => ehDono(auth) || quem(auth).papel === 'estagiario' || ehDe(auth, d) || ligacaoVisivel(env, auth, esc, d);
+const podeAbrir = async (env, auth, esc, d) => ehDono(auth) || equipeTotal(quem(auth).papel) || ehDe(auth, d) || ligacaoVisivel(env, auth, esc, d);
 const podeApagar = (auth, d) => ehDono(auth) || podeExcluir(auth) || (quem(auth).papel === 'advogado' && ehDe(auth, d));
 
 /* o que a tela recebe: nunca a chave do arquivo no R2 */

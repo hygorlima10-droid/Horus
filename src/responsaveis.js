@@ -30,7 +30,7 @@ export async function rosterAdvogados(env) {
 export async function equipeRotas(request, env) {
   if (request.method !== 'GET') return erro(405, 'method', 'Método não permitido.');
   const { results } = await env.DB.prepare('SELECT id, dados FROM docs WHERE colecao = ?').bind(COL_USU).all();
-  const estagiarios = results.map((r) => ({ id: r.id, ...JSON.parse(r.dados) })).filter((u) => u.papel === 'estagiario' && u.ativo !== false).map((u) => ({ id: u.id, nome: String(u.nome || '').slice(0, 80) }));
+  const estagiarios = results.map((r) => ({ id: r.id, ...JSON.parse(r.dados) })).filter((u) => (u.papel === 'estagiario' || u.papel === 'secretaria') && u.ativo !== false).map((u) => ({ id: u.id, nome: String(u.nome || '').slice(0, 80), papel: u.papel }));
   return json({ advogados: await rosterAdvogados(env), estagiarios });
 }
 
@@ -108,7 +108,7 @@ export async function agendaRotas(request, env, partes) {
   const chaveDe = (id) => { const u = usuarios.get(id); if (!u) return null; const k = (u.oabs || [])[0]; if (k) return k; nomes.set('u:' + id, u.nome || 'Usuário'); return 'u:' + id; };
   /* uma pessoa, uma linha: "n:Kamyla" (nome da planilha) vira o usuário Kamyla quando o mapa da planilha a liga; usuário sem OAB (ex.: o proprietário) vira o advogado de mesmo primeiro nome */
   const nomesPlan = ((await lerDoc(env, '_planilha', 'config')) || {}).nomes || {}, pn = (n) => normNome(String(n || '').split(/\s+/)[0]), alias = new Map();
-  for (const [id, u] of usuarios) { if (u.papel === 'estagiario' || u.ativo === false || (u.oabs || []).length) continue; const ach = roster.filter((r) => pn(r.nome) === pn(u.nome)); if (ach.length === 1) alias.set('u:' + id, ach[0].oab); }
+  for (const [id, u] of usuarios) { if (u.papel === 'estagiario' || u.papel === 'secretaria' || u.ativo === false || (u.oabs || []).length) continue; const ach = roster.filter((r) => pn(r.nome) === pn(u.nome)); if (ach.length === 1) alias.set('u:' + id, ach[0].oab); }
   const resolve = (k) => { if (String(k).startsWith('n:')) k = nomesPlan[String(k).slice(2)] || k; return alias.get(k) || k; };
   const nova = (k, nome) => ({ chave: k, nome, dias: Array(dias).fill(0), total: 0, atrAg: 0, del: Array(dias).fill(0), delSem: 0, atrDel: 0 });
   const pessoas = new Map(), pessoa = (k) => { if (!pessoas.has(k)) pessoas.set(k, nova(k, nomes.get(k) || (String(k).startsWith('n:') ? String(k).slice(2) : k))); return pessoas.get(k); };
@@ -150,7 +150,7 @@ export async function agendaRotas(request, env, partes) {
     pessoa(k).del[Math.round((Date.parse(alvo) - Date.parse(hoje)) / 864e5)]++;
   }
   for (const r of roster) if (!pessoas.has(r.oab)) pessoas.set(r.oab, nova(r.oab, r.nome));
-  for (const [id, u] of usuarios) if (u.papel === 'estagiario' && u.ativo !== false && !pessoas.has('u:' + id)) pessoas.set('u:' + id, nova('u:' + id, u.nome || 'Usuário'));
+  for (const [id, u] of usuarios) if ((u.papel === 'estagiario' || u.papel === 'secretaria') && u.ativo !== false && !pessoas.has('u:' + id)) pessoas.set('u:' + id, nova('u:' + id, u.nome || 'Usuário'));
   for (const p of pessoas.values()) if (p.chave.startsWith('u:')) p.nome = (usuarios.get(p.chave.slice(2)) || {}).nome || p.nome;
   return json({ inicio: hoje, dias, pessoas: [...pessoas.values()].sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR')) });
 }
