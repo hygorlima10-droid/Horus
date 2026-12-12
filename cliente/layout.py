@@ -1,6 +1,7 @@
 # Reorganiza o Início: faixa de ações no topo, sem botões flutuantes de câmera/Recebi, ícones novos, folha "Novo". Roda uma vez.
 import re
-R = '/home/user/Controle-de-Iniciais/'
+import os
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'  # raiz do projeto, onde quer que ele esteja
 s = open(R + 'public/index.html', encoding='utf-8').read()
 if 'id="inicioAcoes"' in s:
     print('layout já aplicado'); raise SystemExit

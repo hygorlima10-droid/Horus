@@ -13,7 +13,18 @@ let r = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body: ne
 const api = (m, p, b) => fetch(B + p, { method: m, headers: { cookie: ck, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
 for (const p of ['/api/notif/estado', '/api/notif/chave']) { r = await fetch(B + p); check(r.status === 401, p + ' sem sessão: bloqueado'); }
 r = await fetch(B + '/api/notif/agora', { method: 'POST' }); check(r.status === 401, 'enviar sem sessão: bloqueado');
-r = await fetch(B + '/sw.js'); check(r.status === 200 && /addEventListener\('push'/.test(await r.text()), 'o service worker abre sem login (o iPhone busca sem sessão)');
+r = await fetch(B + '/sw.js'); const swTxt = await r.text(); check(r.status === 200 && /addEventListener\('push'/.test(swTxt), 'o service worker abre sem login (o iPhone busca sem sessão)');
+check(/\.navigate\(destino\.href\)/.test(swTxt) && /u\.origin === self\.location\.origin/.test(swTxt), 'clique na notificação com o app já aberto leva à janela para o destino (só endereços do próprio Horus)');
+{ /* roda o clique do service worker de verdade, com um "self" simulado */
+  const chamadas = { nav: [], focus: 0, abrir: [] }; let ouvintes = {};
+  const cliente = (url) => ({ url, focus() { chamadas.focus++; return Promise.resolve(this); }, navigate(u) { chamadas.nav.push(u); return Promise.resolve(this); } });
+  const fabrica = (janelas) => new Function('self', swTxt.replace(/self\.addEventListener/g, 'self.addEventListener'))({ location: { origin: 'https://h.exemplo' }, skipWaiting() {}, clients: { claim() {}, matchAll: async () => janelas, openWindow: async (u) => { chamadas.abrir.push(u); } }, addEventListener: (n, f) => { ouvintes[n] = f; }, registration: {} });
+  const clicar = async (url) => { let p; ouvintes.notificationclick({ notification: { close() {}, data: { url } }, waitUntil: (x) => { p = x; } }); await p; };
+  fabrica([cliente('https://h.exemplo/')]); await clicar('/#delegadas'); check(chamadas.nav[0] === 'https://h.exemplo/#delegadas' && chamadas.focus === 1, 'janela aberta: vai para /#delegadas e recebe o foco');
+  chamadas.nav = []; chamadas.focus = 0; await clicar('/'); check(chamadas.nav.length === 0 && chamadas.focus === 1, 'destino só "/" : só dá o foco, não recarrega o app');
+  await clicar('https://site-de-fora.exemplo/x'); check(chamadas.nav.length === 0 && chamadas.focus === 2, 'endereço de fora do Horus é ignorado');
+  chamadas.focus = 0; fabrica([]); await clicar('/#agenda'); check(chamadas.abrir[0] === 'https://h.exemplo/#agenda', 'sem janela aberta: abre uma nova no destino');
+}
 const chave = (await (await api('GET', '/api/notif/chave')).json()).publica; check(chave.length === 87, 'o servidor gera a chave pública VAPID (65 bytes)');
 check((await (await api('GET', '/api/notif/chave')).json()).publica === chave, 'a chave é a mesma nas próximas vezes');
 const ap = await novoAparelho();

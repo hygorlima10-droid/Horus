@@ -383,11 +383,11 @@ document.addEventListener('click', function(ev){
 /* ---------- desfazer a última ação ---------- */
 function paDesfazerBotao(){
   var dr = qs('backupBtn'); if (!dr || qs('desfazerBtn')) return;
-  var b = document.createElement('button'); b.type = 'button'; b.className = 'dr-it'; b.id = 'desfazerBtn'; b.title = 'Desfazer a última ação'; b.innerHTML = '<svg><use href="#ic-undo"/></svg><span class="lab" id="desfazerRotulo">Desfazer última ação</span>';
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'dr-it'; b.id = 'desfazerBtn'; b.title = 'Desfaz a última ação feita neste aparelho'; b.innerHTML = '<svg><use href="#ic-undo"/></svg><span class="lab" id="desfazerRotulo">Desfazer última ação</span>';
   dr.parentNode.insertBefore(b, dr);
   b.addEventListener('click', function(){
     if (typeof fecharMenu === 'function') fecharMenu();
-    var j = window.__desfazer; if (!j || !j.ultimo()){ toast('Não há nada para desfazer.'); return; }
+    var j = window.__desfazer; if (!j || !j.ultimo()){ toast('Não há nada para desfazer neste aparelho. Para recuperar algo excluído, use Configurações › Lixeira.'); return; }
     var u = j.ultimo();
     toast('Desfazer: ' + u.rotulo + '?', 'Desfazer', function(){ j.desfazer().then(function(ok){ toast(ok ? 'Pronto, desfeito.' : 'Não consegui desfazer.'); }); });
   });

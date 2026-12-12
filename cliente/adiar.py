@@ -1,6 +1,7 @@
 # Adiar parcela: escolha na Central, modo "só uma parcela" dentro do Renegociar e "Adiar atrasadas" do Murilo. Roda uma vez.
 import re
-R = '/home/user/Controle-de-Iniciais/'
+import os
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'  # raiz do projeto, onde quer que ele esteja
 s = open(R + 'public/index.html', encoding='utf-8').read()
 if 'id="rnParcelaBox"' in s:
     print('já aplicado'); raise SystemExit

@@ -1,6 +1,7 @@
 # Injeta cliente/pergunte.js e os demais módulos dentro de cliente/index.fonte.html (entre marcadores; é o arquivo legível, onde se edita) e depois gera public/index.html minificado (cliente/minificar.mjs) e liga os ganchos. Pode rodar de novo sem duplicar.
 import re
-R = '/home/user/Controle-de-Iniciais/'
+import os
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'  # raiz do projeto, onde quer que ele esteja
 s = open(R + 'cliente/index.fonte.html', encoding='utf-8').read()
 mod = open(R + 'cliente/pergunte.js', encoding='utf-8').read()
 bloco = '/*PA-INICIO*/\n' + mod + '\n/*PA-FIM*/\n'

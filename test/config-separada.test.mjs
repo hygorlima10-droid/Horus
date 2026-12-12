@@ -4,13 +4,15 @@
 // (à mão: BASE=http://127.0.0.1:8814 DADOS=<pasta do banco> node test/config-separada.test.mjs, com o servidor em LOGIN_ANTIGO=1)
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const RAIZ_PROJ = fileURLToPath(new URL('..', import.meta.url));
 import { checarColecao, resolverColecao } from '../src/colecoes.js';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const B = process.env.BASE || 'http://127.0.0.1:8814', SENHA = 'senha-de-teste-123', DATA = process.env.DADOS || '/tmp/dev-data-cfg';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const r0 = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ senha: SENHA }), headers: { 'cf-connecting-ip': '9.9.9.81' } }); const ck = r0.headers.get('set-cookie').split(';')[0];
 const f = async (m, p, b) => { const x = await fetch(B + p, { method: m, headers: { cookie: ck, 'content-type': 'application/json' }, body: b !== undefined ? JSON.stringify(b) : undefined }); return { s: x.status, j: await x.json().catch(() => ({})) }; };
-const sql = q => JSON.parse(execSync(`cd /home/user/Controle-de-Iniciais && npx wrangler d1 execute controle-juridico --local --persist-to ${DATA} --json --command "${q}"`, { encoding: 'utf8' }))[0].results;
+const sql = q => JSON.parse(execSync(`cd ${RAIZ_PROJ} && npx wrangler d1 execute controle-juridico --local --persist-to ${DATA} --json --command "${q}"`, { encoding: 'utf8' }))[0].results;
 const DONO = ['planejamento', 'obra', 'extratos', 'relatorioMurilo', 'alertasDispensados', 'backup'];
 
 /* 1 — migração (o servidor roda sozinho na primeira requisição) */
