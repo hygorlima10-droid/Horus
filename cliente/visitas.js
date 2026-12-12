@@ -14,8 +14,8 @@ var vsForcaUtil = false;   /* só os testes ligam: trata todo dia como dia útil
 var vsS = { lista: null, rels: null, em: 0, carregando: null, erro: false, sub: '', filtro: 'hoje', busca: '', form: null, confExcl: false };
 
 function vsPapel(){ try{ return ppPapel(); }catch(e){ return ''; } }
-function vsEscreve(){ return vsPapel() === 'secretaria'; }
-function vsVe(){ var p = vsPapel(); return p === 'secretaria' || p === 'proprietario' || p === 'advogado'; }
+function vsEscreve(){ try{ return !ppDono() && ppCap('visitas.registrar'); }catch(e){ return false; } }   /* só quem tem a caixa registra (o proprietário só lê) */
+function vsVe(){ try{ return ppCap('visitas.ver'); }catch(e){ return false; } }
 function vsAbas(){ var a = []; if (atPode()) a.push(['reunioes', 'Reuniões']); a.push(['visitas', 'Visitas'], ['relatorio', 'Relatório']); return a; }
 function vsSubAtual(){ var a = vsAbas(); if (!a.some(function(x){ return x[0] === vsS.sub; })) vsS.sub = a[0][0]; return vsS.sub; }
 function vsBarraHtml(){ return mdBarraHtml(vsAbas(), vsSubAtual(), function(id){ return 'data-vs="sub" data-v="' + id + '"'; }); }
@@ -60,7 +60,7 @@ function vsBase(v){ var b = Object.assign({}, v); delete b.id; return b; }
 /* ---------- Central de atenção ---------- */
 function vsRelDia(dia){ var r = vsS.rels && vsS.rels['dia-' + dia]; return r && r.enviadoEm ? r : null; }
 function vsAtencao(){
-  var p = vsPapel(); if ((p !== 'secretaria' && p !== 'proprietario') || !vsS.lista) return [];
+  if (!(ppDono() || vsEscreve()) || !vsS.lista) return [];
   var hoje = todayISO(), out = [], primeiro = '';
   vsS.lista.forEach(function(v){ if (v.data && (!primeiro || v.data < primeiro)) primeiro = v.data; });
   for (var i = 0; i < 4; i++){
@@ -69,7 +69,7 @@ function vsAtencao(){
     else if (!vsS.lista.some(function(v){ return v.data === dia; })) continue;   /* dia passado sem nenhuma visita: nada a relatar */
     if (!vsRelDia(dia)) out.push({ tipo: 'dia', dia: dia });
   }
-  if (p === 'secretaria'){
+  if (vsEscreve()){
     var n = vsS.lista.filter(function(v){ return vsPend(v) && (v.retornoAte || '') <= hoje; }).length;
     if (n) out.push({ tipo: 'ret', n: n, dia: hoje });
   }
@@ -359,7 +359,7 @@ document.addEventListener('input', function(e){
 });
 (function(){
   function iniciar(){
-    var p = vsPapel(); if (p !== 'secretaria' && p !== 'proprietario') return;
+    if (!(ppDono() || vsEscreve())) return;
     vsCarregar(true);
     setInterval(function(){ if (!document.hidden) vsCarregar(true); }, 90000);
     document.addEventListener('visibilitychange', function(){ if (!document.hidden) vsCarregar(); });

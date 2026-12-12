@@ -25,7 +25,7 @@
      DELETE /api/peticoes/<id>                 (quem fez a Inicial ou o proprietário, antes de protocolar) */
 import { COL_USU } from './acesso.js';
 import { stmtRegistro } from './auditoria.js';
-import { participa, ehDono, normalizarUsuario, escopoDoAdvogado, podeVer } from './politica.js';
+import { participa, ehDono, normalizarUsuario, escopoDoAdvogado, podeVer, tem } from './politica.js';
 
 const COL = '_peticoes', ID_USO = '_uso';
 export const MAX_ARQUIVO = 25 * 1024 * 1024;
@@ -179,10 +179,10 @@ async function moverCaso(env, casoId, status, auth, extra) {
 export async function podeVerPet(env, auth, p, ctx = {}) {
   if (ehDono(auth)) return true;
   const u = normalizarUsuario(auth.usuario);
-  if (u.papel === 'estagiario') return true;   // estagiário vê as petições do escritório (inclusive de outros estagiários)
+  if (tem(u, 'revisoes.ver') && tem(u, 'escopo.escritorio')) return true;   // quem vê o escritório inteiro (estagiário) vê as petições de todos
   if (mesmo(p.criadoPor, u.id) || mesmo(p.revisor, u.id)) return true;
   if (!p.casoId) {   // peça avulsa (sem Inicial): o advogado vê as do processo dele
-    if (u.papel !== 'advogado' || !p.processo) return false;
+    if (!u.oabs.length || !p.processo) return false;
     if (!ctx.esc) ctx.esc = await escopoDoAdvogado(env, auth);
     return ctx.esc.processos.has(String(p.processo));
   }
@@ -193,7 +193,7 @@ const souAutor = (auth, p) => ehDono(auth) || mesmo(p.criadoPor, eu(auth).id);
 const souRevisor = (auth, p) => ehDono(auth) || mesmo(p.revisor, eu(auth).id);
 async function revisoresValidos(env) {
   const { results } = await env.DB.prepare('SELECT id, dados FROM docs WHERE colecao = ?').bind(COL_USU).all();
-  return results.map((r) => ({ id: r.id, ...JSON.parse(r.dados) })).filter((u) => u.ativo !== false && ['advogado', 'proprietario'].includes(u.papel)).map((u) => ({ id: u.id, nome: String(u.nome || '').slice(0, 80), papel: u.papel })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return results.map((r) => ({ id: r.id, ...JSON.parse(r.dados) })).filter((u) => u.ativo !== false && (u.papel === 'proprietario' || (['advogado', 'estagiario', 'secretaria'].includes(u.papel) && tem(normalizarUsuario(u), 'peticoes.revisar')))).map((u) => ({ id: u.id, nome: String(u.nome || '').slice(0, 80), papel: u.papel })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 function vista(p, auth) {
   const f = (v) => ({ n: v.n, nome: v.nome, tam: v.tam, tipo: v.tipo, por: v.por, em: v.em });
@@ -254,15 +254,14 @@ export async function peticoesRotas(request, env, partes, auth, deps) {
   /* ----- enviar (nova petição ou nova versão) ----- */
   if (sub === 'enviar' && m === 'POST') {
     const casoId = partes[2]; if (!casoId) return erro(400, 'invalid', 'Falta a Inicial.');
+    if (!ehDono(auth) && !tem(normalizarUsuario(auth.usuario), 'peticoes.enviar')) return erro(403, 'forbidden', 'Você não tem a permissão de enviar petições.');
     const url = new URL(request.url), nome = limparNome(url.searchParams.get('nome') || '');
     const novaAvulsa = casoId === 'nova-peca', reAvulsa = /^pt_[a-z0-9]+$/.test(casoId);   // peça avulsa (agravo, apelação…): só processo, sem Inicial
     let caso = null, pAv = null, procAv = '', tipoPeca = '';
     if (novaAvulsa) {
       procAv = String(url.searchParams.get('processo') || '').replace(/\D/g, ''); if (!/^\d{10,25}$/.test(procAv)) return erro(400, 'invalid', 'Informe o número do processo.');
       tipoPeca = String(url.searchParams.get('tipoPeca') || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!tipoPeca) return erro(400, 'invalid', 'Diga que peça é (agravo, apelação…).');
-      const papel = normalizarUsuario(auth.usuario).papel;
-      if (!ehDono(auth) && papel === 'advogado') { const esc = await escopoDoAdvogado(env, auth); if (!esc.processos.has(procAv)) return erro(403, 'forbidden', 'Você não tem acesso a este processo.'); }
-      else if (!ehDono(auth) && papel !== 'estagiario') return erro(403, 'forbidden', 'Você não pode enviar petições.');
+      if (!ehDono(auth) && !tem(normalizarUsuario(auth.usuario), 'escopo.escritorio')) { const esc = await escopoDoAdvogado(env, auth); if (!esc.processos.has(procAv)) return erro(403, 'forbidden', 'Você não tem acesso a este processo.'); }
     } else if (reAvulsa) {
       pAv = await lerPet(env, casoId); if (!pAv || pAv.casoId) return erro(404, 'not_found', 'Petição não encontrada.');
       if (!(await podeVerPet(env, auth, pAv))) return erro(403, 'forbidden', 'Você não tem acesso a esta petição.');

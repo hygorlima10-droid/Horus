@@ -328,7 +328,7 @@ function paIrExtra(tipo, id){
   else if (tipo === 'extrato') setActiveTab('extratos');
 }
 (function(){
-  var inp = qs('buscaGlobalInput'); if (inp) inp.placeholder = (window.__papel && window.__papel !== 'proprietario') ? 'Buscar em tudo: clientes, processos, publicações…' : 'Buscar em tudo: clientes, processos, despesas, obra, valores…';
+  var inp = qs('buscaGlobalInput'); if (inp) inp.placeholder = (window.__papel && window.__papel !== 'proprietario') ? (typeof ppBuscaTexto === 'function' ? ppBuscaTexto() : 'Buscar em tudo: clientes, processos, publicações…') : 'Buscar em tudo: clientes, processos, despesas, obra, valores…';
 })();
 
 /* ---------- folha "Novo" (cadastros e ações), ordenada pelo que você mais usa ---------- */

@@ -9,7 +9,7 @@
    Quem vê (ver podeVer('conversas') em politica.js): o proprietário, quem participa e, para o advogado, quem tem o processo.
    A estagiária só vê as conversas de que participa. Mensagens só se escrevem por aqui (a rota genérica /api/db/conversas é só leitura para quem não é proprietário):
    o servidor carimba autor e hora, e nunca apaga mensagem. A gravação confere a versão lida (sem perder mensagem de quem escreveu junto). */
-import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer } from './politica.js';
+import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer, tem } from './politica.js';
 import { usuariosAtivos, advogadosDoProcesso } from './avisos.js';
 import { lerCfg, visaoDePubs, COL_PUB } from './djen.js';
 import { podeVerPet } from './peticoes.js';
@@ -41,7 +41,7 @@ async function itemDe(env, tipo, ref, auth, esc) {
   }
   if (tipo === 'processo') {   // conversa do processo: ref = só os números; quem vê o processo (proprietário, estagiária e o advogado dele) abre a conversa
     if (!/^\d{10,25}$/.test(ref)) return null;
-    if (!ehDono(auth)) { const u = normalizarUsuario(auth.usuario); if (u.papel === 'advogado' ? !(esc && esc.processos.has(ref)) : u.papel !== 'estagiario' && u.papel !== 'secretaria') return null; }
+    if (!ehDono(auth)) { const u = normalizarUsuario(auth.usuario); if (!tem(u, 'conversas.ver') || !(tem(u, 'escopo.escritorio') || (esc && esc.processos.has(ref)))) return null; }
     let partes = '', numero = '';
     for (const col of ['processos', 'casos']) {
       const { results } = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ?').bind(col).all();
@@ -84,6 +84,7 @@ async function atualizar(env, id, fn) {
 export async function conversaRotas(request, env, partes, auth, deps = {}) {
   const acao = partes[1], m = request.method, papel = ehDono(auth) ? 'proprietario' : normalizarUsuario(auth.usuario).papel;
   if (papel === 'familiar') return erro(403, 'forbidden', 'Esta tela não está liberada para o seu acesso.');
+  if (papel !== 'proprietario' && !tem(normalizarUsuario(auth.usuario), 'conversas.ver')) return erro(403, 'forbidden', 'Você não tem acesso às conversas.');
   const ator = eu(auth), esc = papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null, avisar = deps.enviarAviso;
   const aviso = async (uid, a) => { try { if (avisar) await avisar(env, a, uid === 'dono' ? undefined : uid, 'passos'); } catch (e) { console.error('aviso de conversa', e); } };
   const nomeDe = (us, id) => { const u = us.find((x) => x.id === id); return u ? String(u.nome || '').slice(0, 80) : ''; };
@@ -134,7 +135,7 @@ export async function conversaRotas(request, env, partes, auth, deps = {}) {
     const id = String(b.id || ''); if (!/^(passo|rev|processo|pub|agenda)-[A-Za-z0-9][A-Za-z0-9_-]{0,50}$/.test(id)) return erro(400, 'invalid', 'Conversa inválida.');
     const us = await usuariosAtivos(env);
     if (acao === 'decisao') {   // decisão registrada: fica fixa no topo da conversa e na ficha do processo; só quem decide (proprietário, advogado) marca
-      if (papel !== 'proprietario' && papel !== 'advogado') return erro(403, 'forbidden', 'Só o advogado ou o proprietário marca uma decisão.');
+      if (papel !== 'proprietario' && !tem(normalizarUsuario(auth.usuario), 'conversas.decidir')) return erro(403, 'forbidden', 'Você não tem a permissão de marcar uma decisão.');
       const mid = String(b.msg || ''); if (!/^m[a-z0-9]{3,30}$/.test(mid)) return erro(400, 'invalid', 'Mensagem inválida.');
       let achou = true;
       const r = await atualizar(env, id, async (antes) => {

@@ -6,14 +6,16 @@
   /* Quem está usando (Fase 5, 5.7): o app pergunta uma vez ao servidor e marca a página (<html>) com o papel. Quem não é o proprietário não pede ao servidor as coleções de
      finanças (despesas, receitas, saldos, metas, extratos, obra, configurações do proprietário): elas ficam vazias e nenhuma mensagem de "sincronizando" aparece. */
   var DONO = { despesas: 1, receitasManuais: 1, saldos: 1, metas: 1, extratos: 1, obraMov: 1, configDono: 1 };
-  var EU = window.__horusEu = { papel: 'proprietario', pronto: false, permissoes: {} };
+  var EU = window.__horusEu = { papel: 'proprietario', pronto: false, permissoes: {}, caps: {} };
   var EUP = fetch('/api/eu', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && j.papel) { EU.papel = j.papel; EU.nome = j.nome; EU.id = j.id; EU.oabs = j.oabs || []; EU.permissoes = j.permissoes || {}; EU.modulos = j.modulos || []; }
+    if (j && j.papel) { EU.papel = j.papel; EU.nome = j.nome; EU.id = j.id; EU.oabs = j.oabs || []; EU.permissoes = j.permissoes || {}; EU.modulos = j.modulos || []; EU.caps = j.caps || {}; EU.perfilId = j.perfilId || ''; }
     window.__papel = EU.papel;
     var h = document.documentElement.classList, so = EU.papel !== 'proprietario';
     h.toggle('so-central', so); h.toggle('papel-advogado', EU.papel === 'advogado'); h.toggle('papel-estagiario', EU.papel === 'estagiario'); h.toggle('papel-secretaria', EU.papel === 'secretaria');
     h.toggle('papel-familiar', EU.papel === 'familiar'); h.toggle('fam-obra', EU.papel === 'familiar' && EU.modulos.indexOf('obra') >= 0); h.toggle('fam-fin', EU.papel === 'familiar' && EU.modulos.indexOf('financas') >= 0);
     h.toggle('sem-totais', so && !EU.permissoes.verTotais);
+    /* caixas de permissão: a página recebe "nc-<caixa>" para cada caixa DESLIGADA (só quem tem papel de equipe; o proprietário tem todas e o familiar não usa) */
+    Object.keys(EU.caps).forEach(function (k) { h.toggle('nc-' + k.replace(/\./g, '-'), so && EU.papel !== 'familiar' && !EU.caps[k]); });
   }).catch(function () { }).then(function () { EU.pronto = true; try { window.dispatchEvent(new CustomEvent('horus-eu')); } catch (e) { } });
   /* advogado: as finanças dele (despesas, receitas, saldos, metas, extratos, configurações) existem — o servidor as guarda num cofre só dele; só a Construção continua do proprietário */
   /* familiar: só as coleções dos módulos liberados (Construção: obraMov; Finanças: as financeiras); o resto (escritório) nasce vazio, sem pedir nada ao servidor */

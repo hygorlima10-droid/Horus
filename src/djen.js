@@ -379,7 +379,7 @@ async function oabsSemLogin(env, cfg) {
 }
 export async function visaoDePubs(env, auth, cfg, escopo) {
   const dono = ehDono(auth), u = normalizarUsuario(auth && auth.usuario), porId = new Map(cfg.oabs.map((o) => [o.id, chaveOab(o.numero, o.uf)])), papel = papelDe(auth), uid = uidDe(auth);
-  let todas = dono || u.papel === 'estagiario', meus = new Set(u.oabs);
+  let todas = dono || (u.caps['publicacoes.ver'] && u.caps['publicacoes.todas']), meus = new Set(u.oabs);
   if (dono && escopo === 'meus') { todas = false; if (!meus.size) for (const o of cfg.oabs) if (o.principal) meus.add(chaveOab(o.numero, o.uf)); for (const k of await oabsSemLogin(env, cfg)) meus.add(k); }   // proprietário sem OAB indicada: a principal
   const doProcesso = !todas && papel === 'advogado' ? (await escopoDoAdvogado(env, auth)).processos : new Set();   // processos em que o advogado está cadastrado (Iniciais, Acordos, Alvarás, Processos)
   return {

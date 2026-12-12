@@ -135,8 +135,9 @@ var MJ_CLI_ABAS = [['resumo', 'Resumo'], ['lista', 'Lista'], ['cobrar', 'A cobra
 var MJ_CLI_TIPO = { lista: 'ativos', cobrar: 'receber', atraso: 'atraso', sem: 'sem' };
 /* sub-abas de Clientes por papel: sem "Ver totais" (ou estagiário) não há Resumo (totais, maiores valores, para cobrar); estagiário também não tem "A cobrar" nem "Em atraso" (não cobra) */
 function mjCliAbas(){
-  var est = (typeof ppPapel === 'function') && (ppPapel() === 'estagiario' || ppPapel() === 'secretaria'), sem = (typeof ppVerTotais === 'function') && !ppVerTotais();
-  return MJ_CLI_ABAS.filter(function(a){ return !((sem || est) && a[0] === 'resumo') && !(est && (a[0] === 'cobrar' || a[0] === 'atraso')); });
+  var est = (typeof ppCap === 'function') && !ppDono() && !ppCap('recebimento.marcar'), sem = (typeof ppVerTotais === 'function') && !ppVerTotais();   /* quem não marca recebimento não vê o Resumo; sem cobrar com totais também não vê "A cobrar" e "Em atraso" */
+  var semCob = est && !(ppCap('cobrar') && ppCap('totais.ver'));
+  return MJ_CLI_ABAS.filter(function(a){ return !((sem || est) && a[0] === 'resumo') && !(semCob && (a[0] === 'cobrar' || a[0] === 'atraso')); });
 }
 function mjCliTem(k){ return mjCliAbas().some(function(a){ return a[0] === k; }); }
 function mjCliChave(){

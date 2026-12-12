@@ -26,6 +26,7 @@ function rptLer(){
   return op;
 }
 function rptAbrir(cfg){
+  if (typeof ppCap === 'function' && !ppCap('relatorios.imprimir')){ toast('Esta pessoa não tem a permissão de gerar relatórios para imprimir.'); return; }
   rptMontar(); rptCfg = cfg; qs('rptTit').textContent = cfg.titulo;
   qs('rptOps').innerHTML = (cfg.opcoes || []).map(function(o){
     if (o.tipo === 'check') return '<label class="ad-it" style="border:0;padding:4px 0;"><input type="checkbox" id="rptop_' + o.id + '" data-rptop="1"' + (o.padrao ? ' checked' : '') + '><span class="ad-t">' + rptE(o.rot) + '</span></label>';

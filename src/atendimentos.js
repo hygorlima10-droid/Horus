@@ -18,7 +18,7 @@
      GET    /api/atendimentos/config                { apagarAudioDias, uso }   ·   PUT (só o proprietário): { apagarAudioDias: 0 | dias }
      DELETE /api/atendimentos/<id>?soAudio=1        apaga o áudio (e mantém a transcrição) ou, sem soAudio, tudo
    ============================================================ */
-import { ehDono } from './politica.js';
+import { ehDono, normalizarUsuario, tem } from './politica.js';
 import { somarOp, r2Bloqueado, avisarUso, MAX_ARQUIVO } from './peticoes.js';
 import { transcrever, provedoresDisponiveis, PROVEDORES, ORDEM_PADRAO } from './transcricao.js';
 import { resumir, resumosDisponiveis, PROVEDORES_RESUMO, ORDEM_RESUMO } from './resumo-atendimento.js';
@@ -38,8 +38,8 @@ async function todos(env) { const { results } = await env.DB.prepare("SELECT dad
 async function lerCfg(env) { const c = await ler(env, '_cfg'); return { apagarAudioDias: Math.max(0, Math.min(Number(c && c.apagarAudioDias) || 0, 3650)) }; }
 const listaProv = (env) => ({ provedores: provedoresDisponiveis(env).filter((k) => k !== 'teste').map((k) => ({ id: k, nome: PROVEDORES[k].nome })), resumoProvedores: resumosDisponiveis(env).filter((k) => k !== 'teste').map((k) => ({ id: k, nome: PROVEDORES_RESUMO[k].nome })) });
 
-export function podeUsarAtendimentos(auth) { return ehDono(auth) || quem(auth).papel === 'advogado'; }
-const podeVer = (auth, d) => ehDono(auth) || (quem(auth).papel === 'advogado' && d.uid === quem(auth).id);
+export function podeUsarAtendimentos(auth) { return ehDono(auth) || tem(normalizarUsuario(auth.usuario), 'atendimentos.ver'); }
+const podeVer = (auth, d) => ehDono(auth) || (podeUsarAtendimentos(auth) && d.uid === quem(auth).id);
 const chaveR2 = (d, n) => `aten/${d.uid || 'dono'}/${d.id}/${n}`;
 
 /* resumo para a lista (sem o texto) */

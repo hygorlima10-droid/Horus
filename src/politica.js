@@ -4,20 +4,20 @@
    - advogado:     só o que é dos processos em que está cadastrado (campo `advogados[].oab` do registro ∩ `oabs` do usuário);
    - estagiario:   enxerga o escritório inteiro (jurídico), lança e edita, mas não mexe em recebimento de honorários e só exclui com permissão.
    - secretaria:   atendimento e agenda: clientes, processos (cadastro e arquivos), minutas, agenda, cobrança (só lembrar e anotar) e as visitas ao escritório; lê as Iniciais só para cobrar; não vê publicações, acordos, alvarás, próximos passos, atualização nem finanças.
+   O papel é só o PONTO DE PARTIDA: o que cada pessoa pode de fato são as caixas de src/capacidades.js (padrão do papel + perfil criado pelo proprietário + exceções da pessoa).
    Finanças pessoais, configurações, backup, restauração, lixeira e registro de ações são só do proprietário.
    Regra de ouro: o que não está liberado aqui é recusado (negar por padrão). */
 import { chaveOab } from './advogados.js';
+import { capsEfetivas, limparCaps } from './capacidades.js';
 
 export const PAPEIS = ['proprietario', 'advogado', 'estagiario', 'secretaria', 'familiar'];
 export const MODULOS_FAMILIAR = ['obra', 'financas'];   // o que o proprietário pode liberar a um familiar (nunca o jurídico)
 export const PERMISSOES = ['excluir', 'verTotais', 'verPublicacoes', 'verAgendas'];   // excluir: apagar registros; verTotais: totais e indicadores de honorários; verPublicacoes / verAgendas: o estagiário vê as publicações e as agendas de todo o escritório
-const LIGADAS = { estagiario: new Set(['verPublicacoes', 'verAgendas']), secretaria: new Set(['verAgendas']), advogado: new Set(['verTotais']) };   // ligadas por padrão (o proprietário desliga por pessoa): estagiário vê publicações e agendas; advogado vê os totais dos seus processos
 const PARTICIPACAO = new Set(['casos', 'termosAcordo', 'alvaras', 'processos']);   // registros que têm `advogados`
 const COM_PROCESSO = new Set(['prazosPub']);                                         // registros ligados a um processo pelo número
 const LIVRES = new Set(['pecasAprendidas', 'delegadas']);
-/* secretária: lê só o que o trabalho dela pede (as Iniciais, só para cobrar: ela não grava nelas) e grava só o cadastro, a agenda e as minutas; visitas: ver em `podeVer` */
-const SEC_LE = new Set(['clientes', 'processos', 'agenda', 'casos']);
-const SEC_GRAVA = new Set(['clientes', 'processos', 'agenda', 'minutas']);
+/* coleção → área das caixas (`<área>.ver` abre e lê, `<área>.editar` grava) */
+const AREA = { casos: 'iniciais', termosAcordo: 'acordos', alvaras: 'alvaras', clientes: 'clientes', processos: 'processos', agenda: 'agenda', prazosPub: 'agenda', calculos: 'atualizacao' };
 const VISITAS = new Set(['visitas', 'relatoriosVisitas']);   // as visitas ao escritório e os relatórios enviados: a secretária registra; proprietário e advogados leem                                        // aprendizado de peças: do escritório todo
 const CONFIG_LIVRE = new Set(['personalizacao', 'preferencias']);                    // documentos de config que cada pessoa pode ler e gravar
 const CAMPOS_PAGTO = ['pago', 'status', 'dataRecebimento', 'recebidoEm', 'parciais'];
@@ -26,16 +26,27 @@ const STATUS_PAGO = /^(recebid[oa]s?|pag[oa]s?)$/i;
 const digitos = (s) => String(s == null ? '' : s).replace(/\D/g, '');
 export const normNome = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/* usuário normalizado: papel válido, OABs em chave canônica ("60456/GO"), permissões com padrão desligado (o proprietário tem todas) */
+/* usuário normalizado: papel válido, OABs em chave canônica ("60456/GO"), caixas (capacidades) já resolvidas e as permissões antigas derivadas delas.
+   Caixas = padrão do papel-base + o que o perfil marca (`capsPerfil`, cópia gravada no usuário) + as exceções do próprio usuário (`caps`); o proprietário tem todas. */
 export function normalizarUsuario(u) {
   u = u || {};
   const papel = PAPEIS.includes(u.papel) ? u.papel : 'estagiario';
   const oabs = [...new Set((Array.isArray(u.oabs) ? u.oabs : []).map((o) => (typeof o === 'string' ? chaveOab(o.split('/')[0], o.split('/')[1]) : o && chaveOab(o.numero, o.uf))).filter((k) => k && k.length > 3))];
   const perm = u.permissoes && typeof u.permissoes === 'object' ? u.permissoes : {};
-  const permissoes = {}; for (const p of PERMISSOES) permissoes[p] = papel === 'proprietario' ? true : (LIGADAS[papel] && LIGADAS[papel].has(p) ? perm[p] !== false : perm[p] === true);
+  const dono = papel === 'proprietario', usaCaps = papel === 'advogado' || papel === 'estagiario' || papel === 'secretaria';
+  /* as permissões antigas só entram como exceção quando são o que o proprietário marcou à mão (verdadeiro/falso); o padrão do papel vem das caixas */
+  const caps = dono ? new Proxy({}, { get: () => true }) : (usaCaps ? capsEfetivas(papel, { caps: u.capsPerfil }, u.caps, perm) : {});
+  const permissoes = {
+    excluir: dono ? true : !!caps['excluir'],
+    verTotais: dono ? true : !!caps['totais.ver'],
+    verPublicacoes: dono ? true : !!(caps['publicacoes.ver'] && caps['publicacoes.todas']),
+    verAgendas: dono ? true : !!caps['agenda.todas'],
+  };
   const modulos = papel === 'familiar' ? [...new Set((Array.isArray(u.modulos) ? u.modulos : ['obra']).filter((m) => MODULOS_FAMILIAR.includes(m)))] : [];
-  return { id: u.id, nome: u.nome || '', papel, oabs, permissoes, modulos };
+  return { id: u.id, nome: u.nome || '', papel, oabs, permissoes, modulos, caps, perfilId: u.perfilId || '' };
 }
+/* a pessoa tem esta caixa marcada? (proprietário sempre; familiar nunca) */
+export const tem = (u, cap) => !!(u && u.caps && u.caps[cap]);
 export const ehDono = (auth) => !auth || !auth.usuario || auth.usuario.papel === 'proprietario';
 const usu = (auth) => normalizarUsuario(auth && auth.usuario);
 export const podeExcluir = (auth) => ehDono(auth) || usu(auth).permissoes.excluir === true;
@@ -45,7 +56,7 @@ export const NEGADO = (msg) => erro(403, 'forbidden', msg || 'Você não tem per
 
 /* ---------- participação ---------- */
 export const oabsDoRegistro = (d) => (d && Array.isArray(d.advogados) ? d.advogados.map((a) => a && a.oab && chaveOab(String(a.oab).split('/')[0], String(a.oab).split('/')[1])).filter(Boolean) : []);
-export const participa = (auth, d) => { if (ehDono(auth)) return true; const u = usu(auth); if (u.papel !== 'advogado') return false; const meus = new Set(u.oabs); return oabsDoRegistro(d).some((k) => meus.has(k)); };
+export const participa = (auth, d) => { if (ehDono(auth)) return true; const meus = new Set(usu(auth).oabs); return oabsDoRegistro(d).some((k) => meus.has(k)); };   // só quem tem OAB cadastrada participa (advogado)
 export const semAdvogado = (d) => oabsDoRegistro(d).length === 0;
 
 /* o que o advogado pode ver das coleções que dependem do vínculo com processos:
@@ -76,25 +87,28 @@ export async function escopoDoAdvogado(env, auth, ignorar) {   // ignorar = [col
 /* ---------- leitura: o registro pode ser visto por esta pessoa? ---------- */
 export function podeVer(colecao, d, auth, esc) {
   if (ehDono(auth)) return true;
-  const u = usu(auth);
+  const u = usu(auth), todo = tem(u, 'escopo.escritorio');   // todo = vê o escritório inteiro (senão, só o que é dos processos dele ou que ele cadastrou)
+  if (u.papel === 'familiar') return false;
   if (colecao === 'config') return false;                       // config só pelas rotas de documento liberado (ver checarDocConfig)
   if (colecao === 'escritorio') return u.papel === 'advogado';    // dados do escritório e dos advogados (inclui a imagem da assinatura): o proprietário e os advogados leem; só o proprietário muda
-  if (VISITAS.has(colecao)) return u.papel === 'secretaria' || u.papel === 'advogado';
-  if (colecao === 'minutas') return u.papel === 'estagiario' || u.papel === 'secretaria' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // minutas geradas: o estagiário (que faz a maior parte) vê todas, como vê todos os processos; o advogado vê as que gerou ou as do processo dele
-  if (colecao === 'proximosPassos') return u.papel === 'estagiario' || (u.papel === 'advogado' && !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo)))));   // próximos passos: o estagiário vê todos (como vê todos os processos); o advogado vê os que escreveu ou os dos processos dele
-  if (colecao === 'conversas') return !!d && ((Array.isArray(d.participantes) && d.participantes.some((p) => p && p.id === u.id)) || (u.papel === 'advogado' && !!esc && esc.processos.has(digitos(d.processo))));   // conversa: quem participa (a estagiária só vê as suas) e o advogado do processo; o proprietário vê todas
+  if (VISITAS.has(colecao)) return tem(u, 'visitas.ver') || tem(u, 'visitas.registrar');
+  const dono = (x) => !!x && (x.criadoPor === u.id || (!!esc && esc.processos.has(digitos(x.processo))));
+  if (colecao === 'minutas') return tem(u, 'minutas.ver') && (todo || dono(d));   // minutas geradas: com o escritório inteiro a pessoa vê todas; senão, as que gerou ou as dos processos dela
+  if (colecao === 'proximosPassos') return (tem(u, 'passos.ver') || tem(u, 'passos.escrever') || tem(u, 'passos.conferir')) && (todo || dono(d));   // próximos passos
+  if (colecao === 'conversas') return !!d && tem(u, 'conversas.ver') && ((Array.isArray(d.participantes) && d.participantes.some((p) => p && p.id === u.id)) || (!!esc && esc.processos.has(digitos(d.processo))));   // conversa: quem participa e o advogado do processo; o proprietário vê todas
   if (colecao === 'diasSemExpediente') return true;                // o calendário do escritório (feriado municipal, ponto facultativo…): todos leem, só o proprietário muda
-  if (colecao === 'repasses') return u.papel === 'advogado' && envolvidoNoRepasse(d, u);   // quem paga ou quem recebe (o proprietário vê todos)
-  if (colecao === 'recebimentos') return u.papel === 'advogado' && recebimentoVisivel(d, u, esc);   // o recebimento é de quem recebeu; o marcador "pagador recebeu do cliente" é de todos do processo
+  if (colecao === 'repasses') return tem(u, 'repasses.usar') && envolvidoNoRepasse(d, u);   // quem paga ou quem recebe (o proprietário vê todos)
+  if (colecao === 'recebimentos') return tem(u, 'recebimento.marcar') && recebimentoVisivel(d, u, esc);   // o recebimento é de quem recebeu; o marcador "pagador recebeu do cliente" é de todos do processo
   if (LIVRES.has(colecao)) return true;
-  if (u.papel === 'secretaria') return SEC_LE.has(colecao) && (colecao !== 'agenda' || u.permissoes.verAgendas || agendaVisivel(d, u, null) || !!(d && d.processo));
-  if (u.papel === 'estagiario') return colecao !== 'agenda' || u.permissoes.verAgendas || agendaVisivel(d, u, null) || !!(d && d.processo);   // o estagiário vê o escritório inteiro (jurídico); a agenda de todos, se a permissão estiver ligada
-  if (u.papel !== 'advogado') return false;
+  const area = AREA[colecao];
+  if (!area) return false;
+  if (!tem(u, area + '.ver') && !(colecao === 'casos' && tem(u, 'cobrar'))) return false;   // as Iniciais também abrem (só para ler) a quem cobra clientes
+  if (colecao === 'agenda') return tem(u, 'agenda.todas') || agendaVisivel(d, u, esc) || (todo && !!(d && d.processo));
+  if (todo) return true;
   if (PARTICIPACAO.has(colecao)) return participa(auth, d) || (!!esc && esc.processos.has(digitos(d && (d.numero || d.numeroProcesso))));   // ou o processo dele (mesmo número) tem outro registro com ele
   if (COM_PROCESSO.has(colecao)) return !!esc && esc.processos.has(digitos(d && (d.processo || d.numero)));
   if (colecao === 'calculos') return !!d && (d.criadoPor === u.id || (!!esc && esc.processos.has(digitos(d.processo))));   // cálculo de atualização: de quem o criou ou do processo dele
   if (colecao === 'clientes') return !!d && (d.criadoPor === u.id || (!!esc && (esc.clienteIds.has(String(d.id || '')) || esc.clienteNomes.has(normNome(d.nome)))));
-  if (colecao === 'agenda') return agendaVisivel(d, u, esc);
   return false;
 }
 /* agenda: a própria, as compartilhadas e as de processos em que participa (prazos e audiências do processo são sempre do escritório) */
@@ -111,7 +125,7 @@ export const recebimentoVisivel = (d, u, esc) => {
   return (Array.isArray(d.advs) && d.advs.some((k) => u.oabs.includes(k))) || (!!esc && !!d.processo && esc.processos.has(digitos(d.processo)));
 };
 async function checarRecebimento(env, antes, depois, u, esc) {
-  if (u.papel !== 'advogado') return NEGADO('Só advogado e proprietário registram recebimentos de honorários.');
+  if (!tem(u, 'recebimento.marcar')) return NEGADO('Só quem tem a permissão de marcar recebimento (advogado e proprietário) registra recebimentos de honorários.');
   const ref = depois || antes;
   if (!ref || typeof ref !== 'object' || !['parte', 'cliente'].includes(ref.tipo) || typeof ref.chave !== 'string' || !ref.chave || !COL_DOC[ref.docTipo] || typeof ref.docId !== 'string') return NEGADO('Recebimento inválido.');
   if (ref.tipo === 'parte' && (typeof ref.oab !== 'string' || !ref.oab)) return NEGADO('Recebimento inválido.');
@@ -130,7 +144,7 @@ const STATUS_REPASSE = ['pendente', 'feito', 'confirmado', 'cancelado'];
 /* quem pode mudar o quê: quem paga marca "feito"; quem recebe confirma (ou devolve para "pendente"); qualquer envolvido ou o autor cancela */
 function checarRepasse(antes, depois, u) {
   if (!depois || typeof depois !== 'object' || !depois.de || !depois.para || !(Number(depois.valor) > 0) || !STATUS_REPASSE.includes(depois.status)) return NEGADO('Repasse inválido.');
-  if (!antes) return u.papel === 'advogado' ? null : NEGADO();   // criar: quem marca o recebimento (advogado)
+  if (!antes) return tem(u, 'repasses.usar') ? null : NEGADO();   // criar: quem marca o recebimento (advogado)
   const pagador = new Set(u.oabs).has(antes.de && antes.de.oab), recebedor = new Set(u.oabs).has(antes.para && antes.para.oab), autor = antes.criadoPorId === u.id;
   if (!pagador && !recebedor && !autor) return erro(404, 'not_found', 'Registro não encontrado.');
   for (const k of ['valor', 'de', 'para', 'chave', 'docTipo', 'docId']) if (JSON.stringify(antes[k]) !== JSON.stringify(depois[k])) return NEGADO('O valor e as partes do repasse não mudam: cancele e refaça.');
@@ -212,8 +226,8 @@ function checarPasso(antes, depois, u) {
   depois.criadoPor = antes && antes.criadoPor ? antes.criadoPor : u.id;   // o autor não muda
   const de = antes ? antes.status : null, muda = depois.status !== de;
   const texto = (d) => estavel({ p: d.processo, t: d.titulo, z: d.prazo || '' });
-  if (antes && (de === 'de_acordo' || de === 'feito') && u.papel === 'estagiario' && texto(depois) !== texto(antes)) return NEGADO('O passo já foi aprovado: o texto não muda.');
-  if (u.papel === 'estagiario') {
+  if (antes && (de === 'de_acordo' || de === 'feito') && !tem(u, 'passos.conferir') && texto(depois) !== texto(antes)) return NEGADO('O passo já foi aprovado: o texto não muda.');
+  if (!tem(u, 'passos.conferir')) {
     if (!antes) { if (depois.status !== 'a_conferir') return NEGADO('Só advogado ou o proprietário confere o passo.'); }
     else if (muda && !(depois.status === 'a_conferir' && (de === 'ajustar' || de === 'duvida')) && !(depois.status === 'feito' && de === 'de_acordo')) return NEGADO('Só advogado ou o proprietário confere o passo.');
     for (const c of ['conferidoPor', 'conferidoEm', 'conferidoNome', 'nota']) { if (antes && antes[c] !== undefined) depois[c] = antes[c]; else delete depois[c]; }
@@ -231,29 +245,24 @@ export async function autorizarGravacao(env, colecao, id, antes, depois, auth, e
   if (colecao === 'diasSemExpediente') return NEGADO('Só o proprietário cadastra dias sem expediente.');
   if (colecao === 'escritorio') return NEGADO('Só o proprietário muda os dados do escritório e dos advogados.');
   if (colecao === 'conversas') return NEGADO('As mensagens da conversa são enviadas pelo quadro de conversa.');
-  if (colecao === 'minutas' && u.papel !== 'advogado' && u.papel !== 'estagiario' && u.papel !== 'secretaria') return NEGADO('Só a equipe do escritório gera minutas.');
-  if (VISITAS.has(colecao)) { if (u.papel !== 'secretaria') return NEGADO('Só a secretária registra as visitas.'); if (!antes) depois.criadoPor = u.id; else if (antes.criadoPor) depois.criadoPor = antes.criadoPor; return null; }
+  if (colecao === 'minutas' && !tem(u, 'minutas.ver')) return NEGADO('Você não tem a permissão de gerar minutas.');
+  if (VISITAS.has(colecao)) { if (!tem(u, 'visitas.registrar')) return NEGADO('Só quem registra as visitas (a secretária) grava aqui.'); if (!antes) depois.criadoPor = u.id; else if (antes.criadoPor) depois.criadoPor = antes.criadoPor; return null; }
   if (colecao === 'repasses') { const r = checarRepasse(antes, depois, u); if (r) return r; if (!antes) depois.criadoPorId = u.id; return null; }
   esc = esc || (u.papel === 'advogado' ? await escopoDoAdvogado(env, auth) : null);
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, depois, u, esc);
-  if (colecao === 'proximosPassos' && u.papel !== 'advogado' && u.papel !== 'estagiario') return NEGADO('Só a equipe do escritório registra próximos passos.');
+  if (colecao === 'proximosPassos' && !tem(u, 'passos.escrever') && !tem(u, 'passos.conferir')) return NEGADO('Você não tem a permissão de escrever próximos passos.');
   if (antes) { const ant = { ...antes, id: antes.id || id }; if (!podeVer(colecao, ant, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.'); }
   if (LIVRES.has(colecao)) return null;
   if (colecao === 'proximosPassos') return checarPasso(antes, depois, u);
   if (colecao === 'agenda' && antes && !agendaAlteravel(antes, depois, u, esc)) return NEGADO('Só quem criou, quem é responsável ou quem está no processo pode alterar esta tarefa.');
   if (!antes && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos' || colecao === 'minutas' || colecao === 'proximosPassos')) depois.criadoPor = u.id;
   if (antes && antes.criadoPor && (colecao === 'agenda' || colecao === 'clientes' || colecao === 'calculos' || colecao === 'minutas' || colecao === 'proximosPassos')) depois.criadoPor = antes.criadoPor;   // o autor não muda
-  if (u.papel === 'secretaria') {
-    if (!SEC_GRAVA.has(colecao)) return NEGADO('A secretária não altera este tipo de registro.');
-    if (PARTICIPACAO.has(colecao) && mexeEmPagamento(antes || {}, depois)) return NEGADO('Só advogado e proprietário marcam recebimento.');
-    return null;
-  }
-  if (u.papel === 'estagiario') {
-    if (PARTICIPACAO.has(colecao) && mexeEmPagamento(antes || {}, depois)) return NEGADO('Estagiário não marca recebimento de honorários.');
-    return null;
-  }
-  if (u.papel !== 'advogado') return NEGADO();
-  if (PARTICIPACAO.has(colecao)) {
+  if (colecao === 'minutas') return null;   // a caixa de gerar minutas já foi conferida acima
+  const area = AREA[colecao];
+  if (!area) return NEGADO();
+  if (!tem(u, area + '.editar')) return NEGADO('Você não tem a permissão de alterar este tipo de registro.');
+  if (PARTICIPACAO.has(colecao) && !tem(u, 'recebimento.marcar') && mexeEmPagamento(antes || {}, depois)) return NEGADO('Você não tem a permissão de marcar recebimento de honorários.');
+  if (PARTICIPACAO.has(colecao) && !tem(u, 'escopo.escritorio')) {   // sem o escritório inteiro: a pessoa lança só nos processos dela (pela OAB)
     if (!u.oabs.length) return NEGADO('Cadastre a sua OAB antes de lançar registros.');
     const doProcesso = (reg) => !!esc && esc.processos.has(digitos(reg.numero || reg.numeroProcesso));   // o registro herda os advogados do processo (mesmo número)
     if (!antes) { if (!oabsDoRegistro(depois).length && !doProcesso(depois)) return erro(400, 'invalid', 'Escolha os advogados responsáveis.'); }   // quem cadastra escolhe os responsáveis (o app sugere); o advogado não é incluído sozinho
@@ -269,9 +278,9 @@ export async function autorizarExclusao(env, colecao, id, antes, auth, esc) {
   if (colecao === 'recebimentos') return checarRecebimento(env, antes, null, u, esc);   // desfazer o próprio recebimento (ou o marcador do processo)
   if (antes && !podeVer(colecao, { ...antes, id: antes.id || id }, auth, esc)) return erro(404, 'not_found', 'Registro não encontrado.');
   if (colecao === 'delegadas') return null;   // a tabela de tarefas delegadas é de toda a equipe (a Lixeira guarda 30 dias)
-  if (colecao === 'proximosPassos') return (u.papel === 'advogado' || u.papel === 'estagiario') && antes && antes.criadoPor === u.id && antes.status !== 'de_acordo' && antes.status !== 'feito' ? null : NEGADO('Só quem escreveu o passo (e ainda não foi aprovado) ou o proprietário o apaga.');
-  if (colecao === 'visitas') return u.papel === 'secretaria' && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem registrou a visita (ou o proprietário) a apaga.');
-  if (colecao === 'minutas') return (u.papel === 'advogado' || u.papel === 'estagiario' || u.papel === 'secretaria') && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem gerou a minuta (ou o proprietário) a apaga.');   // advogado e estagiário apagam as próprias minutas sem depender da permissão de excluir
+  if (colecao === 'proximosPassos') return (tem(u, 'passos.escrever') || tem(u, 'passos.conferir')) && antes && antes.criadoPor === u.id && antes.status !== 'de_acordo' && antes.status !== 'feito' ? null : NEGADO('Só quem escreveu o passo (e ainda não foi aprovado) ou o proprietário o apaga.');
+  if (colecao === 'visitas') return tem(u, 'visitas.registrar') && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem registrou a visita (ou o proprietário) a apaga.');
+  if (colecao === 'minutas') return tem(u, 'minutas.ver') && antes && antes.criadoPor === u.id ? null : NEGADO('Só quem gerou a minuta (ou o proprietário) a apaga.');   // advogado e estagiário apagam as próprias minutas sem depender da permissão de excluir
   if (!podeExcluir(auth)) return NEGADO('Você não tem permissão para excluir registros.');
   if (colecao === 'agenda' && antes && !agendaDaPessoa(antes, u, esc)) return NEGADO('Só quem criou, quem é responsável ou quem está no processo pode excluir esta tarefa.');
   return null;
@@ -282,7 +291,6 @@ export async function autorizarExclusao(env, colecao, id, antes, auth, esc) {
 export function checarRotaDjen(partes, metodo, auth) {
   if (ehDono(auth)) return null;
   const u = usu(auth), a = partes[1], leitura = metodo === 'GET' && ['estado', 'lista', 'processo', 'texto'].includes(a), marcar = metodo === 'POST' && a === 'marcar';
-  if (u.papel === 'estagiario' && u.permissoes.verPublicacoes && (leitura || marcar)) return null;
-  if (u.papel === 'advogado' && (leitura || marcar)) return null;
+  if (tem(u, 'publicacoes.ver') && (leitura || marcar)) return null;
   return NEGADO('Você não tem acesso às publicações.');
 }

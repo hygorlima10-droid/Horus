@@ -14,6 +14,7 @@ await page.goto(B + '/'); await page.waitForTimeout(3500);
 const shot = async (n) => { if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + 'us-' + n + '.png', fullPage: true }); };
 const C = () => page.locator('#overlayUsuariosC');
 const txt = async () => (await C().textContent());
+const abrirGrupos = async () => { for (let i = 0; i < 8; i++) { const h = page.locator('[data-us="grupo"][aria-expanded="false"]').first(); if (!(await h.count())) break; await h.click(); } };
 
 await page.click('[data-tab="configuracoes"]'); await page.waitForTimeout(500);
 check(await page.locator('[data-cf="usuarios"]').count() === 1 && !(await page.locator('#cfWrap').innerText()).includes('Perfis e permissões'), 'Configurações tem a linha "Usuários" (e não está mais em "reservado")');
@@ -26,18 +27,18 @@ check(!(await page.locator('[data-us="abrir"][data-k="u1"]').count()), 'o propri
 await page.click('[data-us="convidar"]'); await page.waitForSelector('#usNome');
 await page.click('[data-us="gerar"]'); check((await txt()).includes('Informe o nome'), 'valida o nome');
 await page.fill('#usNome', 'Júlia Ribeiro'); await page.fill('#usEmail', 'julia-tela@teste.local');
-t = await txt(); check(t.includes('Ver as publicações de todo o escritório') && t.includes('Ver as agendas de todo o escritório') && t.includes('Excluir registros') && !t.includes('De quem é a OAB'), 'estagiário: quatro interruptores e sem OAB');
-check(await page.locator('[data-usp="verPublicacoes"]').isChecked() && await page.locator('[data-usp="verAgendas"]').isChecked() && !(await page.locator('[data-usp="verTotais"]').isChecked()) && !(await page.locator('[data-usp="excluir"]').isChecked()), 'padrões do estagiário: publicações e agendas ligadas; totais e excluir desligados');
+await abrirGrupos(); t = await txt(); check(t.includes('Ver as publicações de todo o escritório') && t.includes('Ver as agendas de todo o escritório') && t.includes('Excluir registros') && t.includes('Criar perfil') === false && !t.includes('De quem é a OAB'), 'estagiário: caixas por grupo e sem OAB');
+check(await page.locator('[data-usc="publicacoes.todas"]').isChecked() && await page.locator('[data-usc="agenda.todas"]').isChecked() && !(await page.locator('[data-usc="totais.ver"]').isChecked()) && !(await page.locator('[data-usc="excluir"]').isChecked()), 'padrões do estagiário: publicações e agendas ligadas; totais e excluir desligados');
 await shot('convidar-estagiario');
-await page.click('[data-us="papel"][data-k="advogado"]'); await page.waitForTimeout(150);
-t = await txt(); check(t.includes('De quem é a OAB') && !t.includes('Ver as publicações de todo o escritório') && t.includes('Ver totais') && await page.locator('[data-usp="verTotais"]').isChecked() && !(await page.locator('[data-usp="excluir"]').isChecked()), 'advogado: escolhe OAB; interruptores de totais (ligado) e excluir (desligado)');
+await page.click('[data-us="papel"][data-k="advogado"]'); await page.waitForTimeout(150); await abrirGrupos();
+t = await txt(); check(t.includes('De quem é a OAB') && !(await page.locator('[data-usc="publicacoes.todas"]').isChecked()) && t.includes('Ver totais') && await page.locator('[data-usc="totais.ver"]').isChecked() && !(await page.locator('[data-usc="excluir"]').isChecked()), 'advogado: escolhe OAB; interruptores de totais (ligado) e excluir (desligado)');
 check(await page.locator('#usNome').inputValue() === 'Júlia Ribeiro', 'trocar o papel não apaga o que foi digitado');
 await page.click('[data-us="gerar"]'); check((await txt()).includes('ao menos uma OAB'), 'advogado sem OAB: avisa');
 await page.fill('[data-usf="outraNum"]', '33.333'); await page.fill('[data-usf="outraUf"]', 'go'); await page.click('[data-us="novo-outra-oab"]');
 await page.fill('[data-usf="outraNum"]', '44444'); await page.fill('[data-usf="outraUf"]', 'SP'); await page.click('[data-us="novo-outra-oab"]');
 check(await page.locator('[data-uso="33333/GO"]').isChecked() && await page.locator('[data-uso="44444/SP"]').isChecked(), 'acrescenta OABs que não estavam cadastradas (sem limite)');
 await shot('convidar-advogado');
-await page.click('[data-usp="excluir"]'); await page.click('[data-us="gerar"]'); await page.waitForSelector('#usLink');
+await page.click('[data-usc="excluir"]'); await page.click('[data-us="gerar"]'); await page.waitForSelector('#usLink');
 const link = await page.inputValue('#usLink'); await shot('link');
 check(/\/convite\/[A-Za-z0-9_-]{40,}$/.test(link) && (await txt()).includes('48 horas') && (await page.locator('a[href^="https://wa.me/"]').count()) === 1, 'mostra o link, o aviso de 48 h e o botão do WhatsApp');
 await page.click('[data-us="copiar"]'); await page.waitForTimeout(300);
@@ -52,12 +53,12 @@ await page.click('[data-us="cancelar-convite"]'); await page.waitForTimeout(500)
 check(!(await txt()).includes('Convites pendentes') && (await fetch(link)).status === 410, 'cancelar o convite derruba o link');
 
 /* ficha de uma pessoa */
-await page.click('[data-us="abrir"][data-k="u4"]'); await page.waitForSelector('[data-usp="verPublicacoes"]'); await page.waitForTimeout(400);
+await page.click('[data-us="abrir"][data-k="u4"]'); await page.waitForSelector('[data-us="grupo"]'); await abrirGrupos(); await page.waitForSelector('[data-usc="publicacoes.todas"]'); await page.waitForTimeout(400);
 t = await txt(); await shot('ficha');
-check(t.includes('Caio Estagiario') && t.includes('Aparelhos conectados') && t.includes('Desativar acesso') && await page.locator('[data-usp="verAgendas"]').isChecked(), 'ficha do estagiário com permissões e aparelhos');
-await page.click('[data-usp="verAgendas"]'); await page.waitForTimeout(600);
+check(t.includes('Caio Estagiario') && t.includes('Aparelhos conectados') && t.includes('Desativar acesso') && await page.locator('[data-usc="agenda.todas"]').isChecked(), 'ficha do estagiário com permissões e aparelhos');
+await page.click('[data-usc="agenda.todas"]'); await page.waitForTimeout(600);
 const apos = await (await fetch(B + '/api/usuarios/u4', { headers: { cookie: 'sessao=' + TOK_DONO } })).json();
-check(apos.permissoes.verAgendas === false && apos.permissoes.verPublicacoes === true, 'desligar o interruptor grava no servidor');
+check(apos.permissoes.verAgendas === false && apos.permissoes.verPublicacoes === true && apos.caps['agenda.todas'] === false, 'desligar a caixa grava no servidor');
 await page.selectOption('[data-usf="papel-ficha"]', 'advogado'); await page.waitForTimeout(500);
 check((await (await fetch(B + '/api/usuarios/u4', { headers: { cookie: 'sessao=' + TOK_DONO } })).json()).papel === 'estagiario', 'trocar para advogado sem OAB é recusado pelo servidor (papel não muda)');
 await page.click('[data-us="abrir"][data-k="u4"]').catch(() => {});

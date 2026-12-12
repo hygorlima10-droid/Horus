@@ -11,24 +11,33 @@
    - "Configurações" vira "Minha conta" (senha e aparelhos).
    O servidor continua sendo quem decide o que cada pessoa pode ler e gravar; isto aqui só tira da tela o que a pessoa não pode usar.
    ============================================================ */
-var PP_TELAS_DONO = { financeiro: 1, analises: 1, obra: 1, extratos: 1, atendimentos: 1 };
-/* secretária: abre Processos, Clientes, Agenda, Minutas, Atendimentos (só Visitas e Relatório) e Delegadas; não abre o que é jurídico de peça e prazo, de dinheiro ou de acordo */
-var PP_TELAS_SEC = { financeiro: 1, analises: 1, obra: 1, extratos: 1, publicacoes: 1, peticoes: 1, revisoes: 1, passos: 1, acordos: 1, alvaras: 1, atualizacao: 1, arquivados: 1 };
-function ppSecretaria(){ return ppPapel() === 'secretaria'; }   /* atendimentos: só proprietário e advogado (as minutas são de toda a equipe, estagiários inclusive) */
+/* Caixas de permissão (perfis personalizados): o servidor devolve em /api/eu o mapa "caixa → ligada?" (public/shim.js guarda em __horusEu.caps).
+   O proprietário tem todas; o familiar não usa caixas (só os módulos dele). As telas, as ferramentas e os avisos perguntam à caixa, não ao papel. */
+var PP_TAB_CAP = { peticoes: 'iniciais.ver', acordos: 'acordos.ver', alvaras: 'alvaras.ver', clientes: 'clientes.ver', processos: 'processos.ver', agenda: 'agenda.ver', minutas: 'minutas.ver', publicacoes: 'publicacoes.ver', revisoes: 'revisoes.ver', passos: 'passos.ver', atualizacao: 'atualizacao.ver', delegadas: 'delegadas.ver', conversas: 'conversas.ver', arquivados: 'arquivados.ver' };
+function ppSecretaria(){ return ppPapel() === 'secretaria'; }
 function ppPapel(){ return window.__papel || 'proprietario'; }
 function ppDono(){ return ppPapel() === 'proprietario'; }
-function ppVerTotais(){ if (ppDono()) return true; var e = window.__horusEu; return !!(e && e.permissoes && e.permissoes.verTotais); }
-/* cobrar clientes: o proprietário e o advogado (só os clientes dos processos dele, que são os que o servidor entrega); o estagiário não cobra */
-/* registrar ou desfazer recebimento: o estagiário não (o servidor também recusa); some o botão e os quadradinhos de "pago" ficam só para ver */
-function ppPodeReceber(){ var p = ppPapel(); return p !== 'estagiario' && p !== 'secretaria'; }
-function ppPodeCobrar(){ var p = ppPapel(); return p === 'proprietario' || p === 'advogado' || p === 'secretaria'; }   /* a secretária cobra (lembrar e anotar); marcar como recebido é só do advogado */
-/* o advogado tem Finanças, Análises e Extratos (no cofre dele); só a Construção é do proprietário */
-/* familiar: só os módulos que o proprietário liberou (Construção e/ou Finanças) e a conta dele */
+function ppCap(id){ if (ppDono()) return true; if (ppPapel() === 'familiar') return false; var e = window.__horusEu; return !!(e && e.caps && e.caps[id]); }
+function ppNc(id){ return '.nc-' + String(id).replace(/\./g, '-'); }   /* classe que a página recebe quando a caixa está DESLIGADA (public/shim.js) */
+function ppVerTotais(){ return ppCap('totais.ver'); }
+/* registrar ou desfazer recebimento: sem a caixa some o botão e os quadradinhos de "pago" ficam só para ver (o servidor também recusa) */
+function ppPodeReceber(){ return ppCap('recebimento.marcar'); }
+/* cobrar clientes: lembrar e anotar (o servidor entrega só os clientes que a pessoa pode ver) */
+function ppPodeCobrar(){ return ppCap('cobrar'); }
+/* texto da busca global de quem não é o proprietário */
+function ppBuscaTexto(){ return 'Buscar em tudo: clientes, processos, ' + (ppCap('publicacoes.ver') ? 'publicações' : 'minutas') + '…'; }
 function ppFamiliar(){ return ppPapel() === 'familiar'; }
 function ppFamModulos(){ var e = window.__horusEu; return (e && e.modulos) || []; }
 function ppFamTela(tab){ var m = ppFamModulos(); if (tab === 'configuracoes') return true; if (tab === 'inicio') return m.length > 0; if (tab === 'obra') return m.indexOf('obra') >= 0; if (tab === 'financeiro' || tab === 'analises' || tab === 'extratos') return m.indexOf('financas') >= 0; return false; }
 function ppFamInicial(){ return ppFamTela('inicio') ? 'inicio' : (ppFamTela('obra') ? 'obra' : (ppFamTela('financeiro') ? 'financeiro' : 'configuracoes')); }
-function ppTelaPermitida(tab){ if (ppFamiliar()) return ppFamTela(tab); if (ppSecretaria()) return !PP_TELAS_SEC[tab]; return ppDono() || (ppPapel() === 'advogado' ? tab !== 'obra' : !PP_TELAS_DONO[tab]); }
+function ppTelaPermitida(tab){
+  if (ppFamiliar()) return ppFamTela(tab);
+  if (ppDono()) return true;
+  if (PP_TAB_CAP[tab]) return ppCap(PP_TAB_CAP[tab]);
+  if (tab === 'atendimentos') return ppCap('atendimentos.ver') || ppCap('visitas.ver');
+  if (tab === 'financeiro' || tab === 'analises' || tab === 'extratos') return ppPapel() === 'advogado';   /* o advogado tem as finanças dele (cofre próprio) */
+  return tab !== 'obra';
+}
 /* nome da PJ no menu e nos textos: o da pessoa logada (o proprietário continua "Hygor") */
 function ppNomePj(){ var e = window.__horusEu, n = e && e.papel !== 'proprietario' && e.nome ? String(e.nome).trim().split(/\s+/)[0] : 'Hygor'; return n + ' (PJ)'; }
 /* a aba de quem pediu: devolve uma aba que a pessoa pode abrir (usada ao trocar de aba) */
@@ -39,18 +48,14 @@ function ppDonoP(){
   return new Promise(function(res){ window.addEventListener('horus-eu', function(){ res(window.__horusEu.papel === 'proprietario'); }, { once: true }); });
 }
 function ppAbaValida(tab){ return ppTelaPermitida(tab) ? tab : (ppFamiliar() ? ppFamInicial() : 'inicio'); }
-/* itens da Central de atenção que a pessoa pode ver */
+/* itens da Central de atenção que a pessoa pode ver: cada origem depende de uma caixa de "Avisos" (o proprietário vê tudo) */
+var PP_AVISO_ORIGEM = { visita: 'aviso.visitas', atend: 'aviso.atendimentos', fixa: 'aviso.fixas', tfixa: 'aviso.prazos', despesa: 'aviso.contas', promessa: 'aviso.cobrancas', parado: 'aviso.prazos', exito: 'aviso.acordos', pet: 'aviso.pecas', revpar: 'aviso.pecas', passo: 'aviso.passos', conf: 'aviso.conferencia', dkass: 'aviso.documentos' };
 function ppItemAtencaoOk(x){
   if (ppDono()) return true;
   var o = x.origem;
-  if (o === 'visita') return ppSecretaria();   /* relatório do dia e retornos pedidos: só a secretária (e o proprietário) */
-  if (ppSecretaria()) return o === 'promessa' || o === 'dkass' || (o === 'upcoming' && !x.ehPrazo);   /* cobrança, documentos para assinar e vencimentos de clientes; prazos, peças, acordos e finanças não */
-  if (o === 'atend') return ppPapel() === 'advogado';   /* atendimentos gravados: o estagiário não vê */
-  if (o === 'fixa') return ppPapel() !== 'advogado';   /* contas fixas do escritório: estagiários e proprietário */
-  if (o === 'despesa') return ppPapel() === 'advogado';   /* o advogado tem as próprias despesas */
-  if (o === 'relatorio' || o === 'obra' || o === 'murilo') return false;
-  var dinheiro = (o === 'upcoming' && !x.ehPrazo) || o === 'promessa';
-  if (dinheiro) return ppPapel() === 'advogado';
+  if (o === 'relatorio' || o === 'obra' || o === 'murilo' || o === 'petuso') return false;   /* finanças e avisos do proprietário */
+  if (o === 'upcoming') return ppCap(x.ehPrazo ? 'aviso.prazos' : 'aviso.cobrancas');   /* prazos e audiências × vencimentos de clientes */
+  if (PP_AVISO_ORIGEM[o]) return ppCap(PP_AVISO_ORIGEM[o]);
   return true;
 }
 
@@ -92,14 +97,18 @@ function ppPor(n){
   /* some para todos que não são o proprietário (advogado inclusive): Construção, Relatório do Murilo, backup, leitura por IA (foto/PDF) e o aviso do sistema */
   var finTodos = ['[data-tab="obra"]', '#bodyObra', '#abrirRelMuriloBtn2', '#backupBtn', '#exportBtn', '#abrirLerDocBtn', '#avisoSistema', '#relModoSeg', '#inicioAbrirDivisao', '#inicioAbrirExtratos'];
   /* e só o estagiário perde o resto das Finanças (o advogado usa o cofre dele) */
-  var finEst = ['[data-tab="financeiro"]', '[data-tab="analises"]', '[data-tab="extratos"]', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos', '[data-tab="atendimentos"]', '#bodyAtendimentos'];
-  st.textContent = finTodos.map(function(s){ return (/obra/i.test(s) ? '.so-central:not(.fam-obra) ' : '.so-central ') + s; }).concat(finEst.map(function(s){ return '.papel-estagiario ' + s; })).join(',') + '{display:none!important}' +
-    '.so-central:not(.pd-murilo) #abrirRelMuriloBtn,.papel-estagiario #abrirRelMuriloBtn{display:none!important}' +
-    '.papel-estagiario [data-baixa-doc],.papel-estagiario [data-pf="baixa"],.papel-estagiario [data-pf="docbaixa"],.papel-estagiario [data-arq-act="baixa"],.papel-estagiario [data-acordo-status],.papel-estagiario [data-alvara-status],.papel-estagiario [data-receita-receber]{display:none!important}' +
-    '.papel-estagiario input[data-avista],.papel-estagiario input[data-parcela],.papel-estagiario input[data-acordo-parcela],.papel-estagiario input[data-exavista],.papel-estagiario input[data-exparcela]{pointer-events:none;opacity:.55}' +
-    '.papel-secretaria [data-baixa-doc],.papel-secretaria [data-pf="baixa"],.papel-secretaria [data-pf="docbaixa"],.papel-secretaria [data-arq-act="baixa"],.papel-secretaria [data-acordo-status],.papel-secretaria [data-alvara-status],.papel-secretaria [data-receita-receber],.papel-secretaria #abrirRelMuriloBtn,.papel-secretaria #drGrpPecas,.papel-secretaria .pd-chip{display:none!important}' +
-    '.papel-secretaria input[data-avista],.papel-secretaria input[data-parcela],.papel-secretaria input[data-acordo-parcela],.papel-secretaria input[data-exavista],.papel-secretaria input[data-exparcela]{pointer-events:none;opacity:.55}' +
-    '.papel-estagiario #abrirCobrancaMenuBtn,.papel-estagiario #abrirCobrancaProprioBtn,.papel-estagiario [data-cli-cobrar],.papel-estagiario [data-pf="cobrar"]{display:none!important}' +
+  var finEst = ['[data-tab="financeiro"]', '[data-tab="analises"]', '[data-tab="extratos"]', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos'];
+  st.textContent = finTodos.map(function(s){ return (/obra/i.test(s) ? '.so-central:not(.fam-obra) ' : '.so-central ') + s; }).concat(finEst.map(function(s){ return '.papel-estagiario ' + s + ',.papel-secretaria ' + s; })).join(',') + '{display:none!important}' +
+    '.so-central:not(.pd-murilo) #abrirRelMuriloBtn,.papel-estagiario #abrirRelMuriloBtn,.papel-secretaria #abrirRelMuriloBtn{display:none!important}' +
+    ppNc('recebimento.marcar') + ' [data-baixa-doc],' + ppNc('recebimento.marcar') + ' [data-pf="baixa"],' + ppNc('recebimento.marcar') + ' [data-pf="docbaixa"],' + ppNc('recebimento.marcar') + ' [data-arq-act="baixa"],' + ppNc('recebimento.marcar') + ' [data-acordo-status],' + ppNc('recebimento.marcar') + ' [data-alvara-status],' + ppNc('recebimento.marcar') + ' [data-receita-receber]{display:none!important}' +
+    ['input[data-avista]', 'input[data-parcela]', 'input[data-acordo-parcela]', 'input[data-exavista]', 'input[data-exparcela]'].map(function(x){ return ppNc('recebimento.marcar') + ' ' + x; }).join(',') + '{pointer-events:none;opacity:.55}' +
+    '.papel-secretaria #drGrpPecas,.papel-secretaria .pd-chip{display:none!important}' +
+    ppNc('iniciais.ver') + ppNc('revisoes.ver') + ppNc('passos.ver') + ' #drGrpPecas{display:none!important}' +
+    ['#abrirCobrancaMenuBtn', '#abrirCobrancaProprioBtn', '[data-cli-cobrar]', '[data-pf="cobrar"]'].map(function(x){ return ppNc('cobrar') + ' ' + x; }).join(',') + '{display:none!important}' +
+    ppNc('aviso.prazos') + ' #inicioPrazos{display:none!important}' +
+    ppNc('documentos.enviar') + ' .dk-bar{display:none!important}' +
+    ppNc('atendimentos.ver') + ppNc('visitas.ver') + ' [data-tab="atendimentos"],' + ppNc('atendimentos.ver') + ppNc('visitas.ver') + ' #bodyAtendimentos{display:none!important}' +
+    Object.keys(PP_TAB_CAP).map(function(t){ return ppNc(PP_TAB_CAP[t]) + ' [data-tab="' + t + '"]'; }).join(',') + '{display:none!important}' +
     '.sem-totais .ini-hero,.sem-totais .ini-kpi,.sem-totais #rsPainel,.sem-totais .rs-wrap,.sem-totais #stats{display:none!important}' +
     '#inicioAcoes{display:flex;flex-wrap:wrap;gap:8px;max-width:none}#inicioAcoes .acao{flex:0 0 auto;min-width:104px;padding:9px 16px}' +
     /* familiar: o menu e a barra de baixo mostram só o que foi liberado; o resto do escritório não aparece */
@@ -114,8 +123,6 @@ function ppPor(n){
     '.papel-familiar [data-atualizar-saldo],.papel-familiar [data-ver-historico-saldo]{display:none!important}' +
     '.papel-familiar #btbar .bt-fam-i,.papel-familiar #btbar .bt-fam-f{display:none}' +
     '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so,.bt-sec{display:none!important}.papel-estagiario .bt-so,.papel-secretaria .bt-so,.papel-secretaria .bt-sec{display:flex!important}';
-  var ocSec = ['financeiro', 'analises', 'extratos', 'publicacoes', 'peticoes', 'revisoes', 'passos', 'acordos', 'alvaras', 'atualizacao', 'arquivados'].map(function(t){ return '[data-tab="' + t + '"]'; }).concat(['#inicioPrazos', '#drGrpFin', '#abrirRecebiBtn', '#abrirFechamentoBtn', '#finFabMenu', '#bodyFinanceiro', '#bodyAnalises', '#bodyExtratos']);
-  st.textContent += ocSec.map(function(sel){ return '.papel-secretaria ' + sel; }).join(',') + '{display:none!important}';
   document.head.appendChild(st);
   /* quando o servidor responde quem é a pessoa: sai de uma tela que não é dela e ajusta os rótulos */
   function aplicar(){
@@ -125,10 +132,9 @@ function ppPor(n){
     try{ if (typeof TITULOS_TELA !== 'undefined') TITULOS_TELA.configuracoes = 'Minha conta'; if (typeof atualizarTituloTela === 'function') atualizarTituloTela(); }catch(e){}
     try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
     try{ if (typeof MD_DEF !== 'undefined' && MD_DEF[activeTab]) mdRedesenhar(activeTab); }catch(e){}
-    if (ppSecretaria()){ try{ var bgs = document.getElementById('buscaGlobalInput'); if (bgs) bgs.placeholder = 'Buscar em tudo: clientes, processos, minutas…'; }catch(e){} }
-    if (ppPapel() === 'estagiario'){ try{ var ft = document.getElementById('filtroClienteTipo'); if (ft) Array.prototype.slice.call(ft.options).forEach(function(o){ if (o.value === 'receber' || o.value === 'atraso') ft.removeChild(o); }); }catch(e){} }
+    if (!ppPodeReceber() && !ppDono()){ try{ var ft = document.getElementById('filtroClienteTipo'); if (ft) Array.prototype.slice.call(ft.options).forEach(function(o){ if (o.value === 'receber' || o.value === 'atraso') ft.removeChild(o); }); }catch(e){} }
     try{ var nPj = ppNomePj(); document.querySelectorAll('[data-fin="pj"],.seg-btn[data-value="pj"]').forEach(function(el){ var l = el.querySelector('.lab') || el; if (l.textContent.trim() === 'Hygor (PJ)') l.textContent = nPj; if (el.title === 'Hygor (PJ)') el.title = nPj; }); }catch(e){}
-    try{ var bg = document.getElementById('buscaGlobalInput'); if (bg) bg.placeholder = ppSecretaria() ? 'Buscar em tudo: clientes, processos, minutas…' : 'Buscar em tudo: clientes, processos, publicações…'; }catch(e){}
+    try{ var bg = document.getElementById('buscaGlobalInput'); if (bg) bg.placeholder = ppBuscaTexto(); }catch(e){}
     try{ var m = document.getElementById('relModoSeg'); if (m && typeof relModo !== 'undefined') relModo = 'proprio'; }catch(e){}
   }
   window.addEventListener('horus-eu', function(){ aplicar(); try{ ppDesenharHon(); }catch(e){} });

@@ -8,6 +8,7 @@ import { datajudRotas } from './datajud.js';
 import { loteRotas } from './lote.js';
 import { checarColecao, resolverColecao, ehProprietario, doCofre, ehCofre, baseDoCofre, ehAdvogadoAuth, ehFamiliarAuth, familiarPodeUsar, PESSOAL } from './colecoes.js';
 import { checarRotaDjen, checarAcessoColecao, linhasVisiveis, autorizarGravacao, autorizarExclusao, normalizarUsuario, ehDono, carimbarAutor, escopoDoAdvogado } from './politica.js';
+import { idsDeCapacidade } from './capacidades.js';
 import { garantirMigracoes } from './migracao.js';
 import { restauracaoRotas, SQL_NO_BACKUP } from './restauracao.js';
 import { usuariosRotas } from './usuarios.js';
@@ -457,7 +458,7 @@ export async function enviarResumoDiario(env, opcoes = {}) {
     let pubs = [];
     if (!opcoes.teste) {
       if (p.dono) pubs = await pubsDoProprietario(env, todasPubs).catch(() => todasPubs);
-      else { const u = p.u || (await usuariosAtivos(env)).find((x) => x.id === p.uid); pubs = u && u.norm.papel !== 'familiar' ? await pubsDaPessoa(env, todasPubs, u.norm.oabs, u.norm.papel === 'estagiario' && u.norm.permissoes.verPublicacoes) : []; }
+      else { const u = p.u || (await usuariosAtivos(env)).find((x) => x.id === p.uid); pubs = u && u.norm.papel !== 'familiar' ? await pubsDaPessoa(env, todasPubs, u.norm.oabs, !!(u.norm.caps && u.norm.caps['publicacoes.ver'] && u.norm.caps['publicacoes.todas'])) : []; }
     }
     let lista = opcoes.teste ? [{ tag: 'teste', titulo: 'Notificação de teste', corpo: 'Se você está lendo isto, as notificações do Horus estão funcionando.', url: '/' }] : montarNotificacoes(resumo, { ...cfgDono, ...config, esconder: config.esconder }, enviados, hoje, mes, pubs, prefsDe(config));
     if (opcoes.soPublicacoes) lista = lista.filter((n) => String(n.tag).startsWith('pub-')).map((n) => ({ ...n, tag: n.tag + '-' + new Date().getUTCHours() }));   // releitura da tarde: só as publicações novas, sem repetir o resumo do dia
@@ -732,7 +733,7 @@ const ROTAS = {
   atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a, { enviarAviso, donoId })],
   documentos: ['sessao', (r, e, p, a) => documentosRotas(r, e, p, a, { enviarAviso, donoId })],   // arquivos dos clientes e processos no R2 (familiar não usa; escopo do advogado conferido dentro)
   'indices-atualizacao': ['sessao', (r, e, p, a) => (ehFamiliarAuth(a) ? erro(403, 'forbidden', 'Esta ferramenta não está liberada para o seu acesso.') : atualizacaoRotas(r, e))],
-  eu: ['sessao', (r, e, p, a) => json(a && a.usuario ? (({ id, papel, nome, oabs, permissoes, modulos }) => ({ id, papel, nome, oabs, permissoes, modulos }))(normalizarUsuario(a.usuario)) : { papel: 'proprietario', nome: '', oabs: [], permissoes: { excluir: true, verTotais: true } })],   // quem está usando (a tela esconde o que é só do proprietário)
+  eu: ['sessao', (r, e, p, a) => json(a && a.usuario ? (({ id, papel, nome, oabs, permissoes, modulos, caps, perfilId }) => ({ id, papel, nome, oabs, permissoes, modulos, perfilId, caps: Object.fromEntries(idsDeCapacidade().map((k) => [k, !!caps[k]])) }))(normalizarUsuario(a.usuario)) : { papel: 'proprietario', nome: '', oabs: [], permissoes: { excluir: true, verTotais: true }, caps: Object.fromEntries(idsDeCapacidade().map((k) => [k, true])) })],   // quem está usando (a tela esconde o que é só do proprietário)
 };
 export const RAIZES_API = Object.keys(ROTAS);
 const ROTAS_FAMILIAR = new Set(['db', 'sync', 'saude', 'lote', 'eu', 'seguranca', 'notif', 'indices', 'anexos', 'exportar']);

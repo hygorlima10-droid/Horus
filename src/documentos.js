@@ -11,7 +11,7 @@
    GET /categorias · PUT /categorias (proprietário) · GET /<id> · GET /<id>/arquivo (Range) · PUT /<id> · DELETE /<id> (lixeira) ·
    POST /<id>/restaurar · POST /grande (+ PUT /grande/<id>/<n>, POST /grande/<id>/concluir, DELETE /grande/<id>: vídeo/áudio até 500 MB em partes) · DELETE /<id>?definitivo=1 (só proprietário, só o que está na lixeira) · GET /copia e POST /copia/agora (proprietário: cópia no 2º bucket).
    ============================================================ */
-import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer, podeExcluir } from './politica.js';
+import { ehDono, normalizarUsuario, escopoDoAdvogado, podeVer, podeExcluir, tem } from './politica.js';
 import { somarOp, r2Bloqueado, avisarUso, MAX_ARQUIVO } from './peticoes.js';
 import { registrar, autorDe, DIAS_LIXEIRA } from './auditoria.js';
 
@@ -106,14 +106,13 @@ export async function categoriasAtuais(env) {
 }
 
 /* ---------- quem pode o quê ---------- */
-const equipeTotal = (p) => p === 'estagiario' || p === 'secretaria';   // estagiária e secretária enxergam os documentos de todos os clientes e processos
-const quem = (auth) => (auth && auth.usuario ? { id: auth.usuario.id || '', nome: auth.usuario.nome || 'Você', papel: normalizarUsuario(auth.usuario).papel } : { id: '', nome: 'Proprietário', papel: 'proprietario' });
+const quem = (auth) => (auth && auth.usuario ? { id: auth.usuario.id || '', nome: auth.usuario.nome || 'Você', papel: normalizarUsuario(auth.usuario).papel, todo: tem(normalizarUsuario(auth.usuario), 'escopo.escritorio'), envia: tem(normalizarUsuario(auth.usuario), 'documentos.enviar') } : { id: '', nome: 'Proprietário', papel: 'proprietario', todo: true, envia: true });   // todo = a pessoa enxerga o escritório inteiro (então vê os documentos de todos os clientes e processos)
 const ehDe = (auth, d) => { const u = quem(auth); return !!u.id && !!d.enviadoPor && d.enviadoPor.id === u.id; };
 /* o escritório conferido para esta pessoa: o do advogado (processos e clientes dele); os demais não precisam */
 async function escopoDe(env, auth) { return quem(auth).papel === 'advogado' ? escopoDoAdvogado(env, auth) : null; }
 /* o registro do cliente / da Inicial a que o arquivo se liga é visível para esta pessoa? (a regra de leitura é a mesma da coleção) */
 async function ligacaoVisivel(env, auth, esc, { clienteId, casoId, processo }) {
-  if (ehDono(auth) || equipeTotal(quem(auth).papel)) return true;
+  if (ehDono(auth) || quem(auth).todo) return true;
   if (clienteId) { const c = await lerOutro(env, 'clientes', clienteId); if (c && podeVer('clientes', { id: clienteId, ...c }, auth, esc)) return true; }
   if (casoId) { const c = await lerOutro(env, 'casos', casoId); if (c && podeVer('casos', { id: casoId, ...c }, auth, esc)) return true; }
   if (processo && esc && esc.processos.has(processo)) return true;
@@ -121,13 +120,13 @@ async function ligacaoVisivel(env, auth, esc, { clienteId, casoId, processo }) {
 }
 /* para GRAVAR um vínculo, a pessoa precisa enxergar CADA destino que informou (não basta um deles) */
 async function ligacaoPermitida(env, auth, esc, { clienteId, casoId, processo }) {
-  if (ehDono(auth) || equipeTotal(quem(auth).papel)) return true;
+  if (ehDono(auth) || quem(auth).todo) return true;
   if (clienteId && !(await ligacaoVisivel(env, auth, esc, { clienteId }))) return false;
   if (casoId && !(await ligacaoVisivel(env, auth, esc, { casoId }))) return false;
   if (processo && !(await ligacaoVisivel(env, auth, esc, { processo }))) return false;
   return true;
 }
-const podeAbrir = async (env, auth, esc, d) => ehDono(auth) || equipeTotal(quem(auth).papel) || ehDe(auth, d) || ligacaoVisivel(env, auth, esc, d);
+const podeAbrir = async (env, auth, esc, d) => ehDono(auth) || quem(auth).todo || ehDe(auth, d) || ligacaoVisivel(env, auth, esc, d);
 const podeApagar = (auth, d) => ehDono(auth) || podeExcluir(auth) || (quem(auth).papel === 'advogado' && ehDe(auth, d));
 
 /* o que a tela recebe: nunca a chave do arquivo no R2 */
@@ -209,6 +208,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
       return json({ itens, categorias: await categoriasAtuais(env) });
     }
     if (m === 'POST') {
+      if (!u.envia) return erro(403, 'forbidden', 'Você não tem a permissão de enviar arquivos.');
       const clienteId0 = txt(cab(request, 'x-cliente'), 64), casoId0 = txt(cab(request, 'x-caso'), 64), proc0 = digitos(cab(request, 'x-processo'));
       if (!clienteId0 && !casoId0 && proc0.length < 15) return erro(400, 'invalid', 'Diga a que cliente ou processo o arquivo pertence.');
       if (Number(request.headers.get('content-length') || 0) > MAX_ARQUIVO) return erro(413, 'quota_exceeded', 'O arquivo passa de 25 MB: envie pelo envio em partes (o aplicativo faz isso sozinho até 100 MB).');
@@ -336,6 +336,7 @@ export async function documentosRotas(request, env, partes, auth, deps) {
 async function grande(request, env, partes, auth, deps, u) {
   const m = request.method, gid = partes[2] || '', sub = partes[3] || '';
   if (!gid && m === 'POST') {
+    if (!u.envia) return erro(403, 'forbidden', 'Você não tem a permissão de enviar arquivos.');
     const b = await request.json().catch(() => ({})), clienteId0 = txt(b.cliente, 64), casoId0 = txt(b.caso, 64), proc0 = digitos(b.processo);
     if (!clienteId0 && !casoId0 && proc0.length < 15) return erro(400, 'invalid', 'Diga a que cliente ou processo o arquivo pertence.');
     const nome = nomeLimpo(b.nome), ext = extDe(nome), tam = Math.floor(Number(b.tam) || 0);

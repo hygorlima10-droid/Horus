@@ -11,6 +11,7 @@
 import hyphenPt from 'hyphen/pt/index.js';
 import { montarHtml, MODELOS, ATIVOS, ATIVOS_FONTES, ATIVOS_IMAGENS } from './minutas/montar.js';
 import { textoRodape } from './minutas/rodape.js';
+import { normalizarUsuario, tem } from './politica.js';
 
 const hifenizar = (w) => hyphenPt.hyphenateSync(w, { hyphenChar: '­', minWordLength: 5 });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -230,8 +231,8 @@ async function montar(env, modelo, dadosEntrada) {
 }
 
 export async function minutasRotas(request, env, partes, auth) {
-  const papel = auth && auth.usuario ? auth.usuario.papel : 'proprietario', dono = papel === 'proprietario';
-  if (!dono && papel !== 'advogado' && papel !== 'estagiario' && papel !== 'secretaria') return erro(403, 'forbidden', 'Só a equipe do escritório gera minutas.');
+  const dono = !auth || !auth.usuario || auth.usuario.papel === 'proprietario';
+  if (!dono && !tem(normalizarUsuario(auth.usuario), 'minutas.ver')) return erro(403, 'forbidden', 'Você não tem a permissão de gerar minutas.');
   const sub = partes[1], met = request.method;
   if (sub === 'perfis') {   // os dados do escritório e dos advogados para montar a minuta, SEM a imagem da assinatura (o servidor a embute sozinho na hora de gerar): é o que o estagiário lê
     if (met !== 'GET') return erro(405, 'method', 'Método não permitido.');
