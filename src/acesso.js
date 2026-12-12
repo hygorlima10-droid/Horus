@@ -355,7 +355,7 @@ export async function segurancaRotas(request, env, partes, auth) {
 export const hashConvite = async (token) => hex(await sha256('convite-v1:' + token));
 const TOKEN_CONVITE = /^[A-Za-z0-9_-]{40,60}$/;
 const PAPEL_ROTULO = { advogado: 'advogado', estagiario: 'estagiário', secretaria: 'secretária' };
-const FORMULARIO_CONVITE = (token, c, msg, googleOn) => pagina({ acao: '/convite/' + token, titulo: 'Crie o seu acesso', sub: `Você foi convidado(a) para o Horus como ${PAPEL_ROTULO[c.papel] || 'usuário'}. ${googleOn ? 'Entre com o Google ou crie uma senha.' : 'Crie a sua senha para entrar.'}`, google: googleOn ? '/auth/google?convite=' + token : false, rotuloEmail: 'Criar com e-mail e senha', campos: [{ name: 'nome', label: 'Nome', valor: c.nome, ler: true }, { name: 'email', type: 'email', label: 'E-mail', valor: c.email, ler: true }, { name: 'senha', senha: true, label: `Senha (mínimo ${MIN_SENHA} caracteres)`, auto: 'new-password' }, { name: 'senha2', senha: true, label: 'Repita a senha', auto: 'new-password' }], botao: 'Criar meu acesso', ocupado: 'Criando…', msg, nota: 'Só você saberá esta senha. O link deixa de valer depois de usado.' });
+const FORMULARIO_CONVITE = (token, c, msg, googleOn, abrir) => pagina({ acao: '/convite/' + token, titulo: 'Crie o seu acesso', sub: `Você foi convidado(a) para o Horus como ${PAPEL_ROTULO[c.papel] || 'usuário'}. ${googleOn ? 'Entre com o Google ou crie uma senha.' : 'Crie a sua senha para entrar.'}`, google: googleOn ? '/auth/google?convite=' + token : false, rotuloEmail: 'Criar com e-mail e senha', abrirEmail: !!abrir, campos: [{ name: 'nome', label: 'Nome', valor: c.nome, ler: true }, { name: 'email', type: 'email', label: 'E-mail', valor: c.email, ler: true }, { name: 'senha', senha: true, label: `Senha (mínimo ${MIN_SENHA} caracteres)`, auto: 'new-password' }, { name: 'senha2', senha: true, label: 'Repita a senha', auto: 'new-password' }], botao: 'Criar meu acesso', ocupado: 'Criando…', msg, nota: 'Só você saberá esta senha. O link deixa de valer depois de usado.' });
 const CONVITE_INVALIDO = () => htmlResp(pagina({ acao: '/login', titulo: 'Convite indisponível', sub: 'Este link já foi usado, venceu ou foi cancelado. Peça um novo link a quem convidou você.', campos: [], semBotao: true, link: { href: '/login', txt: 'Ir para a entrada' } }), 410);
 export async function emailJaTemAcesso(env, email) {
   const { results } = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ?').bind(COL_USU).all();
@@ -370,7 +370,7 @@ async function conviteRotas(request, env, deps, token) {
   const chave = chaveIp('tent-conv-', request), t = await lerTent(env, chave);
   if (bloqueado(t)) return htmlResp(FORMULARIO_CONVITE(token, c, MSG_BLOQUEIO, googleAtivo(env)), 429);
   const f = await lerForm(request), senha = String(f.senha || ''), e = checaNovaSenha(senha, String(f.senha2 || ''));
-  if (e) { await gravarTent(env, chave, contaFalha(t)); return htmlResp(FORMULARIO_CONVITE(token, c, e, googleAtivo(env)), 400); }
+  if (e) { await gravarTent(env, chave, contaFalha(t)); return htmlResp(FORMULARIO_CONVITE(token, c, e, googleAtivo(env), true), 400); }
   if (await emailJaTemAcesso(env, c.email)) return htmlResp(FORMULARIO_CONVITE(token, c, 'Este e-mail já tem acesso. Entre pela tela de login.', googleAtivo(env)), 409);
   return criarUsuarioDoConvite(env, request, deps, id, c, await credencial(env, senha), chave, '');
 }

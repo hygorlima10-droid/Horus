@@ -22,9 +22,9 @@ check(r.status === 303 && !!ck(r), 'preparo: dono e estagiária cadastrados');
 
 // a tela: botões do Google e do e-mail, formulário de e-mail guardado até tocar
 r = await fetch(B + '/login'); let t = await r.text();
-check(r.status === 200 && t.includes('Continuar com o Google') && t.includes('href="/auth/google"') && t.includes('Continuar com e-mail') && /id="mail" hidden/.test(t), 'a tela mostra "Continuar com o Google" e "Continuar com e-mail" (formulário de e-mail guardado)');
+check(r.status === 200 && t.includes('Continuar com o Google') && t.includes('href="/auth/google"') && t.includes('Continuar com e-mail') && /id="mail"[^>]*hidden/.test(t), 'a tela mostra "Continuar com o Google" e "Continuar com e-mail" (formulário de e-mail guardado)');
 r = await enviar('/login', { email: DONO, senha: 'errada' }); t = await r.text();
-check(r.status === 401 && t.includes('incorretos') && !/id="mail" hidden/.test(t), 'senha errada: a tela volta com o formulário de e-mail já aberto e o aviso');
+check(r.status === 401 && t.includes('incorretos') && !/id="mail"[^>]*hidden/.test(t), 'senha errada: a tela volta com o formulário de e-mail já aberto e o aviso');
 
 // começar: vai ao Google com state, nonce e PKCE, e guarda um cookie temporário
 r = await fetch(B + '/auth/google', { redirect: 'manual' }); const loc = new URL(r.headers.get('location') || 'http://x/'); const gst = ck(r);
@@ -73,7 +73,7 @@ const CONV = 'convidada@exemplo.com.br';
 const convite = async (email = CONV) => { const x = await api('/api/usuarios', cDono, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: 'Convidada Teste', email, papel: 'estagiario' }) }); return new URL((await x.json()).link).pathname; };
 let rota = await convite(), tok = rota.slice('/convite/'.length);
 r = await fetch(B + rota); t = await r.text();
-check(r.status === 200 && t.includes('Continuar com o Google') && t.includes('href="/auth/google?convite=' + tok + '"') && t.includes('Criar com e-mail e senha') && /id="mail" hidden/.test(t), 'página do convite: "Continuar com o Google" e "Criar com e-mail e senha"');
+check(r.status === 200 && t.includes('Continuar com o Google') && t.includes('href="/auth/google?convite=' + tok + '"') && t.includes('Criar com e-mail e senha') && /id="mail"[^>]*hidden/.test(t), 'página do convite: "Continuar com o Google" e "Criar com e-mail e senha"');
 r = await fetch(B + '/auth/google?convite=' + 'x'.repeat(45), { redirect: 'manual' }); check(r.status === 410, 'convite que não existe: recusa já no começo');
 const comecar = async (t0) => { const x = await fetch(B + '/auth/google?convite=' + t0, { redirect: 'manual' }); const l = new URL(x.headers.get('location')); return { state: l.searchParams.get('state'), nonce: l.searchParams.get('nonce'), gst: ck(x) }; };
 a = await comecar(tok); check(a.gst.split('.').length === 4 && a.gst.endsWith(tok), 'começar pelo convite: o cookie temporário leva o convite');
