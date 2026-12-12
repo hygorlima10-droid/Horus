@@ -3,6 +3,7 @@
    A senha antiga do Cloudflare (SENHA) vira "chave de emergência": só serve para criar o primeiro acesso e para recuperar a senha. */
 import { pagina, htmlResp } from './paginas.js';
 import { stmtRegistro } from './auditoria.js';
+import { googleAtivo, urlGoogle, aleatorio, lerIdToken, conferirIdToken, retornoGoogle, GOOGLE_TOKEN } from './google.js';
 
 export const DIAS_SESSAO = 30, MAX_FALHAS = 5, BLOQUEIO_MS = 15 * 60e3, MIN_SENHA = 12, VOLTAS_PADRAO = 20000, VOLTAS_MAX = 100000, ATUALIZA_USO_MS = 10 * 60e3;
 export const COL_USU = '_usuarios', COL_SES = '_sessoes', COL_SIS = '_sistema', COL_CONV = '_convites', COL_REC = '_recuperacao';
@@ -91,7 +92,7 @@ const encerrarTodas = (env, exceto) => env.DB.prepare('DELETE FROM docs WHERE co
 export const avisoSeAtivo = (deps, env, u, aviso) => { if (u && u.alertas !== false && deps.avisar) deps.avisar(env, aviso); };
 
 /* ---------- telas ---------- */
-const FORMULARIO_LOGIN = (msg, email) => pagina({ acao: '/login', sub: 'Entre com o seu e-mail e a sua senha', campos: [{ name: 'email', type: 'email', label: 'E-mail', auto: 'username', valor: email }, { name: 'senha', senha: true, label: 'Senha', auto: 'current-password' }], msg, link: { href: '/recuperar', txt: 'Esqueci minha senha' } });
+const FORMULARIO_LOGIN = (msg, email, google) => pagina({ acao: '/login', sub: google ? 'Entre para continuar' : 'Entre com o seu e-mail e a sua senha', google, abrirEmail: !!email, campos: [{ name: 'email', type: 'email', label: 'E-mail', auto: 'username', valor: email }, { name: 'senha', senha: true, label: 'Senha', auto: 'current-password' }], msg, link: { href: '/recuperar', txt: 'Esqueci minha senha' } });
 const FORMULARIO_LEGADO = (msg) => pagina({ acao: '/login', sub: 'Digite a senha para entrar', campos: [{ name: 'senha', senha: true, label: 'Senha', auto: 'current-password' }], msg });
 const FORMULARIO_CRIAR = (msg, v = {}) => pagina({ acao: '/criar-acesso', titulo: 'Crie o seu acesso', sub: 'Você entrou com a senha atual do app. Agora crie o seu acesso individual, com e-mail e senha só seus.', botao: 'Criar acesso e entrar', ocupado: 'Criando…', campos: [{ name: 'nome', label: 'Nome', auto: 'name', valor: v.nome }, { name: 'email', type: 'email', label: 'E-mail', auto: 'username', valor: v.email }, { name: 'senha', senha: true, label: `Nova senha (mínimo ${MIN_SENHA} caracteres)`, auto: 'new-password' }, { name: 'senha2', senha: true, label: 'Repita a senha', auto: 'new-password' }], msg, nota: 'A senha antiga do app vira a <b>chave de emergência</b>: só serve para recuperar o acesso, nunca para entrar.' });
 const FORMULARIO_RECUPERAR = (msg) => pagina({ acao: '/recuperar', titulo: 'Recuperar o acesso', sub: 'Digite a chave de emergência (a senha antiga do app, guardada no Cloudflare) e escolha uma senha nova.', botao: 'Redefinir a senha', ocupado: 'Redefinindo…', campos: [{ name: 'chave', senha: true, label: 'Chave de emergência', auto: 'off' }, { name: 'senha', senha: true, label: `Nova senha (mínimo ${MIN_SENHA} caracteres)`, auto: 'new-password' }, { name: 'senha2', senha: true, label: 'Repita a nova senha', auto: 'new-password' }], msg, nota: 'Ao redefinir, <b>todas as sessões abertas são encerradas</b> e você entra de novo.', link: { href: '/recuperar', txt: 'Voltar: receber o código por e-mail' } });
@@ -172,6 +173,62 @@ export const lerForm = async (request) => { try { const f = await request.formDa
 export const checaNovaSenha = (senha, senha2) => (senha.length < MIN_SENHA ? `A senha precisa ter pelo menos ${MIN_SENHA} caracteres.` : senha !== senha2 ? 'As duas senhas não são iguais.' : '');
 
 /* ---------- rotas de página: /login, /criar-acesso, /recuperar, /sair ---------- */
+/* ---------- entrar com o Google (só quem já tem acesso cadastrado) ---------- */
+const COOKIE_GST = 'gst=; HttpOnly; Secure; SameSite=Lax; Path=/auth/google; Max-Age=0';
+async function googleIniciar(env, url) {
+  if (!googleAtivo(env) || !(await temProprietario(env))) return redirecionar('/login');
+  const conv = url.searchParams.get('convite') || '';
+  if (conv) { const c = TOKEN_CONVITE.test(conv) ? await lerDoc(env, COL_CONV, await hashConvite(conv)) : null; if (!c || c.expira <= Date.now()) return CONVITE_INVALIDO(); }
+  const o = { state: aleatorio(), nonce: aleatorio(), verificador: aleatorio(32) };
+  return redirecionar(await urlGoogle(env, url, o), `gst=${o.state}.${o.nonce}.${o.verificador}${conv ? '.' + conv : ''}; HttpOnly; Secure; SameSite=Lax; Path=/auth/google; Max-Age=600`);
+}
+async function googleRetorno(request, env, deps, url) {
+  if (!googleAtivo(env)) return redirecionar('/login');
+  const q = url.searchParams, m = /(?:^|;\s*)gst=([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)(?:\.([A-Za-z0-9_-]{40,60}))?(?:;|$)/.exec(request.headers.get('cookie') || '');
+  const conv = m && m[4] || '', cv = conv ? await lerDoc(env, COL_CONV, await hashConvite(conv)) : null, convVale = !!cv && cv.expira > Date.now();
+  /* quem veio por um convite volta para a página do convite, com o aviso; os demais, para a entrada */
+  const recusa = (msg, status = 401) => htmlResp(convVale ? FORMULARIO_CONVITE(conv, cv, msg, true) : FORMULARIO_LOGIN(msg, '', true), status, { 'set-cookie': COOKIE_GST });
+  if (conv && !convVale) return CONVITE_INVALIDO();
+  const chave = chaveIp('tent-', request), t = await lerTent(env, chave);
+  if (bloqueado(t)) return recusa(MSG_BLOQUEIO, 429);
+  if (q.get('error')) return recusa('Entrada com o Google cancelada.');
+  if (!m || !q.get('state') || !igual(enc.encode(m[1]), enc.encode(q.get('state'))) || !q.get('code')) return recusa('Não deu certo. Toque em "Continuar com o Google" para tentar de novo.');
+  let claims = null;
+  try {
+    const r = await fetch(env.GOOGLE_TOKEN_URL || GOOGLE_TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: q.get('code'), client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: retornoGoogle(url), grant_type: 'authorization_code', code_verifier: m[3] }) });
+    const j = r.ok ? await r.json() : null;
+    claims = j && lerIdToken(j.id_token);
+  } catch (e) { return recusa('Não consegui falar com o Google agora. Tente de novo em instantes.', 502); }
+  const falha = async (msg, motivo) => { await gravarTent(env, chave, contaFalha(t)); await stmtRegistro(env, { op: 'falhou', por: 'desconhecido', rotulo: 'Acesso', titulo: 'Entrada com o Google recusada (' + motivo + ') · ' + ipParcial(ipDe(request)) }).run(); return recusa(msg); };
+  const motivo = conferirIdToken(claims, env, m[2]);
+  if (motivo) return falha('Não consegui confirmar a sua conta do Google. Tente de novo.', motivo);
+  const email = String(claims.email).toLowerCase();
+  if (conv) {   // aceitar um convite com o Google: o e-mail do Google tem de ser o do convite
+    if (email !== String(cv.email).toLowerCase()) return falha('Use a conta do Google com o e-mail do convite (' + cv.email + ').', 'e-mail do Google diferente do convite');
+    if (await emailJaTemAcesso(env, cv.email)) return recusa('Este e-mail já tem acesso. Entre pela tela de login.', 409);
+    const resp = await criarUsuarioDoConvite(env, request, deps, await hashConvite(conv), cv, {}, chave, claims.sub);
+    resp.headers.append('set-cookie', COOKIE_GST);
+    return resp;
+  }
+  const u = await acharPorEmail(env, email);
+  if (!u) return falha('Essa conta do Google não tem acesso ao Horus. Peça um convite ao escritório ou entre com e-mail e senha.', 'e-mail sem cadastro');
+  if (u.googleSub && u.googleSub !== claims.sub) return falha('Esse acesso está ligado a outra conta do Google.', 'conta do Google diferente da vinculada');
+  const upd = { ...u }; delete upd.id; upd.googleSub = claims.sub;
+  await limparTent(env, chave);
+  const resp = await concluirEntrada(env, request, deps, u, upd, !u.googleSub, 'Google');
+  resp.headers.append('set-cookie', COOKIE_GST);
+  return resp;
+}
+/* termina uma entrada que deu certo (senha ou Google): lembra o aparelho, abre a sessão, registra e avisa se o aparelho for novo */
+async function concluirEntrada(env, request, deps, u, upd, gravar, via) {
+  const ctx = contexto(request), lembrete = u.conhecidos || [], marca = ctx.rotulo + '|' + ctx.lugar, novoAparelho = !lembrete.includes(marca);
+  if (novoAparelho) upd.conhecidos = [...lembrete, marca].slice(-30);
+  if (novoAparelho || gravar) await stmtDoc(env, COL_USU, u.id, upd).run();
+  const token = await criarSessaoBanco(env, request, u.id);
+  await stmtRegistro(env, { op: 'entrou', rotulo: 'Acesso', titulo: ctx.rotulo + (ctx.lugar ? ' · ' + ctx.lugar : '') + (via ? ' · ' + via : '') }).run();
+  if (novoAparelho && lembrete.length) avisoSeAtivo(deps, env, u, { tag: 'acesso-novo', equipe: 'aparelho', titulo: u.papel === 'proprietario' ? 'Novo acesso ao Horus' : 'Novo acesso de ' + String(u.nome || '').split(' ')[0], corpo: ctx.rotulo + (ctx.lugar ? ' · ' + ctx.lugar : '') + '. Se não foi você, troque a senha em Configurações › Segurança.', url: '/' });
+  return redirecionar('/', cookieSessao(token));
+}
 export async function paginasDeAcesso(request, env, deps) {
   const url = new URL(request.url), p = url.pathname, post = request.method === 'POST';
   if (p.startsWith('/convite/')) return conviteRotas(request, env, deps, p.slice(9));
@@ -180,38 +237,33 @@ export async function paginasDeAcesso(request, env, deps) {
     if (a) await env.DB.batch([env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL_SES, a.id), stmtRegistro(env, { op: 'saiu', rotulo: 'Acesso', titulo: a.sessao.rotulo + (a.sessao.lugar ? ' · ' + a.sessao.lugar : '') })]);
     return redirecionar('/login', COOKIE_LIMPO);
   }
+  if (p === '/auth/google' && !post) return googleIniciar(env, url);
+  if (p === '/auth/google/retorno' && !post) return googleRetorno(request, env, deps, url);
   if (p === '/login') {
     const dono = await temProprietario(env);
     if (!post) {
       if (await autenticar(request, env)) return redirecionar('/');
-      return htmlResp(dono ? FORMULARIO_LOGIN('') : FORMULARIO_LEGADO(''));
+      return htmlResp(dono ? FORMULARIO_LOGIN('', '', googleAtivo(env)) : FORMULARIO_LEGADO(''));
     }
     const chave = chaveIp('tent-', request), t = await lerTent(env, chave), f = await lerForm(request), senha = String(f.senha || '');
-    if (bloqueado(t)) return htmlResp(dono ? FORMULARIO_LOGIN(MSG_BLOQUEIO, f.email) : FORMULARIO_LEGADO(MSG_BLOQUEIO), 429);
+    if (bloqueado(t)) return htmlResp(dono ? FORMULARIO_LOGIN(MSG_BLOQUEIO, f.email, googleAtivo(env)) : FORMULARIO_LEGADO(MSG_BLOQUEIO), 429);
     if (!dono) {   // ainda sem acesso individual: a senha antiga abre só a tela de criar o acesso
       if (senha && (await chaveEmergenciaConfere(env, senha))) { await limparTent(env, chave); return redirecionar('/criar-acesso', 'sessao=' + (await deps.criarLegado()) + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600'); }
       await gravarTent(env, chave, contaFalha(t));
       return htmlResp(FORMULARIO_LEGADO('Senha incorreta.'), 401);
     }
     const email = String(f.email || '').trim().toLowerCase(), u = email ? await acharPorEmail(env, email) : null;
-    const ok = u ? await senhaDoUsuario(env, u, senha) : (await hashSenha(env, senha, 'AAAAAAAAAAAAAAAAAAAAAA', voltasAtuais(env)), false);   // mesmo tempo com ou sem e-mail cadastrado
+    const ok = u && u.hash ? await senhaDoUsuario(env, u, senha) : (await hashSenha(env, senha, 'AAAAAAAAAAAAAAAAAAAAAA', voltasAtuais(env)), false);   // mesmo tempo com ou sem e-mail cadastrado
     if (ok) {
-      const ctx = contexto(request), cmds = [];
-      const lembrete = u.conhecidos || [], marca = ctx.rotulo + '|' + ctx.lugar, novoAparelho = !lembrete.includes(marca);
       const upd = { ...u }; delete upd.id;
-      if (novoAparelho) upd.conhecidos = [...lembrete, marca].slice(-30);
       if (u.voltas < voltasAtuais(env)) Object.assign(upd, await credencial(env, senha));   // plano pago: sobe sozinho para mais voltas
-      if (novoAparelho || upd.hash !== u.hash) await stmtDoc(env, COL_USU, u.id, upd).run();
       await limparTent(env, chave);
-      const token = await criarSessaoBanco(env, request, u.id);
-      await stmtRegistro(env, { op: 'entrou', rotulo: 'Acesso', titulo: ctx.rotulo + (ctx.lugar ? ' · ' + ctx.lugar : '') }).run();
-      if (novoAparelho && lembrete.length) avisoSeAtivo(deps, env, u, { tag: 'acesso-novo', equipe: 'aparelho', titulo: u.papel === 'proprietario' ? 'Novo acesso ao Horus' : 'Novo acesso de ' + String(u.nome || '').split(' ')[0], corpo: ctx.rotulo + (ctx.lugar ? ' · ' + ctx.lugar : '') + '. Se não foi você, troque a senha em Configurações › Segurança.', url: '/' });
-      return redirecionar('/', cookieSessao(token));
+      return concluirEntrada(env, request, deps, u, upd, upd.hash !== u.hash, '');
     }
     const novo = contaFalha(t); await gravarTent(env, chave, novo);
     if (novo.n <= MAX_FALHAS) await stmtRegistro(env, { op: 'falhou', por: 'desconhecido', rotulo: 'Acesso', titulo: 'Senha ou e-mail errados (' + novo.n + (novo.n > 1 ? ' tentativas' : ' tentativa') + ') · ' + ipParcial(ipDe(request)) + (lugarDe(request) ? ' · ' + lugarDe(request) : '') }).run();
     if (novo.n === 3 || novo.n === MAX_FALHAS) { const dono1 = await proprietario(env); avisoSeAtivo(deps, env, dono1, { tag: 'acesso-falha', titulo: 'Tentativas de entrada no Horus', corpo: novo.n + ' senhas erradas seguidas' + (lugarDe(request) ? ' vindas de ' + lugarDe(request) : '') + '. O aparelho foi bloqueado por 15 minutos.', url: '/' }); }
-    return htmlResp(FORMULARIO_LOGIN('E-mail ou senha incorretos.', f.email), 401);
+    return htmlResp(FORMULARIO_LOGIN('E-mail ou senha incorretos.', f.email, googleAtivo(env)), 401);
   }
   if (p === '/criar-acesso') {
     if (await temProprietario(env)) return redirecionar('/login');
@@ -283,7 +335,7 @@ export async function segurancaRotas(request, env, partes, auth) {
     const b = await request.json().catch(() => null) || {};
     const chave = 'tent-sen-' + auth.usuario.id, t = await lerTent(env, chave);
     if (bloqueado(t)) return erro(429, 'rate_limited', MSG_BLOQUEIO);
-    if (!(await senhaDoUsuario(env, u, String(b.atual || '')))) { await gravarTent(env, chave, contaFalha(t)); return erro(401, 'not_granted', 'A senha atual não confere.'); }
+    if (u.hash && !(await senhaDoUsuario(env, u, String(b.atual || '')))) { await gravarTent(env, chave, contaFalha(t)); return erro(401, 'not_granted', 'A senha atual não confere.'); }
     const e = checaNovaSenha(String(b.nova || ''), String(b.nova || '')); if (e) return erro(400, 'invalid', e);
     const upd = { ...u, ...(await credencial(env, String(b.nova))) }; delete upd.id;
     await env.DB.batch([stmtDoc(env, COL_USU, u.id, upd), env.DB.prepare("DELETE FROM docs WHERE colecao = ? AND id <> ? AND json_extract(dados, '$.usuario') = ?").bind(COL_SES, auth.id, u.id), stmtRegistro(env, { op: 'alterou', rotulo: 'Acesso', titulo: 'Senha de acesso trocada; outras sessões encerradas' })]);
@@ -303,7 +355,7 @@ export async function segurancaRotas(request, env, partes, auth) {
 export const hashConvite = async (token) => hex(await sha256('convite-v1:' + token));
 const TOKEN_CONVITE = /^[A-Za-z0-9_-]{40,60}$/;
 const PAPEL_ROTULO = { advogado: 'advogado', estagiario: 'estagiário', secretaria: 'secretária' };
-const FORMULARIO_CONVITE = (token, c, msg) => pagina({ acao: '/convite/' + token, titulo: 'Crie o seu acesso', sub: `Você foi convidado(a) para o Horus como ${PAPEL_ROTULO[c.papel] || 'usuário'}. Crie a sua senha para entrar.`, campos: [{ name: 'nome', label: 'Nome', valor: c.nome, ler: true }, { name: 'email', type: 'email', label: 'E-mail', valor: c.email, ler: true }, { name: 'senha', senha: true, label: `Senha (mínimo ${MIN_SENHA} caracteres)`, auto: 'new-password' }, { name: 'senha2', senha: true, label: 'Repita a senha', auto: 'new-password' }], botao: 'Criar meu acesso', ocupado: 'Criando…', msg, nota: 'Só você saberá esta senha. O link deixa de valer depois de usado.' });
+const FORMULARIO_CONVITE = (token, c, msg, googleOn) => pagina({ acao: '/convite/' + token, titulo: 'Crie o seu acesso', sub: `Você foi convidado(a) para o Horus como ${PAPEL_ROTULO[c.papel] || 'usuário'}. ${googleOn ? 'Entre com o Google ou crie uma senha.' : 'Crie a sua senha para entrar.'}`, google: googleOn ? '/auth/google?convite=' + token : false, rotuloEmail: 'Criar com e-mail e senha', campos: [{ name: 'nome', label: 'Nome', valor: c.nome, ler: true }, { name: 'email', type: 'email', label: 'E-mail', valor: c.email, ler: true }, { name: 'senha', senha: true, label: `Senha (mínimo ${MIN_SENHA} caracteres)`, auto: 'new-password' }, { name: 'senha2', senha: true, label: 'Repita a senha', auto: 'new-password' }], botao: 'Criar meu acesso', ocupado: 'Criando…', msg, nota: 'Só você saberá esta senha. O link deixa de valer depois de usado.' });
 const CONVITE_INVALIDO = () => htmlResp(pagina({ acao: '/login', titulo: 'Convite indisponível', sub: 'Este link já foi usado, venceu ou foi cancelado. Peça um novo link a quem convidou você.', campos: [], semBotao: true, link: { href: '/login', txt: 'Ir para a entrada' } }), 410);
 export async function emailJaTemAcesso(env, email) {
   const { results } = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ?').bind(COL_USU).all();
@@ -314,21 +366,26 @@ async function conviteRotas(request, env, deps, token) {
   if (!TOKEN_CONVITE.test(token)) return CONVITE_INVALIDO();
   const id = await hashConvite(token), c = await lerDoc(env, COL_CONV, id);
   if (!c || c.expira <= Date.now()) return CONVITE_INVALIDO();
-  if (request.method !== 'POST') return htmlResp(FORMULARIO_CONVITE(token, c, ''));
+  if (request.method !== 'POST') return htmlResp(FORMULARIO_CONVITE(token, c, '', googleAtivo(env)));
   const chave = chaveIp('tent-conv-', request), t = await lerTent(env, chave);
-  if (bloqueado(t)) return htmlResp(FORMULARIO_CONVITE(token, c, MSG_BLOQUEIO), 429);
+  if (bloqueado(t)) return htmlResp(FORMULARIO_CONVITE(token, c, MSG_BLOQUEIO, googleAtivo(env)), 429);
   const f = await lerForm(request), senha = String(f.senha || ''), e = checaNovaSenha(senha, String(f.senha2 || ''));
-  if (e) { await gravarTent(env, chave, contaFalha(t)); return htmlResp(FORMULARIO_CONVITE(token, c, e), 400); }
-  if (await emailJaTemAcesso(env, c.email)) return htmlResp(FORMULARIO_CONVITE(token, c, 'Este e-mail já tem acesso. Entre pela tela de login.'), 409);
+  if (e) { await gravarTent(env, chave, contaFalha(t)); return htmlResp(FORMULARIO_CONVITE(token, c, e, googleAtivo(env)), 400); }
+  if (await emailJaTemAcesso(env, c.email)) return htmlResp(FORMULARIO_CONVITE(token, c, 'Este e-mail já tem acesso. Entre pela tela de login.', googleAtivo(env)), 409);
+  return criarUsuarioDoConvite(env, request, deps, id, c, await credencial(env, senha), chave, '');
+}
+
+/* cria o usuário a partir do convite (senha ou Google): "pega" o convite antes, para que só um pedido passe */
+async function criarUsuarioDoConvite(env, request, deps, id, c, cred, chave, googleSub) {
   /* "pega" o convite antes de criar o usuário: se dois pedidos chegarem juntos, só um passa */
   const pegou = await env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL_CONV, id).run();
   if (!(pegou && pegou.meta && pegou.meta.changes > 0)) return CONVITE_INVALIDO();
-  const uid = 'u' + hex(crypto.getRandomValues(new Uint8Array(5))), cred = await credencial(env, senha), ctx = contexto(request);
-  const usuario = { nome: c.nome, email: c.email, papel: c.papel, ativo: true, alertas: true, oabs: c.oabs || [], permissoes: c.permissoes || {}, ...(c.perfilId ? { perfilId: c.perfilId, capsPerfil: c.capsPerfil || {} } : {}), ...(c.caps && Object.keys(c.caps).length ? { caps: c.caps } : {}), ...(c.papel === 'familiar' ? { modulos: Array.isArray(c.modulos) ? c.modulos : ['obra'] } : {}), criadoEm: new Date().toISOString(), convidadoPor: c.por || '', conhecidos: [ctx.rotulo + '|' + ctx.lugar], ...cred };
+  const uid = 'u' + hex(crypto.getRandomValues(new Uint8Array(5))), ctx = contexto(request);
+  const usuario = { nome: c.nome, email: c.email, papel: c.papel, ativo: true, alertas: true, oabs: c.oabs || [], permissoes: c.permissoes || {}, ...(c.perfilId ? { perfilId: c.perfilId, capsPerfil: c.capsPerfil || {} } : {}), ...(c.caps && Object.keys(c.caps).length ? { caps: c.caps } : {}), ...(c.papel === 'familiar' ? { modulos: Array.isArray(c.modulos) ? c.modulos : ['obra'] } : {}), criadoEm: new Date().toISOString(), convidadoPor: c.por || '', conhecidos: [ctx.rotulo + '|' + ctx.lugar], ...cred, ...(googleSub ? { googleSub } : {}) };
   await stmtDoc(env, COL_USU, uid, usuario).run();
-  await limparTent(env, chave);
+  if (chave) await limparTent(env, chave);
   const sessao = await criarSessaoBanco(env, request, uid);
-  await env.DB.batch([stmtRegistro(env, { op: 'criou', por: c.nome, rotulo: 'Acesso', titulo: 'Convite aceito: ' + c.nome + ' (' + (PAPEL_ROTULO[c.papel] || c.papel) + ')' }), stmtRegistro(env, { op: 'entrou', por: c.nome, rotulo: 'Acesso', titulo: ctx.rotulo + (ctx.lugar ? ' · ' + ctx.lugar : '') })]);
+  await env.DB.batch([stmtRegistro(env, { op: 'criou', por: c.nome, rotulo: 'Acesso', titulo: 'Convite aceito' + (googleSub ? ' com o Google' : '') + ': ' + c.nome + ' (' + (PAPEL_ROTULO[c.papel] || c.papel) + ')' }), stmtRegistro(env, { op: 'entrou', por: c.nome, rotulo: 'Acesso', titulo: ctx.rotulo + (ctx.lugar ? ' · ' + ctx.lugar : '') })]);
   avisoSeAtivo(deps, env, await proprietario(env), { tag: 'convite-aceito', equipe: 'convite', titulo: 'Convite aceito no Horus', corpo: c.nome + ' criou o acesso como ' + (PAPEL_ROTULO[c.papel] || c.papel) + '.', url: '/' });
   return redirecionar('/', cookieSessao(sessao));
 }

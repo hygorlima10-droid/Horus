@@ -840,3 +840,9 @@ Decisões do dono: (1) Processos liberado (ela ajuda no upload e no scanner); el
 - Saem do menu lateral (para todos, menos o familiar): Despesas, Entradas, Patrimônio e metas, Orçamento, Análises e Recebi R$. Ficam: Visão geral, Divisão do mês, PJ, PF, Construção, Extratos do banco, Ler foto ou PDF, Pergunte ao app. Os acessos continuam pela barra de abas de Finanças e, para Recebi R$, pelo botão da tela inicial.
 - Como: CSS `html:not(.papel-familiar) #drawer …{display:none!important}` em `cliente/modulo-financeiro.js` (os botões seguem no DOM; testes e atalhos que chamam `.click()` continuam funcionando).
 - Testes: `entradas-tela` (conferência do menu), `papel-tela` (listas esperadas ajustadas), `abas-fixas`, `familiar-fin-tela`, `pergunte`.
+
+## 12/12 ENTRAR COM O GOOGLE (pedido do dono; Apple deixada de lado por custo)
+- O quê: botão "Continuar com o Google" na entrada e no convite; só aparece com os segredos GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET. Quem já tem acesso entra se o e-mail verificado do Google for o do cadastro (guarda `googleSub` no primeiro uso e depois exige a mesma conta). Convite: Google com o e-mail do convite cria o acesso sem senha (`criarUsuarioDoConvite`, compartilhado com o fluxo por senha).
+- Segurança: OAuth com código + PKCE (S256), `state` e `nonce` em cookie temporário (SameSite=Lax, só em /auth/google), confere emissor/destinatário/validade/e-mail verificado do id_token vindo direto do Google; 5 recusas seguidas bloqueiam o aparelho (mesmo contador do login); registro de acessos. Sem senha (`hash` ausente): não entra por senha e pode definir a 1ª senha em Configurações › Segurança.
+- Refatoração: `concluirEntrada` (aparelho novo, sessão, registro e aviso) agora serve senha e Google.
+- Testes: `login-google`, `login-google-tela` (grupo novo `login-google`), `login-individual`, `login-tela`, `recuperar-email`, `login`, `usuarios`. Passo a passo para o dono: `docs/GOOGLE-LOGIN.md`.

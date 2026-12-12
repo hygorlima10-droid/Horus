@@ -101,7 +101,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 
 | Arquivo | Linhas | Assunto |
 |---|---|---|
-| src/acesso.js | 334 | Acesso individual do Horus: e-mail + senha, sessões guardadas no banco (cada uma pode ser encerrada), bloqueio |
+| src/acesso.js | 391 | Acesso individual do Horus: e-mail + senha, sessões guardadas no banco (cada uma pode ser encerrada), bloqueio |
 | src/advogados.js | 47 | Advogados participantes: grava, em cada processo, Inicial, Acordo e Alvará, quais dos NOSSOS advogados (as OAB |
 | src/atalho.js | 97 | Atalho do iPhone: extrato do banco enviado pelo celular, com código e caixa de entrada por pessoa. |
 | src/atendimentos.js | 215 | ATENDIMENTOS: gravação da reunião com o cliente (áudio no R2) + transcrição (src/transcricao.js). |
@@ -114,13 +114,14 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/datajud.js | 96 | DataJud (CNJ): dados da capa de um processo a partir do número CNJ |
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
 | src/documentos.js | 442 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
+| src/google.js | 28 | Entrar com o Google (OAuth "authorization code" com PKCE). Só entra quem já tem acesso cadastrado no Horus: o  |
 | src/index.js | 808 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
 | src/migracao.js | 21 | Migrações de dados que rodam sozinhas, uma vez, na primeira requisição depois da atualização. Cada uma é uma ú |
 | src/minutas.js | 278 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
-| src/paginas.js | 44 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
+| src/paginas.js | 56 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
 | src/peticoes.js | 430 | Petição para correção/revisão (aba Iniciais) — arquivos no R2, controle no banco. |
