@@ -81,5 +81,12 @@ check(larg.sw <= larg.cw + 1, 'no celular a aba Entradas não estoura a largura 
 const sub = await page.evaluate(() => { const l = document.querySelector('.ent-lk'); const sd = l && l.querySelector('.ent-sub'); if (!sd) return 'sem sub-linha'; const c = getComputedStyle(sd), r = sd.getBoundingClientRect(); return JSON.stringify({ t: sd.innerText, display: c.display, h: Math.round(r.height), w: Math.round(r.width), fs: c.fontSize, vis: c.visibility, op: c.opacity, col: c.color, pai: Math.round(l.getBoundingClientRect().height) }); });
 check(!/sem sub-linha/.test(sub), 'cada honorário cadastrado mostra a data e a origem na segunda linha: ' + sub);
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/entradas-390.png', fullPage: true });
+// menu lateral enxuto: só o essencial de Finanças fica à vista; o resto abre pelas abas de Finanças
+await page.evaluate(() => { const m = document.getElementById('btMais'); if (m) m.click(); }); await page.waitForTimeout(500);
+const menu = await page.evaluate(() => [...document.querySelectorAll('#drawer .dr-it')].filter(e => e.offsetParent !== null).map(e => (e.querySelector('.lab') || e).textContent.trim()));
+const fica = ['Visão geral', 'Divisão do mês', 'Hygor (PJ)', 'Pessoa física', 'Construção', 'Extratos do banco'], sai = ['Despesas', 'Entradas', 'Patrimônio e metas', 'Orçamento', 'Análises', 'Recebi R$'];
+check(fica.every(n => menu.includes(n)), 'menu lateral: continuam à vista Visão geral, Divisão, PJ, PF, Construção e Extratos (faltando: ' + (fica.filter(n => !menu.includes(n)).join(', ') || 'nenhum') + ')');
+check(sai.every(n => !menu.includes(n)), 'menu lateral: saíram Despesas, Entradas, Patrimônio, Orçamento, Análises e Recebi R$ (ainda à vista: ' + (sai.filter(n => menu.includes(n)).join(', ') || 'nenhum') + ')');
+check(await page.evaluate(() => [...document.querySelectorAll('.md-abas button')].some(b => /Orçamento/.test(b.textContent)) || !!document.querySelector('#drawer .dr-it[data-fin="orcamento"]')), 'Orçamento continua existindo (barra de abas de Finanças / botão escondido)');
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

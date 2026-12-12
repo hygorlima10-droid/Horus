@@ -31216,6 +31216,8 @@ function mfCss(){
   mdCss(); if (document.getElementById('mfCss')) return;
   var st = document.createElement('style'); st.id = 'mfCss';
   st.textContent = '#bodyFinanceiro > .alvara-view-bar{display:none!important}' +
+    /* menu lateral enxuto (12/12): Despesas, Entradas, Patrimônio, Orçamento, Análises e Recebi R$ saem do menu (ficam nas abas de Finanças e na tela inicial); os botões continuam no DOM; o familiar mantém o menu dele */
+    'html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="despesas"],html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="entradas"],html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="patrimonio"],html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="orcamento"],html:not(.papel-familiar) #drawer .dr-it[data-tab="analises"],html:not(.papel-familiar) #drawer #abrirRecebiBtn{display:none!important}' +
     '.mf-topo{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}.mf-topo .mf-hero{grid-row:span 2}@media(max-width:999px){.mf-topo{grid-template-columns:repeat(2,minmax(0,1fr))}.mf-topo .mf-hero{grid-row:auto;grid-column:1/-1}}' +
     '.mf-hero{background:linear-gradient(160deg,rgba(201,133,0,.13),rgba(201,133,0,.03) 60%),var(--surface)}.mf-hero .md-k{color:var(--accent)}.mf-big{display:block;font-size:1.8rem;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:2px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.mf-bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:6px}.mf-bar i{display:block;height:100%;border-radius:99px;background:#17895A}' +
