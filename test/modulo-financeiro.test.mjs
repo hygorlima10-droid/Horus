@@ -34,14 +34,14 @@ let tx = await t('#finResumo');
 check(/PATRIMÔNIO LÍQUIDO/i.test(tx) && /R\$\s*15\.700,00/.test(tx), 'patrimônio líquido = PJ 9.000 + PF 200 + reserva 1.000 + conta da obra 5.500 = R$ 15.700 (o mesmo da aba Patrimônio)');
 await page.evaluate(() => { const b = document.querySelector('.mf-mais-b'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(500);   // Reserva e Recebido ficam em "Mais indicadores"
 check(/R\$\s*9\.000,00/.test(await kpi('Saldo da PJ')) && /R\$\s*200,00/.test(await kpi('Saldo da PF')) && /R\$\s*4\.000,00/.test(await kpi('Recebido em')), 'indicadores: saldo da PJ 9.000, saldo da PF 200, recebido no mês 4.000');
-check(/R\$\s*7\.500,00/.test(await kpi('Folga projetada da PJ')) && /ainda não é dinheiro/.test(await page.evaluate(() => [...document.querySelectorAll('#finResumo [data-info-txt]')].map(x => x.getAttribute('data-info-txt')).join(' '))), 'folga projetada da PJ = 9.000 − 1.500 pendentes (a mesma da Divisão do mês), marcada como projeção');
+check(/R\$\s*7\.500,00/.test(await kpi('Folga da PJ')) && /ainda não é dinheiro/.test(await page.evaluate(() => [...document.querySelectorAll('#finResumo [data-info-txt]')].map(x => x.getAttribute('data-info-txt')).join(' '))), 'folga projetada da PJ = 9.000 − 1.500 pendentes (a mesma da Divisão do mês), marcada como projeção');
 check(/RECEITAS × DESPESAS/i.test(tx) && /DESPESAS POR CATEGORIA/i.test(tx) && /FLUXO DE CAIXA PROJETADO/i.test(tx) && /EVOLUÇÃO DA RESERVA/i.test(tx) && /DISTRIBUIÇÃO DE/i.test(tx) && /PRECISA DE ATENÇÃO/i.test(tx), 'os seis quadros: receitas × despesas, categorias, fluxo projetado, reserva, distribuição e atenção');
 check(await page.evaluate(() => document.querySelectorAll('#finResumo svg.md-svg').length) >= 4 && await page.evaluate(() => document.querySelectorAll('#finResumo [stroke-dasharray="4 3"]').length) > 0, 'gráficos desenhados; a projeção aparece tracejada');
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no celular a página não rola para o lado');
 check(!(await visivel('#finGeral')) && !(await visivel('#segFinTab')), 'a Divisão do mês e os botões antigos ficam guardados na Visão geral');
 await page.click('#finResumo g[data-md-mes="5"]'); await page.waitForTimeout(500);
 check(/recebido/.test(await page.evaluate(() => (document.querySelector('#finResumo .tipbg') ? document.querySelector('#finResumo .tipbg').parentNode.textContent : ''))), 'tocar num mês mostra o balão com recebido e despesas');
-await clicaKpi('Folga projetada da PJ');
+await clicaKpi('Folga da PJ');
 check(await on('#headFinanceiro') === 'Divisão do mês' && await visivel('#finGeral') && /Divisão de/.test(await t('#finGeral')), 'tocar na folga abre a Divisão do mês');
 await page.click('#headFinanceiro [data-mf-aba="pj"]'); await page.waitForTimeout(600);
 check(await visivel('#colunaFinanceiroPj') && /Despesas do mês/.test(await t('#colunaFinanceiroPj')), 'sub-aba PJ mostra a tela da PJ (com a linha-resumo das despesas)');
