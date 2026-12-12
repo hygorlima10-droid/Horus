@@ -29,7 +29,7 @@ check(/Sem a transferência/.test(tx) && /Transf\. prevista da PJ/.test(tx) && /
 const bs = await page.evaluate(() => Array.from(document.querySelectorAll('#colunaFinanceiroPf .fp-eq b')).map(b => b.innerText));
 const v = bs.map(x => { const neg = /^[−-]/.test(x.trim()); const n = parseFloat(x.replace(/[^\d,]/g, '').replace(',', '.')); return neg ? -n : n; });
 check(bs.length === 5 && Math.abs(v[0] + v[1] - v[2]) < 0.01 && Math.abs(v[2] + v[3] - v[4]) < 0.01, 'PF: a conta fecha (saldo − pendentes = sem a transferência; + transferência = fechamento): ' + bs.join(' | '));
-check(/Nenhuma receita neste mês/.test(tx) && await page.evaluate(() => !!document.querySelector('#colunaFinanceiroPf .fp-vazia')), 'PF: sem receitas, só uma linha discreta');
+check(/Nenhuma receita neste mês/.test(await page.evaluate(() => (document.querySelector('#entRec_pf') || {}).textContent || '')) && await page.evaluate(() => !!document.querySelector('#entRec_pf .fp-vazia')), 'PF: sem receitas, só uma linha discreta');
 await page.evaluate(() => document.querySelector('[data-tab="financeiro"][data-fin="despesas"]').click()); await page.waitForTimeout(900);   // o lançamento de despesas mora na aba Despesas
 const td = await t('#finDespesas');
 check(/FIXAS/i.test(td) && /VARIÁVEIS/i.test(td) && /AVULSAS/i.test(td), 'Despesas: despesas separadas em Fixas, Variáveis e Avulsas');

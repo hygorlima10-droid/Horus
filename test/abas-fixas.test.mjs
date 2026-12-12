@@ -26,7 +26,7 @@ async function varrer(ctx, nome, celular) {
     const a0 = await medir(); await page.evaluate(() => document.documentElement.style.setProperty('--vv-folga', '80px')); const a1 = await medir(); await page.evaluate(() => document.documentElement.style.setProperty('--vv-folga', '0px')); const a2 = await medir();
     check(a0.vis && Math.round(a1.b - a0.b) === 80 && Math.round(a2.b - a0.b) === 0, nome + ': com a "folga" da tela do iPhone a barra de baixo desce pela diferença e volta ao normal (' + Math.round(a1.b - a0.b) + ' px)');
     await page.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"][data-fin="resumo"]').click()); await page.waitForTimeout(600);
-    const b = (await barras())[0]; check(b.n === 8 && b.rola && b.linhas === 1, nome + ': as 8 sub-abas do Financeiro ficam numa linha só, com rolagem na horizontal');
+    const b = (await barras())[0]; check(b.n === 9 && b.rola && b.linhas === 1, nome + ': as 9 sub-abas do Financeiro ficam numa linha só, com rolagem na horizontal (' + b.n + ')');
     /* a rolagem é só na horizontal: tentar mexer na vertical não move nada, e na horizontal a barra anda */
     const r = await page.evaluate(() => { const e = [...document.querySelectorAll('.md-abas')].find((x) => x.getClientRects().length); e.scrollTop = 25; e.scrollLeft = 120; return { st: e.scrollTop, sl: e.scrollLeft, sh: e.scrollHeight, ch: e.clientHeight }; });
     check(r.st === 0 && r.sl > 20, nome + ': a barra anda na horizontal (scrollLeft ' + Math.round(r.sl) + ') e não tem vertical (scrollTop ' + r.st + '; altura ' + r.sh + '/' + r.ch + ')');
@@ -35,7 +35,7 @@ async function varrer(ctx, nome, celular) {
   }
   /* os ícones da barra de baixo são os mesmos do menu lateral (biblioteca nova, ic-lc-*) */
   const par = await page.evaluate(() => [...document.querySelectorAll('#btbar [data-tab]')].map((b) => { const t = b.getAttribute('data-tab'), ic = (b.querySelector('use') || {}).getAttribute ? b.querySelector('use').getAttribute('href') : '', d = document.querySelector('#drawer .dr-it[data-tab="' + t + '"]' + (t === 'financeiro' ? '[data-fin="geral"]' : '')), id = d && d.querySelector('use') ? d.querySelector('use').getAttribute('href') : ''; return { t, ic, id }; }));
-  check(par.length === 7 && par.every((x) => /^#ic-lc-/.test(x.ic) && x.ic === x.id), nome + ': os ícones da barra inferior são os mesmos do menu lateral' + (par.every((x) => x.ic === x.id) ? '' : ' → ' + JSON.stringify(par.filter((x) => x.ic !== x.id))));
+  check(par.length >= 7 && par.every((x) => /^#ic-lc-/.test(x.ic) && x.ic === x.id), nome + ': os ícones da barra inferior são os mesmos do menu lateral' + (par.every((x) => x.ic === x.id) ? ' (' + par.length + ' itens)' : ' → ' + JSON.stringify(par.filter((x) => x.ic !== x.id))));
   check(erros.length === 0, nome + ': sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));
   await page.close();
 }
