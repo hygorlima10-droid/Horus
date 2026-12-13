@@ -38,6 +38,7 @@ O quê: …   Onde: arquivo:linhas …   Pode quebrar: …
 - Durante o trabalho: só os testes do assunto: `node test/rodar.mjs <teste> [<teste>…]` (veja `test/` por nome parecido). Escreva/ajuste 1 teste que reproduza o bug ou exercite a ferramenta nova.
 - Antes de commitar: `npm run verificar:rapido` (unitários) e os grupos que tocam a área (`permissoes`, `telas-isoladas`, `leitor`…), **em segundo plano**, lendo só o resumo/falhas.
 - Falhas antigas conhecidas (ignorar, mas dizer): `logos-abertura`, `agenda-pronta`, `delegadas-contas`. Qualquer outra falha é minha até provar o contrário.
+- **Guarda de complexidade:** `guarda-complexidade` (grupo `permissoes`) mede menu, fileiras de abas, abas por fileira e controles à vista por tela/perfil no celular. Se a mudança passar do limite, simplifique ou escreva a exceção (com motivo) em `JUSTIFICADOS` no próprio teste; não suba o limite sem avisar o dono.
 - `principal` (~40 min) só quando a mudança toca o núcleo/ServerClient amplo; senão grupos direcionados bastam, e dizer isso ao dono.
 
 ## 6. Fechar

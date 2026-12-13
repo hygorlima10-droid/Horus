@@ -44,3 +44,13 @@ Tema e identidade consistentes; barra de baixo curta e igual nos perfis; secret�
 - **D. Menu**: tirar Backup e Exportar (já estão em Configurações); mover Fechamento do mês e Relatório do Murilo para dentro de Finanças.
 - **E. Celular**: esconder os subtítulos; recuar os botões flutuantes quando houver botão no mesmo canto.
 - **F. Teste-guarda de complexidade**: máximo de itens de menu e de controles por tela; quem passar precisa justificar no teste.
+
+## 7. Depois das propostas A–F (13/12/2026, celular 390 px, medido por `test/guarda-complexidade.test.mjs`)
+| Medida | Antes | Agora |
+|---|---|---|
+| Itens no menu (proprietário / advogada / estagiário) | 28 / 26 / 18 | 24 / 23 / 16 |
+| Fileiras de abas por tela | 2 | 1 |
+| Maior fileira de abas | 9 (Finanças) | 6 (Agenda); Finanças 5 |
+| Controles à vista: Delegadas | 18 (celular), 38 (desktop) | 6 |
+| Controles à vista: Finanças › Resumo | 30 + 28 (duas abas) | 35 numa só tela (exceção justificada) |
+Exceções justificadas no teste: Finanças › Resumo (proprietário e advogada, até 36) e Iniciais do estagiário (até 46, botões "Avançar" de cada cartão). Limites: menu 26/24/18, 1 fileira de abas, 6 abas por fileira, 30 controles; o teste falha se passar.
