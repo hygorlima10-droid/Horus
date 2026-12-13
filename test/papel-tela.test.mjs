@@ -28,7 +28,7 @@ for (const q of ['ana', 'caio']) {
   console.log('\n— ' + (q === 'ana' ? 'advogada (Ana)' : 'estagiário (Caio)'));
   const p = await abrir(q), v = await visiveis(p);
   if (q === 'ana') {
-    const falta = ['Financeiro', 'Visão geral', 'Divisão do mês', 'Ana (PJ)', 'Pessoa física', 'Extratos do banco', 'Fechamento do mês'].filter((x) => !v.some((t) => t.includes(x)));
+    const falta = ['Financeiro', 'Visão geral', 'Divisão do mês', 'Ana (PJ)', 'Pessoa física', 'Extratos do banco'].filter((x) => !v.some((t) => t.includes(x)));
     check(!falta.length && !SO_DONO.some((x) => v.some((t) => t.includes(x))), 'o menu da advogada tem as Finanças (com "Ana (PJ)"), sem Construção, Murilo, backup nem "Hygor (PJ)"' + (falta.length ? ' · faltam: ' + falta.join(', ') : '') + ' · ' + v.join(' | '));
   } else check(!['Financeiro', ...VAZA].some((x) => v.some((t) => t.includes(x))), 'o menu não mostra Financeiro nem nada do proprietário: ' + v.join(' | '));
   check(v.some((t) => t.includes('Minha conta')), 'Configurações vira "Minha conta"');

@@ -1236,7 +1236,8 @@
     .stat{padding:12px 9px;min-width:0;}
     .stat .lbl{font-size:var(--t1);}
     .stat .val{font-size:var(--t4);white-space:nowrap;letter-spacing:-0.01em;font-family:var(--font-sans);}
-    .fab{bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga, 0px));right:16px;width:46px;height:46px;}
+    #subtitle.sub-expl{display:none;}
+    .fab{bottom:calc(84px + env(safe-area-inset-bottom) - var(--vv-folga, 0px));right:14px;width:44px;height:44px;}
     .fin-fab-menu{bottom:164px;}
     .toast{bottom:104px;}
     body{padding-bottom:130px;}
@@ -10192,6 +10193,8 @@ setTimeout(fechar,20000);})();
     else if (activeTab === 'revisoes') qs('subtitle').textContent = 'Petições em conferência · o que está com você, o que está com outra pessoa e o que já foi protocolado';
     else if (activeTab === 'minutas') qs('subtitle').textContent = 'Procurações, declarações e contratos em PDF · a partir do cadastro do cliente e dos advogados';
     else if (activeTab === 'configuracoes') qs('subtitle').textContent = ppDono() ? 'Notificações, backup e exportações' : 'Senha, aparelhos e avisos neste celular';
+    /* celular: o subtítulo que só explica a tela (cortado de qualquer jeito) some; os que trazem número (casos, a receber) ficam */
+    qs('subtitle').classList.toggle('sub-expl', ['obra','analises','extratos','publicacoes','agenda','delegadas','processos','configuracoes','atendimentos','atualizacao','passos','conversas','revisoes','minutas'].indexOf(activeTab) >= 0);
   }
   function atualizarMenuAtivo(){
     document.body.setAttribute('data-tab', activeTab);
@@ -37549,7 +37552,7 @@ function cvCss(){
     '#fabNew[style*="none"] + #cvFabBtn{right:20px}#cvFabBtn.cvf-nova{background:#E8892B;border-color:#E8892B;color:#fff}.cvf-n{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;box-sizing:border-box;border:2px solid #fff;background:#c0392b;color:#fff;font:700 12px/18px var(--font-sans,sans-serif);text-align:center;padding:0 4px}' +
     '#cvFolha{position:fixed;right:20px;bottom:calc(92px + env(safe-area-inset-bottom));width:400px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 130px));display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:18px;box-shadow:0 18px 48px rgba(0,0,0,.3);z-index:41;overflow:hidden}#cvFolha[hidden]{display:none}' +
     '.cvf-cab{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}.cvf-t{flex:1;font-weight:700}.cvf-bt{border:1px solid var(--border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t2);padding:4px 12px;min-height:40px;cursor:pointer}.cvf-corpo{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}#cvFolha .cv-msgs{max-height:34vh}' +
-    '@media (max-width:999.98px){#cvFabBtn{right:72px;bottom:calc(88px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:46px;height:46px}#fabNew[style*="none"] + #cvFabBtn{right:16px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
+    '@media (max-width:999.98px){#cvFabBtn{right:66px;bottom:calc(84px + env(safe-area-inset-bottom) - var(--vv-folga,0px));width:44px;height:44px}#fabNew[style*="none"] + #cvFabBtn{right:14px}#cvFolha{left:8px;right:8px;width:auto;max-width:none;bottom:calc(144px + env(safe-area-inset-bottom) - var(--vv-folga,0px));max-height:calc(100vh - 170px)}}' +
     '.papel-familiar #cvFabBtn,.papel-familiar #cvFolha{display:none!important}' +
     '.cv-bt.cv-tem-nova{border-color:#c0392b}.cv-pt{display:inline-block;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:var(--t1);font-weight:700;padding:1px 8px}' +
     '.cv-dbt{align-self:flex-start;margin-top:6px;border:1px dashed var(--border);border-radius:999px;background:transparent;color:var(--ink-soft);font:inherit;font-size:var(--t2);padding:6px 12px;min-height:36px;cursor:pointer}.cv-m.cv-decidida{border-color:var(--success);background:rgba(31,157,99,.08)}.cv-dtag{color:var(--success)}' +

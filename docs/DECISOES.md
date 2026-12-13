@@ -864,3 +864,8 @@ Decisões do dono: (1) Processos liberado (ela ajuda no upload e no scanner); el
 - `mfResumo` (cliente/modulo-financeiro.js): o bloco "Mais indicadores" (Reserva de emergência, Recebido no mês) deixa de aparecer no Resumo do proprietário/advogado; fica só no familiar (que não foi mexido). Em "Precisa de atenção" saem os avisos de saldo ("Informe o saldo atual da PJ/PF…", "saldo atualizado há N dias"); eles continuam só na Divisão do mês. Outros avisos (caixa não fecha etc.) ficam.
 - `repasseBlocoHtml` (index.fonte.html): "Repasses a parceiros" só lista quem tem repasse a pagar (> R$ 0,004); sem nenhum, o bloco some (antes mostrava as 4 linhas R$ 0,00 / "em dia").
 - Testes: modulo-financeiro (sem "Mais indicadores", sem linha R$ 0,00 em repasses), financas-enxutas ajustados; 8/8 ok (financas-pj/pf, orcamento, repasses, repasses-tela, sem-honorarios-repasse).
+
+## 13/12/2026 — Proposta E: celular mais limpo (dono aprovou A–F)
+- `index.fonte.html` `atualizarTitulo`: no celular o subtítulo que só explica a tela (Obra, Análises, Extratos, Publicações, Agenda, Delegadas, Processos, Configurações, Atendimentos, Atualização, Passos, Conversas, Revisões, Minutas) some (classe `sub-expl` + CSS no bloco ≤999px); os subtítulos com número (casos ativos, a receber…) continuam. Desktop igual.
+- Botões flutuantes "+" e Conversas de 46 → 44 px (mínimo de toque), mais perto da borda/barra (`.fab`, `#cvFabBtn`, `cliente/conversa.js`).
+- `papel-tela`: "Fechamento do mês" não é mais item do menu da advogada (está em Finanças › Mais). Testes ok: conversa-fab, titulos-celular, toque, agenda, agenda-enxuta, atualizacao-tela, responsaveis-tela, papel-tela; `botoes-guarda` só a falha antiga (pa-soneca).
