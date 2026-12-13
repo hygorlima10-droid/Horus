@@ -43,7 +43,7 @@ check(/Prazos processuais/.test(cartao) && /Recolher o sistema/.test(cartao) && 
 check(!/Réplica|Recolher/.test(await t('#atencaoLista')), 'a Central de atenção ficou só com dinheiro');
 // nomes
 check(!/Petições/.test(await t('#drawer')) && /Iniciais/.test(await t('#drawer')) && /Agenda/.test(await t('#drawer')), 'o menu usa "Iniciais" e tem a Agenda');
-check(/Iniciais/.test(await t('#btbar')) && !/Petições/.test(await t('#btbar')), 'a barra de baixo também');
+check(/Publicações/.test(await t('#btbar')) && !/Petições/.test(await t('#btbar')), 'a barra de baixo também (Início, Agenda, Processos, Publicações, Finanças, Mais)');
 // menu lateral parado e com quebra de linha
 await page.click('#menuBtn'); await page.waitForTimeout(400);
 const dr = await page.evaluate(() => { const d = document.getElementById('drawer'), n = d.querySelector('.dr-nav'), cs = getComputedStyle(n); return { ox: cs.overflowX, sw: n.scrollWidth, cw: n.clientWidth, dsw: d.scrollWidth, dcw: d.clientWidth, ws: getComputedStyle(d.querySelector('.dr-it')).whiteSpace }; });

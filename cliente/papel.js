@@ -122,7 +122,9 @@ function ppPor(n){
     '.bt-fam{display:none}' +
     '.papel-familiar [data-atualizar-saldo],.papel-familiar [data-ver-historico-saldo]{display:none!important}' +
     '.papel-familiar #btbar .bt-fam-i,.papel-familiar #btbar .bt-fam-f{display:none}' +
-    '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so,.bt-sec{display:none!important}.papel-estagiario .bt-so,.papel-secretaria .bt-so,.papel-secretaria .bt-sec{display:flex!important}';
+    '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so,.bt-sec,.bt-pa{display:none!important}.papel-estagiario .bt-so,.papel-secretaria .bt-so,.papel-secretaria .bt-sec{display:flex!important}' +
+    /* barra de baixo do proprietário e do advogado (13/12): Início, Agenda, Processos, Publicações, Finanças, Mais */
+    'html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-so,html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-pa{display:flex!important}html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-oa{display:none!important}html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-it{font-size:calc(var(--t1) - 1px);letter-spacing:-.01em}html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-it>span:not(.bt-n){max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}';
   document.head.appendChild(st);
   /* quando o servidor responde quem é a pessoa: sai de uma tela que não é dela e ajusta os rótulos */
   function aplicar(){

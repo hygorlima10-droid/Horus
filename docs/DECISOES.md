@@ -885,3 +885,9 @@ Decisões do dono: (1) Processos liberado (ela ajuda no upload e no scanner); el
 
 ## 13/12/2026 — Selo "fora da sua visão" discreto (Publicações)
 - `pbSeloFora` (cliente/publicacoes.js): o quadro grande com botão vira uma linha pequena: "● 4 publicações do escritório fora da sua visão · ver ›" (toda a linha abre "Escritório"; a explicação "que ninguém abriu ainda" ficou no título/dica). Mesmo `id="pbSeloFora"` e `data-pb="ver-esc"`. Teste publicacoes-visao ajustado ("ver ›"). Ok: publicacoes-visao, publicacoes-seguranca, publicacoes-colegas-tela, titulos-celular.
+
+## 13/12/2026 — Barra de baixo do celular: Início, Agenda, Processos, Publicações, Finanças, Mais (proprietário e advogado)
+- `cliente/index.fonte.html` (nav `#btbar`): novos botões Processos (`ic-lc-folders`) e Publicações (`ic-lc-newspaper`, com selo de não lidas `btBadgePub`, atualizado junto do `menuNPub` em publicacoes.js); Agenda usa o botão já existente; Iniciais/Acordos/Alvarás ganharam a classe `bt-oa`. Ícones iguais aos do menu lateral.
+- `cliente/papel.js` (CSS): para quem não é estagiário, secretária nem familiar, `bt-oa` some e `bt-so`/`bt-pa` aparecem; rótulos 1 px menores para caber. Estagiário/secretária/familiar ficam como estavam. O "Mais" acende quando a tela atual não tem botão visível na barra (antes dependia de uma lista fixa).
+- Também: seletor Meus/Escritório (`.es-sel`) com 36 px de altura (teste `toque`).
+- Testes ajustados: papel-tela, agenda. Ok: toque, agenda, papel-tela, abas-fixas, quadros, entradas-tela, modulo-financeiro, titulos-celular, guarda-complexidade, homologacao-papeis, auditoria-equipe, familiar-tela, conferencia-contratos. Print do celular conferido (dono e advogada).

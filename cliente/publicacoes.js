@@ -124,7 +124,7 @@ function pbLeituraAutomatica(){
   return pbApi('/api/djen/buscar', 'POST', {}).then(function(r){ if (r && r.novas) toast(r.novas + (r.novas === 1 ? ' publicação nova no Diário Oficial.' : ' publicações novas no Diário Oficial.')); }).catch(function(){}).then(function(){ pbS.buscando = false; return pbCarregar(); });
 }
 function pbAtualizarBadge(){
-  var n = pbContaNaoLidas(), e = qs('menuNPub'); if (e) e.textContent = n > 0 ? String(n) : '';
+  var n = pbContaNaoLidas(), e = qs('menuNPub'); if (e) e.textContent = n > 0 ? String(n) : ''; var eb = qs('btBadgePub'); if (eb) eb.textContent = n > 0 ? String(n) : '';
 }
 function pbBuscarAgora(dias){
   if (pbS.buscando) return; pbS.buscando = true; pbRender();

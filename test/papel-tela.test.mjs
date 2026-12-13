@@ -63,7 +63,7 @@ for (const q of ['ana', 'caio']) {
 console.log('\n— barra de baixo no celular');
 for (const q of ['ana', 'dono']) {
   const p = await abrir(q, 390), b = await p.evaluate(() => [...document.querySelectorAll('#btbar .bt-it')].filter((e) => e.offsetParent !== null).map((e) => e.textContent.trim()));
-  check(b.includes('Finanças') && !b.includes('Agenda'), (q === 'ana' ? 'advogada' : 'proprietário') + ': ' + b.join(' · '));
+  check(b.map((x) => x.replace(/\d+$/, '')).join('|') === 'Início|Agenda|Processos|Publicações|Finanças|Mais', (q === 'ana' ? 'advogada' : 'proprietário') + ': ' + b.join(' · '));
   await p.context().close();
 }
 console.log('\n— proprietário não muda');

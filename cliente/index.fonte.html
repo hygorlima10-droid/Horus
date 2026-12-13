@@ -1690,10 +1690,12 @@ setTimeout(fechar,20000);})();
   </aside>
   <nav class="btbar" id="btbar" aria-label="Navegação rápida">
     <button type="button" class="bt-it bt-fam-i" data-tab="inicio"><svg><use href="#ic-lc-house"/></svg><span>Início</span><span class="bt-n" id="btBadgeInicio"></span></button>
-    <button type="button" class="bt-it" data-tab="peticoes"><svg><use href="#ic-lc-file-pen-line"/></svg><span>Iniciais</span></button>
-    <button type="button" class="bt-it" data-tab="acordos"><svg><use href="#ic-lc-handshake"/></svg><span>Acordos</span></button>
-    <button type="button" class="bt-it" data-tab="alvaras"><svg><use href="#ic-lc-stamp"/></svg><span>Alvarás</span></button>
+    <button type="button" class="bt-it bt-oa" data-tab="peticoes"><svg><use href="#ic-lc-file-pen-line"/></svg><span>Iniciais</span></button>
+    <button type="button" class="bt-it bt-oa" data-tab="acordos"><svg><use href="#ic-lc-handshake"/></svg><span>Acordos</span></button>
+    <button type="button" class="bt-it bt-oa" data-tab="alvaras"><svg><use href="#ic-lc-stamp"/></svg><span>Alvarás</span></button>
     <button type="button" class="bt-it bt-so" data-tab="agenda"><svg><use href="#ic-lc-calendar-clock"/></svg><span>Agenda</span></button>
+    <button type="button" class="bt-it bt-pa" data-tab="processos"><svg><use href="#ic-lc-folders"/></svg><span>Processos</span></button>
+    <button type="button" class="bt-it bt-pa" data-tab="publicacoes"><svg><use href="#ic-lc-newspaper"/></svg><span>Publicações</span><span class="bt-n" id="btBadgePub"></span></button>
     <button type="button" class="bt-it bt-sec" data-tab="clientes"><svg><use href="#ic-lc-contact-round"/></svg><span>Clientes</span></button>
     <button type="button" class="bt-it bt-sec" data-tab="atendimentos"><svg><use href="#ic-lc-headset"/></svg><span>Atendim.</span></button>
     <button type="button" class="bt-it bt-fam-f" data-tab="financeiro"><svg><use href="#ic-lc-chart-pie"/></svg><span>Finanças</span></button>
@@ -10210,8 +10212,8 @@ setTimeout(fechar,20000);})();
     });
     var mais = qs('btMais');
     if (mais){
-      var principais = { inicio:1, peticoes:1, acordos:1, alvaras:1, financeiro:1 };
-      mais.classList.toggle('on', !principais[activeTab]);
+      var nobar = document.querySelector('#btbar .bt-it[data-tab="' + activeTab + '"]');   /* "Mais" acende quando a tela atual não tem botão visível na barra */
+      mais.classList.toggle('on', !(nobar && getComputedStyle(nobar).display !== 'none'));
     }
   }
   function atualizarContagensMenu(nAtencao){
@@ -18408,7 +18410,7 @@ function pbLeituraAutomatica(){
   return pbApi('/api/djen/buscar', 'POST', {}).then(function(r){ if (r && r.novas) toast(r.novas + (r.novas === 1 ? ' publicação nova no Diário Oficial.' : ' publicações novas no Diário Oficial.')); }).catch(function(){}).then(function(){ pbS.buscando = false; return pbCarregar(); });
 }
 function pbAtualizarBadge(){
-  var n = pbContaNaoLidas(), e = qs('menuNPub'); if (e) e.textContent = n > 0 ? String(n) : '';
+  var n = pbContaNaoLidas(), e = qs('menuNPub'); if (e) e.textContent = n > 0 ? String(n) : ''; var eb = qs('btBadgePub'); if (eb) eb.textContent = n > 0 ? String(n) : '';
 }
 function pbBuscarAgora(dias){
   if (pbS.buscando) return; pbS.buscando = true; pbRender();
@@ -23580,7 +23582,7 @@ function esRevClique(a, k){
 (function(){
   setTimeout(function(){ try { esIniciar(); } catch (e) { console.error('responsáveis', e); } }, 400);
   var st = document.createElement('style');
-  st.textContent = '#esTitulo{margin-top:4px}#esTitulo .es-seg{padding:2px}#esTitulo .es-b{padding:4px 11px;font-size:var(--t1)}.tb-ttl.es-no-sub #subtitle{display:none}.tb-ttl.es-ao-lado{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.tb-ttl.es-ao-lado b{flex:0 1 auto;max-width:100%}.tb-ttl.es-ao-lado #esTitulo{margin-top:0}.es-sel{appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%238A93AD%27 stroke-width=%271.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") no-repeat right 9px center;border-radius:99px;padding:5px 24px 5px 11px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink);min-height:32px;max-width:100%;cursor:pointer}.tb-ttl.es-ao-lado #subtitle{order:3;flex:1 0 100%}#esBarra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px 0;max-width:1180px;margin:0 auto}.es-seg{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px}' +
+  st.textContent = '#esTitulo{margin-top:4px}#esTitulo .es-seg{padding:2px}#esTitulo .es-b{padding:4px 11px;font-size:var(--t1)}.tb-ttl.es-no-sub #subtitle{display:none}.tb-ttl.es-ao-lado{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.tb-ttl.es-ao-lado b{flex:0 1 auto;max-width:100%}.tb-ttl.es-ao-lado #esTitulo{margin-top:0}.es-sel{appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%238A93AD%27 stroke-width=%271.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") no-repeat right 9px center;border-radius:99px;padding:5px 24px 5px 11px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink);min-height:36px;max-width:100%;cursor:pointer}.tb-ttl.es-ao-lado #subtitle{order:3;flex:1 0 100%}#esBarra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px 0;max-width:1180px;margin:0 auto}.es-seg{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px}' +
     '.es-b{border:0;background:none;padding:6px 14px;border-radius:9px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink-soft);cursor:pointer}.es-b.on{background:#0e0e10;color:#fff}' +
     '.es-aviso{font-size:var(--t2);color:var(--ink-soft)}/* o número do processo vira botão (abre o cadastro) */.es-num{border:1px solid var(--border);background:var(--surface-2);border-radius:99px;padding:4px 12px;min-height:32px;font:inherit;font-weight:700;color:var(--accent-ink,#8A5A0B);cursor:pointer}.es-lk{border:0;background:none;color:var(--accent,#C98500);font:inherit;font-weight:700;cursor:pointer;padding:2px 6px}' +
     '.es-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.es-chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface-2);border-radius:99px;padding:4px 6px 4px 12px;font-size:var(--t2);font-weight:700}.es-vazio{padding:4px 12px;font-weight:600;color:var(--ink-soft)}' +
@@ -29096,7 +29098,9 @@ function ppPor(n){
     '.bt-fam{display:none}' +
     '.papel-familiar [data-atualizar-saldo],.papel-familiar [data-ver-historico-saldo]{display:none!important}' +
     '.papel-familiar #btbar .bt-fam-i,.papel-familiar #btbar .bt-fam-f{display:none}' +
-    '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so,.bt-sec{display:none!important}.papel-estagiario .bt-so,.papel-secretaria .bt-so,.papel-secretaria .bt-sec{display:flex!important}';
+    '.so-central .ini-grid{row-gap:0}.so-central .ini-grid>*{margin-bottom:12px}.so-central #inicioAcoes{display:none!important}.bt-so,.bt-sec,.bt-pa{display:none!important}.papel-estagiario .bt-so,.papel-secretaria .bt-so,.papel-secretaria .bt-sec{display:flex!important}' +
+    /* barra de baixo do proprietário e do advogado (13/12): Início, Agenda, Processos, Publicações, Finanças, Mais */
+    'html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-so,html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-pa{display:flex!important}html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-oa{display:none!important}html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-it{font-size:calc(var(--t1) - 1px);letter-spacing:-.01em}html:not(.papel-estagiario):not(.papel-secretaria):not(.papel-familiar) #btbar .bt-it>span:not(.bt-n){max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}';
   document.head.appendChild(st);
   /* quando o servidor responde quem é a pessoa: sai de uma tela que não é dela e ajusta os rótulos */
   function aplicar(){
