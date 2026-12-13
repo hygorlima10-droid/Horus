@@ -859,3 +859,8 @@ Decisões do dono: (1) Processos liberado (ela ajuda no upload e no scanner); el
   - Menu lateral: `Fechamento do mês` e `Relatório do Murilo` saem do menu (classe `mf-fora`, botões continuam no DOM). Backup e Exportar **já estavam escondidos** desde a aba Configurações; por isso o menu do proprietário foi de 28 para **26** itens (não 24 como no esboço).
 - **Testes ajustados ao novo desenho:** `modulo-financeiro`, `financas-geral`, `financas-enxutas`, `orcamento`, `abas-fixas`, `configuracoes` (esta também corrigida: a lista esperada do menu estava velha desde 12/12).
 - **Testes rodados:** 37 direcionados + 30 do grupo familiar/unitários: todos ok, exceto os que já falhavam sem a mudança (`transferencia-atomica`, `botoes-guarda`: conferido com `git stash`). `toque` falhou uma vez dentro da bateria por causa do botão "Dispensar por 5 dias" (Início) e passou sozinho.
+
+## 13/12/2026 — Resumo de Finanças mais limpo (pedido do dono, com prints do celular)
+- `mfResumo` (cliente/modulo-financeiro.js): o bloco "Mais indicadores" (Reserva de emergência, Recebido no mês) deixa de aparecer no Resumo do proprietário/advogado; fica só no familiar (que não foi mexido). Em "Precisa de atenção" saem os avisos de saldo ("Informe o saldo atual da PJ/PF…", "saldo atualizado há N dias"); eles continuam só na Divisão do mês. Outros avisos (caixa não fecha etc.) ficam.
+- `repasseBlocoHtml` (index.fonte.html): "Repasses a parceiros" só lista quem tem repasse a pagar (> R$ 0,004); sem nenhum, o bloco some (antes mostrava as 4 linhas R$ 0,00 / "em dia").
+- Testes: modulo-financeiro (sem "Mais indicadores", sem linha R$ 0,00 em repasses), financas-enxutas ajustados; 8/8 ok (financas-pj/pf, orcamento, repasses, repasses-tela, sem-honorarios-repasse).

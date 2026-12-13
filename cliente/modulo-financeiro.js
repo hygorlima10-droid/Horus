@@ -133,7 +133,7 @@ function mfResumo(){
   var h = (ehAtual ? '' : '<div class="mf-aviso">Saldos, folga, fechamento e reserva são os de hoje. O recebido e os gráficos seguem o mês escolhido no topo (' + escapeHtml(mesLabel(mesSelecionado)) + ').</div>') +
     '<div class="mf-topo">' + hero + kp.filter(function(x){ return !x.mais; }).map(mdKpi).join('') + '</div>' +
     /* Reserva de emergência e Recebido no mês ficam recolhidos em "Mais indicadores" (continuam todos lá) */
-    '<div class="mf-mais' + (mfS.mais ? ' aberto' : '') + '"><button type="button" class="mf-mais-b" data-mf-mais="1" aria-expanded="' + (mfS.mais ? 'true' : 'false') + '"><b>Mais indicadores</b><span>' + kp.filter(function(x){ return x.mais; }).map(function(x){ return x.rot.replace(/^Recebido em .*/, 'Recebido no mês'); }).join(' · ') + ' <i aria-hidden="true">' + (mfS.mais ? '▴' : '▾') + '</i></span></button>' + (mfS.mais ? '<div class="mf-mais-c md-kpis">' + kp.filter(function(x){ return x.mais; }).map(mdKpi).join('') + '</div>' : '') + '</div>';
+    (fam ? '<div class="mf-mais' + (mfS.mais ? ' aberto' : '') + '"><button type="button" class="mf-mais-b" data-mf-mais="1" aria-expanded="' + (mfS.mais ? 'true' : 'false') + '"><b>Mais indicadores</b><span>' + kp.filter(function(x){ return x.mais; }).map(function(x){ return x.rot.replace(/^Recebido em .*/, 'Recebido no mês'); }).join(' · ') + ' <i aria-hidden="true">' + (mfS.mais ? '▴' : '▾') + '</i></span></button>' + (mfS.mais ? '<div class="mf-mais-c md-kpis">' + kp.filter(function(x){ return x.mais; }).map(mdKpi).join('') + '</div>' : '') + '</div>' : '');
   /* receitas × despesas */
   var meses = mdMeses(mdS.per), sR = meses.map(function(m){ return anRecebidoMes(m).total; }), sD = meses.map(function(m){ return anDespesasMes(m).total; }), sel = mfS.sel.fin;
   if (sel != null && sel >= meses.length) sel = mfS.sel.fin = null;
@@ -178,7 +178,8 @@ function mfResumo(){
   if (d && !fam){
     if (d.faltaPro > 0.005) at.push({ ic: 'arrow-left-right', cor: MD_COR.azul, t: 'Transferência para a PF', s: 'planejada, ainda não feita', v: fmtMoeda(d.faltaPro), ir: 'aba:geral' });
     if (d.faltaRes > 0.005) at.push({ ic: 'piggy-bank', cor: MD_COR.verde, t: 'Aporte na reserva', s: 'planejado, ainda não feito', v: fmtMoeda(d.faltaRes), ir: 'aba:geral' });
-    d.alertas.filter(function(a){ return a.nivel === 'aviso'; }).forEach(function(a){ at.push({ ic: 'info', cor: MD_COR.ouro, t: a.texto, s: 'aviso da divisão do mês', v: '', ir: 'aba:geral', longo: true }); });
+    /* os avisos de saldo ("Informe o saldo…", "saldo atualizado há N dias") ficam só na Divisão do mês (dono, 13/12) */
+    d.alertas.filter(function(a){ return a.nivel === 'aviso' && !/^(Informe o saldo|O saldo da )/.test(a.texto); }).forEach(function(a){ at.push({ ic: 'info', cor: MD_COR.ouro, t: a.texto, s: 'aviso da divisão do mês', v: '', ir: 'aba:geral', longo: true }); });
   }
   if (ehAtual){
     try{

@@ -18,10 +18,7 @@ for (const larg of [1280, 390]) {
   await aba('financeiro');
   /* --- Visão geral --- */
   await sub('Visão geral'); await foto('visao');
-  check(await vis('.mf-mais-b') && !(await page.evaluate(() => [...document.querySelectorAll('#bodyFinanceiro .md-kpi')].some(k => k.offsetParent && /Reserva de emerg/i.test(k.textContent)))), larg + ': Visão geral — Reserva e Recebido começam recolhidos em "Mais indicadores"');
-  await page.click('.mf-mais-b'); await page.waitForTimeout(400); await foto('visao-mais');
-  check(await page.evaluate(() => { const t = [...document.querySelectorAll('#bodyFinanceiro .md-kpi')].filter(k => k.offsetParent).map(k => k.textContent); return t.some(x => /Reserva de emerg/i.test(x)) && t.some(x => /Recebido/i.test(x)); }), larg + ': ao abrir, Reserva de emergência e Recebido aparecem (nada foi retirado)');
-  await page.click('.mf-mais-b'); await page.waitForTimeout(300);
+  check(!(await vis('.mf-mais-b')) && !(await page.evaluate(() => [...document.querySelectorAll('#bodyFinanceiro .md-kpi')].some(k => k.offsetParent && /Reserva de emerg/i.test(k.textContent)))), larg + ': Visão geral — Reserva e Recebido não aparecem (sem "Mais indicadores")');
   check(!(await page.evaluate(() => [...document.querySelectorAll('#bodyFinanceiro .md-kpi')].some(k => k.offsetParent && /Reserva de emerg/i.test(k.textContent)))), larg + ': fecha de novo');
   check(await page.evaluate(() => [...document.querySelectorAll('#bodyFinanceiro .md-card .info-btn')].filter(b => b.offsetParent).length) >= 3, larg + ': Visão geral — explicações dos gráficos e cartões viraram "i"');
   check(!/Toque num mês para ver os valores|Tracejado = previsão|Toque numa categoria/.test(await page.evaluate(() => document.getElementById('bodyFinanceiro').innerText)), larg + ': as legendas dos 3 gráficos não ficam mais na tela');
