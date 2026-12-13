@@ -10,8 +10,7 @@ const TOK = { proprietario: 'tok-dono-0000000000000000000000000001', advogada: '
 const LIM = { menu: { proprietario: 26, advogada: 24, estagiario: 18 }, fileirasAbas: 1, abasPorFileira: 6, controles: 30 };
 /* ---- exceções aceitas de propósito (precisam de motivo) ---- */
 const JUSTIFICADOS = {
-  'Visão geral': { controles: 36, motivo: 'o Resumo de Finanças junta a Visão geral e a Divisão do mês numa tela (proposta B); são cartões que levam a cada assunto' },
-  'Divisão do mês': { controles: 36, motivo: 'abre no mesmo Resumo de Finanças (Visão geral + Divisão do mês)' },
+  'Resumo': { controles: 36, motivo: 'o Resumo de Finanças junta a Visão geral e a Divisão do mês numa tela (proposta B); são cartões que levam a cada assunto' },
   'Iniciais': { perfis: ['estagiario'], controles: 46, motivo: 'perfil estagiário: cada cartão da lista tem "Avançar ›" e "⋯"; vale rever se a lista passar a paginar' },
 };
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };

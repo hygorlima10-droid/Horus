@@ -28,7 +28,7 @@ for (const q of ['ana', 'caio']) {
   console.log('\n— ' + (q === 'ana' ? 'advogada (Ana)' : 'estagiário (Caio)'));
   const p = await abrir(q), v = await visiveis(p);
   if (q === 'ana') {
-    const falta = ['Financeiro', 'Visão geral', 'Divisão do mês', 'Ana (PJ)', 'Pessoa física', 'Extratos do banco'].filter((x) => !v.some((t) => t.includes(x)));
+    const falta = ['Financeiro', 'Resumo', 'Ana (PJ)', 'Pessoa física', 'Extratos do banco'].filter((x) => !v.some((t) => t.includes(x)));
     check(!falta.length && !SO_DONO.some((x) => v.some((t) => t.includes(x))), 'o menu da advogada tem as Finanças (com "Ana (PJ)"), sem Construção, Murilo, backup nem "Hygor (PJ)"' + (falta.length ? ' · faltam: ' + falta.join(', ') : '') + ' · ' + v.join(' | '));
   } else check(!['Financeiro', ...VAZA].some((x) => v.some((t) => t.includes(x))), 'o menu não mostra Financeiro nem nada do proprietário: ' + v.join(' | '));
   check(v.some((t) => t.includes('Minha conta')), 'Configurações vira "Minha conta"');
@@ -69,7 +69,7 @@ for (const q of ['ana', 'dono']) {
 console.log('\n— proprietário não muda');
 {
   const p = await abrir('dono'), v = await visiveis(p);
-  const falta = ['Visão geral', 'Extratos do banco', 'Cobrança de clientes', 'Configurações'].filter((x) => !v.some((t) => t.includes(x)));
+  const falta = ['Resumo', 'Extratos do banco', 'Cobrança de clientes', 'Configurações'].filter((x) => !v.some((t) => t.includes(x)));
   check(!falta.length, 'o menu do proprietário continua inteiro' + (falta.length ? ' (faltam: ' + falta.join(', ') + ' · há: ' + v.join(' | ') + ')' : ''));
   await p.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"]').click()); await p.waitForTimeout(500);
   check(await p.locator('#bodyFinanceiro').isVisible(), 'o proprietário abre as Finanças');

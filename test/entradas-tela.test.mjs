@@ -84,8 +84,8 @@ if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/entra
 // menu lateral enxuto: só o essencial de Finanças fica à vista; o resto abre pelas abas de Finanças
 await page.evaluate(() => { const m = document.getElementById('btMais'); if (m) m.click(); }); await page.waitForTimeout(500);
 const menu = await page.evaluate(() => [...document.querySelectorAll('#drawer .dr-it')].filter(e => e.offsetParent !== null).map(e => (e.querySelector('.lab') || e).textContent.trim()));
-const fica = ['Visão geral', 'Divisão do mês', 'Hygor (PJ)', 'Pessoa física', 'Construção', 'Extratos do banco'], sai = ['Despesas', 'Entradas', 'Patrimônio e metas', 'Orçamento', 'Análises', 'Recebi R$'];
-check(fica.every(n => menu.includes(n)), 'menu lateral: continuam à vista Visão geral, Divisão, PJ, PF, Construção e Extratos (faltando: ' + (fica.filter(n => !menu.includes(n)).join(', ') || 'nenhum') + ')');
+const fica = ['Resumo', 'Hygor (PJ)', 'Pessoa física', 'Construção', 'Extratos do banco'], sai = ['Despesas', 'Entradas', 'Patrimônio e metas', 'Orçamento', 'Análises', 'Recebi R$'];
+check(fica.every(n => menu.includes(n)), 'menu lateral: continuam à vista Resumo, PJ, PF, Construção e Extratos (faltando: ' + (fica.filter(n => !menu.includes(n)).join(', ') || 'nenhum') + ')');
 check(sai.every(n => !menu.includes(n)), 'menu lateral: saíram Despesas, Entradas, Patrimônio, Orçamento, Análises e Recebi R$ (ainda à vista: ' + (sai.filter(n => menu.includes(n)).join(', ') || 'nenhum') + ')');
 check(await page.evaluate(() => [...document.querySelectorAll('.md-abas button')].some(b => /Orçamento/.test(b.textContent)) || !!document.querySelector('#drawer .dr-it[data-fin="orcamento"]')), 'Orçamento continua existindo (barra de abas de Finanças / botão escondido)');
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros.join(' | ') : ''));
