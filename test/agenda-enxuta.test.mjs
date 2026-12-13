@@ -63,7 +63,7 @@ for (const larg of [1280, 390]) {
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), larg + ': sem rolagem horizontal da página');
   /* --- título some ao sair da Agenda --- */
   await page.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"]').click()); await page.waitForTimeout(900);
-  check(!(await vis('#esTitulo')), larg + ': o seletor do título não aparece fora da Agenda');
+  check(!(await vis('#esTitulo')), larg + ': o seletor do título não aparece fora das listas (Finanças)');
   await page.context().close();
 }
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ' — ' + erros[0] : ''));

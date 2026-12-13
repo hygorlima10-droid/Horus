@@ -52,15 +52,17 @@ function esBarra(){
   var h2 = '<div class="es-seg">' + ops.map(function(o){ return '<button type="button" class="es-b' + (sel === o[0] ? ' on' : '') + '" data-es="modo" data-k="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   /* os avisos de registros sem advogado e de prazos sem responsável agora ficam no selo "Pendências" do cabeçalho (cliente/pendencias.js) */
   if (age){ esTituloPor(h2, barra); return; }   /* na Agenda o seletor mora no título (menos uma faixa na tela) */
-  barra.innerHTML = h2; barra.style.display = '';
+  var hSel = '<select class="es-sel" id="esSel" aria-label="Ver">' + ops.map(function(o){ return '<option value="' + o[0] + '"' + (sel === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  esTituloPor(hSel, barra, true);   /* proposta A (13/12): nas listas também mora no título, ao lado do nome da tela (um andar só); o subtítulo com os totais continua */
   if (!pub && !age && (!esS.sem || Date.now() - esS.semEm > 60000)) esCarregarSem();
 }
 /* "Minha agenda | Escritório" dentro do título do cabeçalho (só na Agenda); some nas outras abas */
-function esTituloLimpar(){ var t = document.getElementById('esTitulo'); if (t) t.parentNode.removeChild(t); var tt = document.querySelector('.tb-ttl'); if (tt) tt.classList.remove('es-no-sub'); }
-function esTituloPor(html, barra){
+function esTituloLimpar(){ var t = document.getElementById('esTitulo'); if (t) t.parentNode.removeChild(t); var tt = document.querySelector('.tb-ttl'); if (tt) { tt.classList.remove('es-no-sub'); tt.classList.remove('es-ao-lado'); } }
+function esTituloPor(html, barra, manterSub){
   var tt = document.querySelector('.tb-ttl'); if (!tt){ barra.innerHTML = html; barra.style.display = ''; return; }
-  var t = document.createElement('div'); t.id = 'esTitulo'; t.innerHTML = html; tt.appendChild(t); tt.classList.add('es-no-sub'); barra.style.display = 'none';
+  var t = document.createElement('div'); t.id = 'esTitulo'; t.innerHTML = html; tt.appendChild(t); tt.classList.add(manterSub ? 'es-ao-lado' : 'es-no-sub'); barra.style.display = 'none';
   t.addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-es]') : null; if (b && b.getAttribute('data-es') === 'modo') esMudarModo(b.getAttribute('data-k')); });
+  t.addEventListener('change', function(e){ var x = e.target; if (x && x.id === 'esSel') esMudarModo(x.value); });
 }
 function esCarregarSem(){
   esS.semEm = Date.now();
@@ -221,7 +223,7 @@ function esRevClique(a, k){
 (function(){
   setTimeout(function(){ try { esIniciar(); } catch (e) { console.error('responsáveis', e); } }, 400);
   var st = document.createElement('style');
-  st.textContent = '#esTitulo{margin-top:4px}#esTitulo .es-seg{padding:2px}#esTitulo .es-b{padding:4px 11px;font-size:var(--t1)}.tb-ttl.es-no-sub #subtitle{display:none}#esBarra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px 0;max-width:1180px;margin:0 auto}.es-seg{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px}' +
+  st.textContent = '#esTitulo{margin-top:4px}#esTitulo .es-seg{padding:2px}#esTitulo .es-b{padding:4px 11px;font-size:var(--t1)}.tb-ttl.es-no-sub #subtitle{display:none}.tb-ttl.es-ao-lado{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.tb-ttl.es-ao-lado b{flex:0 1 auto;max-width:100%}.tb-ttl.es-ao-lado #esTitulo{margin-top:0}.es-sel{appearance:none;-webkit-appearance:none;border:1px solid var(--border);background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%238A93AD%27 stroke-width=%271.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") no-repeat right 9px center;border-radius:99px;padding:5px 24px 5px 11px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink);min-height:32px;max-width:100%;cursor:pointer}.tb-ttl.es-ao-lado #subtitle{order:3;flex:1 0 100%}#esBarra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px 0;max-width:1180px;margin:0 auto}.es-seg{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px}' +
     '.es-b{border:0;background:none;padding:6px 14px;border-radius:9px;font:inherit;font-weight:700;font-size:var(--t2);color:var(--ink-soft);cursor:pointer}.es-b.on{background:#0e0e10;color:#fff}' +
     '.es-aviso{font-size:var(--t2);color:var(--ink-soft)}/* o número do processo vira botão (abre o cadastro) */.es-num{border:1px solid var(--border);background:var(--surface-2);border-radius:99px;padding:4px 12px;min-height:32px;font:inherit;font-weight:700;color:var(--accent-ink,#8A5A0B);cursor:pointer}.es-lk{border:0;background:none;color:var(--accent,#C98500);font:inherit;font-weight:700;cursor:pointer;padding:2px 6px}' +
     '.es-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.es-chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface-2);border-radius:99px;padding:4px 6px 4px 12px;font-size:var(--t2);font-weight:700}.es-vazio{padding:4px 12px;font-weight:600;color:var(--ink-soft)}' +
