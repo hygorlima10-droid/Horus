@@ -25,7 +25,7 @@ const t = (page, sel) => page.locator(sel).innerText().then(x => x.replace(/\s+/
 let page = await abrir(1280, 900);
 check(await page.evaluate(() => !!document.querySelector('#drawer [data-tab="delegadas"]')), 'o menu tem "Delegadas"');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="delegadas"]').click()); await page.waitForTimeout(1200);
-check(/Abertas/.test(await t(page, '#dgWrap')) && /Painel da equipe/.test(await t(page, '#dgWrap')) && /Concluídas/.test(await t(page, '#dgWrap')), 'a tela tem as abas Abertas, Painel da equipe e Concluídas');
+check(/Abertas/.test(await t(page, '#dgWrap')) && /Mais/.test(await t(page, '.dg-abas')) && !/Painel da equipe/.test(await t(page, '.dg-abas')) && /Concluídas/.test(await t(page, '#dgWrap')), 'a tela tem as abas Abertas, Concluídas e Mais (Painel, Fixas e Histórico moram em Mais)');
 check(await page.locator('#dg_n_titulo').isVisible() && /Tarefa antiga atrasada/.test(await page.evaluate(() => Array.from(document.querySelectorAll('.dg-t [data-dgt]')).map(i => i.value).join('|'))), 'a primeira linha da tabela está em branco para lançar e as tarefas abertas aparecem abaixo');
 check(!(await page.evaluate(() => Array.from(document.querySelectorAll('.dg-t [data-dgt]')).some(i => i.value === 'Tarefa já concluída'))), 'a tarefa concluída não aparece em Abertas');
 const cards = await page.evaluate(() => Array.from(document.querySelectorAll('.dg-ta .dg-nd')).map(e => ({ t: e.innerText.trim(), c: e.className.replace('dg-nd', '').trim(), dica: e.title, w: Math.round(e.getBoundingClientRect().width) })));
@@ -60,7 +60,7 @@ await page.click('.dg-aba >> text=Concluídas'); await page.waitForTimeout(400);
 check(/Protocolar certidão narrativa/.test(await t(page, '#dgWrap')) && /Tarefa já concluída/.test(await t(page, '#dgWrap')), 'em Concluídas aparecem as duas');
 await page.click('[data-dg="reabrir"][data-id="' + n1.id + '"]'); await page.waitForTimeout(900);
 check((await lista()).find(d => d.id === n1.id).status === 'afazer', 'Reabrir devolve a tarefa para as abertas');
-await page.click('.dg-aba >> text=Painel da equipe'); await page.waitForTimeout(400);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Painel da equipe'); await page.waitForTimeout(400);
 check(/atrasadas/i.test(await t(page, '#dgWrap')) && /total/i.test(await t(page, '#dgWrap')), 'o Painel da equipe conta por pessoa e status');
 // ---- tarefas fixas (alfinete): nas primeiras linhas da mesma tabela, repetem sozinhas, atrasam se não forem feitas
 await page.click('.dg-aba >> text=Abertas'); await page.waitForTimeout(400);
@@ -139,10 +139,12 @@ check((await page.inputValue('#dg_q')) === '', 'Esc limpa a busca');
 await page.click('.dg-aba >> text=Abertas'); await page.waitForTimeout(300);
 // "Minhas atrasadas" e o número no menu
 await page.evaluate(() => { const T = window.__horusTeste; T.esS.eu = { id: 'u1', papel: 'proprietario', oabs: ['60456/GO'] }; });
-await page.click('.dg-aba >> text=Painel'); await page.click('.dg-aba >> text=Abertas'); await page.waitForTimeout(400);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Painel'); await page.click('.dg-aba >> text=Abertas'); await page.waitForTimeout(400);
 const selo = (await page.locator('#menuNDelegadas').innerText()).trim();
 check(/^\d+$/.test(selo) && Number(selo) >= 1, 'o número vermelho no menu mostra as minhas tarefas atrasadas: ' + selo);
-check(await page.locator('.dg-chip-atr').count() === 1 && new RegExp('Minhas atrasadas · ' + selo).test(await t(page, '.dg-chip-atr')) && /Só atrasadas · \d+/.test(await t(page, '.dg-fil')), 'o atalho "Minhas atrasadas · N" e o total "Só atrasadas · N" aparecem nos filtros');
+check(await page.locator('.dg-chip-atr').count() === 0 && (await page.locator('.dg-fil').locator('select, .dg-chip:not(.dg-fbtn)').count()) === 0, 'à vista só ficam a busca, o Filtrar e o Delegar tarefa (os filtros estão no painel)');
+await page.click('[data-dg="filtrar"]'); await page.waitForTimeout(300);
+check(await page.locator('.dg-chip-atr').count() === 1 && new RegExp('Minhas atrasadas · ' + selo).test(await t(page, '.dg-chip-atr')) && /Só atrasadas · \d+/.test(await t(page, '.dg-fpainel')), 'o atalho "Minhas atrasadas · N" e o total "Só atrasadas · N" aparecem nos filtros');
 await page.click('.dg-chip-atr'); await page.waitForTimeout(300);
 const soMinhas = await page.evaluate(() => Array.from(document.querySelectorAll('.dg-ta tr[data-dgl]')).map(r => r.querySelector('[data-dgt]').value));
 check(soMinhas.length === Number(selo) && soMinhas.includes('Tarefa antiga atrasada') && !soMinhas.some(x => x.includes(U)), 'tocar em "Minhas atrasadas" mostra só as minhas vencidas (' + soMinhas.length + ')');
@@ -171,7 +173,7 @@ const cen = await page.evaluate(async () => { const T = window.__horusTeste; awa
 check(cen.a.includes('Fixa que vence hoje') && !cen.b.includes('Fixa que vence hoje'), 'a fixa que vence hoje aparece na Central de atenção do responsável e sai quando é marcada como feita: ' + JSON.stringify(cen));
 await page.evaluate(() => document.querySelector('#drawer [data-tab="delegadas"]').click()); await page.waitForTimeout(1200);   // a página foi recarregada
 // ---- Fixas (contas do escritório): linha em branco, vencimentos e Central de atenção
-await page.click('.dg-aba >> text=Fixas'); await page.waitForTimeout(500);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Fixas'); await page.waitForTimeout(500);
 check(await page.locator('#dg_f_titulo').isVisible() && !/não entram em Finanças/i.test(await t(page, '#dgWrap')), 'a aba Fixas tem a linha em branco, sem o texto explicativo');
 await page.fill('#dg_f_titulo', 'Internet do escritório'); await page.fill('#dg_f_valor', '189,90');
 await page.click('tr.dg-novo [data-c="dia"]'); await page.click('#dgDD .dg-dd-i >> text=dia 15'); await page.waitForTimeout(300);

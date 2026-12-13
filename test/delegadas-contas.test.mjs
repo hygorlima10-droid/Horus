@@ -45,7 +45,7 @@ check(!(await page.locator('[data-fixa-pagar="' + idAl + '|' + cAtras + '"]').co
 
 // C) Histórico
 await page.evaluate(() => document.querySelector('#drawer [data-tab="delegadas"]').click()); await page.waitForTimeout(1000);
-await page.click('.dg-aba >> text=Histórico de contas'); await page.waitForTimeout(500);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Histórico de contas'); await page.waitForTimeout(500);
 const h1 = await t(page, '#dgWrap');
 check(/Aluguel atrasado há 25 dias/.test(h1) && /R\$\s?1\.512,50/.test(h1) && /Conta do formato antigo/.test(h1) && /sem data/.test(h1), 'o Histórico lista o pagamento novo (com valor) e o do formato antigo (sem data)');
 check(/Pago no período\s*R\$\s?1\.512,50/i.test(h1), 'o total do período soma só o que tem valor');
@@ -63,7 +63,7 @@ await page.click('tr[data-hc="' + idAl + '|' + cAtras + '"] [data-dg="pgeditar"]
 check((await lista()).find(d => d.id === idAl)['pg_' + cAtras] == null && (await page.evaluate(() => window.__horusTeste.dgFixaAtencao().some(x => x.titulo === 'Aluguel atrasado há 25 dias' && x.data)) ), 'desfazer o pagamento devolve o ciclo para as atrasadas');
 
 // D) pausar sem perder o histórico
-await page.click('.dg-aba >> text=Fixas'); await page.waitForTimeout(500);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Fixas'); await page.waitForTimeout(500);
 await page.click('tr[data-dgl="' + idAl + '"] [data-dg="fixaficha"]'); await page.waitForTimeout(500);
 check(/apaga também o histórico/.test(await t(page, '#overlayDgC')) && await page.locator('[data-dgfa="pausar"]').count() === 1, 'a ficha da conta tem Pausar e avisa que Excluir apaga o histórico');
 await page.click('[data-dgfa="pausar"]'); await page.waitForTimeout(1200);
@@ -71,9 +71,9 @@ al = (await lista()).find(d => d.id === idAl);
 check(al.ativa === false && al.pausadaEm === dia(0), 'Pausar marca a conta como pausada');
 check(!(await page.evaluate(() => window.__horusTeste.dgFixaAtencao().some(x => x.titulo === 'Aluguel atrasado há 25 dias'))), 'a conta pausada sai da Central de atenção');
 check(/Contas pausadas \(1\)/i.test(await t(page, '#dgWrap')) && await page.locator('[data-dg="fixareativar"]').count() === 1, 'aparece em "Contas pausadas", com Reativar');
-await page.click('.dg-aba >> text=Histórico de contas'); await page.waitForTimeout(400);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Histórico de contas'); await page.waitForTimeout(400);
 check(/Conta do formato antigo/.test(await t(page, '.dg-hist')), 'o histórico continua listando as contas depois de pausar');
-await page.click('.dg-aba >> text=Fixas'); await page.waitForTimeout(300);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Fixas'); await page.waitForTimeout(300);
 await page.click('[data-dg="fixareativar"]'); await page.waitForTimeout(1200);
 al = (await lista()).find(d => d.id === idAl);
 check(al.ativa === true && al.fixaDesde === dia(0) && !(await page.evaluate(() => window.__horusTeste.dgFixaAtencao().some(x => x.titulo === 'Aluguel atrasado há 25 dias' && x.data < new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)))), 'Reativar volta a avisar e os meses pausados não viram atraso');
@@ -83,7 +83,7 @@ await page.close();
 // celular
 page = await abrir(390, 844);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="delegadas"]').click()); await page.waitForTimeout(1200);
-await page.click('.dg-aba >> text=Histórico de contas'); await page.waitForTimeout(500);
+await page.click('.dg-aba >> text=Mais'); await page.click('.dg-maisit >> text=Histórico de contas'); await page.waitForTimeout(500);
 check(await page.locator('.dg-mob .dg-card').count() >= 1 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: o Histórico vira cartões e não rola para o lado');
 check(erros.length === 0, 'celular: sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close();

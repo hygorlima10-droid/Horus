@@ -23782,7 +23782,7 @@ var DG_REPETE = [['mensal', 'todo mês'], ['semanal', 'toda semana'], ['anual', 
 var DG_AVISAR = [[0, 'no dia'], [1, '1 dia antes'], [2, '2 dias antes'], [3, '3 dias antes'], [5, '5 dias antes'], [7, '7 dias antes']];
 var DG_REPETE_T = [['semanal', 'toda semana'], ['diaria', 'todo dia útil'], ['mensal', 'todo mês']];
 var DG_PRIO = [['Alta', 'alta'], ['Média', 'media'], ['Baixa', 'baixa']];
-var dgS = { novoFixa: null, docs: [], ok: false, carregando: false, erro: '', aba: 'abertas', q: '', fPessoa: '', fStatus: '', fPrio: '', soAtr: false, novo: null, dd: null, ficha: null, tick: 0 };
+var dgS = { novoFixa: null, docs: [], ok: false, carregando: false, erro: '', aba: 'abertas', fAberto: false, q: '', fPessoa: '', fStatus: '', fPrio: '', soAtr: false, novo: null, dd: null, ficha: null, tick: 0 };
 
 function dgTarefas(){ return dgS.docs.filter(function(d){ return d.tipo !== 'fixa'; }); }
 function dgFixas(){ return dgS.docs.filter(function(d){ return d.tipo === 'fixa'; }); }
@@ -24076,13 +24076,17 @@ function dgSvg(d, t){ return '<svg width="' + t + '" height="' + t + '" viewBox=
 function dgBuscaHtml(){
   return '<div class="dg-busca">' + dgSvg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', 16) + '<input type="text" id="dg_q" placeholder="Buscar tarefa, cliente, processo ou responsável" value="' + escapeHtml(dgS.q) + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar nas tarefas">' + (dgS.q ? '<button type="button" class="dg-bx" data-dg="limparbusca" aria-label="Limpar a busca" title="Limpar a busca">' + dgSvg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 14) + '</button>' : '') + '</div>';
 }
+function dgNFiltros(){ return (dgS.fPessoa ? 1 : 0) + (dgS.fStatus ? 1 : 0) + (dgS.fPrio ? 1 : 0) + (dgS.soAtr && dgS.fPessoa !== '__eu' ? 1 : 0); }
+/* proposta C (13/12): à vista só a busca, "Filtrar" e "Delegar tarefa"; pessoa, status, prioridade e "só atrasadas" ficam no painel Filtrar */
 function dgFiltrosHtml(){
   var pessoas = dgPessoas(), chip = function(v, t, on, a, cls){ return '<button type="button" class="dg-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-dg="' + a + '" data-v="' + escapeHtml(v) + '">' + escapeHtml(t) + '</button>'; };
-  var minhas = dgMinhasAtrasadas().length, atrTot = dgTarefas().filter(dgAtrasada).length, euAtr = dgS.fPessoa === '__eu' && dgS.soAtr;
-  var h = '<div class="dg-fil">' + dgBuscaHtml() + (minhas || euAtr ? chip('', 'Minhas atrasadas · ' + minhas, euAtr, 'fminhas', 'dg-chip-atr') : '') + chip('', 'Todas', !dgS.fPessoa, 'fpessoa') + pessoas.filter(function(p){ return p.tipo !== 'adv' || dgTarefas().some(function(d){ return d.resp === p.k; }); }).map(function(p){ return chip(p.k, String(p.nome).split(' ')[0], dgS.fPessoa === p.k, 'fpessoa'); }).join('');
-  h += '<select class="dg-fs" data-dgf="status"><option value="">Status</option>' + DG_STATUS.filter(function(s){ return s[0] !== 'protocolada' && s[0] !== 'concluida'; }).map(function(s){ return '<option value="' + s[0] + '"' + (dgS.fStatus === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>';
-  h += '<select class="dg-fs" data-dgf="prio"><option value="">Prioridade</option>' + DG_PRIO.map(function(p){ return '<option' + (dgS.fPrio === p[0] ? ' selected' : '') + '>' + p[0] + '</option>'; }).join('') + '</select>';
-  h += chip('', 'Só atrasadas' + (atrTot ? ' · ' + atrTot : ''), dgS.soAtr && !euAtr, 'fatr') + '<button type="button" class="btn btn-primary dg-mobnovo" data-dg="fichanova">' + ico('plus', 16) + ' Delegar tarefa</button></div>';
+  var minhas = dgMinhasAtrasadas().length, atrTot = dgTarefas().filter(dgAtrasada).length, euAtr = dgS.fPessoa === '__eu' && dgS.soAtr, nf = dgNFiltros();
+  var h = '<div class="dg-fil">' + dgBuscaHtml() + '<button type="button" class="dg-chip dg-fbtn' + (dgS.fAberto || nf ? ' on' : '') + '" data-dg="filtrar" aria-expanded="' + (dgS.fAberto ? 'true' : 'false') + '">Filtrar' + (nf ? ' · ' + nf : '') + ' ' + (dgS.fAberto ? '▴' : '▾') + '</button><button type="button" class="btn btn-primary dg-mobnovo" data-dg="fichanova">' + ico('plus', 16) + ' Delegar tarefa</button></div>';
+  if (!dgS.fAberto) return h;
+  h += '<div class="dg-fpainel"><div class="dg-fl">' + (minhas || euAtr ? chip('', 'Minhas atrasadas · ' + minhas, euAtr, 'fminhas', 'dg-chip-atr') : '') + chip('', 'Todas', !dgS.fPessoa, 'fpessoa') + pessoas.filter(function(p){ return p.tipo !== 'adv' || dgTarefas().some(function(d){ return d.resp === p.k; }); }).map(function(p){ return chip(p.k, String(p.nome).split(' ')[0], dgS.fPessoa === p.k, 'fpessoa'); }).join('') + '</div><div class="dg-fl">';
+  h += '<select class="dg-fs" data-dgf="status" aria-label="Status"><option value="">Status</option>' + DG_STATUS.filter(function(s){ return s[0] !== 'protocolada' && s[0] !== 'concluida'; }).map(function(s){ return '<option value="' + s[0] + '"' + (dgS.fStatus === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>';
+  h += '<select class="dg-fs" data-dgf="prio" aria-label="Prioridade"><option value="">Prioridade</option>' + DG_PRIO.map(function(p){ return '<option' + (dgS.fPrio === p[0] ? ' selected' : '') + '>' + p[0] + '</option>'; }).join('') + '</select>';
+  h += chip('', 'Só atrasadas' + (atrTot ? ' · ' + atrTot : ''), dgS.soAtr && !euAtr, 'fatr') + (nf || euAtr ? '<button type="button" class="dg-link" data-dg="flimpar">Limpar filtros</button>' : '') + '</div></div>';
   return h;
 }
 /* "3 de 27 tarefas com …" (só com busca ativa) */
@@ -24131,6 +24135,11 @@ function dgConcluidasHtml(){
     return '<tr><td>' + (d.concluidoEm ? escapeHtml(fmtData(d.concluidoEm).slice(0, 5)) : '—') + '</td><td>' + dgHl(d.titulo || '') + '</td><td class="mut">' + [d.cliente, d.processo].filter(Boolean).map(dgHl).join(' · ') + '</td><td><span class="dg-pess">' + dgAv(d.resp) + dgHl(dgCurto(d.resp)) + '</span></td><td><span class="dg-st ' + st[2] + '">' + escapeHtml(st[1]) + '</span></td><td class="dg-acao"><button type="button" class="dg-bt" data-dg="reabrir" data-id="' + escapeHtml(d.id) + '">Reabrir</button> <button type="button" class="dg-mini" data-dg="ficha" data-id="' + escapeHtml(d.id) + '" title="Abrir">' + ico('maximize', 14) + '</button></td></tr>';
   }).join('') + '</tbody></table></div>';
 }
+/* Painel da equipe, Fixas e Histórico de contas moram em "Mais" (proposta C) */
+var DG_MAIS = [['painel', 'Painel da equipe', 'quem tem quantas tarefas abertas, por situação'], ['fixas', 'Fixas (contas)', 'contas do escritório que se repetem; só lembrete'], ['historico', 'Histórico de contas', 'o que já venceu e foi pago, mês a mês']];
+function dgMaisHtml(){
+  return '<div class="dg-maislista">' + DG_MAIS.map(function(m){ return '<button type="button" class="dg-maisit" data-dg="aba" data-v="' + m[0] + '"><b>' + m[1] + '</b><span>' + m[2] + '</span><i aria-hidden="true">›</i></button>'; }).join('') + '</div>';
+}
 function dgRender(){
   var el = qs('dgWrap'); if (!el) return; dgCss();
   if (!dgS.novo) dgS.novo = dgNovoVazio();
@@ -24139,9 +24148,9 @@ function dgRender(){
   var t = qs('dg_n_titulo'), tinha = t && document.activeElement === t, pos = tinha ? t.selectionStart : 0; if (t && dgS.novo) dgS.novo.titulo = t.value;
   var tq = qs('dg_q'), tinhaQ = tq && document.activeElement === tq, posQ = tinhaQ ? tq.selectionStart : 0; dgAtualizarSelo();
   dgLerNovoFixa();
-  var abas = [['abertas', 'Abertas'], ['painel', 'Painel da equipe'], ['fixas', 'Fixas (contas)'], ['historico', 'Histórico de contas'], ['concluidas', 'Concluídas']];
-  el.innerHTML = '<div class="dg-abas">' + abas.map(function(a){ return '<button type="button" class="dg-aba' + (dgS.aba === a[0] ? ' on' : '') + '" data-dg="aba" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>' +
-    (dgS.aba === 'painel' ? dgPainelHtml() : (dgS.aba === 'concluidas' ? dgConcluidasHtml() : (dgS.aba === 'fixas' ? dgFixasHtml() : (dgS.aba === 'historico' ? dgHistoricoHtml() : dgAbertasHtml()))));
+  var abas = [['abertas', 'Abertas'], ['concluidas', 'Concluídas'], ['mais', 'Mais']], emMais = DG_MAIS.some(function(m){ return m[0] === dgS.aba; });
+  el.innerHTML = '<div class="dg-abas">' + abas.map(function(a){ return '<button type="button" class="dg-aba' + (dgS.aba === a[0] || (a[0] === 'mais' && emMais) ? ' on' : '') + '" data-dg="aba" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>' + (emMais ? '<button type="button" class="dg-link dg-volta" data-dg="aba" data-v="mais">‹ Mais</button>' : '') +
+    (dgS.aba === 'mais' ? dgMaisHtml() : dgS.aba === 'painel' ? dgPainelHtml() : (dgS.aba === 'concluidas' ? dgConcluidasHtml() : (dgS.aba === 'fixas' ? dgFixasHtml() : (dgS.aba === 'historico' ? dgHistoricoHtml() : dgAbertasHtml()))));
   if (tinha){ var t2 = qs('dg_n_titulo'); if (t2){ t2.focus(); try{ t2.setSelectionRange(pos, pos); }catch(e){} } }
   if (tinhaQ){ var tq2 = qs('dg_q'); if (tq2){ tq2.focus(); try{ tq2.setSelectionRange(posQ, posQ); }catch(e){} } }
   dgAutoAltura();
@@ -24514,6 +24523,8 @@ function dgIniciar(){
     var a = b.getAttribute('data-dg'), id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
     if (a === 'dd'){ e.stopPropagation(); if (dgS.dd && dgS.dd.campo === b.getAttribute('data-c') && dgS.dd.id === id){ dgFecharDD(); return; } dgLerNovo(); dgAbrirDD(b, b.getAttribute('data-c'), id); }
     else if (a === 'aba'){ dgS.aba = v; dgRender(); }
+    else if (a === 'filtrar'){ dgS.fAberto = !dgS.fAberto; dgRender(); }
+    else if (a === 'flimpar'){ dgS.fPessoa = ''; dgS.fStatus = ''; dgS.fPrio = ''; dgS.soAtr = false; dgRender(); }
     else if (a === 'fpessoa'){ dgS.fPessoa = v; dgRender(); }
     else if (a === 'fatr'){ dgS.soAtr = !dgS.soAtr; if (dgS.fPessoa === '__eu') dgS.fPessoa = ''; dgRender(); }
     else if (a === 'fminhas'){ var on = dgS.fPessoa === '__eu' && dgS.soAtr; dgS.fPessoa = on ? '' : '__eu'; dgS.soAtr = !on; dgRender(); }
@@ -24610,6 +24621,8 @@ function dgCss(){
   var st = document.createElement('style'); st.id = 'dgCss';
   st.textContent = '.dg-abas{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}.dg-aba{border:0;background:var(--surface-2);color:var(--ink-soft);border-radius:99px;padding:8px 14px;min-height:40px;font:inherit;font-weight:700;cursor:pointer}.dg-aba.on{background:var(--ink);color:var(--bg)}' +
     '.dg-fil{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.dg-chip{border:1px solid var(--border);background:var(--surface);border-radius:99px;padding:6px 12px;min-height:36px;font:inherit;font-size:var(--t2);cursor:pointer;color:var(--ink)}.dg-chip.on{background:rgba(201,133,0,.12);border-color:var(--accent);color:var(--accent);font-weight:700}' +
+    '.dg-fpainel{border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:10px;margin:-2px 0 10px;display:flex;flex-direction:column;gap:8px}.dg-fl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.dg-fbtn{white-space:nowrap}.dg-volta{display:inline-block;margin:0 0 8px;padding:4px 2px;min-height:32px}' +
+    '.dg-maislista{display:flex;flex-direction:column;gap:8px;margin-top:6px}.dg-maisit{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px 14px;min-height:56px;font:inherit;color:var(--ink);cursor:pointer}.dg-maisit b{font-size:var(--t3)}.dg-maisit span{grid-column:1;color:var(--ink-soft);font-size:var(--t2)}.dg-maisit i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;color:var(--ink-soft);font-size:20px}' +
     '.dg-fs{border:1px solid var(--border);border-radius:99px;background:var(--surface);padding:6px 10px;min-height:36px;font:inherit;font-size:var(--t2);color:var(--ink)}.dg-mobnovo{margin-left:auto}' +
     '.dg-tw{overflow-x:auto;background:var(--surface);border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}.dg-t{border-collapse:collapse;width:100%;font-size:var(--t2);min-width:1040px}.dg-t th{text-align:left;color:var(--ink-soft);font-size:var(--t1);text-transform:uppercase;letter-spacing:.04em;padding:8px 8px;border-bottom:1px solid var(--border);background:var(--surface-2);white-space:nowrap}.dg-t td{padding:6px 6px;border-bottom:1px solid var(--border);vertical-align:middle}' +
     '.dg-novo td{background:rgba(201,133,0,.07);border-bottom:2px solid var(--accent)}.dg-p{min-width:0}.dg-n{text-align:center;font-variant-numeric:tabular-nums}.dg-n.z{color:var(--ink-soft)}.dg-n.atr{color:var(--urgente);font-weight:800}' +
