@@ -85,7 +85,7 @@ console.log('\n— totais e honorários por papel');
   await c.context().close();
   const a = await abrir('ana'); await a.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]').click()); await a.waitForTimeout(900);
   const abasA = await a.evaluate(() => [...document.querySelectorAll('#mdAbas-peticoes button')].map((b) => b.textContent.trim()));
-  check(abasA.some((x) => /Resumo/.test(x)) && abasA.some((x) => /Recebimentos/.test(x)), 'advogada com "Ver totais": Iniciais continua com Resumo e Recebimentos: ' + abasA.join(' · '));
+  check(abasA.some((x) => /Resumo/.test(x)) && !abasA.some((x) => /Recebimentos/.test(x)), 'advogada com "Ver totais": Iniciais tem Resumo e já não tem Recebimentos: ' + abasA.join(' · '));
   await a.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await a.waitForTimeout(800);
   const h = await a.evaluate(() => window.__horusTeste.ppHonorariosMeus());
   const cardTxt = await a.locator('#ppHon').innerText();

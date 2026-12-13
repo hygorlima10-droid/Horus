@@ -30571,7 +30571,7 @@ function icFamilias(){
    - nesta etapa: Iniciais, Acordos e Alvarás; os demais módulos entram na 2.3 e 2.4
    ============================================================ */
 var MD_DEF = {
-  peticoes: { head: 'headPeticoes', body: 'bodyPeticoes', docTipo: 'caso', abas: [['resumo', 'Resumo'], ['quadro', 'Quadro'], ['lista', 'Lista'], ['receb', 'Recebimentos']] },
+  peticoes: { head: 'headPeticoes', body: 'bodyPeticoes', docTipo: 'caso', abas: [['resumo', 'Resumo'], ['quadro', 'Quadro'], ['lista', 'Lista']] },
   acordos:  { head: 'headAcordos',  body: 'bodyAcordos',  docTipo: 'acordo', abas: [['resumo', 'Resumo'], ['lista', 'Lista'], ['receb', 'Recebimentos']] },
   alvaras:  { head: 'headAlvaras',  body: 'bodyAlvaras',  docTipo: 'alvara', abas: [['resumo', 'Resumo'], ['fases', 'Fases'], ['lista', 'Lista'], ['receb', 'Recebimentos']] }
 };
@@ -30938,6 +30938,10 @@ function mdAplicar(mod){
   try{ p.innerHTML = sub === 'resumo' ? mdResumo(mod) : mdReceb(mod); }
   catch(e){ console.error('resumo do módulo', e); p.innerHTML = '<div class="empty"><strong>Não consegui montar esta tela</strong>As outras sub-abas continuam funcionando.</div>'; }
 }
+/* Iniciais: o que antes abria "Recebimentos" agora abre Finanças › Entradas (mesma lista, com o mês do topo da tela) */
+function mdParaEntradas(){
+  try{ if (typeof setActiveTab === 'function') setActiveTab('financeiro'); else { activeTab = 'financeiro'; } if (typeof irParaFinTab === 'function') irParaFinTab('entradas'); }catch(e){ console.error('ir para Entradas', e); }
+}
 function mdClique(mod, ev){
   var t = ev.target, c = function(sel){ return t.closest ? t.closest(sel) : null; }, b;
   if ((b = c('[data-md-per]'))){ mdS.per = Number(b.getAttribute('data-md-per')) === 12 ? 12 : 6; mdS.sel[mod] = null; mdGravar(); mdRedesenhar(mod); return; }
@@ -30945,7 +30949,9 @@ function mdClique(mod, ev){
     var i = Number(b.getAttribute('data-md-mes')), meses = mdMeses(mdS.per);
     if (mdS.sel[mod] === i){
       /* segundo toque: abre os recebimentos daquele mês (o mês do topo da tela passa a ser ele) */
-      mdS.sel[mod] = null; mdS.rec[mod] = 'recebido'; mdS.sub[mod] = 'receb'; mdGravar();
+      mdS.sel[mod] = null;
+      if (mod === 'peticoes'){ if (meses[i] && meses[i] !== mesSelecionado) mesSelecionado = meses[i]; mdParaEntradas(); return; }
+      mdS.rec[mod] = 'recebido'; mdS.sub[mod] = 'receb'; mdGravar();
       if (meses[i] && meses[i] !== mesSelecionado){ mesSelecionado = meses[i]; render(); renderAcordos(); renderAlvaras(); renderFinanceiro(); }
       else mdRedesenhar(mod);
     } else { mdS.sel[mod] = i; mdRedesenhar(mod); }
@@ -30961,6 +30967,7 @@ function mdClique(mod, ev){
   if ((b = c('[data-md-doc]'))){ irParaRelacionado(mod === 'peticoes' ? 'peticao' : (mod === 'acordos' ? 'acordo' : 'alvara'), b.getAttribute('data-md-doc')); return; }
   if ((b = c('[data-md-ir]'))){
     var p = b.getAttribute('data-md-ir').split(':');
+    if (p[0] === 'receb' && mod === 'peticoes'){ mdParaEntradas(); return; }   // Iniciais não tem mais "Recebimentos": a lista está em Finanças › Entradas
     if (p[0] === 'receb' && p[1]) mdS.rec[mod] = p[1];
     mdIrSub(mod, p[0]); return;
   }

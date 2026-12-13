@@ -22,7 +22,7 @@ const t = async s => page.evaluate(s => (document.querySelector(s) || {}).innerT
 const visivel = s => page.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; }, s);
 const sub = m => page.evaluate(m => document.querySelector('#mdAbas-' + m + ' .on').getAttribute('data-md-aba'), m);
 await entrar(); await aba('peticoes');
-check(await page.evaluate(() => Array.from(document.querySelectorAll('#mdAbas-peticoes button')).map(b => b.innerText).join('|')) === 'Resumo|Quadro|Lista|Recebimentos', 'Iniciais tem as sub-abas Resumo, Quadro, Lista e Recebimentos');
+check(await page.evaluate(() => Array.from(document.querySelectorAll('#mdAbas-peticoes button')).map(b => b.innerText).join('|')) === 'Resumo|Quadro|Lista', 'Iniciais tem as sub-abas Resumo, Quadro e Lista (Recebimentos saiu: está em Finanças › Entradas)');
 check(await sub('peticoes') === 'resumo', 'na primeira vez abre no Resumo (em destaque)');
 let tx = await t('#mdPainel-peticoes');
 check(/PENDENTE A RECEBER/i.test(tx) && /R\$\s*3\.400,00/.test(tx), 'indicador: pendente a receber = R$ 3.400 (mesmo cálculo de antes)');
@@ -34,12 +34,13 @@ check(await page.evaluate(() => document.documentElement.scrollWidth <= window.i
 await page.click('#mdPainel-peticoes [data-md-mes="5"]'); await page.waitForTimeout(300);
 check(await page.evaluate(() => !!document.querySelector('#mdPainel-peticoes .tipbg')) && /recebido R\$\s*1\.000,00/.test(await page.evaluate(() => document.querySelector('#mdPainel-peticoes svg.md-svg').textContent)), 'tocar no mês mostra o balão com o valor recebido (R$ 1.000)');
 await page.click('#mdPainel-peticoes [data-md-mes="5"]'); await page.waitForTimeout(400);
-check(await sub('peticoes') === 'receb' && /Recebidas em/.test(await t('#mdPainel-peticoes .md-chips .on')) && await page.evaluate(() => document.querySelectorAll('#mdPainel-peticoes .md-lin').length) === 1, 'segundo toque abre os Recebimentos daquele mês (1 recebido)');
+check(await page.evaluate(() => document.body.getAttribute('data-tab') === 'financeiro' && !!document.querySelector('#drawer .dr-it[data-fin="entradas"].on')), 'segundo toque no mês abre Finanças › Entradas (não há mais Recebimentos em Iniciais)');
+await aba('peticoes');
 await page.click('#mdAbas-peticoes [data-md-aba="resumo"]'); await page.waitForTimeout(300);
 await page.evaluate(() => Array.from(document.querySelectorAll('#mdPainel-peticoes .md-kpi')).find(b => /VENCIDO/i.test(b.innerText)).click()); await page.waitForTimeout(400);
-check(await sub('peticoes') === 'receb' && /Vencidas/.test(await t('#mdPainel-peticoes .md-chips .on')) && /Joana Teste/.test(await t('#mdPainel-peticoes .md-lin')) && /R\$\s*1\.000,00/.test(await t('#mdPainel-peticoes .md-tot')), 'tocar em "Vencido" abre os Recebimentos só com as vencidas (Joana, R$ 1.000)');
-await page.click('#mdPainel-peticoes .md-lin'); await page.waitForTimeout(700);
-check(await sub('peticoes') === 'lista' && await visivel('[data-card="c1"]'), 'tocar na parcela abre o caso na Lista');
+check(await page.evaluate(() => document.body.getAttribute('data-tab') === 'financeiro' && !!document.querySelector('#drawer .dr-it[data-fin="entradas"].on')), 'tocar em "Vencido" no Resumo de Iniciais leva a Finanças › Entradas');
+await aba('peticoes'); await page.evaluate(() => window.__horusTeste.mdIrSub('peticoes', 'lista')); await page.waitForTimeout(500);
+check(await sub('peticoes') === 'lista' && await visivel('[data-card="c1"]'), 'a Lista de Iniciais abre normalmente');
 await page.click('#mdAbas-peticoes [data-md-aba="resumo"]'); await page.waitForTimeout(300);
 await page.evaluate(() => Array.from(document.querySelectorAll('#mdPainel-peticoes [data-md-fase]')).find(b => /Protocolado/.test(b.innerText)).click()); await page.waitForTimeout(400);
 check(await sub('peticoes') === 'lista' && await page.evaluate(() => document.querySelector('#filtroStatus').value) === 'protocolado' && await visivel('[data-card="c3"]') && !(await visivel('[data-card="c1"]')), 'tocar numa fase abre a Lista filtrada por ela');
