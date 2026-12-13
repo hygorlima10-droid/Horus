@@ -898,3 +898,4 @@ Decisões do dono: (1) Processos liberado (ela ajuda no upload e no scanner); el
 
 ## 13/12 — Sem "Recebimentos" em Iniciais
 Pedido do dono (a lista repete a Central de atenção e agora existe Finanças › Entradas). `cliente/modulo.js`: `peticoes.abas` sem `['receb',…]`; `mdParaEntradas()` leva a Finanças › Entradas quando o Resumo de Iniciais pede `receb:*` (indicadores Pendente/Vencido, "ver todas", 2º toque no mês do gráfico). Sub-aba lembrada `receb` cai em Resumo (`mdSubAtual` já ignora aba inexistente). Acordos e Alvarás mantêm Recebimentos (não citados). Testes ajustados: modulo-resumo, papel-tela; ok: guarda-complexidade, titulos-celular, auditoria-botoes, homologacao, agenda.
+- Complemento (13/12): dono pediu também em Acordos e Alvarás → `MD_DEF` sem `receb` nos três módulos; 2º toque no mês e qualquer `receb:*` abrem Finanças › Entradas (`mdParaEntradas`). Testes ok: modulo-resumo, papel-tela, titulos-celular, auditoria-botoes, guarda-complexidade.
