@@ -22,11 +22,11 @@ await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await pag
 const txt = () => page.evaluate(() => document.getElementById('finOrcamento').innerText);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"][data-fin="resumo"]').click()); await page.waitForTimeout(800);
 // 1) a sub-aba existe, antes de Análises
-check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('#headFinanceiro button')).map(b => b.innerText.replace(/\s+/g, ' ').trim()); return l.join('|'); }) === 'Visão geral|Divisão do mês|PJ|PF|Despesas|Patrimônio|Orçamento|Análises', 'sub-abas de Finanças: ... Patrimônio | Orçamento | Análises');
+check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('#headFinanceiro button')).map(b => b.innerText.replace(/\s+/g, ' ').trim()); return l.join('|'); }) === 'Resumo|Contas|Despesas|Entradas|Mais', 'sub-abas de Finanças: ... Patrimônio | Orçamento | Análises');
 // 2) alerta na Visão geral
 let vg = await page.evaluate(() => document.getElementById('finResumo').innerText);
 check(/Orçamento: Sistemas e software jurídico estourou/.test(vg) && /Orçamento: Impostos e taxas \(DAS, ISS\) chegou no limite/.test(vg) && /Passaram de 80% do limite: Estrutura do escritório/.test(vg), '"Precisa de atenção" na Visão geral avisa: Sistemas estourou, Impostos no limite, Estrutura passou de 80%');
-await page.click('[data-mf-aba="orcamento"]'); await page.waitForTimeout(800);
+await page.click('[data-mf-aba="mais"]'); await page.waitForTimeout(400); await page.click('[data-mf-ir="orcamento"]'); await page.waitForTimeout(800);
 let t = await txt();
 // 3) números
 check(/ORÇADO NO MÊS[\s\S]*R\$\s*9\.000,00[\s\S]*4 categorias com limite/i.test(t), 'orçado no mês: R$ 9.000 em 4 categorias (3.000 + 1.500 + 2.000 + 2.500; o limite de Estrutura veio do mês anterior)');

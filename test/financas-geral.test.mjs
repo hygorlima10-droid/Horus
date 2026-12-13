@@ -22,9 +22,10 @@ await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await pag
 await page.evaluate(() => document.querySelector('[data-tab="financeiro"][data-fin="geral"]').click()); await page.waitForTimeout(900);
 const t = async s => page.evaluate(s => (document.querySelector(s) || {}).innerText || '', s);
 let tx = await t('#finGeral');
-check(/PATRIMÔNIO LÍQUIDO/i.test(tx) && /Ver composição/.test(tx), 'patrimônio no topo com "Ver composição"');
-check(await page.evaluate(() => /▲/.test(document.querySelector('.fv-pat').innerText) && /mês passado/.test(document.querySelector('.fv-pat').innerText)), 'mostra a variação "vs. mês passado"');
-check(await page.evaluate(() => document.querySelectorAll('#finGeral .fv-tile').length) === 3, 'três indicadores');
+const topo = await t('#finResumo');   // proposta B: "Divisão do mês" abre o Resumo; o Patrimônio aparece uma vez só, no topo do Resumo, e os cartões repetidos da Divisão ficam escondidos
+check(/PATRIMÔNIO LÍQUIDO/i.test(topo) && /ver composição/i.test(topo), 'patrimônio no topo do Resumo com "ver composição"');
+check(/PATRIMÔNIO LÍQUIDO/i.test(topo) && !/PATRIMÔNIO LÍQUIDO/i.test(tx), 'o cartão de Patrimônio não se repete dentro da Divisão');
+check(await page.evaluate(() => document.querySelectorAll('#finGeral .fv-tile').length) === 3 && await page.evaluate(() => [...document.querySelectorAll('#finGeral .fv-tile')].every(e => e.offsetParent === null)), 'os três mini-cartões continuam no código, mas escondidos dentro do Resumo');
 check(/Reserva de emergência/.test(tx) && await page.evaluate(() => !!document.querySelector('.fv-res .fv-bar i')), 'reserva com barra de progresso');
 check(/Divisão de/.test(tx) && /Pró-labore para a PF/.test(tx) && /Aporte na reserva/.test(tx) && /Fica no caixa da PJ/.test(tx), 'divisão do mês em linhas com ícones');
 check(await page.evaluate(() => !!document.querySelector('.fv-stk i')), 'barra visual da divisão');
@@ -44,7 +45,7 @@ check(!/Pró-labore dispensado neste mês/.test(await t('.fv-acao')), 'desfazer 
 await page.click('.fv-ac-b [data-div-transferir]'); await page.waitForTimeout(500);
 check(await page.evaluate(() => !!document.querySelector('.overlay.show')), 'o botão principal abre a transferência');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
-await page.click('.fv-tile[data-ir-fin-tab="pj"]'); await page.waitForTimeout(500);
-check(await page.evaluate(() => document.querySelector('[data-fin-tab].active, .seg-btn.active') !== null) && /Saldo atual informado/i.test(await t('#bodyFinanceiro')), 'tocar no indicador PJ abre a aba PJ');
+await page.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"][data-fin="pj"]').click()); await page.waitForTimeout(500);
+check(await page.evaluate(() => document.querySelector('[data-fin-tab].active, .seg-btn.active') !== null) && /Saldo atual informado/i.test(await t('#bodyFinanceiro')), 'o menu "PJ" abre a conta PJ');
 check(erros.length === 0, 'sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);

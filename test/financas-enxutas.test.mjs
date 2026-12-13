@@ -11,7 +11,8 @@ for (const larg of [1280, 390]) {
   await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await page.click('button[type=submit]'); await page.waitForTimeout(3500);
   const foto = async (n) => { if (PR) await page.screenshot({ path: PR + '/fin-' + n + '-' + larg + '.png' }); };
   const aba = async (t) => { await page.evaluate((t) => document.querySelector('#drawer [data-tab="' + t + '"]').click(), t); await page.waitForTimeout(1000); };
-  const sub = async (nome) => { await page.evaluate((n) => { const b = [...document.querySelectorAll('.md-abas button')].filter(x => x.offsetParent && x.textContent.trim().startsWith(n))[0]; if (b) b.click(); }, nome); await page.waitForTimeout(900); };
+  const MAIS = { 'Orçamento': 'orcamento', 'Patrimônio': 'patrimonio', 'Análises': 'analises' };   // proposta B: essas telas ficam dentro de "Mais"
+  const sub = async (nome) => { if (MAIS[nome]) { await page.evaluate((n) => window.__horusTeste.mfIr(n), MAIS[nome]); await page.waitForTimeout(900); return; } await page.evaluate((n) => { const b = [...document.querySelectorAll('.md-abas button')].filter(x => x.offsetParent && x.textContent.trim().startsWith(n))[0]; if (b) b.click(); }, nome); await page.waitForTimeout(900); };
   const vis = (s) => page.evaluate((s) => [...document.querySelectorAll(s)].some(e => e.offsetParent), s);
   const palavras = () => page.evaluate(() => { const raiz = document.getElementById('bodyFinanceiro') && document.getElementById('bodyFinanceiro').offsetParent ? document.getElementById('bodyFinanceiro') : document.querySelector('main') || document.body; return [...raiz.querySelectorAll('.saldo-data,.parcela-sum,.fp-nota,.an-sem-nota')].filter(e => e.offsetParent && !e.closest('button,.info-bolha') && e.getBoundingClientRect().height > 2).map(e => (e.innerText || '').trim()).filter(Boolean).join(' ').split(/\s+/).filter(Boolean).length; });
   await aba('financeiro');

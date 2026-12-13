@@ -6,16 +6,20 @@
      anPatrimonioEm, anProjecao, ctColetar e obraResumo. Projeção aparece tracejada e nunca é somada ao dinheiro disponível.
    ============================================================ */
 var mfS = { sel: {}, obra: null };
-var MF_ABAS = [['resumo', 'Visão geral'], ['geral', 'Divisão do mês'], ['pj', 'PJ'], ['pf', 'PF'], ['despesas', 'Despesas'], ['entradas', 'Entradas'], ['patrimonio', 'Patrimônio'], ['orcamento', 'Orçamento'], ['analises', 'Análises']];
+/* barra de 5 abas (proposta B, 13/12): cada aba agrupa telas internas que mantêm os mesmos ids (finTab) — Resumo = resumo + geral; Contas = pj + pf; Mais = mais + patrimonio + orcamento + (Análises) */
+var MF_ABAS = [['resumo', 'Resumo'], ['pj', 'Contas'], ['despesas', 'Despesas'], ['entradas', 'Entradas'], ['mais', 'Mais']];
+var MF_GRUPO = { resumo: 'resumo', geral: 'resumo', pj: 'pj', pf: 'pj', despesas: 'despesas', entradas: 'entradas', mais: 'mais', patrimonio: 'mais', orcamento: 'mais', analises: 'mais' };
+var MF_MAIS_NOME = { patrimonio: 'Patrimônio e metas', orcamento: 'Orçamento', analises: 'Análises' };
 /* chamada no começo de setActiveTab: na primeira vez decide em que sub-aba o Financeiro abre (lê o armazenamento direto, porque roda antes do resto carregar) */
 function mfInit(){
   if (mfInit.ok) return; mfInit.ok = 1;
-  try{ var o = JSON.parse(localStorage.getItem('horus.subaba.v1') || '{}'), s0 = o && o.sub && o.sub.financeiro; finTab = ['geral', 'pj', 'pf', 'despesas', 'entradas', 'patrimonio', 'orcamento'].indexOf(s0) >= 0 ? s0 : 'resumo'; }catch(e){ finTab = 'resumo'; }
+  try{ ['backupBtn', 'exportBtn', 'abrirFechamentoBtn', 'abrirRelMuriloBtn'].forEach(function(id){ var b = document.getElementById(id); if (b && b.closest('#drawer')) b.classList.add('mf-fora'); }); mfCss(); }catch(e){}
+  try{ var o = JSON.parse(localStorage.getItem('horus.subaba.v1') || '{}'), s0 = o && o.sub && o.sub.financeiro; finTab = ['geral', 'pj', 'pf', 'despesas', 'entradas', 'patrimonio', 'orcamento', 'mais'].indexOf(s0) >= 0 ? s0 : 'resumo'; }catch(e){ finTab = 'resumo'; }
 }
 function mfLembrar(){ try{ mdLembrar('financeiro', finTab); }catch(e){} }
 function mfIr(v){
   if (v === 'analises'){ setActiveTab('analises'); return; }
-  finTab = v; try{ localStorage.setItem('controlePeticoes.finTab.v1', finTab); }catch(e){} mfLembrar();
+  finTab = v; if (v === 'pj' || v === 'pf') mfS.conta = v; try{ localStorage.setItem('controlePeticoes.finTab.v1', finTab); }catch(e){} mfLembrar();
   if (activeTab !== 'financeiro') setActiveTab('financeiro'); else { renderFinanceiro(); atualizarMenuAtivo(); atualizarTituloTela(); }
 }
 function mfCss(){
@@ -24,6 +28,13 @@ function mfCss(){
   st.textContent = '#bodyFinanceiro > .alvara-view-bar{display:none!important}' +
     /* menu lateral enxuto (12/12): Despesas, Entradas, Patrimônio, Orçamento, Análises e Recebi R$ saem do menu (ficam nas abas de Finanças e na tela inicial); os botões continuam no DOM; o familiar mantém o menu dele */
     'html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="despesas"],html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="entradas"],html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="patrimonio"],html:not(.papel-familiar) #drawer .dr-it[data-tab="financeiro"][data-fin="orcamento"],html:not(.papel-familiar) #drawer .dr-it[data-tab="analises"],html:not(.papel-familiar) #drawer #abrirRecebiBtn{display:none!important}' +
+    /* menu lateral sem repetição (proposta D): Backup e Exportar já estão em Configurações; Fechamento e Relatório do Murilo moram em Finanças › Mais. Os botões continuam no DOM (a classe mf-fora só os esconde do menu) */
+    'html:not(.papel-familiar) #drawer .mf-fora{display:none!important}' +
+    '.mf-conta{display:flex;gap:8px;margin:8px 0 2px}.mf-conta button{flex:1;min-height:40px;border:1.5px solid var(--border);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}.mf-conta button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}' +
+    '.mf-volta{display:flex;align-items:center;gap:10px;margin:8px 0 2px}.mf-volta button{min-height:40px;padding:0 12px;border:1.5px solid var(--border);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}.mf-volta b{font-size:var(--t3)}' +
+    '.mf-lista{padding:4px 14px}.mf-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:10px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.mf-item:last-child{border-bottom:0}.mf-item-t{display:flex;flex-direction:column;gap:2px}.mf-item-t small{color:var(--ink-soft);font-size:var(--t1)}' +
+    '.md-abas.mf-cinco{gap:0;justify-content:space-between}.md-abas.mf-cinco button{flex:1 1 auto;padding:10px 4px 9px;text-align:center}' +
+    '#finGeral{scroll-margin-top:120px}.fin-em-resumo .fv-pat,.fin-em-resumo .fin-pat,.fin-em-resumo .fv-tiles{display:none}' +
     '.mf-topo{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}.mf-topo .mf-hero{grid-row:span 2}@media(max-width:999px){.mf-topo{grid-template-columns:repeat(2,minmax(0,1fr))}.mf-topo .mf-hero{grid-row:auto;grid-column:1/-1}}' +
     '.mf-hero{background:linear-gradient(160deg,rgba(201,133,0,.13),rgba(201,133,0,.03) 60%),var(--surface)}.mf-hero .md-k{color:var(--accent)}.mf-big{display:block;font-size:1.8rem;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:2px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.mf-bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:6px}.mf-bar i{display:block;height:100%;border-radius:99px;background:#17895A}' +
@@ -39,7 +50,26 @@ function mfCss(){
     '.mf-pad-d{margin-top:8px;background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:var(--t2);line-height:1.5;color:var(--ink)}#mfcOutro[hidden],#mfcOutroLink[hidden]{display:none!important}';
   document.head.appendChild(st);
 }
-function mfBarra(atual){ return mdBarraHtml(MF_ABAS, atual, function(k){ return 'data-mf-aba="' + k + '"'; }); }
+function mfBarra(atual){
+  var grupo = MF_GRUPO[atual] || atual, h = mdBarraHtml(MF_ABAS, grupo, function(k){ return 'data-mf-aba="' + k + '"'; }).replace('class="md-abas"', 'class="md-abas mf-cinco"');
+  if (atual === 'pj' || atual === 'pf')   /* seletor PJ | PF dentro de Contas */
+    h += '<div class="mf-conta" role="group" aria-label="Conta">' + [['pj', 'PJ'], ['pf', 'PF']].map(function(c){ return '<button type="button" data-mf-conta="' + c[0] + '" aria-pressed="' + (atual === c[0]) + '" class="' + (atual === c[0] ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</div>';
+  if (MF_MAIS_NOME[atual])   /* telas de "Mais": voltar para a lista */
+    h += '<div class="mf-volta"><button type="button" data-mf-aba="mais">‹ Mais</button><b>' + MF_MAIS_NOME[atual] + '</b></div>';
+  return h;
+}
+/* lista da aba "Mais": Orçamento, Patrimônio e metas, Análises, Fechamento do mês, Relatório do Murilo */
+function mfMaisHtml(){
+  function liberado(id){   /* o botão do menu pode estar escondido pelo papel da pessoa; o que escondo aqui é só a repetição no menu */
+    var b = document.getElementById(id); if (!b) return false;
+    var fora = b.classList.contains('mf-fora'); if (fora) b.classList.remove('mf-fora');
+    var ok = getComputedStyle(b).display !== 'none'; if (fora) b.classList.add('mf-fora'); return ok;
+  }
+  var it = [['orcamento', 'Orçamento', 'limite × gasto por categoria', 'target'], ['patrimonio', 'Patrimônio e metas', 'o que você tem e o que quer guardar', 'trending-up'], ['analises', 'Análises', 'último mês, histórico, semanas, simulador, futuro', 'chart-line']];
+  if (liberado('abrirFechamentoBtn')) it.push(['fechamento', 'Fechamento do mês', 'resumo do mês para conferir e copiar', 'calendar-check']);
+  if (liberado('abrirRelMuriloBtn')) it.push(['murilo', 'Relatório do Murilo', 'o que enviar ao Murilo no mês', 'send']);
+  return '<div class="md-card mf-lista">' + it.map(function(x){ return '<button type="button" class="mf-item" data-mf-ir="' + x[0] + '"><span class="mf-item-t"><b>' + x[1] + '</b><small>' + x[2] + '</small></span><span aria-hidden="true">›</span></button>'; }).join('') + '</div>';
+}
 /* chamada no começo de aplicarFinTab() */
 function mfAplicar(){
   mfCss();
@@ -48,9 +78,17 @@ function mfAplicar(){
   var sec = document.getElementById('finResumo');
   if (!sec){ sec = document.createElement('div'); sec.id = 'finResumo'; sec.className = 'md-painel'; sec.setAttribute('data-mf', 'fin'); corpo.insertBefore(sec, qs('finGeral')); }
   try{ orcAplicar(); }catch(e){ console.error('orçamento', e); }
-  sec.style.display = finTab === 'resumo' ? '' : 'none';
-  if (finTab !== 'resumo' || activeTab !== 'financeiro'){ sec.innerHTML = ''; return; }
+  var gv = qs('finGeral'); if (gv && sec.contains(gv)) corpo.insertBefore(gv, sec.nextSibling);   /* a Divisão fica dentro do Resumo só enquanto ele está montado; devolvo antes de redesenhar */
+  var ehRes = finTab === 'resumo' || (finTab === 'geral' && !ffnAtivo());   /* "Divisão do mês" abre o Resumo, rolado até o bloco da divisão */
+  var mais = document.getElementById('finMais');
+  if (!mais){ mais = document.createElement('div'); mais.id = 'finMais'; mais.className = 'md-painel'; corpo.insertBefore(mais, sec); }
+  var verMais = finTab === 'mais' && activeTab === 'financeiro'; mais.style.display = verMais ? '' : 'none'; mais.innerHTML = verMais ? mfMaisHtml() : '';
+  sec.style.display = ehRes ? '' : 'none';
+  if (!ehRes || activeTab !== 'financeiro'){ sec.innerHTML = ''; mfS.ult = finTab; return; }
   try{ sec.innerHTML = mfResumo(); }catch(e){ console.error('visão geral do financeiro', e); sec.innerHTML = '<div class="empty"><strong>Não consegui montar a visão geral</strong>As outras sub-abas continuam funcionando.</div>'; }
+  var slot = document.getElementById('mfGeralSlot'); if (slot && gv && !ffnAtivo()) slot.appendChild(gv);   /* Divisão do mês logo depois dos indicadores */
+  if (finTab === 'geral' && mfS.ult !== 'geral'){ var g = document.getElementById('finGeral'); setTimeout(function(){ try{ if (g && g.scrollIntoView) g.scrollIntoView({ block: 'start' }); }catch(e){} }, 60); }
+  mfS.ult = finTab;
 }
 /* a barra de sub-abas também aparece na tela de Análises (que é uma tela à parte), para dar para voltar */
 function mfBarraAnalises(){
@@ -120,8 +158,8 @@ function mfResumo(){
     g += mdCard('Evolução da reserva', mdLinha(mesesHoje, sRes, MD_COR.verde, { id: 'res', fmt: mfMil, dinheiro: true, alvo: d.res.alvo, titulo: 'Evolução da reserva de emergência' }) +
       '<div class="md-foot">Guardado ' + fmtMoeda(d.res.atual) + (d.res.alvo > 0 ? ' · alvo ' + fmtMoeda(d.res.alvo) + (d.res.alvo - d.res.atual > 0.004 ? ' · faltam ' + fmtMoeda(d.res.alvo - d.res.atual) : ' · alvo atingido') : '') + '</div>', ['aba:patrimonio', 'ver aportes']);
   }
-  /* distribuição do mês (a mesma conta da Divisão do mês) */
-  if (d && !fam){
+  /* distribuição do mês: agora a Divisão do mês inteira aparece logo abaixo, dentro do Resumo (proposta B); este cartão só sobra para o familiar, que não tem divisão */
+  if (false && d && !fam){
     var partes = [['PF · pró-labore', d.proPart, d.feitoPro, MD_COR.azul], ['PF · lucros', d.lucPart, d.feitoLuc, MD_COR.roxo], ['Reserva de emergência', d.metaRes, d.aportadoRes, MD_COR.verde], ['Caixa que fica na PJ', d.metaPJ, null, MD_COR.ouro]].filter(function(x){ return x[1] > 0.005; });
     var totP = partes.reduce(function(t, x){ return t + x[1]; }, 0), falta = [];
     if (d.faltaPF > 0.005) falta.push('transferir ' + fmtMoeda(d.faltaPF) + ' para a PF'); if (d.faltaRes > 0.005) falta.push('aportar ' + fmtMoeda(d.faltaRes) + ' na reserva');
@@ -151,7 +189,7 @@ function mfResumo(){
   }
   var hAt = at.slice(0, 6).map(function(x){ return '<button type="button" class="md-at" data-md-ir="' + x.ir + '">' + mdIc(x.ic, x.cor) + '<span class="tx"><b' + (x.longo ? ' style="white-space:normal;font-weight:600"' : '') + '>' + escapeHtml(x.t) + '</b><span>' + escapeHtml(x.s) + '</span></span>' + (x.v ? '<span class="vl' + (x.neg ? ' neg' : '') + '">' + x.v + '</span>' : '') + '</button>'; }).join('') || '<div class="md-vazio">Nada vencido, nada vencendo em 7 dias e nada pendente no plano.</div>';
   g += mdCard('Precisa de atenção' + (at.length ? ' · ' + at.length : ''), '<div class="md-ats">' + hAt + '</div>' + (at.length > 6 ? '<div class="md-foot">e mais ' + (at.length - 6) + '.</div>' : ''));
-  return h + '<div class="md-grid">' + g + '</div>';
+  return h + (fam ? '' : '<div id="mfGeralSlot"></div>') + '<div class="md-grid">' + g + '</div>';
 }
 
 /* ---------------- CONSTRUÇÃO ---------------- */
@@ -289,7 +327,15 @@ function mfClique(qual, ev){
 }
 document.addEventListener('click', function(ev){
   var t = ev.target, b = t.closest ? t.closest('[data-mf-aba]') : null;
-  if (b){ mfIr(b.getAttribute('data-mf-aba')); return; }
+  if (b){ var va = b.getAttribute('data-mf-aba'); mfIr(va === 'pj' && mfS.conta === 'pf' ? 'pf' : va); return; }   /* "Contas" volta para a conta que você estava vendo */
+  b = t.closest ? t.closest('[data-mf-conta]') : null;
+  if (b){ mfIr(b.getAttribute('data-mf-conta')); return; }
+  b = t.closest ? t.closest('[data-mf-ir]') : null;
+  if (b){
+    var vi = b.getAttribute('data-mf-ir'), bt = document.getElementById(vi === 'fechamento' ? 'abrirFechamentoBtn' : vi === 'murilo' ? 'abrirRelMuriloBtn' : '');
+    if (bt) bt.click(); else mfIr(vi);
+    return;
+  }
   b = t.closest ? t.closest('[data-mf-obra]') : null;
   if (b){ mfS.obra = b.getAttribute('data-mf-obra'); mdLembrar('obra', mfS.obra); renderObra(); return; }
   var p = t.closest ? t.closest('.md-painel[data-mf]') : null; if (!p) return;

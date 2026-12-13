@@ -29,32 +29,34 @@ const clicaKpi = async re => { await page.evaluate(re => Array.from(document.que
 await entrar();
 // ---- Financeiro
 await page.evaluate(() => document.querySelector('#btbar [data-tab="financeiro"]').click()); await page.waitForTimeout(1200);
-check(await on('#headFinanceiro') === 'Visão geral' && /Visão geral\s*Divisão do mês\s*PJ\s*PF\s*Despesas\s*Entradas\s*Patrimônio\s*Orçamento\s*Análises/.test((await t('#headFinanceiro')).replace(/\n/g, ' ')), 'Financeiro: sub-abas Visão geral, Divisão do mês, PJ, PF, Despesas, Entradas, Patrimônio, Orçamento e Análises; abre na Visão geral');
+check(await on('#headFinanceiro') === 'Resumo' && /Resumo\s*Contas\s*Despesas\s*Entradas\s*Mais/.test((await t('#headFinanceiro')).replace(/\n/g, ' ')), 'Financeiro: 5 abas (Resumo, Contas, Despesas, Entradas, Mais); abre no Resumo');
 let tx = await t('#finResumo');
 check(/PATRIMÔNIO LÍQUIDO/i.test(tx) && /R\$\s*15\.700,00/.test(tx), 'patrimônio líquido = PJ 9.000 + PF 200 + reserva 1.000 + conta da obra 5.500 = R$ 15.700 (o mesmo da aba Patrimônio)');
 await page.evaluate(() => { const b = document.querySelector('.mf-mais-b'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(500);   // Reserva e Recebido ficam em "Mais indicadores"
 check(/R\$\s*9\.000,00/.test(await kpi('Saldo da PJ')) && /R\$\s*200,00/.test(await kpi('Saldo da PF')) && /R\$\s*4\.000,00/.test(await kpi('Recebido em')), 'indicadores: saldo da PJ 9.000, saldo da PF 200, recebido no mês 4.000');
 check(/R\$\s*7\.500,00/.test(await kpi('Folga da PJ')) && /ainda não é dinheiro/.test(await page.evaluate(() => [...document.querySelectorAll('#finResumo [data-info-txt]')].map(x => x.getAttribute('data-info-txt')).join(' '))), 'folga projetada da PJ = 9.000 − 1.500 pendentes (a mesma da Divisão do mês), marcada como projeção');
-check(/RECEITAS × DESPESAS/i.test(tx) && /DESPESAS POR CATEGORIA/i.test(tx) && /FLUXO DE CAIXA PROJETADO/i.test(tx) && /EVOLUÇÃO DA RESERVA/i.test(tx) && /DISTRIBUIÇÃO DE/i.test(tx) && /PRECISA DE ATENÇÃO/i.test(tx), 'os seis quadros: receitas × despesas, categorias, fluxo projetado, reserva, distribuição e atenção');
+check(/RECEITAS × DESPESAS/i.test(tx) && /DESPESAS POR CATEGORIA/i.test(tx) && /FLUXO DE CAIXA PROJETADO/i.test(tx) && /EVOLUÇÃO DA RESERVA/i.test(tx) && !/DISTRIBUIÇÃO DE/i.test(tx) && /PRECISA DE ATENÇÃO/i.test(tx), 'os quadros do Resumo: receitas × despesas, categorias, fluxo projetado, reserva e atenção (a distribuição virou a Divisão do mês, logo abaixo)');
 check(await page.evaluate(() => document.querySelectorAll('#finResumo svg.md-svg').length) >= 4 && await page.evaluate(() => document.querySelectorAll('#finResumo [stroke-dasharray="4 3"]').length) > 0, 'gráficos desenhados; a projeção aparece tracejada');
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no celular a página não rola para o lado');
-check(!(await visivel('#finGeral')) && !(await visivel('#segFinTab')), 'a Divisão do mês e os botões antigos ficam guardados na Visão geral');
+check((await visivel('#finGeral')) && /Divisão de/.test(await t('#finGeral')) && !(await visivel('#segFinTab')), 'a Divisão do mês aparece dentro do Resumo; os botões antigos ficam guardados');
 await page.click('#finResumo g[data-md-mes="5"]'); await page.waitForTimeout(500);
 check(/recebido/.test(await page.evaluate(() => (document.querySelector('#finResumo .tipbg') ? document.querySelector('#finResumo .tipbg').parentNode.textContent : ''))), 'tocar num mês mostra o balão com recebido e despesas');
 await clicaKpi('Folga da PJ');
-check(await on('#headFinanceiro') === 'Divisão do mês' && await visivel('#finGeral') && /Divisão de/.test(await t('#finGeral')), 'tocar na folga abre a Divisão do mês');
+check(await on('#headFinanceiro') === 'Resumo' && await visivel('#finGeral') && /Divisão de/.test(await t('#finGeral')), 'tocar na folga abre a Divisão do mês (dentro do Resumo)');
 await page.click('#headFinanceiro [data-mf-aba="pj"]'); await page.waitForTimeout(600);
 check(await visivel('#colunaFinanceiroPj') && /Despesas do mês/.test(await t('#colunaFinanceiroPj')), 'sub-aba PJ mostra a tela da PJ (com a linha-resumo das despesas)');
 await page.click('#headFinanceiro [data-mf-aba="despesas"]'); await page.waitForTimeout(700);
 check(await visivel('#finDespesas') && /Aluguel/.test(await t('#finDespesas')), 'sub-aba Despesas mostra as despesas lançadas (Aluguel)');
-await page.click('#headFinanceiro [data-mf-aba="analises"]'); await page.waitForTimeout(900);
-check(await visivel('#anWrap') && await on('#mfAbasAn') === 'Análises', 'sub-aba Análises abre a tela de Análises, com a mesma barra');
+await page.click('#headFinanceiro [data-mf-aba="mais"]'); await page.waitForTimeout(500);
+check(await visivel('#finMais') && /Orçamento[\s\S]*Patrimônio e metas[\s\S]*Análises[\s\S]*Fechamento do mês/.test(await t('#finMais')), 'a aba Mais lista Orçamento, Patrimônio e metas, Análises e Fechamento do mês');
+await page.click('#finMais [data-mf-ir="analises"]'); await page.waitForTimeout(900);
+check(await visivel('#anWrap') && await on('#mfAbasAn') === 'Mais', 'Mais › Análises abre a tela de Análises, com a mesma barra');
 await page.click('#mfAbasAn [data-mf-aba="resumo"]'); await page.waitForTimeout(900);
-check(await visivel('#finResumo') && await on('#headFinanceiro') === 'Visão geral', 'da Análises dá para voltar à Visão geral');
+check(await visivel('#finResumo') && await on('#headFinanceiro') === 'Resumo', 'da Análises dá para voltar ao Resumo');
 await page.evaluate(() => document.querySelector('#discretoBtn').click()); await page.waitForTimeout(600);
 check(/Gráfico oculto no modo discreto/.test(await t('#finResumo')) && !/9\.000,00/.test(await t('#finResumo')), 'modo discreto: valores e gráficos ficam ocultos');
 await page.evaluate(() => document.querySelector('#discretoBtn').click()); await page.waitForTimeout(400);
-await page.click('#headFinanceiro [data-mf-aba="patrimonio"]'); await page.waitForTimeout(500);
+await page.click('#headFinanceiro [data-mf-aba="mais"]'); await page.waitForTimeout(400); await page.click('#finMais [data-mf-ir="patrimonio"]'); await page.waitForTimeout(500);
 // ---- Construção
 await page.evaluate(() => document.querySelector('#drawer [data-tab="obra"]').click()); await page.waitForTimeout(1200);
 check(await on('#obAbas') === 'Resumo' && /Resumo\s*Etapas\s*Gastos\s*Dinheiro e crédito/.test((await t('#obAbas')).replace(/\n/g, ' ')), 'Construção: sub-abas Resumo, Etapas, Gastos e Dinheiro e crédito; abre no Resumo');
@@ -69,7 +71,7 @@ check(/Etapas · orçado x realizado/.test(await page.evaluate(() => Array.from(
 // ---- memória
 await entrar();
 await page.evaluate(() => document.querySelector('#btbar [data-tab="financeiro"]').click()); await page.waitForTimeout(1000);
-check(await on('#headFinanceiro') === 'Patrimônio', 'ao voltar, Finanças abre na última sub-aba usada (Patrimônio)');
+check(await on('#headFinanceiro') === 'Mais' && /Patrimônio e metas/.test(await t('#headFinanceiro')) && await visivel('#finPatrimonio'), 'ao voltar, Finanças abre na última tela usada (Mais › Patrimônio e metas)');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="obra"]').click()); await page.waitForTimeout(1000);
 check(await on('#obAbas') === 'Etapas', 'e a Construção na última usada (Etapas)');
 check(erros.length === 0, 'sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));

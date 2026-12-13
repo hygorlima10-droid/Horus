@@ -26,10 +26,10 @@ async function varrer(ctx, nome, celular) {
     const a0 = await medir(); await page.evaluate(() => document.documentElement.style.setProperty('--vv-folga', '80px')); const a1 = await medir(); await page.evaluate(() => document.documentElement.style.setProperty('--vv-folga', '0px')); const a2 = await medir();
     check(a0.vis && Math.round(a1.b - a0.b) === 80 && Math.round(a2.b - a0.b) === 0, nome + ': com a "folga" da tela do iPhone a barra de baixo desce pela diferença e volta ao normal (' + Math.round(a1.b - a0.b) + ' px)');
     await page.evaluate(() => document.querySelector('#drawer [data-tab="financeiro"][data-fin="resumo"]').click()); await page.waitForTimeout(600);
-    const b = (await barras())[0]; check(b.n === 9 && b.rola && b.linhas === 1, nome + ': as 9 sub-abas do Financeiro ficam numa linha só, com rolagem na horizontal (' + b.n + ')');
+    const b = (await barras())[0]; check(b.n === 5 && !b.rola && b.linhas === 1, nome + ': as 5 abas do Financeiro (Resumo, Contas, Despesas, Entradas, Mais) cabem numa linha só, sem rolar (' + b.n + ')');
     /* a rolagem é só na horizontal: tentar mexer na vertical não move nada, e na horizontal a barra anda */
     const r = await page.evaluate(() => { const e = [...document.querySelectorAll('.md-abas')].find((x) => x.getClientRects().length); e.scrollTop = 25; e.scrollLeft = 120; return { st: e.scrollTop, sl: e.scrollLeft, sh: e.scrollHeight, ch: e.clientHeight }; });
-    check(r.st === 0 && r.sl > 20, nome + ': a barra anda na horizontal (scrollLeft ' + Math.round(r.sl) + ') e não tem vertical (scrollTop ' + r.st + '; altura ' + r.sh + '/' + r.ch + ')');
+    check(r.st === 0, nome + ': a barra não tem rolagem vertical (scrollTop ' + r.st + '; altura ' + r.sh + '/' + r.ch + ')');
     const ult = await page.evaluate(() => { const e = [...document.querySelectorAll('.md-abas')].find((x) => x.getClientRects().length); const b = e.querySelector('button:last-child'); b.click(); return b.textContent; }); await page.waitForTimeout(700);
     const vis = await barras(); check(vis[0].ativaVisivel, nome + ': ao escolher a última sub-aba (' + ult.trim() + '), a barra rola sozinha e ela fica à vista');
   }
