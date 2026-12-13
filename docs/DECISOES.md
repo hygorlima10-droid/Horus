@@ -882,3 +882,6 @@ Decisões do dono: (1) Processos liberado (ela ajuda no upload e no scanner); el
 - Novo `test/guarda-complexidade.test.mjs` (grupo `permissoes`, em `test/rodar.mjs`): percorre o menu de proprietário, advogada e estagiário no celular e mede itens do menu (limites 26/24/18; hoje 24/23/16), fileiras de abas por tela (1), abas por fileira (6) e controles à vista ao abrir (30). Passou do limite → falha, pedindo simplificar ou justificar em `JUSTIFICADOS` (com motivo e, se for o caso, o perfil). Exceções hoje: Finanças › Resumo (36; proprietário e advogada) e Iniciais do estagiário (46).
 - Números depois das propostas em `docs/DIAGNOSTICO-UX.md` §7. Regra anotada na skill `horus-eficiente`. Teste ok (82 s).
 - D fechada: Backup/Exportar fora do menu (já estavam escondidos), Fechamento do mês e Relatório do Murilo em Finanças › Mais.
+
+## 13/12/2026 — Selo "fora da sua visão" discreto (Publicações)
+- `pbSeloFora` (cliente/publicacoes.js): o quadro grande com botão vira uma linha pequena: "● 4 publicações do escritório fora da sua visão · ver ›" (toda a linha abre "Escritório"; a explicação "que ninguém abriu ainda" ficou no título/dica). Mesmo `id="pbSeloFora"` e `data-pb="ver-esc"`. Teste publicacoes-visao ajustado ("ver ›"). Ok: publicacoes-visao, publicacoes-seguranca, publicacoes-colegas-tela, titulos-celular.

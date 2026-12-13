@@ -49,5 +49,5 @@ check(cards.length === 6, 'na tela aparecem as 6 publicações (inclusive as do 
 check(await page.evaluate(() => !window.__horusTeste.pbSeloExiste()), 'sem publicações fora da visão, o selo não aparece');
 // o selo aparece quando o servidor informa publicações fora da visão
 const selo = await page.evaluate(() => window.__horusTeste.pbSeloTeste(3));
-check(/3 publicações do escritório fora da sua visão/.test(selo) && /Ver as do escritório/.test(selo), 'o selo mostra "3 publicações do escritório fora da sua visão" com o botão para ver: ' + selo);
+check(/3 publicações do escritório fora da sua visão/.test(selo) && /ver ›/.test(selo), 'o selo mostra "3 publicações do escritório fora da sua visão" com o botão para ver: ' + selo);
 await br.close(); fake.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);
