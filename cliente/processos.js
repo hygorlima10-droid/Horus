@@ -26,6 +26,7 @@ function prCarregar(){
 function prDepois(){
   try{ if (activeTab === 'processos') prRender(); }catch(e){ console.error('processos', e); }
   try{ agDepois(); }catch(e){}
+  try{ if (typeof auAtualizarCadastro === 'function') auAtualizarCadastro(); }catch(e){}   /* a Atualização acha o cliente pelo processo: redesenha quando o cadastro de processos chega */
   try{ if (activeTab === 'publicacoes') pbRender(); }catch(e){}
   try{ if (qs('overlayPb') && qs('overlayPb').classList.contains('show')) pbDesenharDetalhe(); }catch(e){}   /* a leitura da publicação aberta mostra o processo recém-cadastrado */
   try{ if (qs('overlayClientePerfil') && qs('overlayClientePerfil').classList.contains('show')) renderPerfil(); }catch(e){}

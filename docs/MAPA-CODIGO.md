@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42444 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42464 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -19,7 +19,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | atalho.js | 155 | atl | ATALHO DO IPHONE — Configurações › Atalho do iPhone |
 | atendimentos.js | 715 | at | ATENDIMENTOS: gravar a reunião com o cliente, guardar o áudio, transcrever e gerar a "Ficha de atendimento". |
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
-| atualizacao.js | 699 |  | ATUALIZAÇÃO MONETÁRIA (menu: Atualização): cálculo de débito atualizado, no formato do demonstrativo do TJDFT, |
+| atualizacao.js | 714 |  | ATUALIZAÇÃO MONETÁRIA (menu: Atualização): cálculo de débito atualizado, no formato do demonstrativo do TJDFT, |
 | backup.js | 77 | bk | BACKUP E RESTAURAÇÃO SEGURA |
 | botoes-padrao.js | 95 |  | PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo |
 | calendario.js | 42 | cl | AUDIÊNCIAS NO CALENDÁRIO DO IPHONE |
@@ -76,7 +76,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
 | peticoes.js | 284 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
-| processos.js | 1185 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
+| processos.js | 1186 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
 | proximos-passos.js | 334 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
 | publicacoes.js | 1011 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
 | quadros.js | 109 | qd | QUADROS E BOAS-VINDAS |

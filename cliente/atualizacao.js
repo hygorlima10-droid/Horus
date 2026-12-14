@@ -55,10 +55,21 @@ function auCarregarLista(forcar){
 }
 function auDoProcesso(num){ var d = String(num || '').replace(/\D/g, ''); return d ? auS.itens.filter(function(x){ return String(x.processo || '').replace(/\D/g, '') === d; }) : []; }
 function auDoCliente(cid){ return cid ? auS.itens.filter(function(x){ return auClienteDoCalc(x).id === cid; }) : []; }
+/* nome do cliente guardado dentro do próprio cálculo: campo clienteNome (cálculos novos) ou o trecho do título "Cenário · Cliente · Processo" (antigos) */
+function auNomeSalvo(x){
+  if (x.clienteNome) return String(x.clienteNome);
+  var t = String(x.titulo || '').split(' · ');
+  if (t.length >= 2 && t[1] && !/^\d[\d.\-]{14,}$/.test(t[1].trim())) return t[1].trim();
+  return '';
+}
 /* cliente de um cálculo: o gravado; se não houver (cálculo antigo), o do processo no cadastro; por último, o achado pelo nome das partes.
    via: 'gravado' | 'cadastro' (ligado no cadastro do processo) | 'nome' (só deduzido pelo nome, a confirmar) | '' (nenhum) */
 function auClienteDoCalc(x){
-  if (x.clienteId && auCliNome(x.clienteId)) return { id: x.clienteId, via: 'gravado' };
+  if (x.clienteId){
+    if (auCliNome(x.clienteId)) return { id: x.clienteId, via: 'gravado' };
+    var sn = auNomeSalvo(x);   /* o cliente gravado não está (ainda) na lista deste aparelho: usa o nome que o cálculo guardou, em vez de "Sem cliente" */
+    if (sn) return { id: x.clienteId, via: 'gravado', nome: sn };
+  }
   var n = prNum(x.processo || ''); if (!n) return { id: '', via: '' };
   var r; try{ r = prMapa().m[n]; }catch(e){ r = null; }
   if (!r) return { id: '', via: '', foraCadastro: true };
@@ -198,6 +209,8 @@ function auCliNome(id){ try{ var x = id ? clienteById(id) : null; return x ? x.n
 
 /* ---------- aba: lista e novo cálculo ---------- */
 function auTabAbrir(){ auCss(); auCarregarSeries(); auCarregarLista(); if (auS.view !== 'calc' && auS.view !== 'novo') auS.view = 'lista'; auRender(); }
+/* quando chegam clientes ou processos: só redesenha a LISTA (nunca um cálculo em edição) e as seções das fichas */
+function auAtualizarCadastro(){ try{ if (activeTab === 'atualizacao' && auS.ok && auS.view !== 'calc' && auS.view !== 'novo' && qs('auListaCorpo')) auCorpoNoLugar(); }catch(e){} try{ auRefazerSecoes(); }catch(e){} }
 function auAtualizar(){ try{ if (activeTab === 'atualizacao') auRender(); }catch(e){} try{ auRefazerSecoes(); }catch(e){} }
 var AU_PAG = 8;
 /* dias desde a data final do cálculo até hoje (null: cálculo sem data final, como os juros futuros) */
@@ -227,7 +240,7 @@ function auFiltrados(){
   return auS.q ? l.filter(function(x){ return auCombina(x, auS.q); }) : l;
 }
 function auItemHtml(x){
-  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), cl = auClienteDoCalc(x), nome = auCliNome(cl.id) || (cl.varios && cl.nomes ? cl.nomes.join(' ou ') : '') || (x.processo ? '' : x.titulo) || 'Sem cliente';
+  var r = x.resumo || {}, d = auDefasagem(x), id = escapeHtml(x.id), cl = auClienteDoCalc(x), nome = auCliNome(cl.id) || cl.nome || (cl.varios && cl.nomes ? cl.nomes.join(' ou ') : '') || (x.processo ? '' : x.titulo) || 'Sem cliente';
   var sel = d == null ? '' : (d <= 0 ? '<span class="au-bd ok">em dia</span>' : '<span class="au-bd">' + (d === 1 ? 'há 1 dia' : 'há ' + d + ' dias') + '</span>');
   var sub = [x.processo ? escapeHtml(x.processo) : '', escapeHtml(auNomeCenario(x.cenario)), r.rotulo ? escapeHtml(r.rotulo) : 'até ' + escapeHtml(fmtData(r.dataFinal || x.dataFinal)), cl.via === 'nome' ? 'cliente achado pelo nome; abra e salve para confirmar' : (!cl.id && x.processo ? (cl.foraCadastro ? 'processo não está no cadastro' : (cl.varios ? 'processo com mais de um cliente: abra e escolha o deste cálculo' : 'processo sem cliente ligado')) : '')].filter(Boolean).join(' · ');
   return '<div class="au-it au-it2"><div class="au-it-l"><div class="au-it-t"><b>' + escapeHtml(nome) + '</b><span class="v">' + auRs(r.total) + '</span></div><small>' + sub + ' ' + sel + '</small>' +
@@ -237,10 +250,11 @@ function auItemHtml(x){
 function auGruposHtml(l){
   var m = {}, ordem = [];
   l.forEach(function(x){ var k = auClienteDoCalc(x).id || ''; if (!m[k]){ m[k] = []; ordem.push(k); } m[k].push(x); });
-  ordem.sort(function(a, b){ return (auCliNome(a) || 'zzz').localeCompare(auCliNome(b) || 'zzz', 'pt-BR'); });
+  var nomeG = function(k){ return auCliNome(k) || (m[k] && m[k][0] ? auClienteDoCalc(m[k][0]).nome : '') || ''; };
+  ordem.sort(function(a, b){ return (nomeG(a) || 'zzz').localeCompare(nomeG(b) || 'zzz', 'pt-BR'); });
   var vis = ordem.slice(0, auS.limite), h = vis.map(function(k){
     var itens = m[k], aberto = !!auS.abertos[k], def = itens.filter(function(x){ var d = auDefasagem(x); return d != null && d > 0; }).length;
-    return '<div class="au-gr"><button type="button" class="au-gh" data-au-a="grupo" data-k="' + escapeHtml(k) + '" aria-expanded="' + aberto + '"><span class="au-gn">' + escapeHtml(auCliNome(k) || 'Sem cliente') + '</span><span class="au-gc">' + itens.length + (itens.length === 1 ? ' cálculo' : ' cálculos') + (def ? ' · ' + def + ' desatualizado' + (def === 1 ? '' : 's') : '') + '</span><span class="au-gs">' + (aberto ? '▾' : '▸') + '</span></button>' + (aberto ? itens.map(auItemHtml).join('') : '') + '</div>';
+    return '<div class="au-gr"><button type="button" class="au-gh" data-au-a="grupo" data-k="' + escapeHtml(k) + '" aria-expanded="' + aberto + '"><span class="au-gn">' + escapeHtml(nomeG(k) || 'Sem cliente') + '</span><span class="au-gc">' + itens.length + (itens.length === 1 ? ' cálculo' : ' cálculos') + (def ? ' · ' + def + ' desatualizado' + (def === 1 ? '' : 's') : '') + '</span><span class="au-gs">' + (aberto ? '▾' : '▸') + '</span></button>' + (aberto ? itens.map(auItemHtml).join('') : '') + '</div>';
   }).join('');
   return { h: h, mais: ordem.length - vis.length, unidade: 'clientes' };
 }
@@ -516,6 +530,7 @@ function auSalvar(silencioso){
   var corpo = JSON.parse(JSON.stringify(c)); delete corpo.id;
   corpo.titulo = auNomeCenario(c.cenario) + (auCliNome(c.clienteId) ? ' · ' + auCliNome(c.clienteId) : '') + (c.processo ? ' · ' + c.processo : '');
   corpo.resumo = ehJ ? { total: r.calc === 'taxa' || r.calc === 'prazo' ? r.futuro : (r.calc === 'presente' ? r.presente : r.futuro), rotulo: 'prazo de ' + auNum2(r.prazo) + ' ' + ['dias', 'meses', 'anos'][r.tipPrazo] + ' a ' + auPct(r.taxa).replace(/(,\d{2})\d{2}%$/, '$1%') + ' ao ' + ['dia', 'mês', 'ano'][r.tipTaxa], dataFinal: '' } : { total: r.agrupamento.totalCalculo, montante: r.agrupamento.montanteCredor, honorarios: r.agrupamento.totalHonorarios, dataFinal: c.dataFinal };
+  corpo.clienteNome = auCliNome(c.clienteId) || '';
   corpo.atualizadoEm = new Date().toISOString(); if (!corpo.criadoEm) corpo.criadoEm = corpo.atualizadoEm;
   var p = c.id ? auApi('/api/db/calculos/' + encodeURIComponent(c.id), 'PUT', corpo).then(function(){ return c.id; }) : auApi('/api/db/calculos', 'POST', corpo).then(function(j){ return j.id; });
   return p.then(function(id){ c.id = id; corpo.id = id; var i = auS.itens.map(function(x){ return x.id; }).indexOf(id); if (i >= 0) auS.itens[i] = corpo; else auS.itens.unshift(corpo); auS.sujo = false; auS.msg = 'Salvo às ' + new Date().toTimeString().slice(0, 5) + '. Fica na ficha do processo e do cliente.'; var m = qs('auMsg'); if (m) m.textContent = auS.msg; if (!silencioso) toast('Cálculo salvo.'); auRefazerSecoes(); })
