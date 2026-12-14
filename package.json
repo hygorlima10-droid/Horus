@@ -11,7 +11,8 @@
     "achar": "node test/achar.mjs",
     "verificar:rapido": "python3 cliente/montar.py && node test/rodar.mjs unitarios",
     "verificar": "python3 cliente/montar.py && node test/rodar.mjs unitarios telas-isoladas",
-    "verificar:telas": "AUD_TELAS=todas TEMPO_MS=1500000 node test/rodar.mjs auditoria-botoes"
+    "verificar:telas": "AUD_TELAS=todas TEMPO_MS=1500000 node test/rodar.mjs auditoria-botoes",
+    "auditoria:telas": "node auditoria/gerar-telas.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
