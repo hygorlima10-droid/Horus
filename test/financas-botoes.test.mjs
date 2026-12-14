@@ -1,4 +1,4 @@
-// Finanças: nenhum botão só de texto; tudo em cartão de 36 px (ouro cria, verde paga, vermelho exclui, cinza o resto); formulário de valor em duas linhas.
+// Finanças: nenhum botão só de texto; tudo no padrão v2 (ouro cheio cria, verde cheio paga, vermelho exclui, cinza o resto; 44/40 px no celular, 36/32 no computador; sem "+"); formulário de valor em duas linhas.
 // Servidor do grupo 'permissoes':  node test/rodar.mjs financas-botoes
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
@@ -23,7 +23,7 @@ const varrer = (p) => p.evaluate((perm) => {
     if (b.matches(perm) || b.closest('.md-abas, .segmented, [role=tablist], .md-seg, .md-rng, .fv-tiles')) return;
     if (/^\d+ meses$/.test((b.innerText || '').trim())) return;   // alternador 6/12 meses (não muda)
     const bw = ['Top', 'Right', 'Bottom', 'Left'].reduce((t, s) => t + parseFloat(cs['border' + s + 'Width'] || 0), 0), semFundo = /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
-    if (bw === 0 || semFundo || r.height < 35.5) out.push((b.innerText || b.title || '?').trim().slice(0, 30) + ' [' + b.className.slice(0, 30) + '] h=' + Math.round(r.height) + (bw === 0 ? ' sem borda' : '') + (semFundo ? ' sem fundo' : ''));
+    if (bw === 0 || semFundo || r.height < 31.5) out.push((b.innerText || b.title || '?').trim().slice(0, 30) + ' [' + b.className.slice(0, 30) + '] h=' + Math.round(r.height) + (bw === 0 ? ' sem borda' : '') + (semFundo ? ' sem fundo' : ''));
   });
   return out;
 }, PERMITIDOS);
@@ -45,9 +45,9 @@ for (const [larg, nome] of [[390, 'celular'], [1280, 'computador']]) {
         const r = (e) => e ? e.getBoundingClientRect() : { width: 0, height: 0 };
         return { recPlus: rec ? getComputedStyle(rec, '::before').content : '', recFundo: cor(rec), despPlus: desp ? getComputedStyle(desp, '::before').content : '', pagarFundo: cor(pagar), maisW: Math.round(r(mais).width), maisH: Math.round(r(mais).height), maisFundo: cor(mais), histFundo: cor(hist) };
       });
-      check(/"\+"/.test(info.recPlus) && /"\+"/.test(info.despPlus) && info.recFundo !== 'rgba(0, 0, 0, 0)', '"+ Lançar receita" e "+ Nova despesa": dourado com o sinal +');
+      check(!/"\+"/.test(info.recPlus) && !/"\+"/.test(info.despPlus) && info.recFundo !== 'rgba(0, 0, 0, 0)', '"Lançar receita" e "Nova despesa": dourado, sem o sinal +');
       check(info.pagarFundo !== 'rgba(0, 0, 0, 0)' && info.pagarFundo !== info.recFundo && info.recFundo !== info.histFundo, '"Marcar paga" é cartão verde (cor diferente do dourado)');
-      check(info.maisW === 36 && info.maisH === 36 && info.maisFundo !== 'rgba(0, 0, 0, 0)', 'o "⋯" é um quadrado cinza de 36 × 36');
+      check(info.maisW === info.maisH && info.maisW >= 32 && info.maisFundo !== 'rgba(0, 0, 0, 0)', 'o "⋯" é um quadrado cinza (32 no computador, 40 no celular): ' + info.maisW);
       check(info.histFundo !== 'rgba(0, 0, 0, 0)', '"Histórico" é cartão cinza');
       // formulário de valor pago (despesa de valor variável)
       const abriu = await p.evaluate(() => {
@@ -56,12 +56,12 @@ for (const [larg, nome] of [[390, 'celular'], [1280, 'computador']]) {
         const b = c && c.querySelector('[data-despesa-pagar]'); if (b) { b.click(); return true; } return false;
       });
       await p.waitForTimeout(600);
-      const form = await p.evaluate(() => { const f = document.querySelector('#bodyFinanceiro .financeiro-valor-form'); if (!f) return null; const i = f.querySelector('input').getBoundingClientRect(), bs = [...f.querySelectorAll('button')].map((b) => b.getBoundingClientRect()), fr = f.getBoundingClientRect(); return { campoLargo: i.width >= fr.width * 0.9, abaixo: bs.every((b) => b.top >= i.bottom - 1), lado: bs.length === 2 && Math.abs(bs[0].top - bs[1].top) < 3, alt: bs.map((b) => Math.round(b.height)), fundos: [...f.querySelectorAll('button')].map((b) => getComputedStyle(b).backgroundColor) }; });
+      const form = await p.evaluate(() => { const f = document.querySelector('#bodyFinanceiro .financeiro-valor-form'); if (!f) return null; const i = f.querySelector('input').getBoundingClientRect(), bs = [...f.querySelectorAll('button')].map((b) => b.getBoundingClientRect()), fr = f.getBoundingClientRect(); return { campoLargo: i.width >= fr.width * 0.9, abaixo: bs.every((b) => b.top >= i.bottom - 1), lado: bs.length === 2 && Math.abs(bs[0].top - bs[1].top) < 6, alt: bs.map((b) => Math.round(b.height)), fundos: [...f.querySelectorAll('button')].map((b) => getComputedStyle(b).backgroundColor) }; });
       if (process.env.FOTOS) { await p.evaluate(() => { const f = document.querySelector('#bodyFinanceiro .financeiro-valor-form'); if (f) f.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: process.env.FOTOS + '/fin-botoes-' + nome + '-pj-form.png' }); }
       check(abriu && !!form, 'ao tocar "Marcar paga" numa despesa de valor variável abre o formulário de valor pago');
       if (form) {
-        check(form.campoLargo && form.abaixo && form.lado, 'formulário: o campo ocupa a linha de cima e Confirmar e Cancelar ficam lado a lado embaixo');
-        check(form.alt.every((h) => h === 36) && form.fundos.every((c) => c !== 'rgba(0, 0, 0, 0)'), 'Confirmar e Cancelar são cartões de 36 px');
+        check(form.campoLargo && form.abaixo && form.lado, 'formulário: o campo ocupa a linha de cima e Confirmar e Cancelar ficam lado a lado embaixo ' + JSON.stringify(form));
+        check(form.alt.every((h) => h >= 32) && form.fundos.every((c) => c !== 'rgba(0, 0, 0, 0)'), 'Confirmar e Cancelar são cartões de no mínimo 32 px');
         const ruins2 = await varrer(p); check(ruins2.length === 0, 'com o formulário aberto também não sobra botão só de texto' + (ruins2.length ? ' — ' + ruins2.join(' | ') : ''));
       }
     }

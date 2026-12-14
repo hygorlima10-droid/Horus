@@ -1,4 +1,11 @@
-/* PADRÃO — todo botão de ação é um cartão (20/11, decisão do proprietário; vale para o app inteiro e para tudo que for criado daqui para frente).
+/* PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo tipo, NUNCA "+" no texto.
+   Principal (ouro cheio; criar/salvar; no máximo 1 por tela ou ficha) · Confirmar (verde cheio; pagar/receber/concluir) · Secundário (cinza com borda; o resto)
+   · Excluir (vermelho suave) · Só ícone (quadrado). Altura: principal/confirmar 44 px no celular e 36 no computador; secundário/excluir/ícone 40 e 32.
+   Como funciona: `tipoBotao()` marca cada botão com data-bt="pri|ver|sec|per|ic|cmp" (cmp = botão-campo ▾, só ganha a altura) e o CSS no fim deste arquivo
+   (com dois `:not(#_)` para vencer o CSS próprio de cada módulo) dá a aparência. Botão novo: use class="btn btn-primary" (principal), "btn btn-ghost" (secundário),
+   "acao-excluir" (excluir) ou "acao-pagar" (confirmar); o texto também define o tipo (Excluir…, Pagar…, Concluir…, Novo…, Salvar…). Teste que impede o erro de voltar: test/botoes-padrao.test.mjs.
+   ---- (regras anteriores, de 20/11) ----
+   PADRÃO — todo botão de ação é um cartão (20/11, decisão do proprietário; vale para o app inteiro e para tudo que for criado daqui para frente).
    Cartão = 36 px de altura, cantos de 9 px, texto de 12 px em negrito, uma linha só (sem quebra), nunca maior que o cartão que o contém.
    Cor pela função: ouro = criar (Adicionar, Novo, Lançar, Cadastrar); verde = pagar / registrar entrada / confirmar; vermelho = excluir; cinza = o resto
    (Editar, Anexar, Ver, links "ver … ›"). Editar e Excluir que vêm em fila com outros botões (Construção) viram quadrados de 36 px com ícone.
@@ -43,9 +50,46 @@
     }
   }
   var SEL = 'button.btn-text:not([data-bp]),button.md-link:not([data-bp]),button.es-lk:not([data-bp]),button.btn-pagas:not([data-bp])', timer = null;
-  function varrer(){ timer = null; try{ Array.prototype.forEach.call(document.querySelectorAll(SEL), classificar); }catch(e){ console.error('botões', e); } }
+
+  /* ===== PADRÃO v2: tipo de cada botão ===== */
+  var CAND = 'button.btn,summary.btn,button.btn-primary,button.btn-ghost,button.btn-text,button.btn-danger-text,button.md-link,button.es-lk,button.btn-pagas,button.btn-mais,button.acao-excluir,button.acao-pagar,button.pd-bt,button.pa-soneca,button.pa-disp,button.kc-avancar,button.q-b,button.ag-novo,button.ag-novodia,button.ag-sadd,button.pb-fora,button.dg-sel,button.ct-ed,button.btn-abat-lista,button.acao,button.agc-ok,button.dg-fbtn,.acx>button,.kc-acoes>button';
+  var RX_PER = /^(sim, )?(excluir|remover|apagar|descartar|desfazer tudo)/i, RX_VER = /^(pe[çc]a pronta|realizada|protocolar|pagar|quitar|marcar (como )?(paga|pago|recebid|protocolad|feit)|registrar (pagamento|libera[çc][ãa]o|repasse|recebimento)|receber|concluir|confirmar|vincular)/i, RX_PRI = /^(adicionar|nov[oa]\b|lan[çc]ar|cadastrar|criar|salvar)/i;
+  function tipoBotao(b){
+    if (b.hasAttribute('data-bt')) return;
+    var t = (b.textContent || '').replace(/\s+/g, ' ').trim(), c = b.classList, tp;
+    if (c.contains('pb-fora') || c.contains('dg-sel') || (c.contains('acao') && /^Recebi/.test(t))) tp = 'cmp';   /* campo ▾ e o cartão grande "Recebi R$" do Início: só ganham a altura mínima */
+    else if (c.contains('agc-ok')) tp = 'ver';   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
+    else if (!/[A-Za-zÀ-ú0-9]/.test(t)) tp = 'ic';
+    else if (c.contains('acao-excluir') || c.contains('btn-danger-text') || RX_PER.test(t)) tp = 'per';
+    else if (c.contains('acao-pagar') || c.contains('q-verde') || RX_VER.test(t)) tp = 'ver';
+    else if (c.contains('btn-primary') || c.contains('kc-avancar') || c.contains('q-ouro') || c.contains('ag-novo') || c.contains('ag-novodia') || c.contains('ag-sadd') || RX_PRI.test(t)) tp = 'pri';
+    else tp = 'sec';
+    b.setAttribute('data-bt', tp);
+  }
+  var X = ':not(#_bt1):not(#_bt2)';
+  var css2 =
+    ':root{--bt-h1:36px;--bt-h2:32px;--bt-fs:13px;--bt-pri-bg:#F2B01E;--bt-pri-fg:#2B1C00;--bt-pri-bd:#D99A0E;--bt-ver-bg:#17895A;--bt-ver-fg:#fff;--bt-ver-bd:#117049;--bt-per-bg:#FCE9E9;--bt-per-fg:#B42323;--bt-per-bd:#F1BFBF}' +
+    ':root[data-theme="dark"]{--bt-ver-bg:#1F9D68;--bt-ver-bd:#17895A;--bt-per-bg:rgba(239,68,68,.16);--bt-per-fg:#FCA5A5;--bt-per-bd:rgba(239,68,68,.4)}' +
+    '@media(max-width:700px){:root{--bt-h1:44px;--bt-h2:40px;--bt-fs:14px}}' +
+    ':where(button[data-bt]:not([hidden]):not([data-bt="cmp"]),summary[data-bt]){display:inline-flex;align-items:center;justify-content:center;gap:6px}' +
+    '[data-bt]' + X + '{box-sizing:border-box}' +
+    'button[data-bt]' + X + ',summary[data-bt]' + X + '{height:auto!important;min-height:var(--bt-h2)!important;padding-top:4px!important;padding-bottom:4px!important}' +
+    'button[data-bt="pri"]' + X + ',button[data-bt="ver"]' + X + '{min-height:var(--bt-h1)!important}' +
+    'button[data-bt]:not([data-bt="cmp"])' + X + ',summary[data-bt]' + X + '{padding-left:14px!important;padding-right:14px!important;border-radius:9px!important;font-family:inherit;font-size:var(--bt-fs)!important;font-weight:700!important;line-height:1.2!important;white-space:normal;text-align:center;border-width:1px!important;border-style:solid!important;text-decoration:none;cursor:pointer;list-style:none}' +
+    'button[data-bt="sec"]' + X + ',button[data-bt="ic"]' + X + ',summary[data-bt]' + X + '{border-color:var(--border)!important;background:var(--surface-2)!important;color:var(--ink)!important}' +
+    'button[data-bt="pri"]' + X + '{background:var(--bt-pri-bg)!important;color:var(--bt-pri-fg)!important;border-color:var(--bt-pri-bd)!important}' +
+    'button[data-bt="ver"]' + X + '{background:var(--bt-ver-bg)!important;color:var(--bt-ver-fg)!important;border-color:var(--bt-ver-bd)!important}' +
+    'button[data-bt="per"]' + X + '{background:var(--bt-per-bg)!important;color:var(--bt-per-fg)!important;border-color:var(--bt-per-bd)!important}' +
+    'button[data-bt="ic"]' + X + ',summary[data-bt="ic"]' + X + '{width:var(--bt-h2)!important;min-width:var(--bt-h2)!important;padding-left:0!important;padding-right:0!important}' +
+    'button[data-bt]:not([data-bt="cmp"])' + X + ':hover{filter:brightness(.96)}' +
+    'button[data-bt]' + X + ':disabled{opacity:.5;cursor:not-allowed;filter:none}' +
+    'button[data-bt]' + X + ':focus-visible,summary[data-bt]' + X + ':focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
+    'summary[data-bt]::-webkit-details-marker{display:none}';
+  var st2 = document.createElement('style'); st2.id = 'botoesPadraoV2'; st2.textContent = css2; document.head.appendChild(st2);
+  function marcarTipos(){ try{ Array.prototype.forEach.call(document.querySelectorAll(CAND.split(',').map(function(x){ return x + ':not([data-bt])'; }).join(',')), tipoBotao); }catch(e){ console.error('tipos de botão', e); } }
+  function varrer(){ timer = null; try{ Array.prototype.forEach.call(document.querySelectorAll(SEL), classificar); }catch(e){ console.error('botões', e); } marcarTipos(); }
   function agendar(){ if (!timer) timer = setTimeout(varrer, 20); }
   try{ new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); }catch(e){}
   varrer();
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { bpVarrer: varrer });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { bpVarrer: varrer, bpTipo: tipoBotao });
 })();

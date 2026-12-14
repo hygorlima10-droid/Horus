@@ -19689,7 +19689,7 @@ function agRenderIn(){
     '<div class="ag-bar-ic">' +
     (lista ? '<button type="button" class="ag-ic' + (verBusca ? ' on' : '') + '" data-ag="busca" aria-label="Buscar" aria-pressed="' + verBusca + '">' + AG_IC.busca + '</button>' +
       '<button type="button" class="ag-ic' + (verFiltros ? ' on' : '') + (filtrando ? ' tem' : '') + '" data-ag="filtros" aria-label="Filtros' + (filtrando ? ' (ativos)' : '') + '" aria-pressed="' + verFiltros + '">' + AG_IC.funil + '</button>' : '') +
-    '<button type="button" class="ag-ic ag-novo" data-ag="novo" aria-label="Novo compromisso">' + AG_IC.mais + '<span>Novo</span></button>' +
+    '<button type="button" class="ag-ic ag-novo" data-ag="novo" aria-label="Novo compromisso"><span>Novo</span></button>' +
     '<button type="button" class="ag-ic' + (agS.menu ? ' on' : '') + '" data-ag="menu" aria-label="Mais ações" aria-expanded="' + !!agS.menu + '">' + AG_IC.pontos + '</button></div></div>';
   if (agS.menu) h += '<div class="ag-menu">' + (agS.vista === 'resumo' || agS.vista === 'quadro' ? '' : '<button type="button" class="ag-f" data-ag="selmodo">' + ico('check') + (ltS.on ? 'Cancelar seleção' : 'Selecionar') + '</button>') + '<button type="button" class="ag-f" data-ag="rel">' + ico('printer') + 'Relatório</button><button type="button" class="ag-f" data-ag="importar">' + ico('download') + 'Importar do Control Jus</button><button type="button" class="ag-f" data-ag="calc">' + ico('calculator') + 'Calculadora de prazos</button></div>';
   if (!lista){ w.innerHTML = h + '<div id="agCorpo">' + agCorpo() + '</div>'; if (agS.vista === 'resumo') agCarregarCarga(); return; }
@@ -19773,7 +19773,7 @@ function agVistaSemana(todos){
     return '<div class="ag-sdia' + (d === hoje ? ' hoje' : '') + (d < hoje ? ' pas' : '') + '" id="agd-' + d + '"><div class="ag-sd"><span>' + AG_DOW[pbDow(d)] + '</span><b>' + d.slice(8, 10) + '</b></div><div class="ag-sc">' +
       (fer ? '<div class="ag-tag fer">' + escapeHtml(fer) + ' · sem expediente</div>' : '') + (rec ? '<div class="ag-tag rec">Recesso · prazos suspensos</div>' : '') +
       agFatBloco(d, fat) + agConflitoHtml(l) + (l.length ? l.map(agCartao).join('') : '<div class="ag-sv">' + (fer || rec ? '' : 'Nada neste dia.') + '</div>') +
-      '<button type="button" class="ag-sadd" data-ag="novodia" data-v="' + d + '" aria-label="Novo compromisso neste dia">+ Novo neste dia</button></div></div>';
+      '<button type="button" class="ag-sadd" data-ag="novodia" data-v="' + d + '" aria-label="Novo compromisso neste dia">Novo neste dia</button></div></div>';
   }).join('') + '</div>';
   return h;
 }
@@ -19807,7 +19807,7 @@ function agVistaMes(todos){
     chips.sort(function(a, b){ return a.rank.localeCompare(b.rank); });
     c += '<div class="ag-cd' + (fora ? ' fora' : '') + (pbDow(d) === 0 || pbDow(d) === 6 ? ' fim' : '') + (fer || pbDow(d) === 0 ? ' fer' : '') + (d === hoje ? ' hoje' : '') + (d < hoje ? ' pas' : '') + '" data-ag="celula" data-v="' + d + '"><div class="ag-ct"><span class="ag-cn">' + Number(d.slice(8)) + '</span>' +
       (fer ? '<span class="ag-tag fer">' + escapeHtml(fer) + '</span>' : '') + (rec ? '<span class="ag-tag rec">Recesso</span>' : '') +
-      '<button type="button" class="ag-cadd" data-ag="novodia" data-v="' + d + '" aria-label="Novo compromisso neste dia">+</button></div><div class="ag-cs">' +
+      '</div><div class="ag-cs">' +
       chips.slice(0, 3).map(function(x){ return x.h; }).join('') + (chips.length > 3 ? '<span class="ag-mais" data-ag="folha" data-v="' + d + '">+ ' + (chips.length - 3) + ' mais</span>' : '') +
       ((fer || rec) && !chips.length ? '<s class="ag-fb ' + (fer ? 'fer' : 'rec') + '"></s>' : '') + '</div></div>';
   }
@@ -19834,7 +19834,7 @@ function agDiaDesenhar(){
   qs('agDiaTit').textContent = agdDiaSemana(iso) + ', ' + fmtData(iso).slice(0, 5) + (iso === agHoje() ? ' · hoje' : '');
   corpo.innerHTML = (fer ? '<div class="ag-tag fer">' + escapeHtml(fer) + ' · sem expediente</div>' : '') + agConflitoHtml(l) + (fl.length ? '<div class="ag-fatbox' + (agFatUrg(iso) ? ' urg' : '') + '">' + fl.map(agLinhaFatal).join('') + '</div>' : '') +
     (l.length ? l.map(agCartao).join('') : '<div class="financeiro-vazio">Nada neste dia.</div>') +
-    '<button type="button" class="ag-novodia" data-ag="novodia" data-v="' + iso + '">+ Novo compromisso neste dia</button>';
+    '<button type="button" class="ag-novodia" data-ag="novodia" data-v="' + iso + '">Novo compromisso neste dia</button>';
 }
 /* arrastar uma faixa para outro dia muda a data (só no computador): o dia de trabalhar, o prazo fatal ou a data da tarefa/audiência, conforme a faixa */
 function agPodeSoltar(key, f, dia){
@@ -20572,7 +20572,7 @@ function agRevClique(a){
     '.agc.cp .agc-x{grid-column:1/-1;display:none;padding-top:8px;border-top:1px dashed var(--border);margin-top:2px}.agc.cp.aberto .agc-x{display:block}.agc.cp.aberto .agc-t{white-space:normal}.agc-tipo{font-size:var(--t1);font-weight:700;color:var(--ink-soft);margin-bottom:2px}' +
     '.agc.cp .agc-sala{display:inline-flex;align-items:center;min-height:36px;margin:-10px 0;font-weight:700;color:var(--accent)}' +
     '.agm-res{display:flex;gap:8px;flex-wrap:wrap}.agm-res .n{font-weight:800}' +
-    '.ag-calbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 8px}.ag-nav{display:flex;align-items:center;gap:6px}.ag-nav b{font-size:var(--t5,18px);min-width:120px;text-align:center}.ag-rap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.ag-rap .ag-f small{font-weight:800;opacity:.75}.ag-rap .ag-f.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}' +
+    '.ag-calbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 8px}.ag-nav{display:flex;align-items:center;gap:6px}.ag-nav b{font-size:var(--t5,18px);min-width:120px;text-align:center}.ag-rap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.ag-rap .ag-f small{font-weight:800;opacity:.75;margin-left:6px}.ag-rap .ag-f.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}' +
     '.ag-atrlink{display:flex;align-items:center;gap:6px;width:100%;border:1px solid rgba(217,59,59,.3);background:rgba(217,59,59,.08);color:var(--urgente);font:inherit;font-size:var(--t2);font-weight:700;border-radius:12px;padding:9px 12px;margin-bottom:8px;cursor:pointer;min-height:40px}' +
     '.ag-sem2{display:flex;flex-direction:column;gap:8px}.ag-sdia{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:start;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:10px 10px 10px 8px}.ag-sdia.hoje{border-color:var(--c-gold,#C98500);box-shadow:0 0 0 1px var(--c-gold,#C98500)}.ag-sdia.pas{opacity:.75}' +
     '.ag-sd{display:flex;flex-direction:column;align-items:center;font-size:var(--t1);font-weight:700;color:var(--ink-soft);text-transform:uppercase}.ag-sd b{font-size:22px;color:var(--ink);line-height:1.1}.ag-sdia.hoje .ag-sd b{color:var(--c-gold,#C98500)}.ag-sc{display:flex;flex-direction:column;gap:6px;min-width:0}.ag-sv{font-size:var(--t2);color:var(--ink-soft)}' +
@@ -20732,7 +20732,7 @@ function prRelacionados(num, tipoAtual, jaTem){
 /* ---------- aba ---------- */
 function prMontarTela(){
   var w = qs('prWrap'); if (!w || w.getAttribute('data-ok')) return; w.setAttribute('data-ok', '1');
-  w.innerHTML = '<div id="prSub"></div><div class="rs-wrap" id="prResumo" style="display:none"></div><div class="ini-acoes md-um"><button type="button" class="acao acao-ouro" data-pr="novo"><svg><use href="#ic-plus"/></svg><span>Novo processo</span></button><button type="button" class="acao" data-pr="calc"><svg><use href="#ic-table"/></svg><span>Calculadora de prazos</span></button></div><div id="prMdResumo"></div>' +
+  w.innerHTML = '<div id="prSub"></div><div class="rs-wrap" id="prResumo" style="display:none"></div><div class="ini-acoes md-um"><button type="button" class="acao acao-ouro" data-pr="novo"><span>Novo processo</span></button><button type="button" class="acao" data-pr="calc"><svg><use href="#ic-table"/></svg><span>Calculadora de prazos</span></button></div><div id="prMdResumo"></div>' +
     '<div id="prAnalises" style="display:none"></div><div id="prListaBloco">' +
     '<div id="prAvisoVinc"></div><div class="field" style="margin:0"><input type="text" id="prBusca" placeholder="Buscar por cliente, partes ou número…" autocomplete="off"></div>' +
     '<div class="pb-seg-lin"><div class="segmented" id="prSeg"></div><button type="button" class="btn btn-ghost pb-funil" id="prFunil" data-pr="painel" aria-label="Filtros" title="Filtros"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button><button type="button" class="btn btn-ghost pb-funil" id="prMenuBtn" data-pr="menu" aria-label="Mais opções" title="Mais opções"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div id="prPainel"></div><div id="prMenu"></div><div id="prLista" class="pb-lista"></div></div>';
@@ -24168,7 +24168,7 @@ function dgDesenharDD(){
   h += '<div class="dg-dd-l">' + itens.map(function(x, i){
     return '<button type="button" class="dg-dd-i" data-dgd="' + i + '">' + (x.av ? dgAv(x.av) : '') + (x.st ? '<span class="dg-st ' + x.st + '">' + escapeHtml(x.l) + '</span>' : '<span class="' + (x.c ? 'dg-pr ' + x.c : (x.cls || '')) + '">' + escapeHtml(x.l) + '</span>') + (x.s ? '<small>' + escapeHtml(x.s) + '</small>' : '') + '</button>';
   }).join('') + (itens.length ? '' : '<div class="dg-dd-v">nada encontrado</div>');
-  if (S.o.livre && S.q.trim()) h += '<button type="button" class="dg-dd-i dg-dd-liv" data-dgd="livre">' + (S.o.livre === 'texto' ? '+ usar “' + escapeHtml(S.q.trim()) + '” só como texto' : '+ usar o número “' + escapeHtml(S.q.trim()) + '” (ainda não cadastrado)') + '</button>';
+  if (S.o.livre && S.q.trim()) h += '<button type="button" class="dg-dd-i dg-dd-liv" data-dgd="livre">' + (S.o.livre === 'texto' ? 'Usar “' + escapeHtml(S.q.trim()) + '” só como texto' : 'Usar o número “' + escapeHtml(S.q.trim()) + '” (ainda não cadastrado)') + '</button>';
   if (S.o.limpar) h += '<button type="button" class="dg-dd-i dg-dd-liv" data-dgd="limpar">limpar</button>';
   pop.innerHTML = h + '</div>'; S.vis = itens;
   var inp = pop.querySelector('input'); if (inp && document.activeElement !== inp){ inp.focus(); try{ inp.setSelectionRange(S.q.length, S.q.length); }catch(e){} }
@@ -24277,7 +24277,7 @@ function dgNFiltros(){ return (dgS.fPessoa ? 1 : 0) + (dgS.fStatus ? 1 : 0) + (d
 function dgFiltrosHtml(){
   var pessoas = dgPessoas(), chip = function(v, t, on, a, cls){ return '<button type="button" class="dg-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-dg="' + a + '" data-v="' + escapeHtml(v) + '">' + escapeHtml(t) + '</button>'; };
   var minhas = dgMinhasAtrasadas().length, atrTot = dgTarefas().filter(dgAtrasada).length, euAtr = dgS.fPessoa === '__eu' && dgS.soAtr, nf = dgNFiltros();
-  var h = '<div class="dg-fil">' + dgBuscaHtml() + '<button type="button" class="dg-chip dg-fbtn' + (dgS.fAberto || nf ? ' on' : '') + '" data-dg="filtrar" aria-expanded="' + (dgS.fAberto ? 'true' : 'false') + '">Filtrar' + (nf ? ' · ' + nf : '') + ' ' + (dgS.fAberto ? '▴' : '▾') + '</button><button type="button" class="btn btn-primary dg-mobnovo" data-dg="fichanova">' + ico('plus', 16) + ' Delegar tarefa</button></div>';
+  var h = '<div class="dg-fil">' + dgBuscaHtml() + '<button type="button" class="dg-chip dg-fbtn' + (dgS.fAberto || nf ? ' on' : '') + '" data-dg="filtrar" aria-expanded="' + (dgS.fAberto ? 'true' : 'false') + '">Filtrar' + (nf ? ' · ' + nf : '') + ' ' + (dgS.fAberto ? '▴' : '▾') + '</button><button type="button" class="btn btn-primary dg-mobnovo" data-dg="fichanova">Delegar tarefa</button></div>';
   if (!dgS.fAberto) return h;
   h += '<div class="dg-fpainel"><div class="dg-fl">' + (minhas || euAtr ? chip('', 'Minhas atrasadas · ' + minhas, euAtr, 'fminhas', 'dg-chip-atr') : '') + chip('', 'Todas', !dgS.fPessoa, 'fpessoa') + pessoas.filter(function(p){ return p.tipo !== 'adv' || dgTarefas().some(function(d){ return d.resp === p.k; }); }).map(function(p){ return chip(p.k, String(p.nome).split(' ')[0], dgS.fPessoa === p.k, 'fpessoa'); }).join('') + '</div><div class="dg-fl">';
   h += '<select class="dg-fs" data-dgf="status" aria-label="Status"><option value="">Status</option>' + DG_STATUS.filter(function(s){ return s[0] !== 'protocolada' && s[0] !== 'concluida'; }).map(function(s){ return '<option value="' + s[0] + '"' + (dgS.fStatus === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>';
@@ -24588,7 +24588,7 @@ function dgFixasHtml(){
   var h = '<div class="dg-fil">' + dgBuscaHtml() + '</div>' + (dgS.q.trim() ? '<div class="dg-cont"><b>' + l.length + ' de ' + todasF.length + '</b> ' + (l.length === 1 ? 'conta' : 'contas') + ' com “' + escapeHtml(dgS.q.trim()) + '”</div>' : '');
   h += '<div class="dg-desk"><div class="dg-tw"><table class="dg-t"><thead><tr><th>Conta</th><th>Valor</th><th>Repete</th><th>Vence</th><th>Quem lembra</th><th>Avisar</th><th></th></tr></thead><tbody>' + dgFixaLinha(dgS.novoFixa, true) + l.map(function(f){ return dgFixaLinha(f, false); }).join('') + '</tbody></table></div>' +
     (l.length ? '' : (dgS.q.trim() ? dgVazioBusca('conta') : '<div class="saldo-data" style="margin:10px 4px">Nenhuma conta cadastrada. Use a linha em destaque.</div>')) + '</div>';
-  h += '<div class="dg-mob"><button type="button" class="btn btn-primary" style="width:100%;margin:0 0 10px" data-dg="fixaficha" data-id="novo">' + ico('plus', 16) + ' Nova conta</button>' + l.map(function(f){
+  h += '<div class="dg-mob"><button type="button" class="btn btn-primary" style="width:100%;margin:0 0 10px" data-dg="fixaficha" data-id="novo">Nova conta</button>' + l.map(function(f){
     var pr = dgFixaProxima(f);
     return '<div class="dg-card ' + (pr && pr.atrasada ? 'atr' : '') + '"><div class="dg-card-t" data-dg="fixaficha" data-id="' + escapeHtml(f.id) + '"><b>' + escapeHtml(f.titulo || '') + '</b><small>' + escapeHtml(dgFixaVence(f) + ' · ' + (DG_REPETE.filter(function(r){ return r[0] === f.repete; })[0] || DG_REPETE[0])[1] + (f.valor ? ' · ' + fmtMoeda(Number(f.valor)) : '')) + '</small></div>' +
       '<div class="dg-card-l">' + (pr ? '<span class="dg-dias ' + (pr.atrasada ? 'atr' : 'ok') + '">' + (pr.atrasada ? 'venceu ' : 'próxima ') + escapeHtml(fmtData(pr.data).slice(0, 5)) + (pr.atrasada && dgFixaAtrasadas(f) > 1 ? ' (+' + (dgFixaAtrasadas(f) - 1) + ')' : '') + '</span>' : '<span class="dg-dias ok">quitada</span>') + (f.resp ? '<span class="mut">· ' + escapeHtml(dgCurto(f.resp)) + '</span>' : '') + '</div>' +
@@ -27270,7 +27270,7 @@ function dspTopoHtml(){
   var t = dspTotais(), gasto = r2(t.cad + t.conta + t.cartao), fam = ppFamiliar();
   var chip = function(g, k, rot, atual){ return '<button type="button" class="seg-btn' + (atual === k ? ' active' : '') + '" data-dsp-f="' + g + '" data-v="' + k + '">' + rot + '</button>'; };
   var kv = function(v, rot, cls){ return '<div' + (cls ? ' class="' + cls + '"' : '') + '><b>' + fmtMoeda(v) + '</b><span class="dsp-rot">' + rot + '</span></div>'; };
-  return '<div class="financeiro-bloco"><div class="financeiro-secao-head dsp-head"><h4>Despesas · ' + escapeHtml(mesCurto(mesSelecionado)) + '</h4><button type="button" class="btn btn-primary" data-dsp="nova">+ Nova despesa</button></div>' +
+  return '<div class="financeiro-bloco"><div class="financeiro-secao-head dsp-head"><h4>Despesas · ' + escapeHtml(mesCurto(mesSelecionado)) + '</h4><button type="button" class="btn btn-primary" data-dsp="nova">Nova despesa</button></div>' +
     '<div class="dsp-kv">' + kv(gasto, 'gasto no mês (cartão pelo mês da fatura)', 'dsp-kv-total') + kv(t.cad, 'cadastradas') + kv(t.conta, 'conta') + kv(t.cartao, 'cartão') + (t.fat > 0.004 ? kv(t.fat, 'faturas a pagar no mês') : '') + '</div>' +
     '<div class="dsp-grupo"><span class="dsp-rot">Origem</span><div class="segmented">' + chip('origem', 'tudo', 'Tudo', dspS.origem) + chip('origem', 'cad', 'Cadastradas', dspS.origem) + chip('origem', 'conta', 'Conta', dspS.origem) + chip('origem', 'cartao', 'Cartão', dspS.origem) + '</div></div>' +
     (fam ? '' : '<div class="dsp-grupo"><span class="dsp-rot">Conta</span><div class="segmented">' + chip('conta', 'tudo', 'PF e PJ', dspS.conta) + chip('conta', 'pf', 'PF', dspS.conta) + chip('conta', 'pj', 'PJ', dspS.conta) + '</div></div>') +
@@ -35596,7 +35596,7 @@ window.__horusTeste = Object.assign(window.__horusTeste || {}, { dkChegou: dkChe
 function dkAnexoInner(ref, dig){
   var e = escapeHtml, l = (dkT.itens || []).filter(function(x){ return x.ref === ref && x.status !== 'lixeira'; });
   var h = l.length ? '<div class="dk-anx-t">Documentos anexados</div>' + l.map(function(d){ return '<button type="button" class="dk-anx-a" data-dkx2="abrir" data-id="' + e(d.id) + '">' + e(d.nome) + ' <small>' + e(dkTam(d.tam)) + '</small></button>'; }).join('') : '';
-  if (dig) h += '<button type="button" class="btn-text dk-anx-n" data-dkx2="anexar">+ Anexar documento</button><input type="file" class="dk-anx-f" hidden>';
+  if (dig) h += '<button type="button" class="btn-text dk-anx-n" data-dkx2="anexar">Anexar documento</button><input type="file" class="dk-anx-f" hidden>';
   return h;
 }
 function dkAnexoRefazer(ref){ Array.prototype.forEach.call(document.querySelectorAll('[data-dkanx="' + ref + '"]'), function(b){ b.innerHTML = dkAnexoInner(ref, b.getAttribute('data-proc') || ''); }); }
@@ -36229,7 +36229,7 @@ function scDesenhar(){
   if (scS.busy) h += '<div class="sc-st" role="status">' + e(scS.busy) + '</div>';
   if (n && !(scS.opc && scS.opc.soLer)) h += '<div class="sc-op"><label>Tipo do documento <select id="scCat">' + scCatOpcoes() + '</select></label><label><input type="checkbox" id="scOcr"' + (scS.ocr ? ' checked' : '') + '> Ler o texto das páginas (o PDF fica pesquisável; leva alguns segundos por página)</label></div>';
   corpo.innerHTML = h;
-  pe.innerHTML = '<button type="button" class="btn' + (n ? '' : ' btn-primary') + '" data-sc="camera"' + (scS.busy ? ' disabled' : '') + '>' + (n ? '+ Fotografar outra página' : 'Fotografar a página') + '</button><button type="button" class="btn" data-sc="' + (scS.semCam ? 'camlote' : 'lote') + '"' + (scS.busy ? ' disabled' : '') + '>' + (scS.semCam ? 'Fotografar a próxima' : (n ? '+ Mais em lote' : 'Escanear em lote')) + '</button><button type="button" class="btn" data-sc="galeria"' + (scS.busy ? ' disabled' : '') + '>Escolher da galeria</button>' +
+  pe.innerHTML = '<button type="button" class="btn' + (n ? '' : ' btn-primary') + '" data-sc="camera"' + (scS.busy ? ' disabled' : '') + '>' + (n ? 'Fotografar outra página' : 'Fotografar a página') + '</button><button type="button" class="btn" data-sc="' + (scS.semCam ? 'camlote' : 'lote') + '"' + (scS.busy ? ' disabled' : '') + '>' + (scS.semCam ? 'Fotografar a próxima' : (n ? 'Mais em lote' : 'Escanear em lote')) + '</button><button type="button" class="btn" data-sc="galeria"' + (scS.busy ? ' disabled' : '') + '>Escolher da galeria</button>' +
     (n ? '<button type="button" class="btn btn-primary" data-sc="guardar"' + (scS.busy ? ' disabled' : '') + '>' + (scS.opc && scS.opc.soLer ? 'Ler os dados' : 'Guardar como PDF') + '</button>' : '');
 }
 function scCatOpcoes(){
@@ -38944,7 +38944,7 @@ function lcDesenharInt(){
   var pas = ev.filter(function(e){ return !lcEhFuturo(e, hoje); }).sort(function(a, b){ return b.data.localeCompare(a.data); });
   var h = '<div class="fl-filtros">' + dispon.map(function(f){ return '<button type="button" class="seg-btn' + (lcS.filtro === f[0] ? ' active' : '') + '" data-lc="filtro" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
   if (procs.length > 1) h += '<select class="ext-sel lc-proc" data-lc-proc="1" aria-label="Processo">' + '<option value="">Todos os processos (' + procs.length + ')</option>' + procs.map(function(r){ return '<option value="' + escapeHtml(r.num) + '"' + (lcS.proc === r.num ? ' selected' : '') + '>' + escapeHtml(String(r.numero || r.num) + ' · ' + prTitulo(r)) + '</option>'; }).join('') + '</select>';
-  h += '<div class="lc-acts"><button type="button" class="btn btn-primary" data-lc="novo-contato">+ Registrar contato</button></div>';
+  h += '<div class="lc-acts"><button type="button" class="btn btn-primary" data-lc="novo-contato">Registrar contato</button></div>';
   if (!ev.length) h += '<div class="financeiro-vazio">Nada para mostrar' + (lcS.filtro !== 'tudo' || lcS.proc ? ' com esses filtros' : ' ainda') + '.</div>';
   if (fut.length) h += '<div class="lc-mes lc-prox">Próximos</div>' + fut.map(lcLinhaHtml).join('');
   var mostra = pas.slice(0, lcS.mais), mesAtual = '';
@@ -41489,7 +41489,6 @@ document.addEventListener('change', function(ev){
     l('button.acao-excluir, button.btn-danger-text') + '{height:36px;padding:0 12px!important;border-radius:9px!important;font-size:12px!important;font-weight:700!important;display:inline-flex;align-items:center;background:var(--qb-verm-bg)!important;color:var(--qb-verm-fg)!important;border:1px solid var(--qb-verm-bd)!important}' +
     /* ouro: criar */
     l('button[data-nova-receita], button[data-nova-despesa], button[data-nova-meta], button[data-div-criar-reserva]') + '{background:var(--qb-ouro-bg)!important;color:var(--qb-ouro-fg)!important;border-color:var(--qb-ouro-bd)!important}' +
-    l('[data-nova-receita]::before, [data-nova-despesa]::before, [data-nova-meta]::before') + '{content:"+";font-size:15px;font-weight:800;margin-right:2px}' +
     /* formulários de valor: campo numa linha, botões embaixo lado a lado */
     l('.financeiro-valor-form') + '{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:6px}' +
     l('.financeiro-valor-form input') + '{flex:1 1 100%;min-height:36px;box-sizing:border-box}' +
@@ -41536,7 +41535,14 @@ document.addEventListener('change', function(ev){
 
 /*PV-FIM*/
 /*BP-INICIO*/
-/* PADRÃO — todo botão de ação é um cartão (20/11, decisão do proprietário; vale para o app inteiro e para tudo que for criado daqui para frente).
+/* PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo tipo, NUNCA "+" no texto.
+   Principal (ouro cheio; criar/salvar; no máximo 1 por tela ou ficha) · Confirmar (verde cheio; pagar/receber/concluir) · Secundário (cinza com borda; o resto)
+   · Excluir (vermelho suave) · Só ícone (quadrado). Altura: principal/confirmar 44 px no celular e 36 no computador; secundário/excluir/ícone 40 e 32.
+   Como funciona: `tipoBotao()` marca cada botão com data-bt="pri|ver|sec|per|ic|cmp" (cmp = botão-campo ▾, só ganha a altura) e o CSS no fim deste arquivo
+   (com dois `:not(#_)` para vencer o CSS próprio de cada módulo) dá a aparência. Botão novo: use class="btn btn-primary" (principal), "btn btn-ghost" (secundário),
+   "acao-excluir" (excluir) ou "acao-pagar" (confirmar); o texto também define o tipo (Excluir…, Pagar…, Concluir…, Novo…, Salvar…). Teste que impede o erro de voltar: test/botoes-padrao.test.mjs.
+   ---- (regras anteriores, de 20/11) ----
+   PADRÃO — todo botão de ação é um cartão (20/11, decisão do proprietário; vale para o app inteiro e para tudo que for criado daqui para frente).
    Cartão = 36 px de altura, cantos de 9 px, texto de 12 px em negrito, uma linha só (sem quebra), nunca maior que o cartão que o contém.
    Cor pela função: ouro = criar (Adicionar, Novo, Lançar, Cadastrar); verde = pagar / registrar entrada / confirmar; vermelho = excluir; cinza = o resto
    (Editar, Anexar, Ver, links "ver … ›"). Editar e Excluir que vêm em fila com outros botões (Construção) viram quadrados de 36 px com ícone.
@@ -41581,11 +41587,48 @@ document.addEventListener('change', function(ev){
     }
   }
   var SEL = 'button.btn-text:not([data-bp]),button.md-link:not([data-bp]),button.es-lk:not([data-bp]),button.btn-pagas:not([data-bp])', timer = null;
-  function varrer(){ timer = null; try{ Array.prototype.forEach.call(document.querySelectorAll(SEL), classificar); }catch(e){ console.error('botões', e); } }
+
+  /* ===== PADRÃO v2: tipo de cada botão ===== */
+  var CAND = 'button.btn,summary.btn,button.btn-primary,button.btn-ghost,button.btn-text,button.btn-danger-text,button.md-link,button.es-lk,button.btn-pagas,button.btn-mais,button.acao-excluir,button.acao-pagar,button.pd-bt,button.pa-soneca,button.pa-disp,button.kc-avancar,button.q-b,button.ag-novo,button.ag-novodia,button.ag-sadd,button.pb-fora,button.dg-sel,button.ct-ed,button.btn-abat-lista,button.acao,button.agc-ok,button.dg-fbtn,.acx>button,.kc-acoes>button';
+  var RX_PER = /^(sim, )?(excluir|remover|apagar|descartar|desfazer tudo)/i, RX_VER = /^(pe[çc]a pronta|realizada|protocolar|pagar|quitar|marcar (como )?(paga|pago|recebid|protocolad|feit)|registrar (pagamento|libera[çc][ãa]o|repasse|recebimento)|receber|concluir|confirmar|vincular)/i, RX_PRI = /^(adicionar|nov[oa]\b|lan[çc]ar|cadastrar|criar|salvar)/i;
+  function tipoBotao(b){
+    if (b.hasAttribute('data-bt')) return;
+    var t = (b.textContent || '').replace(/\s+/g, ' ').trim(), c = b.classList, tp;
+    if (c.contains('pb-fora') || c.contains('dg-sel') || (c.contains('acao') && /^Recebi/.test(t))) tp = 'cmp';   /* campo ▾ e o cartão grande "Recebi R$" do Início: só ganham a altura mínima */
+    else if (c.contains('agc-ok')) tp = 'ver';   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
+    else if (!/[A-Za-zÀ-ú0-9]/.test(t)) tp = 'ic';
+    else if (c.contains('acao-excluir') || c.contains('btn-danger-text') || RX_PER.test(t)) tp = 'per';
+    else if (c.contains('acao-pagar') || c.contains('q-verde') || RX_VER.test(t)) tp = 'ver';
+    else if (c.contains('btn-primary') || c.contains('kc-avancar') || c.contains('q-ouro') || c.contains('ag-novo') || c.contains('ag-novodia') || c.contains('ag-sadd') || RX_PRI.test(t)) tp = 'pri';
+    else tp = 'sec';
+    b.setAttribute('data-bt', tp);
+  }
+  var X = ':not(#_bt1):not(#_bt2)';
+  var css2 =
+    ':root{--bt-h1:36px;--bt-h2:32px;--bt-fs:13px;--bt-pri-bg:#F2B01E;--bt-pri-fg:#2B1C00;--bt-pri-bd:#D99A0E;--bt-ver-bg:#17895A;--bt-ver-fg:#fff;--bt-ver-bd:#117049;--bt-per-bg:#FCE9E9;--bt-per-fg:#B42323;--bt-per-bd:#F1BFBF}' +
+    ':root[data-theme="dark"]{--bt-ver-bg:#1F9D68;--bt-ver-bd:#17895A;--bt-per-bg:rgba(239,68,68,.16);--bt-per-fg:#FCA5A5;--bt-per-bd:rgba(239,68,68,.4)}' +
+    '@media(max-width:700px){:root{--bt-h1:44px;--bt-h2:40px;--bt-fs:14px}}' +
+    ':where(button[data-bt]:not([hidden]):not([data-bt="cmp"]),summary[data-bt]){display:inline-flex;align-items:center;justify-content:center;gap:6px}' +
+    '[data-bt]' + X + '{box-sizing:border-box}' +
+    'button[data-bt]' + X + ',summary[data-bt]' + X + '{height:auto!important;min-height:var(--bt-h2)!important;padding-top:4px!important;padding-bottom:4px!important}' +
+    'button[data-bt="pri"]' + X + ',button[data-bt="ver"]' + X + '{min-height:var(--bt-h1)!important}' +
+    'button[data-bt]:not([data-bt="cmp"])' + X + ',summary[data-bt]' + X + '{padding-left:14px!important;padding-right:14px!important;border-radius:9px!important;font-family:inherit;font-size:var(--bt-fs)!important;font-weight:700!important;line-height:1.2!important;white-space:normal;text-align:center;border-width:1px!important;border-style:solid!important;text-decoration:none;cursor:pointer;list-style:none}' +
+    'button[data-bt="sec"]' + X + ',button[data-bt="ic"]' + X + ',summary[data-bt]' + X + '{border-color:var(--border)!important;background:var(--surface-2)!important;color:var(--ink)!important}' +
+    'button[data-bt="pri"]' + X + '{background:var(--bt-pri-bg)!important;color:var(--bt-pri-fg)!important;border-color:var(--bt-pri-bd)!important}' +
+    'button[data-bt="ver"]' + X + '{background:var(--bt-ver-bg)!important;color:var(--bt-ver-fg)!important;border-color:var(--bt-ver-bd)!important}' +
+    'button[data-bt="per"]' + X + '{background:var(--bt-per-bg)!important;color:var(--bt-per-fg)!important;border-color:var(--bt-per-bd)!important}' +
+    'button[data-bt="ic"]' + X + ',summary[data-bt="ic"]' + X + '{width:var(--bt-h2)!important;min-width:var(--bt-h2)!important;padding-left:0!important;padding-right:0!important}' +
+    'button[data-bt]:not([data-bt="cmp"])' + X + ':hover{filter:brightness(.96)}' +
+    'button[data-bt]' + X + ':disabled{opacity:.5;cursor:not-allowed;filter:none}' +
+    'button[data-bt]' + X + ':focus-visible,summary[data-bt]' + X + ':focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
+    'summary[data-bt]::-webkit-details-marker{display:none}';
+  var st2 = document.createElement('style'); st2.id = 'botoesPadraoV2'; st2.textContent = css2; document.head.appendChild(st2);
+  function marcarTipos(){ try{ Array.prototype.forEach.call(document.querySelectorAll(CAND.split(',').map(function(x){ return x + ':not([data-bt])'; }).join(',')), tipoBotao); }catch(e){ console.error('tipos de botão', e); } }
+  function varrer(){ timer = null; try{ Array.prototype.forEach.call(document.querySelectorAll(SEL), classificar); }catch(e){ console.error('botões', e); } marcarTipos(); }
   function agendar(){ if (!timer) timer = setTimeout(varrer, 20); }
   try{ new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); }catch(e){}
   varrer();
-  window.__horusTeste = Object.assign(window.__horusTeste || {}, { bpVarrer: varrer });
+  window.__horusTeste = Object.assign(window.__horusTeste || {}, { bpVarrer: varrer, bpTipo: tipoBotao });
 })();
 
 /*BP-FIM*/
@@ -42077,7 +42120,7 @@ function renderObra(){
     '<div class="rs-tiles"><div class="fv-tile"><span class="fv-tl">' + fvIc('hammer', '#B7791E') + 'Orçamento</span><b>' + fmtMoeda(r.orcamento) + '</b><small>' + (r.orcamento > 0 ? fmtPerc(r.detalhado / r.orcamento * 100) + ' detalhado em etapas' : 'sem orçamento') + '</small></div>' +
     '<div class="fv-tile"><span class="fv-tl">' + fvIc('bank', '#2A78D6') + obRotCred(fin.tipo) + '</span><b>' + (fin.valor > 0 ? fmtMoeda(fin.valor) : '—') + '</b><small>' + obSitCred(fin) + (fin.banco ? ' · ' + escapeHtml(fin.banco) : '') + '</small></div></div>' +
     '<div class="fp-nota ob-notas">' + (extObraComparacaoHtml() ? extObraComparacaoHtml() + '<br>' : '') + 'Detalhado em etapas: ' + fmtMoeda(r.detalhado) + (r.semDetalhar > 0.004 ? ' · falta detalhar ' + fmtMoeda(r.semDetalhar) : '') + (folga !== null ? '<br>Financiamento: ' + (folga >= 0 ? 'folga de ' + fmtMoeda(folga) + ' sobre o orçamento' : 'faltam ' + fmtMoeda(-folga) + ' para o orçamento') : '') + '</div></div>';
-  h = '<div class="ini-acoes ob-tiles"><button type="button" class="acao acao-ouro" id="obraGastoBtn" title="Lançar gasto"><svg><use href="#ic-receipt"/></svg><span>Gasto</span></button><button type="button" class="acao" id="obraAporteBtn"><svg><use href="#ic-plus"/></svg><span>Aporte</span></button><button type="button" class="acao" id="obraLiberacaoBtn"><svg><use href="#ic-bank"/></svg><span>Liberação</span></button><button type="button" class="acao" id="obraRetiradaBtn" title="Devolver sobra à PF/PJ"><svg><use href="#ic-undo"/></svg><span>Devolver</span></button><button type="button" class="acao" id="obraSaldoBtn" title="Atualizar o saldo da conta da obra para o que o banco mostra"><svg><use href="#ic-coin"/></svg><span>Saldo</span></button></div><div class="ob-edit"><button type="button" class="btn-text" id="obraEditarBtn">Editar a obra</button></div>' + h;
+  h = '<div class="ini-acoes ob-tiles"><button type="button" class="acao acao-ouro" id="obraGastoBtn" title="Lançar gasto"><svg><use href="#ic-receipt"/></svg><span>Gasto</span></button><button type="button" class="acao" id="obraAporteBtn"><span>Aporte</span></button><button type="button" class="acao" id="obraLiberacaoBtn"><svg><use href="#ic-bank"/></svg><span>Liberação</span></button><button type="button" class="acao" id="obraRetiradaBtn" title="Devolver sobra à PF/PJ"><svg><use href="#ic-undo"/></svg><span>Devolver</span></button><button type="button" class="acao" id="obraSaldoBtn" title="Atualizar o saldo da conta da obra para o que o banco mostra"><svg><use href="#ic-coin"/></svg><span>Saldo</span></button></div><div class="ob-edit"><button type="button" class="btn-text" id="obraEditarBtn">Editar a obra</button></div>' + h;
 
   h += obraContratosHtml(r, cfg);
 

@@ -114,7 +114,7 @@ function lcDesenharInt(){
   var pas = ev.filter(function(e){ return !lcEhFuturo(e, hoje); }).sort(function(a, b){ return b.data.localeCompare(a.data); });
   var h = '<div class="fl-filtros">' + dispon.map(function(f){ return '<button type="button" class="seg-btn' + (lcS.filtro === f[0] ? ' active' : '') + '" data-lc="filtro" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
   if (procs.length > 1) h += '<select class="ext-sel lc-proc" data-lc-proc="1" aria-label="Processo">' + '<option value="">Todos os processos (' + procs.length + ')</option>' + procs.map(function(r){ return '<option value="' + escapeHtml(r.num) + '"' + (lcS.proc === r.num ? ' selected' : '') + '>' + escapeHtml(String(r.numero || r.num) + ' · ' + prTitulo(r)) + '</option>'; }).join('') + '</select>';
-  h += '<div class="lc-acts"><button type="button" class="btn btn-primary" data-lc="novo-contato">+ Registrar contato</button></div>';
+  h += '<div class="lc-acts"><button type="button" class="btn btn-primary" data-lc="novo-contato">Registrar contato</button></div>';
   if (!ev.length) h += '<div class="financeiro-vazio">Nada para mostrar' + (lcS.filtro !== 'tudo' || lcS.proc ? ' com esses filtros' : ' ainda') + '.</div>';
   if (fut.length) h += '<div class="lc-mes lc-prox">Próximos</div>' + fut.map(lcLinhaHtml).join('');
   var mostra = pas.slice(0, lcS.mais), mesAtual = '';

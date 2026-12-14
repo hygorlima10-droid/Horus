@@ -564,7 +564,7 @@ window.__horusTeste = Object.assign(window.__horusTeste || {}, { dkChegou: dkChe
 function dkAnexoInner(ref, dig){
   var e = escapeHtml, l = (dkT.itens || []).filter(function(x){ return x.ref === ref && x.status !== 'lixeira'; });
   var h = l.length ? '<div class="dk-anx-t">Documentos anexados</div>' + l.map(function(d){ return '<button type="button" class="dk-anx-a" data-dkx2="abrir" data-id="' + e(d.id) + '">' + e(d.nome) + ' <small>' + e(dkTam(d.tam)) + '</small></button>'; }).join('') : '';
-  if (dig) h += '<button type="button" class="btn-text dk-anx-n" data-dkx2="anexar">+ Anexar documento</button><input type="file" class="dk-anx-f" hidden>';
+  if (dig) h += '<button type="button" class="btn-text dk-anx-n" data-dkx2="anexar">Anexar documento</button><input type="file" class="dk-anx-f" hidden>';
   return h;
 }
 function dkAnexoRefazer(ref){ Array.prototype.forEach.call(document.querySelectorAll('[data-dkanx="' + ref + '"]'), function(b){ b.innerHTML = dkAnexoInner(ref, b.getAttribute('data-proc') || ''); }); }

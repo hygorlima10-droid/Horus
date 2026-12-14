@@ -57,8 +57,8 @@ if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/q-ini
 // botões dos cartões: cartõezinhos coloridos (ouro avançar, cinza voltar), no lugar do botão preto
 const cor = async (sel) => page.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e), m = c.backgroundColor.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m[3] === undefined ? 1 : m[3], raio: c.borderRadius, h: Math.round(e.getBoundingClientRect().height), fg: c.color }; }, sel);
 const av = await cor('#kanbanPeticoes .kc-acoes .kc-avancar'), vt = await cor('#kanbanPeticoes .kc-acoes button[data-p-mover]:not(.kc-avancar)');
-check(av && av.r > 150 && av.g > 90 && av.b < 60 && av.a < 0.5 && av.raio === '9px' && av.h === 28, 'Iniciais: "Avançar ›" é um cartãozinho ouro (não mais preto), cantos de 9 px, 28 px de altura: ' + JSON.stringify(av));
-check(vt && vt.r > 240 && vt.g > 240 && vt.raio === '9px', 'Iniciais: "‹ Voltar" é cinza/neutro, do mesmo formato: ' + JSON.stringify(vt));
+check(av && av.r > 150 && av.g > 90 && av.b < 60 && av.raio === '9px' && av.h >= 32, 'Iniciais: "Avançar ›" é ouro (padrão v2, não mais preto), cantos de 9 px, no mínimo 32 px de altura: ' + JSON.stringify(av));
+check(vt && vt.r >= 238 && vt.g >= 238 && vt.raio === '9px', 'Iniciais: "‹ Voltar" é cinza/neutro, do mesmo formato: ' + JSON.stringify(vt));
 // barra numa linha
 check(await page.evaluate(() => { const f = document.querySelector('#headPeticoes .filters'); return !!f.querySelector('#editarColunasPeticao') && !!f.querySelector('.q-amplo-btn') && !!f.querySelector('input#buscaInput'); }), '"Editar colunas", a busca e o botão "Ampliar quadro" ficam na mesma linha');
 const lin = await page.evaluate(() => { const f = document.querySelector('#headPeticoes .filters'); const ys = ['input#buscaInput', '#editarColunasPeticao', '.q-amplo-btn'].map(s => Math.round(f.querySelector(s).getBoundingClientRect().top)); return ys; });
@@ -91,9 +91,9 @@ await aba(page, 'agenda'); await page.evaluate(() => { const b = document.queryS
 const ac = async (a) => page.evaluate(a => { const e = Array.from(document.querySelectorAll('.ag-quadro .kc-acoes [data-ag="' + a + '"]')).find(x => x.offsetParent); if (!e) return null; const c = getComputedStyle(e), m = c.backgroundColor.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], raio: c.borderRadius, h: Math.round(e.getBoundingClientRect().height), t: e.innerText.trim() }; }, a);
 await page.evaluate(() => document.querySelectorAll('.ag-quadro .kc-mm').forEach(b => b.click())); await page.waitForTimeout(200);
 const kc = await ac('concluir'), ka = await ac('adiar'), ke = await ac('abrir');
-check(kc && kc.g > kc.r && kc.g > kc.b && kc.raio === '9px' && kc.h === 28, 'Agenda: "' + (kc && kc.t) + '" (concluir) é um cartãozinho verde: ' + JSON.stringify(kc));
+check(kc && kc.g > kc.r && kc.g > kc.b && kc.raio === '9px' && kc.h >= 32, 'Agenda: "' + (kc && kc.t) + '" (concluir) é um cartãozinho verde: ' + JSON.stringify(kc));
 check(ka && ka.b > ka.r && ka.b > 100 && ka.raio === '9px', 'Agenda: "Adiar" é azul: ' + JSON.stringify(ka));
-check(ke && ke.r > 240 && ke.raio === '9px' && ke.h === 28, 'Agenda: "Editar" é cinza/neutro, do mesmo tamanho: ' + JSON.stringify(ke));
+check(ke && ke.r >= 238 && ke.raio === '9px' && ke.h >= 32, 'Agenda: "Editar" é cinza/neutro, do mesmo tamanho: ' + JSON.stringify(ke));
 if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/q-agenda-botoes.png' });
 check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('.ag-quadro .kanban-card')).find(c => c.querySelector('.kc-acoes [data-ag="concluir"]')); const bs = Array.from(l.querySelectorAll('.kc-acoes > *')).map(b => Math.round(b.getBoundingClientRect().top)); return bs.length >= 3; }), 'Agenda: o cartão tem os botões Marcar protocolada, ⋯, Adiar e Editar');
 await page.setViewportSize({ width: 1440, height: 900 });

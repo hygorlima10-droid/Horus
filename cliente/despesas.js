@@ -41,7 +41,7 @@ function dspTopoHtml(){
   var t = dspTotais(), gasto = r2(t.cad + t.conta + t.cartao), fam = ppFamiliar();
   var chip = function(g, k, rot, atual){ return '<button type="button" class="seg-btn' + (atual === k ? ' active' : '') + '" data-dsp-f="' + g + '" data-v="' + k + '">' + rot + '</button>'; };
   var kv = function(v, rot, cls){ return '<div' + (cls ? ' class="' + cls + '"' : '') + '><b>' + fmtMoeda(v) + '</b><span class="dsp-rot">' + rot + '</span></div>'; };
-  return '<div class="financeiro-bloco"><div class="financeiro-secao-head dsp-head"><h4>Despesas · ' + escapeHtml(mesCurto(mesSelecionado)) + '</h4><button type="button" class="btn btn-primary" data-dsp="nova">+ Nova despesa</button></div>' +
+  return '<div class="financeiro-bloco"><div class="financeiro-secao-head dsp-head"><h4>Despesas · ' + escapeHtml(mesCurto(mesSelecionado)) + '</h4><button type="button" class="btn btn-primary" data-dsp="nova">Nova despesa</button></div>' +
     '<div class="dsp-kv">' + kv(gasto, 'gasto no mês (cartão pelo mês da fatura)', 'dsp-kv-total') + kv(t.cad, 'cadastradas') + kv(t.conta, 'conta') + kv(t.cartao, 'cartão') + (t.fat > 0.004 ? kv(t.fat, 'faturas a pagar no mês') : '') + '</div>' +
     '<div class="dsp-grupo"><span class="dsp-rot">Origem</span><div class="segmented">' + chip('origem', 'tudo', 'Tudo', dspS.origem) + chip('origem', 'cad', 'Cadastradas', dspS.origem) + chip('origem', 'conta', 'Conta', dspS.origem) + chip('origem', 'cartao', 'Cartão', dspS.origem) + '</div></div>' +
     (fam ? '' : '<div class="dsp-grupo"><span class="dsp-rot">Conta</span><div class="segmented">' + chip('conta', 'tudo', 'PF e PJ', dspS.conta) + chip('conta', 'pf', 'PF', dspS.conta) + chip('conta', 'pj', 'PJ', dspS.conta) + '</div></div>') +

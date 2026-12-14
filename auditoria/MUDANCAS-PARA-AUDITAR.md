@@ -32,6 +32,10 @@ Selo “fora da sua visão” discreto (linha pequena com “ver ›”). Delega
 ## G. Outros (12/12)
 Entrada com Google (só cadastrados; `docs/GOOGLE-LOGIN.md`, `paginaSocial` em `src/paginas.js`); perfis personalizados por “caixas” (`src/politica.js`, tela Usuários); perfil Secretária (Visitas, relatório diário); Documentos/Scanner/OCR; `public/sw.js` (clique da notificação só vai a endereços do Horus).
 
+## H. Padrão de botões v2 e coerência dos números (14/12) — `cliente/botoes-padrao.js`, `cliente/agenda.js` (`agRenderInicio`, `agColunas`)
+Cinco tipos de botão (atributo `data-bt` no DOM): **Principal** `pri` (ouro cheio; criar/salvar; no máximo 1 por tela), **Confirmar** `ver` (verde cheio; pagar/receber/concluir), **Secundário** `sec` (cinza com borda), **Excluir** `per` (vermelho suave), **Só ícone** `ic` (quadrado); `cmp` = botão-campo (▾). Alturas: principal/confirmar 44 px no celular e 36 no computador; demais 40 e 32. **Nenhum botão tem “+”** no texto nem como ícone (o botão flutuante do canto é a única exceção). Início › Prazos e o Quadro por urgência usam a mesma regra do Meu dia (escopo escolhido + dia de agir). Teste: `test/botoes-padrao.test.mjs`, `test/agenda-coerencia.test.mjs`.
+Conferir: dois botões de mesma função com cores ou tamanhos diferentes; botão com texto cortado; mais de um Principal na mesma tela; seletor `Minhas | Escritório` (nome certo da pílula).
+
 ## Perguntas específicas para o auditor
 - Há alguma tela em que o número mostrado (Atrasado/Hoje/Atrasados no menu) difere do da lista? (compare Início, Resumo, Meu dia e Lista no manifesto/fotos).
 - O seletor Minha/Escritório muda de lugar entre telas ou aparece para perfis que não deveriam vê-lo?

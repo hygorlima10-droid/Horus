@@ -16,7 +16,6 @@
     l('button.acao-excluir, button.btn-danger-text') + '{height:36px;padding:0 12px!important;border-radius:9px!important;font-size:12px!important;font-weight:700!important;display:inline-flex;align-items:center;background:var(--qb-verm-bg)!important;color:var(--qb-verm-fg)!important;border:1px solid var(--qb-verm-bd)!important}' +
     /* ouro: criar */
     l('button[data-nova-receita], button[data-nova-despesa], button[data-nova-meta], button[data-div-criar-reserva]') + '{background:var(--qb-ouro-bg)!important;color:var(--qb-ouro-fg)!important;border-color:var(--qb-ouro-bd)!important}' +
-    l('[data-nova-receita]::before, [data-nova-despesa]::before, [data-nova-meta]::before') + '{content:"+";font-size:15px;font-weight:800;margin-right:2px}' +
     /* formulários de valor: campo numa linha, botões embaixo lado a lado */
     l('.financeiro-valor-form') + '{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:6px}' +
     l('.financeiro-valor-form input') + '{flex:1 1 100%;min-height:36px;box-sizing:border-box}' +
