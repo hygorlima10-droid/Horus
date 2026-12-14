@@ -26,9 +26,9 @@ await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await pag
 const t = async s => page.evaluate(s => (document.querySelector(s) || {}).innerText || '', s);
 
 // 1) audiência que passou
-check(await page.evaluate(() => (document.getElementById('menuNAgenda') || {}).textContent) === '', 'o contador da Agenda não fica preso numa audiência que já passou');
+check(await page.evaluate(() => (document.getElementById('menuNAgenda') || {}).textContent) === '1', 'o contador da Agenda conta a audiência que passou (ela pede “foi realizada?”) e some quando você responde');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(700);
-for (const [v, nome] of [['semana', 'Semana'], ['lista', 'Lista'], ['quadro', 'Quadro']]) {
+for (const [v, nome] of [['meudia', 'Meu dia'], ['lista', 'Lista'], ['quadro', 'Quadro']]) {
   await page.click('[data-ag="vista"][data-v="' + v + '"]'); await page.waitForTimeout(400);
   const txt = await t('#agWrap');
   check(/Audiência de conciliação/.test(txt), 'a audiência de 3 dias atrás aparece na vista ' + nome + ' para você marcar');

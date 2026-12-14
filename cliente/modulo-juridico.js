@@ -106,12 +106,12 @@ function mjAgenda(){
   var hoje = todayISO(), lim = somarDias(hoje, 7), todos = agEscopoLista(agItens()), abertos = todos.filter(function(i){ return !i.concluido; }).sort(agOrdem);
   var deHoje = abertos.filter(function(i){ return i.data === hoje; }), em7 = abertos.filter(function(i){ return i.data >= hoje && i.data <= lim; });
   var pz = em7.filter(function(i){ return i.tipo === 'prazo'; }).length, au = em7.filter(function(i){ return i.tipo === 'audiencia'; }).length;
-  var atr = abertos.filter(function(i){ return i.data < hoje && i.tipo !== 'audiencia'; }).length;
+  var R = agResumoDia(todos), atr = R.atr.length;
   var kp = [
-    { ir: 'dia:' + hoje, ic: 'calendar-check', cor: MD_COR.azul, rot: 'Hoje', v: String(deHoje.length) },
+    { ir: 'rap:hoje', ic: 'calendar-check', cor: MD_COR.azul, rot: 'Hoje', v: String(R.dia.length) },
     { ir: 'lista:prazo', ic: 'alarm-clock', cor: pz ? MD_COR.verm : MD_COR.cinza, rot: 'Prazos em 7 dias', v: String(pz), cls: pz ? 'neg' : '' },
     { ir: 'lista:audiencia', ic: 'gavel', cor: MD_COR.roxo, rot: 'Audiências em 7 dias', v: String(au) },
-    { ir: 'lista:tudo', ic: 'triangle-alert', cor: atr ? MD_COR.verm : MD_COR.cinza, rot: 'Atrasados', v: String(atr), cls: atr ? 'neg' : '' }];
+    { ir: 'rap:atr', ic: 'triangle-alert', cor: atr ? MD_COR.verm : MD_COR.cinza, rot: 'Atrasados', v: String(atr), cls: atr ? 'neg' : '' }];
   var dias = []; for (var k = 0; k < 7; k++) dias.push(somarDias(hoje, k));
   var por = agPorDia(todos);
   var resp = {}, semResp = 0, d30 = somarDias(hoje, 30);
@@ -119,15 +119,10 @@ function mjAgenda(){
   var cores = [MD_COR.ouro, MD_COR.azul, MD_COR.verde, MD_COR.roxo, MD_COR.cinza];
   var porResp = Object.keys(resp).sort(function(a, b){ return resp[b] - resp[a]; }).slice(0, 6).map(function(n, i){ return { rot: n, n: resp[n], cor: cores[i % cores.length], ir: 'resp:' + n }; });
   if (semResp) porResp.push({ rot: 'Sem responsável', n: semResp, cor: MD_COR.cinza, ir: '' });
-  var prox = abertos.filter(function(i){ return i.data >= hoje; }).slice(0, 4).map(function(i){
-    var ic = i.tipo === 'audiencia' ? ['gavel', MD_COR.roxo] : (i.tipo === 'tarefa' ? ['clipboard-check', MD_COR.ouro] : ['alarm-clock', MD_COR.verm]);
-    return mjLin(ic[0], ic[1], i.titulo, [i.cliente, mdDiasTxt(i.data).replace('vence ', '') + (i.hora ? ' · ' + i.hora : '')].filter(Boolean).join(' · '), fmtData(i.data).slice(0, 5), 'item:' + i.key);
-  }).join('') || '<div class="md-vazio">Nenhum compromisso em aberto.</div>';
   return '<div class="md-kpis">' + kp.map(mdKpi).join('') + '</div><div class="md-grid">' +
     mdCard('Carga dos próximos 7 dias', mjCarga(dias, por) + mdLeg([[MD_COR.verm, 'Prazos'], [MD_COR.azul, 'Audiências'], [MD_COR.ouro, 'Tarefas']]), ['vista:semana', 'abrir a semana'], 'Toque num dia para abrir a semana nele.') +
     mdCard('Carga por pessoa · próximos 7 dias', '<div id="agCargaBox"><div class="saldo-data">Carregando…</div></div>') +
-    mdCard('Por responsável', mjBarrasH(porResp, 'Nenhum compromisso com responsável nos próximos 30 dias.'), null, 'Em aberto até 30 dias à frente. Toque para ver só os dessa pessoa.') +
-    mdCard('Próximos compromissos', '<div class="md-ats">' + prox + '</div>', ['lista:tudo', 'ver a lista']) + '</div>';
+    mdCard('Por responsável', mjBarrasH(porResp, 'Nenhum compromisso com responsável nos próximos 30 dias.'), null, 'Em aberto até 30 dias à frente. Toque para ver só os dessa pessoa.')  + '</div>';
 }
 
 /* ---------------- CLIENTES ---------------- */
@@ -216,10 +211,11 @@ function mjClique(mod, ev){
     pbRender();
   } else if (mod === 'agenda'){
     if (a === 'item'){ agdAbrir(v); return; }
-    if (a === 'dia'){ agS.vista = 'semana'; agS.ref = v; agS.sel = v; agS.mes = v.slice(0, 7); }
-    else if (a === 'vista'){ agS.vista = v; }
-    else if (a === 'lista'){ agS.vista = 'lista'; agS.filtro = v; agS.resp = ''; agS.sit = 'abertos'; agS.periodo = ''; }
-    else if (a === 'resp'){ agS.vista = 'lista'; agS.filtro = 'tudo'; agS.resp = v; agS.sit = 'abertos'; }
+    if (a === 'dia'){ agS.vista = 'semana'; agS.ultCal = 'semana'; agS.ref = v; agS.sel = v; agS.mes = v.slice(0, 7); }
+    else if (a === 'vista'){ agS.vista = v; if (v === 'semana' || v === 'mes') agS.ultCal = v; }
+    else if (a === 'rap'){ agS.vista = 'lista'; agS.ultLista = 'lista'; agS.rap = v; agS.filtro = 'tudo'; agS.resp = ''; agS.sit = 'abertos'; agS.periodo = ''; }
+    else if (a === 'lista'){ agS.vista = 'lista'; agS.ultLista = 'lista'; agS.rap = 'tudo'; agS.filtro = v; agS.resp = ''; agS.sit = 'abertos'; agS.periodo = ''; }
+    else if (a === 'resp'){ agS.vista = 'lista'; agS.rap = 'tudo'; agS.filtro = 'tudo'; agS.resp = v; agS.sit = 'abertos'; }
     agRender();
   } else if (mod === 'clientes'){
     if (a === 'perfil'){ abrirPerfilCliente(v); return; }

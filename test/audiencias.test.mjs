@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const B = process.env.BASE || 'http://127.0.0.1:8812', SENHA = 'senha-de-teste-123';
 async function situacao(v){ await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="sit"][data-v="' + v + '"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300); }
-async function abrirEditor(sel){ await page.click(sel + ' .agc-t'); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(350); }
+async function abrirEditor(sel){ await page.click(sel + ' .agc-t'); await page.waitForTimeout(250); if (!(await page.$('.agc.aberto'))) { await page.click(sel + ' .agc-t'); await page.waitForTimeout(250); } await page.click('.agc.aberto [data-ag="det"]'); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(350); }
 
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), agora = new Date().toISOString();
@@ -54,6 +54,7 @@ check(!(await f('GET', '/api/db/agenda')).j.docs.some(d => d.data.pubId === '910
 // 2) na Agenda: local, tipo e entrar na sala
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(600);
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(400);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
 const cartaoAg = await t('#agWrap');
 check(/Conciliação/.test(cartaoAg) && /Sala virtual do TJGO/.test(cartaoAg) && /Online/.test(cartaoAg), 'a Agenda mostra tipo, local e modalidade');
 check(await page.evaluate(() => { const a = Array.from(document.querySelectorAll('#agWrap a')).find(x => /Entrar na sala/.test(x.textContent)); return !!a && /meet\.google\.com/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel); }), 'tem o botão “Entrar na sala” (abre em outra aba, com rel seguro)');
@@ -75,12 +76,12 @@ await page.fill('#agp_data', dia(-1)); await page.fill('#agp_obs', 'juntada no e
 const pz = (await ag()).filter(d => d.titulo === 'Contestação')[0];
 check(pz.concluido && pz.protocoladoEm === dia(-1) && pz.protocoloObs === 'juntada no evento 12', 'o protocolo grava data e observação');
 await situacao('todos');
-check(new RegExp('Protocolada em ' + br_(dia(-1))).test(await t('#agWrap')), 'o cartão concluído mostra “Protocolada em dd/mm/aaaa”');
+check(new RegExp('Protocolada em ' + br_(dia(-1))).test(await page.evaluate(() => document.getElementById('agWrap').textContent)), 'o cartão concluído mostra “Protocolada em dd/mm/aaaa”');
 await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#agWrap .agc')).find(x => /Contestação/.test(x.innerText)); b.querySelector('[data-ag="reabrir"]').click(); }); await page.waitForTimeout(900);
 const pz2 = (await ag()).filter(d => d.titulo === 'Contestação')[0];
 check(!pz2.concluido && !pz2.protocoladoEm, 'reabrir limpa a data do protocolo');
 // 5) editor com situação “concluído” pede a data do protocolo
-await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#agWrap .agc')).find(x => /Contestação/.test(x.innerText)); b.click(); }); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(400);
+await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#agWrap .agc')).find(x => /Contestação/.test(x.innerText)); b.querySelector('[data-ag="det"]').click(); }); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(400);
 await page.evaluate(() => document.querySelectorAll('#agEdCorpo details.f-mais').forEach(d => { d.open = true; })); await page.selectOption('#age_sit', 'feito'); await page.waitForTimeout(200);
 check(await page.evaluate(() => getComputedStyle(document.getElementById('age_prot_box')).display) !== 'none', 'no editor, marcar “Concluído” mostra o campo da data do protocolo');
 await page.evaluate(() => document.querySelectorAll('#agEdCorpo details.f-mais').forEach(d => { d.open = true; })); await page.fill('#age_protoc', dia(-2)); await page.click('[data-age="salvar"]'); await page.waitForTimeout(900);

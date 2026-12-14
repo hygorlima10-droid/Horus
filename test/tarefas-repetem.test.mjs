@@ -56,7 +56,8 @@ await novaTarefa('Conferir publicações (teste)', '2030-04-01', { tipo: 'semana
 let a = await docs('Conferir publicações (teste)');
 check(a.length === 1 && a[0].repete && a[0].repete.tipo === 'semana' && JSON.stringify(a[0].repete.dias) === '[1]' && a[0].repete.n === 1 && a[0].repete.serie && a[0].repete.modelo.titulo === 'Conferir publicações (teste)', 'a tarefa é salva com a regra (toda segunda), a série e o modelo');
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(600);
-check(await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).some(e => /Conferir publicações \(teste\)/.test(e.innerText) && /↻ toda segunda-feira/.test(e.innerText))), 'o cartão mostra "↻ toda segunda-feira · 2 vezes"');
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
+check(await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).some(e => /Conferir publicações \(teste\)/.test(e.textContent) && /↻ toda segunda-feira/.test(e.textContent))), 'o cartão mostra "↻ toda segunda-feira · 2 vezes"');
 const concluir = (t) => page.evaluate((t) => { const c = Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => e.querySelector('.agc-t') && e.querySelector('.agc-t').innerText === t && !e.querySelector('.agc-ok.on')); c.querySelector('.agc-ok').click(); }, t);
 await concluir('Conferir publicações (teste)'); await page.waitForTimeout(1500);
 a = await docs('Conferir publicações (teste)');

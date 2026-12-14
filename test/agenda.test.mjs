@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const B = process.env.BASE || 'http://127.0.0.1:8812', SENHA = 'senha-de-teste-123';
 async function situacao(v){ await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="sit"][data-v="' + v + '"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300); }
-async function abrirEditor(sel){ await page.click(sel + ' .agc-t'); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(350); }
+async function abrirEditor(sel){ await page.click(sel + ' .agc-t'); await page.waitForTimeout(250); await page.click('.agc.aberto [data-ag="det"]'); await page.waitForTimeout(350); await page.click('[data-agd="editar"]'); await page.waitForTimeout(350); }
 
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), agora = new Date().toISOString();
@@ -55,8 +55,9 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]'
 check(/Iniciais/.test(await t('#tituloTela')), 'o título da tela passou a ser "Iniciais"');
 // agenda
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
-check(/Prazos, audiências e tarefas/.test(await t('#subtitle')) && /Semana/.test(await t('#agSeg')), 'abre a Agenda na visão Semana');
+check(/Prazos, audiências e tarefas/.test(await t('#subtitle')) && /Calendário/.test(await t('#agSeg')), 'abre a Agenda com as sub-abas novas (Resumo, Meu dia, Calendário, Lista)');
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(400);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); });
 let lista = await t('#agWrap');
 check(/Réplica à contestação/.test(lista) && /da inicial/.test(lista) && /Recolher o sistema/.test(lista) && /via publicação/.test(lista), 'a Lista junta o prazo da inicial e o da publicação, com a origem de cada um');
 await page.click('.agc:has-text("Réplica") [data-ag="concluir"]'); await page.waitForTimeout(400);
@@ -103,10 +104,10 @@ await page.fill('#age_hora', '15:00'); await page.click('[data-age="salvar"]'); 
 check((await ag()).find(d => d.tipo === 'audiencia').hora === '15:00' && /15:00/.test(await t('#agWrap')), 'a edição é salva e aparece');
 // semana e mês
 await page.click('[data-ag="vista"][data-v="semana"]'); await page.waitForTimeout(400);
-check((await page.evaluate(() => document.querySelectorAll('.ag-sem .ag-d').length)) === 7 && /Preparar inicial/.test(await t('#agWrap')), 'visão Semana: 7 dias e o que vence hoje');
+check((await page.evaluate(() => document.querySelectorAll('.ag-sdia').length)) === 7 && /Preparar inicial/.test(await t('#agWrap')), 'visão Semana: 7 dias e o que vence hoje');
 await page.click('[data-ag="vista"][data-v="mes"]'); await page.waitForTimeout(400);
-const mes = await page.evaluate(() => ({ cel: document.querySelectorAll('.ag-mes .ag-c').length, sel: !!document.querySelector('.ag-c.on'), dom: document.querySelectorAll('.ag-c.fer').length >= 4, pontos: document.querySelectorAll('.ag-c .ag-p').length > 0 }));
-check(mes.cel === 42 && mes.sel && mes.dom && mes.pontos, 'visão Mês: 42 dias, dia selecionado, domingos em vermelho e marcadores');
+const mes = await page.evaluate(() => ({ cel: document.querySelectorAll('.ag-mg .ag-cd').length, sel: !!document.querySelector('.ag-cd.hoje'), dom: document.querySelectorAll('.ag-cd.fer').length >= 4, pontos: document.querySelectorAll('.ag-cd .ch').length > 0 }));
+check(mes.cel >= 35 && mes.cel % 7 === 0 && mes.sel && mes.dom && mes.pontos, 'visão Mês: calendário grande, hoje destacado, domingos em vermelho e faixas dentro dos dias: ' + JSON.stringify(mes));
 await page.click('[data-ag="nav"][data-v="1"]'); await page.waitForTimeout(300);
 check(/\d{4}/.test(await t('.ag-nav b')), 'dá para trocar de mês');
 await page.click('[data-ag="hoje"]');
@@ -118,7 +119,7 @@ const c2 = await t('#inicioPrazos');
 check(/Audiência 15:00/.test(c2) && /Preparar inicial/.test(c2) && /Amanhã/.test(c2), 'o cartão do Início mostra audiência, tarefa e prazos da semana: ' + c2.replace(/\n/g, ' ').slice(0, 140));
 check(/[1-9]/.test(await page.evaluate(() => (document.getElementById('menuNAgenda') || {}).textContent || '')), 'o menu mostra quantos prazos vencem hoje ou estão atrasados');
 await page.click('[data-ag-ir="agenda"]'); await page.waitForTimeout(500);
-check(/Semana|Mês|Lista/.test(await t('#agSeg')), '"Ver agenda completa" abre a Agenda');
+check(/Calendário|Lista/.test(await t('#agSeg')), '"Ver agenda completa" abre a Agenda');
 // excluir
 await page.click('[data-ag="vista"][data-v="lista"]'); await abrirEditor('.agc:has-text("Contestação")');
 await page.click('[data-age="excluir"]'); await page.waitForTimeout(150);
@@ -130,8 +131,10 @@ await f('PUT', '/api/db/casos/c2', { tipo: 'inicial', cliente: 'Maria Souza', no
 await f('PUT', '/api/db/alvaras/v1', { numeroProcesso: '9v1', partes: 'Souza x Seguradora', origem: 'proprio', valorTotalHonorarios: 1500, valorMeuHonorario: 1500, status: 'pendente', fase: 'expedido', faseDesde: dia(-3), previsaoLevantamento: dia(2), clienteIds: [], criadoEm: agora, atualizadoEm: agora });
 await page.reload(); await page.waitForTimeout(3500);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(800);
-check(await page.evaluate(() => document.querySelectorAll('#agSeg [data-ag="vista"]').length) === 6 && /Quadro/.test(await t('#agSeg')) && !!(await page.$('#agWrap [data-ag="novo"]')), 'a Agenda tem as sub-abas Resumo, Meu dia, Semana, Mês, Lista e Quadro, e o botão Novo');
-await page.click('[data-ag="vista"][data-v="quadro"]'); await page.waitForTimeout(500);
+check(await page.evaluate(() => document.querySelectorAll('#agSeg [data-ag="vista"]').length) === 4 && /Calendário/.test(await t('#agSeg')) && !!(await page.$('#agWrap [data-ag="novo"]')), 'a Agenda tem as 4 sub-abas Resumo, Meu dia, Calendário e Lista, e o botão Novo');
+await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(300);
+check(await page.evaluate(() => !!document.querySelector('.ag-sub [data-v="quadro"]')), 'dentro da Lista há o botão Lista | Quadro');
+await page.click('.ag-sub [data-v="quadro"]'); await page.waitForTimeout(500);
 check(/Por urgência/.test(await page.evaluate(() => document.querySelector('#agModo .seg-btn.active').innerText)) && (await page.evaluate(() => document.querySelectorAll('.ag-quadro .kanban-col').length)) === 6, 'o Quadro abre por urgência, com 6 colunas');
 const colTxt = async k => page.evaluate(k => (document.querySelector('[data-agcol="' + k + '"]') || {}).innerText || '', k);
 check(/Preparar inicial/.test(await colTxt('hoje')) || /Preparar inicial/.test(await colTxt('atrasado')), 'a tarefa de hoje está na coluna "Hoje" (ou "Atrasado", se a data do celular já virou)');
@@ -161,7 +164,7 @@ await page.click('[data-agcol="afazer"] .ag-kc:has-text("Recolher o sistema") [d
 check((await ag()).find(d => d.titulo === 'Recolher o sistema').situacao === 'elaboracao' && /Recolher o sistema/.test(await colTxt('elaboracao')), 'Avançar passa o prazo para "Em elaboração"');
 await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") .kc-mm'); await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") [data-ag="concluir"]'); await page.waitForTimeout(400); await page.click('#agpOk'); await page.waitForTimeout(1000);
 check((await ag()).find(d => d.titulo === 'Recolher o sistema').concluido === true && /Recolher o sistema/.test(await colTxt('feito')), '"Marcar protocolada" leva para "Concluído"');
-await page.click('[data-ag="vista"][data-v="semana"]'); await page.waitForTimeout(400);
+await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(400);
 check(!/Levantamento do alvará/.test(await t('#agWrap')), 'a previsão do alvará aparece só no Quadro (não nas outras visões nem no cartão do Início)');
 check(erros.length === 0, 'sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);

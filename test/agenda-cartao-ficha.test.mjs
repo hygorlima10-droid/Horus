@@ -20,7 +20,7 @@ const aberta = (page) => page.evaluate(() => { const o = document.getElementById
 for (const larg of [1440, 390]) {
   const page = await abrir(larg, larg < 600 ? 844 : 900);
   await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
-  await page.evaluate(() => { const b = document.querySelector('[data-ag="vista"][data-v="quadro"]'); b && b.click(); }); await page.waitForTimeout(900);
+  await page.evaluate(() => { const l = document.querySelector('[data-ag="vista"][data-v="lista"]'); l && l.click(); const b = document.querySelector('.ag-sub [data-v="quadro"]'); b && b.click(); }); await page.waitForTimeout(900);
   const cartao = page.locator('.ag-quadro .ag-kc', { hasText: 'CF contestação' }).first();
   if (process.env.PRINTS) { await cartao.scrollIntoViewIfNeeded(); await page.waitForTimeout(500); } if (process.env.PRINTS) await page.screenshot({ path: process.env.PRINTS + '/quadro-' + larg + '.png' });
   check(await cartao.count() === 1, larg + 'px: o cartão aparece no quadro');

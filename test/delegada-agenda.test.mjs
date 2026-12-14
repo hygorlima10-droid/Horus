@@ -33,7 +33,8 @@ await f('PUT', '/api/db/agenda/ag1', { ...base, tipo: 'prazo', titulo: 'Agravo d
 await page.reload(); await page.waitForTimeout(3500);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(500);
-await page.evaluate(() => { const c = document.querySelector('.agc[data-k="a:ag1"] .agc-t, .agc[data-k="a:ag1"]'); if (c) c.click(); }); await page.waitForTimeout(800);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
+await page.evaluate(() => { const c = document.querySelector('.agc[data-k="a:ag1"] [data-ag="det"]'); if (c) c.click(); }); await page.waitForTimeout(800);
 check(await vis('#overlayAgDet.show') && /Agravo de Instrumento/.test(await t('#agdC')), 'abre a ficha do prazo "Agravo de Instrumento"');
 check(await page.evaluate(() => !!document.querySelector('#agdC [data-agd="delegar"]')) && /Tarefas delegadas/.test(await t('#agdC')), 'a ficha da tarefa tem o botão "Criar tarefa delegada"');
 // "Adiar…" abre por cima da ficha (antes ficava atrás)

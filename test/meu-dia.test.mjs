@@ -13,7 +13,7 @@ const diaMes = (n) => Math.min(28, Number(dia(n).slice(8, 10)));   // evita dia 
 
 const br = await chromium.launch();
 async function abrir(q, w, h) {
-  const ctx = await br.newContext({ viewport: { width: w, height: h } }); await ctx.addCookies([{ name: 'sessao', value: TOK[q], url: B }]);
+  const ctx = await br.newContext({ viewport: { width: w, height: h }, timezoneId: 'America/Sao_Paulo' }); await ctx.addCookies([{ name: 'sessao', value: TOK[q], url: B }]);
   const p = await ctx.newPage(); p.erros = []; p.on('pageerror', (e) => p.erros.push(e.message)); await p.route(/fonts\./, (r) => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); } catch (e) { } });
   await p.goto(B + '/'); await p.waitForFunction(() => window.__horusEu && window.__horusEu.pronto, null, { timeout: 60000 }); await p.waitForTimeout(3500);
@@ -45,7 +45,7 @@ const abrirMeuDia = async (p) => {
 };
 let t = await abrirMeuDia(dono);
 if (process.env.DEPURAR) console.log('TEXTO:', t.slice(0, 1500));
-check(/Audiência hoje/i.test(t) && /Vence hoje/i.test(t), 'o que já existia continua (audiência e vence hoje)');
+check(/Hoje/.test(t) && /Vence hoje/i.test(t) && /Audiência/i.test(t), 'o que já existia continua (audiência e vence hoje, agora na faixa Hoje)');
 check(/Delegadas a mim/i.test(t) && /Juntar procuração/.test(t) && /Pedir certidão/.test(t), 'delegadas minhas (atrasada e de hoje) aparecem');
 check(!/Tarefa de semana que vem/.test(t), 'delegada com data futura não aparece');
 check(!/Tarefa da outra pessoa/.test(t), 'delegada de outra pessoa não aparece em "Meus"');
@@ -53,7 +53,7 @@ check(/Aluguel \(vence em 2 dias\)/.test(t) && /Condomínio \(venceu há 5 dias\
 check(!/Internet \(vence em 4 dias\)/.test(t), 'conta fixa que vence só em 4 dias não aparece (a regra é 2 dias antes)');
 check(/Dinheiro a receber/i.test(t) && /Maria Souza/i.test(t), 'parcela vencida do cliente aparece em "Dinheiro a receber"');
 check(/\d+ de \d+ resolvidos hoje/.test(t), 'o placar considera os itens novos: ' + (t.match(/\d+ de \d+ resolvidos hoje/) || [''])[0]);
-check(t.toLowerCase().indexOf('delegadas a mim') > t.toLowerCase().indexOf('atrasado') && t.toLowerCase().indexOf('atrasado') > t.toLowerCase().indexOf('vence hoje'), 'as seções novas vêm depois das que já existiam');
+{ const ordem = await dono.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agb span')).map(e => e.innerText.trim())); const ix = (r) => ordem.findIndex(x => r.test(x)); check(ix(/^Atrasado/) >= 0 && ix(/^Atrasado/) < ix(/^Hoje/) && ix(/^Hoje/) < ix(/^Delegadas/) && ix(/^Delegadas/) < ix(/^Contas/), 'a ordem é sempre Atrasado → Hoje → Delegadas → Contas: ' + ordem.join(' | ')); }
 
 // resolver na linha: delegada concluída some e entra no placar
 const antes = Number((t.match(/(\d+) de \d+ resolvidos hoje/) || [0, 0])[1]);
@@ -86,7 +86,7 @@ check(pos.md && pos.hero && pos.md.bottom <= pos.hero.top + 1, 'no computador o 
 check(pos.md && pos.at && pos.md.right <= pos.at.left + 1, 'e não invade a coluna da Central de atenção');
 await dono.locator('[data-ag-meudia]').click(); await dono.waitForTimeout(1500);
 check(await dono.evaluate(() => (window.activeTab || '') === 'agenda' || !!document.querySelector('#agCorpo .agm-h')), 'tocar em "Abrir o Meu dia" leva à Agenda › Meu dia');
-check(/Audiência hoje/i.test(await txt(dono, '#agCorpo')), 'e abre direto na sub-aba Meu dia');
+check(/Hoje/.test(await txt(dono, '#agCorpo')) && !!(await dono.$('#agCorpo .agb.hoje')), 'e abre direto na sub-aba Meu dia');
 if (process.env.FOTOS) { await dono.screenshot({ path: process.env.FOTOS + '/meudia-agenda.png' }); }
 
 // celular: sem rolagem lateral e o cartão vem antes dos números

@@ -17,11 +17,11 @@ const idA = await novo({ tipo: 'prazo', titulo: 'Manifestação sobre os documen
 const idB = await novo({ tipo: 'prazo', titulo: 'Réplica atrasada para trabalhar', cliente: 'João Teste', data: dia(21), trabalhar: dia(-1) });
 const idC = await novo({ tipo: 'prazo', titulo: 'Recurso sem dia de trabalho', cliente: 'Maria Teste', data: dia(25) });
 const idD = await novo({ tipo: 'audiencia', titulo: 'Audiência com sala', cliente: 'Ana Teste', data: dia(22), hora: '14:30', link: 'https://meet.google.com/abc-defg-hij', modalidade: 'online' });
-const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const page = await ctx.newPage(); const erros = []; page.on('pageerror', e => erros.push(e.message)); await page.route(/fonts\./, x => x.abort());
-await page.addInitScript(() => { try { localStorage.setItem('horus.subaba.v1', JSON.stringify({ sub: { agenda: 'semana' }, per: 6 })); } catch (e) { } });
+const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'America/Sao_Paulo' }); const page = await ctx.newPage(); const erros = []; page.on('pageerror', e => erros.push(e.message)); await page.route(/fonts\./, x => x.abort());
+await page.addInitScript(() => { try { localStorage.setItem('horus.subaba.v1', JSON.stringify({ sub: { agenda: 'lista' }, per: 6 })); } catch (e) { } });
 await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await page.click('button[type=submit]'); await page.waitForTimeout(3000);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(1200);
-const cartoes = (t) => page.evaluate((t) => Array.from(document.querySelectorAll('#agCorpo .agc')).filter(e => e.innerText.includes(t)).map(e => ({ texto: e.innerText.replace(/\s+/g, ' '), caixas: e.querySelectorAll('.agd2 > div').length, atrasoTrab: !!e.querySelector('.agd2 .t.at'), acx: Array.from(e.querySelectorAll('.acx > *')).map(x => x.getAttribute('aria-label') || x.innerText.trim()) })), t);
+const cartoes = (t) => page.evaluate((t) => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); return Array.from(document.querySelectorAll('#agCorpo .agc')).filter(e => e.innerText.includes(t)).map(e => ({ texto: e.innerText.replace(/\s+/g, ' '), caixas: e.querySelectorAll('.agd2 > div').length, atrasoTrab: !!e.querySelector('.agd2 .t.at'), acx: Array.from(e.querySelectorAll('.acx > *')).map(x => x.getAttribute('aria-label') || x.innerText.trim()) })); }, t);
 let c = await cartoes('Manifestação sobre os documentos');
 check(c.length === 1, 'o prazo com dia de trabalhar aparece em UM cartão só (' + c.length + ')');
 check(c.length === 1 && !/Dia de trabalhar na peça|interno/.test(c[0].texto), 'sumiu o cartão "Dia de trabalhar na peça · interno"');
@@ -31,7 +31,7 @@ check(c.length === 1 && c[0].acx.some(x => /Adiar/.test(x)) && c[0].acx.some(x =
 // dia de trabalhar já passou: vai para Atrasado, com a data de trabalhar em destaque
 c = await cartoes('Réplica atrasada para trabalhar');
 check(c.length === 1 && c[0].atrasoTrab, 'dia de trabalhar que passou: o cartão fica em destaque (data de trabalhar em vermelho)');
-check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('#agCorpo .ag-dia, #agCorpo .agc')); const i = l.findIndex(e => e.classList.contains('agc') && /Réplica atrasada/.test(e.innerText)); const cab = l.slice(0, i).reverse().find(e => e.classList.contains('ag-dia')); return !!cab && /Atrasado/i.test(cab.innerText); }), 'e aparece no grupo "Atrasado", mesmo faltando muitos dias para o prazo fatal');
+check(await page.evaluate(() => { const l = Array.from(document.querySelectorAll('#agCorpo .agb, #agCorpo .agc')); const i = l.findIndex(e => e.classList.contains('agc') && /Réplica atrasada/.test(e.textContent)); const cab = l.slice(0, i).reverse().find(e => e.classList.contains('agb')); return !!cab && /Atrasado/i.test(cab.innerText); }), 'e aparece no grupo "Atrasado", mesmo faltando muitos dias para o prazo fatal');
 // prazo sem dia de trabalhar: só a caixa do prazo fatal
 c = await page.evaluate(() => 0); await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(700);
 c = await cartoes('Recurso sem dia de trabalho');
@@ -41,15 +41,12 @@ check(await page.evaluate(() => { const t = Array.from(document.querySelectorAll
 // audiência: Entrar na sala em destaque
 c = await cartoes('Audiência com sala');
 check(c.length === 1 && c[0].acx[0] && /Entrar na sala/.test(c[0].acx[0]) && c[0].acx.some(x => /Adiar/.test(x)), 'audiência com link: "Entrar na sala" em destaque, junto de Adiar e Editar');
-// linha fina no dia fatal (vista Mês)
+// Mês: no dia fatal há uma faixa "Fatal: …" (o cartão completo não se repete)
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="mes"]').click()); await page.waitForTimeout(500);
-await page.evaluate((d) => { const b = document.querySelector('[data-ag="dia"][data-v="' + d + '"]'); if (b) b.click(); else { for (let k = 0; k < 3 && !document.querySelector('[data-ag="dia"][data-v="' + d + '"]'); k++) document.querySelector('[data-ag="nav"][data-v="1"]').click(); const b2 = document.querySelector('[data-ag="dia"][data-v="' + d + '"]'); if (b2) b2.click(); } }, dia(20)); await page.waitForTimeout(600);
-const pil = await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .ag-fpill')).map(e => e.innerText.replace(/\s+/g, ' ')));
-check(pil.length === 1 && /1 prazo vence neste dia/.test(pil[0]) && await page.evaluate(() => document.querySelectorAll('#agCorpo .ag-fina').length === 0 && !!document.querySelector('#agCorpo .ag-fpill svg')), 'no dia fatal (longe) há UMA pílula no cabeçalho do dia ("' + pil[0] + '"), com o ícone de bandeira, e a lista começa recolhida');
-await page.evaluate(() => document.querySelector('#agCorpo .ag-fpill').click()); await page.waitForTimeout(400);
-const fina = await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .ag-fina')).map(e => e.innerText.replace(/\s+/g, ' ')));
-check(fina.length === 1 && /Manifestação sobre os documentos/.test(fina[0]) && /trabalhar até/i.test(fina[0]), 'tocar na pílula abre a lista do dia, com uma linha por prazo: ' + JSON.stringify(fina));
-check(await page.evaluate(() => !Array.from(document.querySelectorAll('#agCorpo .agc')).some(e => /Manifestação sobre os documentos/.test(e.innerText))), 'e o cartão completo não se repete no dia fatal');
+await page.evaluate((d) => { for (let k = 0; k < 3 && !document.querySelector('.ag-cd[data-v="' + d + '"]'); k++) document.querySelector('[data-ag="nav"][data-v="1"]').click(); }, dia(20)); await page.waitForTimeout(500);
+const fin = await page.evaluate((d) => Array.from(document.querySelectorAll('.ag-cd[data-v="' + d + '"] .ch')).map(e => e.getAttribute('title')), dia(20));
+check(fin.length === 1 && /Fatal: Manifestação sobre os documentos/.test(fin[0]), 'no dia fatal (Mês) há UMA faixa "Fatal: …": ' + JSON.stringify(fin));
+check(await page.evaluate(() => !Array.from(document.querySelectorAll('#agCorpo .agc')).some(e => /Manifestação sobre os documentos/.test(e.textContent))), 'e o cartão completo não se repete no calendário');
 // Adiar o trabalho (não mexe no prazo fatal)
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(600);
 await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Manifestação sobre os documentos/.test(e.innerText)).querySelector('[data-ag="adiar"]').click()); await page.waitForTimeout(500);
@@ -75,10 +72,12 @@ check(await page.evaluate(() => !!document.getElementById('age_tit') && document
 await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Recurso sem dia de trabalho/.test(e.innerText)).querySelector('[data-ag="zap"]').click()); await page.waitForTimeout(500);
 check(await page.evaluate(() => { const o = document.getElementById('overlayAgZap'); return !!o && o.classList.contains('show'); }), 'o ícone do WhatsApp abre a mensagem do compromisso');
-// tocar no cartão abre a ficha
+// tocar no cartão abre os detalhes na própria lista; o botão "Detalhes" abre a ficha
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
-await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Recurso sem dia de trabalho/.test(e.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(500);
-check(await page.evaluate(() => !!document.querySelector('.overlay.show') && /Recurso sem dia de trabalho/.test(document.querySelector('.overlay.show').innerText)), 'tocar no cartão continua abrindo a ficha do prazo');
+await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Recurso sem dia de trabalho/.test(e.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(300);
+check(await page.evaluate(() => !document.querySelector('.overlay.show') && !!Array.from(document.querySelectorAll('#agCorpo .agc.cp.aberto')).find(e => /Recurso sem dia de trabalho/.test(e.innerText))), 'tocar no cartão abre os detalhes (não a ficha)');
+await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Recurso sem dia de trabalho/.test(e.innerText)).querySelector('[data-ag="det"]').click()); await page.waitForTimeout(500);
+check(await page.evaluate(() => !!document.querySelector('.overlay.show') && /Recurso sem dia de trabalho/.test(document.querySelector('.overlay.show').innerText)), 'o botão Detalhes abre a ficha do prazo');
 // vence amanhã: a lista do dia abre sozinha, em vermelho; vence hoje também; pílula para vários prazos
 await novo({ tipo: 'prazo', titulo: 'Contestação urgente', cliente: 'Cliente Urgente', data: dia(1), trabalhar: hoje });
 await novo({ tipo: 'prazo', titulo: 'Réplica urgente', cliente: 'Cliente Urgente 2', data: dia(1), trabalhar: hoje });

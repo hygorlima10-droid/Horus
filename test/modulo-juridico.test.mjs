@@ -46,10 +46,10 @@ await page.click('#prSub [data-v="analises"]'); await page.waitForTimeout(600);
 check(await visivel('#prAnalises') && !(await visivel('#prListaBloco')), 'sub-aba Análises continua funcionando');
 // ---- Agenda
 await aba('agenda');
-check(await on('#agSeg') === 'Resumo' && /Resumo\s*Meu dia\s*Semana\s*Mês\s*Lista\s*Quadro/.test((await t('#agSeg')).replace(/\n/g, ' ')), 'Agenda: sub-abas Resumo, Meu dia, Semana, Mês, Lista e Quadro; abre no Resumo');
+check(await on('#agSeg') === 'Resumo' && /Resumo\s*Meu dia\s*Calendário\s*Lista/.test((await t('#agSeg')).replace(/\n/g, ' ')), 'Agenda: sub-abas Resumo, Meu dia, Calendário e Lista; abre no Resumo');
 check(await kpi('agenda', 'Hoje') === '1' && await kpi('agenda', 'Prazos em 7 dias') === '1' && await kpi('agenda', 'Audiências em 7 dias') === '1' && await kpi('agenda', 'Atrasados') === '1', 'Agenda: 1 hoje, 1 prazo e 1 audiência em 7 dias, 1 atrasado');
 tx = await t('.md-painel[data-mj="agenda"]');
-check(/CARGA DOS PRÓXIMOS 7 DIAS/i.test(tx) && /POR RESPONSÁVEL/i.test(tx) && /Estagiários/.test(tx) && /PRÓXIMOS COMPROMISSOS/i.test(tx), 'Agenda: carga por dia, por responsável e próximos compromissos');
+check(/CARGA DOS PRÓXIMOS 7 DIAS/i.test(tx) && /POR RESPONSÁVEL/i.test(tx) && /Estagiários/.test(tx) && !/PRÓXIMOS COMPROMISSOS/i.test(tx), 'Agenda: carga por dia e por responsável (sem a lista repetida de próximos compromissos)');
 await clicaKpi('agenda', 'Audiências em 7 dias');
 check(await on('#agSeg') === 'Lista' && /conciliação/i.test(await t('#agCorpo')) && !/Contestação/.test(await t('#agCorpo')), 'tocar em "Audiências em 7 dias" abre a Lista só com audiências');
 await page.click('#agSeg [data-v="resumo"]'); await page.waitForTimeout(500);
@@ -57,9 +57,9 @@ await page.evaluate(() => Array.from(document.querySelectorAll('.md-painel[data-
 check(await on('#agSeg') === 'Lista' && /Contestação/.test(await t('#agCorpo')) && !/Embargos/.test(await t('#agCorpo')), 'tocar num responsável abre a Lista só com os dele');
 await page.evaluate(() => { const h = window.__horusTeste; }); await page.click('#agSeg [data-v="resumo"]'); await page.waitForTimeout(500);
 await page.click('.md-painel[data-mj="agenda"] g[data-md-ir^="dia:"]:nth-of-type(2)'); await page.waitForTimeout(600);
-check(await on('#agSeg') === 'Semana' && await visivel('.ag-sem'), 'tocar num dia do gráfico abre a Semana');
-await page.click('#agSeg [data-v="mes"]'); await page.waitForTimeout(500);
-check(await visivel('.ag-mes'), 'sub-aba Mês mostra o calendário');
+check(await on('#agSeg') === 'Calendário' && await visivel('.ag-sem2'), 'tocar num dia do gráfico abre o Calendário na Semana');
+await page.click('.ag-sub [data-v="mes"]'); await page.waitForTimeout(500);
+check(await visivel('.ag-mg'), 'o botão Mês mostra o calendário grande');
 // ---- Publicações
 await aba('publicacoes'); await page.waitForTimeout(1500);
 check(await on('#pbSeg') === 'Resumo' && /Resumo\s*Não lidas\s*\d*\s*Meus processos\s*Todas/.test((await t('#pbSeg')).replace(/\n/g, ' ')), 'Publicações: sub-abas Resumo, Não lidas, Meus processos e Todas; abre no Resumo');
@@ -82,7 +82,7 @@ check(/Joana Teste/.test(await t('#listClientes')) && !/Carlos Teste/.test(await
 // ---- memória da última sub-aba
 await entrar();
 await aba('processos'); check(await on('#prSub') === 'Análises', 'ao voltar, Processos abre na última sub-aba usada (Análises)');
-await aba('agenda'); check(await on('#agSeg') === 'Mês', 'Agenda na última usada (Mês)');
+await aba('agenda'); check(await on('#agSeg') === 'Calendário', 'Agenda na última usada (Calendário, em Mês)');
 await aba('publicacoes'); await page.waitForTimeout(1500); check(await on('#pbSeg') === 'Todas', 'Publicações na última usada (Todas)');
 await aba('clientes'); check(/^Em atraso/.test(await on('#mdAbas-clientes')), 'Clientes na última usada (Em atraso)');
 check(erros.length === 0, 'sem erros de JavaScript' + (erros.length ? ': ' + erros.join(' | ') : ''));

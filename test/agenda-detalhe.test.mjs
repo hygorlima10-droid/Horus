@@ -29,21 +29,24 @@ const t = s => page.evaluate(s => (document.querySelector(s) || {}).innerText ||
 const vis = s => page.evaluate(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; }, s);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(500);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad) ad.click(); }); await page.waitForTimeout(300);
 
 const foto = async n => { if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/agd-' + n + '.png' }); };
 await foto('lista');
-/* 1) cartão compacto */
+/* 1) cartão compacto: fechado mostra 2 linhas; ao tocar abre com datas e atalhos */
+const hCard = await page.evaluate(() => Math.round(document.querySelector('.agc').getBoundingClientRect().height));
+check(await page.evaluate(() => document.querySelectorAll('.agc').length >= 3) && hCard < 110, 'cartões compactos fechados (altura menor que 110 px): ' + hCard + ' px');
+const abrirTodos = () => page.evaluate(() => document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')));
+await abrirTodos();
 let tx = await t('#agWrap');
 check(/(Venceu há \d+ dias? út(?:eis|il)|Atrasado há 3 dias)/.test(tx) && /Contestação/.test(tx) && /Prioridade alta/.test(tx), 'cartão mostra quanto o prazo está atrasado (em dias úteis) e a prioridade alta');
 check(await page.evaluate((n) => { const c = Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)); return !!c && !!c.querySelector('.agc-cp svg') && c.querySelector('.agc-n').innerText.includes(n); }, N1), 'o número do processo aparece no cartão com o botão de copiar (ícone de dois retângulos)');
-const hCard = await page.evaluate(() => Math.round(document.querySelector('.agc').getBoundingClientRect().height));
-check(await page.evaluate(() => document.querySelectorAll('.agc').length >= 5) && hCard < 340, 'cartões compactos (altura menor que 340 px, já com as datas e os atalhos): ' + hCard + ' px');
 await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)).querySelector('.agc-cp').click()); await page.waitForTimeout(500);
 check((await page.evaluate(() => navigator.clipboard.readText())) === N1 && /copiado/i.test(await t('#toast')), 'tocar no ícone copia o número do processo e avisa');
 check(!(await vis('#overlayAgDet.show')), 'copiar não abre os detalhes');
 /* 2) detalhes ao tocar */
-await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(500);
-check(await vis('#overlayAgDet.show'), 'tocar no cartão abre a folha de detalhes'); await foto('detalhe');
+await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)).querySelector('[data-ag="det"]').click()); await page.waitForTimeout(500);
+check(await vis('#overlayAgDet.show'), 'o botão Detalhes do cartão abre a folha de detalhes'); await foto('detalhe');
 tx = await t('#agdC');
 check(new RegExp(br_(dia(-3))).test(tx) && /(Venceu há \d+ dias? út(?:eis|il)|Atrasado há 3 dias)/.test(tx) && /Contestação/.test(tx), 'mostra a data, quanto falta/atraso e o título');
 check(tx.includes(N1) && /Procedimento Comum/.test(tx) && /Morrinhos/.test(tx) && /15\.000/.test(tx) && /Partes: Maria Aparecida Souza x Banco Gama/.test(tx), 'processo: número, vara, classe, valor da causa e partes (do cadastro do processo)');
@@ -70,7 +73,7 @@ await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[
 check(/Ver 1 compromisso/.test(await t('#agfC')), 'filtro Situação › Cancelados conta 1 compromisso');
 await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
 check(/Contestação/.test(await t('#agCorpo')) && !/audiência de conciliação/.test(await t('#agCorpo')) && /Filtros · 1/.test(await t('.ag-filtros')), 'a lista mostra só os cancelados; o botão Filtros indica 1 filtro ativo');
-await page.evaluate(() => { const c = Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)); c.querySelector('.agc-t').click(); }); await page.waitForTimeout(400);
+await page.evaluate(() => { const c = Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)); c.querySelector('[data-ag="det"]').click(); }); await page.waitForTimeout(400);
 await page.click('#agdC [data-v="afazer"]'); await page.waitForTimeout(900);
 p1 = (await ag()).find(d => d.id === 'p1'); check(p1.situacao === 'afazer' && p1.concluido === false && !p1.cancelado, 'A fazer reabre o compromisso cancelado');
 await page.click('#agdC [data-v="feito"]'); await page.waitForTimeout(500);
@@ -85,7 +88,7 @@ check(!/Filtros ·/.test(await t('.ag-filtros')) && /Contestação/.test(await t
 await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Juntar planilha/.test(x.innerText)).querySelector('.agc-ok').click()); await page.waitForTimeout(900);
 check((await ag()).find(d => d.id === 't1').concluido === true && /Desfazer/.test(await t('#toast')) === false, 'o ✓ do cartão conclui uma tarefa direto da lista');
 /* 4) WhatsApp */
-await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /audiência de conciliação/.test(x.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(500);
+await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /audiência de conciliação/.test(x.innerText)).querySelector('[data-ag="det"]').click()); await page.waitForTimeout(500);
 check(/Entrar na sala virtual/.test(await t('#agdC')) && /Sala virtual do TJGO/.test(await t('#agdC')) && /13:00/.test(await t('#agdC')), 'audiência: hora, local e link da sala na folha');
 await page.click('#agdC [data-agd="zap"]'); await page.waitForTimeout(500); await foto('zap');
 let msg = await page.evaluate(() => document.getElementById('agzTxt').value);
@@ -99,7 +102,7 @@ await page.click('#agzC [data-agz="aba"][data-v="equipe"]'); await page.waitForT
 msg = await page.evaluate(() => document.getElementById('agzTxt').value);
 check(/📌 Audiência \(Conciliação\)/.test(msg) && /Responsáveis: Hygor Lima Andrade/.test(msg) && /Situação: A fazer/.test(msg) && /Cooperativa Teste/.test(msg), 'mensagem da equipe: título, responsáveis, cliente e situação');
 await page.evaluate(() => document.querySelector('#overlayAgZap [data-agz="fechar"]').click()); await page.evaluate(() => document.querySelector('#overlayAgDet [data-agd="fechar"]').click()); await page.waitForTimeout(300);
-await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(500);
+await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /Contestação/.test(x.innerText)).querySelector('[data-ag="det"]').click()); await page.waitForTimeout(500);
 await page.click('#agdC [data-agd="zap"]'); await page.waitForTimeout(400);
 msg = await page.evaluate(() => document.getElementById('agzTxt').value);
 check(/Olá, Maria!/.test(msg) && /estamos cuidando da providência/.test(msg) && !/\d{2}\/\d{2}\/\d{4}/.test(msg.replace(N1, '')), 'prazo para o cliente: informa que está cuidando, sem expor a data interna do prazo');
@@ -112,7 +115,7 @@ check(await vis('#agdC [data-agd="proc"]'), 'processo cadastrado: botão "Ver o 
 await page.click('#agdC [data-agd="cliente"]'); await page.waitForTimeout(600);
 check(await vis('#overlayClientePerfil.show') && !(await vis('#overlayAgDet.show')), 'tocar no cliente abre o perfil dele');
 await page.evaluate(() => document.querySelector('#overlayClientePerfil .icon-btn, #overlayClientePerfil [data-close]') && document.querySelector('#overlayClientePerfil').classList.remove('show'));
-await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /manifestar saneamento/.test(x.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(500);
+await page.evaluate(() => Array.from(document.querySelectorAll('.agc')).find(x => /manifestar saneamento/.test(x.innerText)).querySelector('[data-ag="det"]').click()); await page.waitForTimeout(500);
 check(/ainda não está cadastrado/.test(await t('#agdC')) && await vis('#agdC [data-agd="proc-novo"]'), 'processo não cadastrado: avisa e oferece cadastrar');
 await page.evaluate(() => document.querySelector('#overlayAgDet [data-agd="fechar"]').click()); await page.waitForTimeout(300);
 /* 6) busca e filtros */
@@ -130,15 +133,16 @@ check(/audiência CEJUS/.test(await t('#agCorpo')) && /manifestar saneamento/.te
 await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="per"][data-v="hoje"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
 check(/Contestação/.test(await t('#agCorpo')) && !/audiência CEJUS/.test(await t('#agCorpo')), 'período Hoje: esconde o futuro, mas o que está atrasado continua aparecendo');
 await (async () => { if (!(await page.$('[data-ag="flt"]'))) await page.click('[data-ag="filtros"]'); await page.click('[data-ag="flt"]'); })(); await page.click('[data-agf="limpar"]'); await page.click('[data-agf="ver"]'); await page.waitForTimeout(300);
-/* 7) calendário: contagem, carga e conflito */
+/* 7) calendário: faixas dentro do dia, conflito na Semana */
 await page.click('[data-ag="vista"][data-v="mes"]'); await page.waitForTimeout(500);
-const celula = await page.evaluate((d) => { const c = document.querySelector('.ag-c[data-v="' + d + '"]'); return c ? { n: (c.querySelector('.ag-n') || {}).innerText, cls: c.className } : null; }, dia(2));
-check(celula && celula.n === '2' && /n2/.test(celula.cls), 'mês: o dia das duas audiências mostra o selo "2" e a cor de carga média: ' + JSON.stringify(celula));
-await page.click('.ag-c[data-v="' + dia(2) + '"]'); await page.waitForTimeout(400);
+await page.evaluate((d) => { for (let k = 0; k < 3 && !document.querySelector('.ag-cd[data-v="' + d + '"]'); k++) document.querySelector('[data-ag="nav"][data-v="1"]').click(); }, dia(2)); await page.waitForTimeout(300);
+const celula = await page.evaluate((d) => { const c = document.querySelector('.ag-cd[data-v="' + d + '"]'); return c ? { n: c.querySelectorAll('.ch.au').length } : null; }, dia(2));
+check(celula && celula.n === 2, 'mês: o dia das duas audiências mostra as 2 faixas azuis dentro do próprio dia: ' + JSON.stringify(celula));
 await foto('mes');
-check(/Duas audiências em horários próximos: 13:00 e 13:30/.test(await t('#agCorpo')), 'aviso de conflito: audiências às 13:00 e 13:30 no mesmo dia');
 await page.click('[data-ag="vista"][data-v="semana"]'); await page.waitForTimeout(400);
-check(await page.evaluate(() => document.querySelectorAll('.ag-d .ag-n').length >= 1), 'semana: os dias mostram a contagem');
+await page.evaluate((d) => { for (let k = 0; k < 3 && !document.getElementById('agd-' + d); k++) document.querySelector('[data-ag="nav"][data-v="1"]').click(); }, dia(2)); await page.waitForTimeout(300);
+check(/Duas audiências em horários próximos: 13:00 e 13:30/.test(await t('#agd-' + dia(2))), 'aviso de conflito (Semana): audiências às 13:00 e 13:30 no mesmo dia');
+check(await page.evaluate((d) => document.querySelectorAll('#agd-' + d + ' .agc').length === 2, dia(2)), 'semana: o dia mostra os 2 cartões');
 /* 8) Início não conta cancelados */
 await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(700);
 check(!/Juntar planilha/.test(await t('#inicioPrazos')), 'o cartão de prazos do Início não traz o que já está concluído');

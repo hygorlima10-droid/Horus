@@ -55,13 +55,15 @@ let d = (await docs()).find(x => x.titulo === 'Contestação (teste da calculado
 check(!!d && d.data === '2026-12-07' && d.calculo && d.calculo.regime === 'cpc' && d.calculo.dias === 15 && d.calculo.data === '2026-11-12' && d.calculo.modo === 'dje', 'o prazo é salvo com a data e com os parâmetros do cálculo');
 // ficha mostra como foi contado
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(500);
-await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Contestação \(teste/.test(e.innerText)).querySelector('.agc-t').click()); await page.waitForTimeout(500);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
+await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Contestação \(teste/.test(e.innerText)).querySelector('[data-ag="det"]').click()); await page.waitForTimeout(500);
 check(/Como o prazo foi contado[\s\S]*Processo civil[\s\S]*15 dias úteis/i.test(await page.evaluate(() => document.getElementById('agdC').innerText)), 'a ficha mostra "Como o prazo foi contado"');
 await page.evaluate(() => document.querySelector('#overlayAgDet').classList.remove('show'));
 // editor: Calcular a partir da intimação num prazo existente, depois mudar a data à mão
 const idMan = (await (await api('POST', '/api/db/agenda', { tipo: 'prazo', titulo: 'Prazo manual para calcular', cliente: 'Cliente M', data: '2026-12-15', situacao: 'afazer', concluido: false, avisos: [5, 2, 1, 0], criadoEm: agora })).json()).id;
 await page.reload(); await page.waitForTimeout(3000); await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(1000);
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(500);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
 await page.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agc')).find(e => /Prazo manual para calcular/.test(e.innerText)).querySelector('[data-ag="abrir"]').click()); await page.waitForTimeout(600);
 check(await page.evaluate(() => document.getElementById('age_calc_box').style.display !== 'none'), 'no editor do prazo há "Calcular a partir da intimação"');
 await page.evaluate(() => document.querySelector('#overlayAg [data-age="calc"]').click()); await page.waitForTimeout(500);

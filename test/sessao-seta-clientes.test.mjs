@@ -64,6 +64,7 @@ check(tar && tar.tipo === 'tarefa' && tar.sessaoDe === aud.id && tar.data === di
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
 for (const v of ['lista', 'meudia']) { await page.evaluate(v => document.querySelector('[data-ag="vista"][data-v="' + v + '"]').click(), v); await page.waitForTimeout(700); }
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(700);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
 const cartao = await page.evaluate(() => document.getElementById('agCorpo').innerText.replace(/\s+/g, ' '));
 check(/Sustentação oral/.test(cartao) && /2ª Turma Cível — TJGO/.test(cartao) && /inscrição até/.test(cartao) && /Pedir inscrição para sustentação oral/.test(cartao), 'a Lista da Agenda mostra o selo "Sustentação oral", o órgão julgador, "inscrição até" e a tarefa da inscrição');
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="meudia"]').click()); await page.waitForTimeout(700);

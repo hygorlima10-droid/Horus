@@ -52,6 +52,7 @@ const ppz = await page.evaluate(() => typeof pbPrazoGrupo);
 await page.evaluate(() => document.querySelector('#overlayPb').classList.remove('show')); await page.waitForTimeout(300);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(500);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
 tx = await t('#agCorpo');
 check(/Juntar substabelecimento/.test(tx) && /Instrução e julgamento|audiência|Audiência/.test(tx) && /via publicação/.test(tx), 'a Agenda mostra os dois, marcados "via publicação"');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="publicacoes"]').click()); await page.waitForTimeout(1000);

@@ -4,7 +4,7 @@
    - junta o que você cadastra na Agenda, os prazos confirmados nas Publicações e os prazos que já existiam nas Iniciais
    - cartão "Prazos processuais" no Início e avisos no celular (5, 2 e 1 dia antes e no dia, configurável por item)
    ============================================================ */
-var agDocs = [], agOk = false, agEditKey = null, agEditTipo = 'prazo';
+var agCliqueGlobal = null, agDocs = [], agOk = false, agEditKey = null, agEditTipo = 'prazo';
 var agS = { vista: 'semana', quadro: 'urgencia', filtro: 'tudo', ref: '', mes: '', sel: '', feitos: false, escopo: 'minha', fatAb: {} };
 try{ if (localStorage.getItem('horus.agendaEscopo') === 'escritorio') agS.escopo = 'escritorio'; }catch(e){}
 var AG_PADRAO = [5, 2, 1, 0];
@@ -150,8 +150,58 @@ function agChip(i){
 }
 /* audiência que já passou e ninguém marcou como realizada: continua visível nas listas, mas não fica contando como pendência para sempre */
 function agPassada(i){ return !i.concluido && i.tipo === 'audiencia' && i.data < agHoje(); }
+
+/* ---------- regra única de contagem (Agenda enxuta, itens D e E) ----------
+   atrasado = passou o dia de agir (o "trabalhar até"; sem ele, o prazo fatal) e ainda não foi feito; a audiência que passou sem marcar "realizada" também conta.
+   hoje = é o dia de agir. O número do menu, do Início, do Resumo, do Meu dia e da Lista saem daqui. */
+function agMotivoAtraso(i, hoje){
+  if (i.concluido || i.cancelado) return '';
+  if (i.tipo === 'audiencia') return i.data < hoje ? 'aud' : '';
+  if (i.data < hoje) return i.tipo === 'prazo' ? 'venc' : 'tar';
+  if (agTemTrab(i) && i.trabalhar < hoje) return 'trab';
+  return '';
+}
+function agEhHoje(i, hoje){ if (i.concluido || i.cancelado) return false; return i.tipo === 'audiencia' ? i.data === hoje : agDataAgir(i) === hoje; }
+function agRankHoje(i, hoje){ return i.tipo === 'audiencia' ? 0 : (i.tipo === 'prazo' ? (i.data === hoje ? 1 : 2) : 3); }
+function agResumoDia(todos){
+  var hoje = agHoje(), am = pbSoma(hoje, 1), r = { hoje: hoje, am: am, venc: [], trab: [], tar: [], aud: [], atr: [], dia: [], prontas: [], amanha: [], fatAm: [] };
+  (todos || []).forEach(function(i){
+    if (i.concluido || i.cancelado) return;
+    var m = agMotivoAtraso(i, hoje);
+    if (m){ r[m].push(i); return; }
+    if (agEhHoje(i, hoje)) r.dia.push(i);
+    else if (i.tipo === 'prazo' && i.situacao === 'pronta' && i.data > hoje) r.prontas.push(i);
+    else if ((i.tipo === 'audiencia' ? i.data : agDataAgir(i)) === am) r.amanha.push(i);
+    if (i.tipo === 'prazo' && agTemTrab(i) && i.data === am) r.fatAm.push(i);
+  });
+  r.venc.sort(agOrdemAgir); r.trab.sort(agOrdemAgir); r.tar.sort(agOrdemAgir); r.aud.sort(agOrdem);
+  r.atr = r.venc.concat(r.trab, r.tar, r.aud);
+  r.dia.sort(function(a, b){ return agRankHoje(a, hoje) - agRankHoje(b, hoje) || (a.hora || '').localeCompare(b.hora || '') || agOrdemAgir(a, b); });
+  r.prontas.sort(agOrdem); r.amanha.sort(agOrdemAgir);
+  return r;
+}
+/* selo de dias do cartão compacto: diz o que está medindo (trabalho × prazo fatal) */
+function agChipCp(i){
+  if (i.cancelado || i.concluido) return agChip(i);
+  var hoje = agHoje(), m = agMotivoAtraso(i, hoje), d;
+  if (m === 'venc' || m === 'tar') return agChip(i);
+  if (m === 'aud'){ d = agDias(i.data); return { t: 'Passou há ' + (-d) + (d === -1 ? ' dia' : ' dias'), c: 'atraso' }; }
+  if (m === 'trab'){ var ut = agUteis(i.trabalhar); return { t: 'Trabalho há ' + (ut < 0 ? agUtilTxt(-ut) : (-agDias(i.trabalhar)) + (agDias(i.trabalhar) === -1 ? ' dia' : ' dias')), c: 'atraso' }; }
+  if (i.tipo === 'audiencia'){ d = agDias(i.data); return d === 0 ? { t: i.hora || 'Hoje', c: 'atraso' } : (d === 1 ? { t: 'Amanhã' + (i.hora ? ' ' + i.hora : ''), c: 'breve' } : { t: 'Em ' + d + ' dias', c: d <= 3 ? 'breve' : 'ok' }); }
+  if (i.tipo === 'prazo'){
+    if (i.situacao === 'pronta') return { t: 'Protocolar', c: 'ok' };
+    if (agTemTrab(i)){
+      if (i.trabalhar === hoje) return { t: 'Trabalhar hoje', c: 'breve' };
+      var u = agUteis(i.data); return { t: 'Fatal em ' + (u >= 1 ? agUtilTxt(u) : agDias(i.data) + ' dias'), c: u <= 1 ? 'atraso' : (u <= 3 ? 'breve' : 'ok') };
+    }
+    if (i.data === hoje) return { t: 'Vence hoje', c: 'atraso' };
+  }
+  return agChip(i);
+}
+
 function agAtualizarBadge(){
-  var n = agAbertos().filter(function(i){ return i.data <= agHoje() && !agPassada(i); }).length, e = qs('menuNAgenda'); if (e) e.textContent = n > 0 ? String(n) : '';
+  var l; try{ l = agEscopoLista(agItens()); }catch(e){ l = agItens(); }
+  var r = agResumoDia(l), n = r.atr.length + r.dia.length, e = qs('menuNAgenda'); if (e) e.textContent = n > 0 ? String(n) : '';
 }
 function agPrazosResumo(hoje, lim){
   return agAbertos().filter(function(i){ return i.data >= hoje && i.data <= lim; }).map(function(i){ return { d: i.data, h: i.hora || '', n: i.cliente || 'Sem nome', l: i.titulo, t: i.tipo, a: (i.situacao === 'pronta' ? i.avisos.filter(function(n){ return n <= 1; }) : i.avisos) }; });
@@ -161,7 +211,7 @@ function agPrazosResumo(hoje, lim){
 function agRenderInicio(){
   var el = qs('inicioPrazos'); if (!el) return;
   var hoje = agHoje(), lim = pbSoma(hoje, 7), l = agAbertos().filter(function(i){ return i.data <= lim; });
-  var atr = l.filter(function(i){ return i.data < hoje && i.tipo !== 'audiencia'; }).length;
+  var atr = agResumoDia(agEscopoLista(agItens())).atr.length;
   var sem = l.filter(function(i){ return i.data >= hoje && i.tipo !== 'audiencia'; }).length;
   var aud = l.filter(function(i){ return i.data >= hoje && i.tipo === 'audiencia'; }).length;
   l = l.filter(function(i){ return !(i.tipo === 'audiencia' && i.data < hoje); });
@@ -175,13 +225,14 @@ function agRenderInicio(){
   agRenderMeuDiaInicio();
 }
 /* cartão-atalho "Meu dia" no alto do Início: só a contagem e o placar; a lista fica na Agenda › Meu dia (sem segunda lista aqui) */
+
 function agRenderMeuDiaInicio(){
   var el = qs('inicioMeuDia'); if (!el) return;
   var pap = typeof ppPapel === 'function' ? ppPapel() : 'proprietario';
   if (pap === 'familiar' || !agOk){ el.innerHTML = ''; return; }
-  var D = agMdDados(), atrDg = D.dg.filter(function(x){ return x.atrasada; }).length, atr = D.atr.length + atrDg, dgHoje = D.dg.length - atrDg, c = function(n, t, cl){ return n ? '<span class="' + cl + '">' + n + ' ' + t + '</span>' : ''; };
-  var h1 = D.aud.length && D.aud[0].hora ? 'audiência ' + D.aud[0].hora.slice(0, 5) : '';
-  var chips = c(atr, atr === 1 ? 'atrasado' : 'atrasados', 'r') + c(D.vence.length, D.vence.length === 1 ? 'vence hoje' : 'vencem hoje', 'g') + (D.aud.length ? '<span class="a">' + (D.aud.length > 1 ? D.aud.length + ' audiências' : (h1 || '1 audiência')) + '</span>' : '') + c(D.trab.length, 'para trabalhar', 'g') + c(dgHoje, dgHoje === 1 ? 'delegada hoje' : 'delegadas hoje', 'v') + c(D.contas.length + D.din.length, 'contas e parcelas', 'a');
+  var D = agMdDados(), R = D.R, atrDg = D.dg.filter(function(x){ return x.atrasada; }).length, atr = R.atr.length + atrDg, dgHoje = D.dg.length - atrDg, c = function(n, t, cl){ return n ? '<span class="' + cl + '">' + n + ' ' + t + '</span>' : ''; };
+  var aud = R.dia.filter(function(i){ return i.tipo === 'audiencia'; }), h1 = aud.length && aud[0].hora ? 'audiência ' + aud[0].hora.slice(0, 5) : '';
+  var chips = c(atr, atr === 1 ? 'atrasado' : 'atrasados', 'r') + c(R.dia.length, 'hoje', 'g') + (aud.length ? '<span class="a">' + (aud.length > 1 ? aud.length + ' audiências' : (h1 || '1 audiência')) + '</span>' : '') + c(dgHoje, dgHoje === 1 ? 'delegada hoje' : 'delegadas hoje', 'v') + c(D.contas.length + D.din.length, 'contas e parcelas', 'a');
   el.innerHTML = '<div class="ini-card ag-cartao agm-ini"><div class="ag-cab"><span class="ag-tit">' + fvIc('check', '#17895A') + '<b>Meu dia</b></span><span class="saldo-data">' + escapeHtml(agdDiaSemana(D.hoje) + ', ' + fmtData(D.hoje).slice(0, 5)) + '</span></div>' +
     (chips ? '<div class="agm-res">' + chips + '</div>' : '<div class="saldo-data" style="margin:6px 0">Nada pedindo ação hoje.</div>') +
     (D.total ? '<div class="agm-prog"><i style="width:' + Math.round(D.feitos / D.total * 100) + '%"></i></div><div class="saldo-data" style="margin:0 0 2px">' + D.feitos + ' de ' + D.total + ' resolvidos hoje</div>' : '') +
@@ -239,11 +290,18 @@ function agFiltrados(l){
 function agMontarTela(){
   var w = qs('agWrap'); if (!w || w.getAttribute('data-ok')) return; w.setAttribute('data-ok', '1');
   w.addEventListener('input', function(e){ if (e.target && e.target.id === 'agBusca'){ agS.busca = e.target.value; var c = qs('agCorpo'); if (c) c.innerHTML = prComMemo(agCorpo); } });
-  w.addEventListener('click', function(e){
+  function agClique(e){
     if (ltS.on){ var sw = e.target.closest ? e.target.closest('.agsel') : null; if (sw){ e.preventDefault(); ltToggle(sw.getAttribute('data-k')); return; } }
     var b = e.target.closest ? e.target.closest('[data-ag]') : null; if (!b) return;
     var a = b.getAttribute('data-ag'), v = b.getAttribute('data-v'), k = b.getAttribute('data-k');
-    if (a === 'vista'){ agS.vista = v; mdLembrar('agenda', v); agRender(); }
+    if (a === 'vista'){ if (v === 'cal') v = agS.ultCal || 'mes'; agS.vista = v; if (v === 'semana' || v === 'mes') agS.ultCal = v; else if (v === 'lista' || v === 'quadro') agS.ultLista = v; mdLembrar('agenda', v); agRender(); }
+    else if (a === 'exp') agAlternarCartao(b);
+    else if (a === 'rap'){ agS.rap = v; agS.vista = 'lista'; agS.ultLista = 'lista'; mdLembrar('agenda', 'lista'); agRender(); }
+    else if (a === 'adiante'){ agS.adiante = !agS.adiante; agRender(); }
+    else if (a === 'celula'){ if (agArrastaOk()){ e.stopPropagation(); agAbrir(null, { tipo: 'tarefa', data: v }); } else agDiaAbrir(v); }
+    else if (a === 'folha') agDiaAbrir(v);
+    else if (a === 'novodia'){ e.stopPropagation(); agDiaFechar(); agAbrir(null, { tipo: 'tarefa', data: v }); }
+    else if (a === 'link'){ /* abre a sala: nada a fazer aqui */ }
     else if (a === 'filtro'){ agS.filtro = v; agRender(); }
     else if (a === 'novo') agAbrir(null);
     else if (a === 'rel'){ agS.menu = false; rptAgenda(); }
@@ -272,7 +330,9 @@ function agMontarTela(){
     else if (a === 'zap'){ var iz = agdItem(k); if (iz) agdZapAbrir(iz); }
     else if (a === 'pronta') agPronta(k);
     else if (a === 'mover') agMover(k, v);
-  });
+  }
+  w.addEventListener('click', agClique);
+  agCliqueGlobal = agClique;
   /* arrastar cartões do Quadro: por situação muda a situação; por urgência só dá para soltar em Concluído (a data não muda arrastando) */
   var dragKey = '', railFechada = null;
   function colDe(e){ return e.target && e.target.closest ? e.target.closest('[data-agcol]') : null; }
@@ -288,6 +348,16 @@ function agMontarTela(){
     if (e.target.closest('button,a,input,select,textarea,label,[data-ag],[data-pbcp]')) return;
     agdAbrir(c.getAttribute('data-agcard'));
   });
+  var calKey = '', calF = '';
+  w.addEventListener('dragstart', function(e){
+    var c = e.target.closest ? e.target.closest('.ch[draggable]') : null; if (!c) return;
+    calKey = c.getAttribute('data-k'); calF = c.getAttribute('data-f') || 'dia'; try{ e.dataTransfer.setData('text/plain', calKey); e.dataTransfer.effectAllowed = 'move'; }catch(x){}
+    c.classList.add('arrastado');
+  });
+  w.addEventListener('dragover', function(e){ var cel = calKey && e.target.closest ? e.target.closest('.ag-cd') : null; if (!cel) return; if (agPodeSoltar(calKey, calF, cel.getAttribute('data-v'))){ e.preventDefault(); cel.classList.add('drag-over'); } });
+  w.addEventListener('dragleave', function(e){ var cel = e.target.closest ? e.target.closest('.ag-cd') : null; if (cel && !cel.contains(e.relatedTarget)) cel.classList.remove('drag-over'); });
+  w.addEventListener('drop', function(e){ var cel = calKey && e.target.closest ? e.target.closest('.ag-cd') : null; if (!cel) return; e.preventDefault(); var k2 = calKey, f2 = calF; calKey = ''; cel.classList.remove('drag-over'); agSoltarDia(k2, f2, cel.getAttribute('data-v')); });
+  w.addEventListener('dragend', function(){ calKey = ''; Array.prototype.forEach.call(w.querySelectorAll('.ch.arrastado,.ag-cd.drag-over'), function(x){ x.classList.remove('arrastado', 'drag-over'); }); });
   w.addEventListener('dragend', function(){
     dragKey = ''; Array.prototype.forEach.call(w.querySelectorAll('.arrastado,.drag-over'), function(x){ x.classList.remove('arrastado', 'drag-over'); });
     if (railFechada && !agS.feitoAberto) railFechada.classList.add('recolhida'); railFechada = null;
@@ -297,7 +367,8 @@ function agMontarTela(){
   w.addEventListener('drop', function(e){ var col = colDe(e); if (!col || !dragKey) return; e.preventDefault(); var k2 = dragKey; dragKey = ''; col.classList.remove('drag-over'); railFechada = null; agSoltar(k2, col.getAttribute('data-agcol'), false); });
 }
 var AG_IC = { busca: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>', funil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>', mais: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', pontos: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>' };
-function agRender(){ return prComMemo(agRenderIn); }
+
+function agRender(){ var r = prComMemo(agRenderIn); try{ if (agS.diaFolha) agDiaDesenhar(); }catch(e){ console.error('folha do dia', e); } return r; }
 function agRenderIn(){
   agMontarTela();
   var w = qs('agWrap'); if (!w) return;
@@ -305,12 +376,13 @@ function agRenderIn(){
   if (ltS.on && (agS.vista === 'resumo' || agS.vista === 'quadro')){ ltS.on = false; ltS.sel = {}; ltBarraRemover(); }
   /* sub-abas padrão (Fase 2): Resumo, Semana, Mês, Lista e Quadro; a última usada fica lembrada */
   if (!agS.mdOk){ agS.mdOk = 1; if (agS.vista === 'semana') agS.vista = mdInicial('agenda', ['meudia', 'semana', 'mes', 'lista', 'quadro']); }
+  if (agS.vista === 'semana' || agS.vista === 'mes') agS.ultCal = agS.vista; else if (agS.vista === 'lista' || agS.vista === 'quadro') agS.ultLista = agS.vista;
   var lista = agS.vista !== 'resumo' && agS.vista !== 'meudia';
   if (agS.vista !== 'quadro' && agS.filtro === 'alvara') agS.filtro = 'tudo';
   var nf = lista ? agdFiltrosAtivos() : 0, filtrando = lista && (agS.filtro !== 'tudo' || nf > 0);
   var verBusca = lista && (agS.buscaAb === undefined ? !!agS.busca : agS.buscaAb), verFiltros = lista && (agS.filtrosAb === undefined ? filtrando : agS.filtrosAb);
   /* uma barra só: vistas à esquerda; à direita buscar, filtros, + Novo e ⋯ (Selecionar, Relatório, Importar, Calculadora de prazos) */
-  var h = '<div class="ag-barra"><div id="agSeg">' + mdBarraHtml([['resumo', 'Resumo'], ['meudia', 'Meu dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['lista', 'Lista'], ['quadro', 'Quadro']], agS.vista, function(k){ return 'data-ag="vista" data-v="' + k + '"'; }) + '</div>' +
+  var h = '<div class="ag-barra"><div id="agSeg">' + mdBarraHtml([['resumo', 'Resumo'], ['meudia', 'Meu dia'], ['cal', 'Calendário'], ['lista', 'Lista']], agAbaTopo(), function(k){ return 'data-ag="vista" data-v="' + (k === 'cal' ? (agS.ultCal || 'mes') : (k === 'lista' ? (agS.ultLista || 'lista') : k)) + '"'; }) + '</div>' +
     '<div class="ag-bar-ic">' +
     (lista ? '<button type="button" class="ag-ic' + (verBusca ? ' on' : '') + '" data-ag="busca" aria-label="Buscar" aria-pressed="' + verBusca + '">' + AG_IC.busca + '</button>' +
       '<button type="button" class="ag-ic' + (verFiltros ? ' on' : '') + (filtrando ? ' tem' : '') + '" data-ag="filtros" aria-label="Filtros' + (filtrando ? ' (ativos)' : '') + '" aria-pressed="' + verFiltros + '">' + AG_IC.funil + '</button>' : '') +
@@ -324,6 +396,18 @@ function agRenderIn(){
   h += '<div id="agCorpo">' + agCorpo() + '</div>';
   w.innerHTML = h;
 }
+
+/* ---- agrupamentos de sub-abas: Calendário (Mês | Semana) e Lista (Lista | Quadro) ---- */
+function agAbaTopo(){ var v = agS.vista; return (v === 'semana' || v === 'mes') ? 'cal' : ((v === 'lista' || v === 'quadro') ? 'lista' : v); }
+function agSubToggle(){
+  var v = agS.vista, a;
+  if (v === 'semana' || v === 'mes') a = [['mes', 'Mês'], ['semana', 'Semana']]; else if (v === 'lista' || v === 'quadro') a = [['lista', 'Lista'], ['quadro', 'Quadro']]; else return '';
+  return '<div class="segmented ag-sub" role="group" aria-label="Jeito de ver">' + a.map(function(f){ return '<button type="button" class="seg-btn' + (v === f[0] ? ' active' : '') + '" data-ag="vista" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
+}
+function agCalBarra(titulo){
+  return '<div class="ag-calbar"><div class="ag-nav"><button type="button" class="icon-btn" data-ag="nav" data-v="-1" aria-label="' + (agS.vista === 'mes' ? 'Mês anterior' : 'Semana anterior') + '">‹</button><b>' + titulo + '</b><button type="button" class="icon-btn" data-ag="nav" data-v="1" aria-label="' + (agS.vista === 'mes' ? 'Próximo mês' : 'Próxima semana') + '">›</button><button type="button" class="btn-text" data-ag="hoje">Hoje</button></div>' + agSubToggle() + '</div>';
+}
+function agFatBloco(iso, fat){ var fl = fat[iso] || []; return fl.length ? agFatPilula(iso, fl.length) + agFatLista(iso, fl) : ''; }
 function agCorpo(){
   if (agS.vista === 'resumo'){ try{ return mjPainel('agenda', mjAgenda()); }catch(e){ console.error('resumo da agenda', e); return '<div class="financeiro-vazio">Não consegui montar o resumo. As outras sub-abas continuam funcionando.</div>'; } }
   if (agS.vista === 'meudia'){ try{ return agMeuDiaHtml(); }catch(e){ console.error('meu dia', e); return '<div class="financeiro-vazio">Não consegui montar o Meu dia. As outras sub-abas continuam funcionando.</div>'; } }
@@ -374,53 +458,121 @@ function agCabDia(iso, nFat){
   var nome = PB_DIAS[pbDow(iso)]; nome = nome.charAt(0).toUpperCase() + nome.slice(1).split('-')[0];
   return '<div class="ag-dia' + (iso === agHoje() ? ' hoje' : '') + (nFat ? ' tem-fat' : '') + '" id="agd-' + iso + '"><span>' + nome + ' · ' + fmtData(iso).slice(0, 5) + (iso === agHoje() ? ' · hoje' : '') + (f ? ' · ' + escapeHtml(f) + ' (sem expediente)' : '') + (rec ? ' · recesso: prazos suspensos' : '') + '</span>' + (nFat ? agFatPilula(iso, nFat) : '') + '</div>';
 }
+
 function agVistaSemana(todos){
   var ini = agIniSemana(agS.ref), dias = [], i;
   for (i = 0; i < 7; i++) dias.push(pbSoma(ini, i));
-  var por = agPorDia(todos), fat = agFatais(todos), hoje = agHoje();
-  var h = '<div class="ag-nav"><button type="button" class="icon-btn" data-ag="nav" data-v="-1" aria-label="Semana anterior">‹</button><b>' + fmtData(dias[0]).slice(0, 5) + ' a ' + fmtData(dias[6]).slice(0, 5) + '</b><button type="button" class="icon-btn" data-ag="nav" data-v="1" aria-label="Próxima semana">›</button><button type="button" class="btn-text" data-ag="hoje">Hoje</button></div>';
-  h += '<div class="ag-sem">' + dias.map(function(d){
-    var dots = agPontos((por[d] || []).concat(fat[d] || [])) + (agNomeFeriado(d) ? '<s class="ag-p fe"></s>' : '');
-    return '<button type="button" class="ag-d' + (d === agS.sel ? ' on' : '') + (d === hoje ? ' hoje' : '') + '" data-ag="dia" data-v="' + d + '"><span>' + AG_DOW[pbDow(d)] + '</span><b>' + d.slice(8, 10) + '</b>' + agBadge(por[d]) + '<i>' + dots + '</i></button>';
+  var por = agPorDia(todos), fat = agFatais(todos), hoje = agHoje(), nAtr = agResumoDia(todos).atr.length;
+  var h = agCalBarra(fmtData(dias[0]).slice(0, 5) + ' a ' + fmtData(dias[6]).slice(0, 5));
+  if (nAtr) h += '<button type="button" class="ag-atrlink" data-ag="rap" data-v="atr">' + ico('triangle-alert', 15) + nAtr + (nAtr === 1 ? ' atrasado fora desta semana' : ' atrasados') + ' · ver ›</button>';
+  h += '<div class="ag-sem2">' + dias.map(function(d){
+    var l = por[d] || [], fer = agNomeFeriado(d), rec = !fer && pbRecesso(d) && pbDow(d) !== 0 && pbDow(d) !== 6;
+    return '<div class="ag-sdia' + (d === hoje ? ' hoje' : '') + (d < hoje ? ' pas' : '') + '" id="agd-' + d + '"><div class="ag-sd"><span>' + AG_DOW[pbDow(d)] + '</span><b>' + d.slice(8, 10) + '</b></div><div class="ag-sc">' +
+      (fer ? '<div class="ag-tag fer">' + escapeHtml(fer) + ' · sem expediente</div>' : '') + (rec ? '<div class="ag-tag rec">Recesso · prazos suspensos</div>' : '') +
+      agFatBloco(d, fat) + agConflitoHtml(l) + (l.length ? l.map(agCartao).join('') : '<div class="ag-sv">' + (fer || rec ? '' : 'Nada neste dia.') + '</div>') +
+      '<button type="button" class="ag-sadd" data-ag="novodia" data-v="' + d + '" aria-label="Novo compromisso neste dia">+ Novo neste dia</button></div></div>';
   }).join('') + '</div>';
-  var atrasados = todos.filter(function(x){ return !x.concluido && agDataAgir(x) < hoje && x.tipo !== 'audiencia'; }), passadas = todos.filter(agPassada);
-  var vazio = true;
-  if (atrasados.length){ vazio = false; h += '<div class="ag-dia atr">Atrasado</div>' + atrasados.map(agCartao).join(''); }
-  if (passadas.length){ vazio = false; h += '<div class="ag-dia atr">Audiências que passaram: foi realizada?</div>' + passadas.map(agCartao).join(''); }
-  dias.forEach(function(d){
-    var l = (por[d] || []).filter(function(x){ return !(agDataAgir(x) < hoje && !x.concluido); }), fl = fat[d] || [];
-    if (!l.length && !fl.length && !agNomeFeriado(d)) return;
-    vazio = false; h += agCabDia(d, fl.length) + agFatLista(d, fl) + agConflitoHtml(l) + l.map(agCartao).join('');
-  });
-  if (vazio) h += '<div class="financeiro-vazio">Nada na agenda nesta semana.</div>';
   return h;
 }
+
+/* faixa de um compromisso dentro do dia do calendário (texto inteiro no computador, curto no celular) */
+function agChipCal(i, modo){
+  var hoje = agHoje(), m = modo === 'fatal' ? '' : agMotivoAtraso(i, hoje), t = String(i.titulo || ''), cls, longo, curto, f = 'dia', pal = t.split(/\s+/)[0] || t;
+  if (i.tipo === 'audiencia'){ cls = 'au'; longo = (i.hora ? i.hora + ' ' : '') + (t || 'Audiência'); curto = i.hora || 'Aud.'; }
+  else if (i.tipo === 'tarefa'){ cls = 'pe'; longo = t; curto = pal; }
+  else if (modo === 'fatal'){ cls = 'pz'; longo = 'Fatal: ' + t; curto = pal; f = 'fatal'; }
+  else if (i.situacao === 'pronta' && !i.concluido){ cls = 'pr'; longo = '✓ Pronta: ' + t; curto = pal; f = 'fatal'; }
+  else if (agTemTrab(i)){ cls = 'pz'; longo = 'Trabalhar: ' + t; curto = pal; f = 'trab'; }
+  else { cls = 'pz'; longo = 'Fatal: ' + t; curto = pal; f = 'fatal'; }
+  var drag = i.fonte === 'agenda' && !i.concluido && agArrastaOk();
+  return { rank: (i.tipo === 'audiencia' ? '0' + (i.hora || '99:99') : (cls === 'pz' && f === 'fatal' ? '1' : (cls === 'pz' ? '2' : (cls === 'pr' ? '3' : '4')))) + t,
+    h: '<div class="ch ' + cls + (m ? ' atr' : '') + (i.concluido ? ' ok' : '') + '" data-ag="det" data-k="' + escapeHtml(i.key) + '" data-f="' + f + '"' + (drag ? ' draggable="true"' : '') + ' title="' + escapeHtml(longo + (i.cliente ? ' · ' + i.cliente : '')) + '"><b>' + (m ? '!' : '') + '</b><span class="l">' + escapeHtml(longo) + '</span><span class="c">' + escapeHtml(curto) + '</span></div>' };
+}
+function agArrastaOk(){ try{ return !!(window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches); }catch(e){ return false; } }
 function agVistaMes(todos){
-  var primeiro = agS.mes + '-01', ini = pbSoma(primeiro, -pbDow(primeiro)), por = agPorDia(todos), fat = agFatais(todos), hoje = agHoje(), c = '', i, d;
-  var mesTxt = AG_MESES[Number(agS.mes.slice(5, 7)) - 1];
-  mesTxt = mesTxt.charAt(0).toUpperCase() + mesTxt.slice(1) + ' ' + agS.mes.slice(0, 4);
-  c += '<div class="ag-nav"><button type="button" class="icon-btn" data-ag="nav" data-v="-1" aria-label="Mês anterior">‹</button><b>' + mesTxt + '</b><button type="button" class="icon-btn" data-ag="nav" data-v="1" aria-label="Próximo mês">›</button><button type="button" class="btn-text" data-ag="hoje">Hoje</button></div>';
-  c += '<div class="ag-mes">' + ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(function(x){ return '<div class="h">' + x + '</div>'; }).join('');
-  for (i = 0; i < 42; i++){
+  var primeiro = agS.mes + '-01', ini = pbSoma(primeiro, -pbDow(primeiro)), por = agPorDia(todos), fat = agFatais(todos), hoje = agHoje(), c = '', d, n;
+  var ult = pbSoma(agS.mes + '-' + ('0' + new Date(Date.UTC(Number(agS.mes.slice(0, 4)), Number(agS.mes.slice(5, 7)), 0)).getUTCDate()).slice(-2), 0);
+  n = Math.ceil((pbDow(primeiro) + Number(ult.slice(8))) / 7) * 7;
+  var mesTxt = AG_MESES[Number(agS.mes.slice(5, 7)) - 1]; mesTxt = mesTxt.charAt(0).toUpperCase() + mesTxt.slice(1) + ' ' + agS.mes.slice(0, 4);
+  c += agCalBarra(mesTxt);
+  c += '<div class="ag-mg">' + AG_DOW.map(function(x){ return '<div class="h"><span class="gd">' + x + '</span><span class="pq">' + x.charAt(0).toUpperCase() + '</span></div>'; }).join('');
+  for (var i = 0; i < n; i++){
     d = pbSoma(ini, i);
-    var fora = d.slice(0, 7) !== agS.mes, fer = !!agNomeFeriado(d) || pbDow(d) === 0;
-    c += '<button type="button" class="ag-c' + agCarga(por[d]) + (fora ? ' fora' : '') + (fer ? ' fer' : '') + (d === agS.sel ? ' on' : '') + (d === hoje ? ' hoje' : '') + '" data-ag="dia" data-v="' + d + '">' + Number(d.slice(8)) + agBadge(por[d]) + '<i>' + agPontos((por[d] || []).concat(fat[d] || [])) + (agNomeFeriado(d) ? '<s class="ag-p fe"></s>' : '') + '</i></button>';
+    var fora = d.slice(0, 7) !== agS.mes, fer = agNomeFeriado(d), rec = !fer && pbRecesso(d) && pbDow(d) !== 0 && pbDow(d) !== 6, chips = [];
+    (por[d] || []).forEach(function(x){ chips.push(agChipCal(x, 'agir')); });
+    (fat[d] || []).forEach(function(x){ chips.push(agChipCal(x, 'fatal')); });
+    chips.sort(function(a, b){ return a.rank.localeCompare(b.rank); });
+    c += '<div class="ag-cd' + (fora ? ' fora' : '') + (pbDow(d) === 0 || pbDow(d) === 6 ? ' fim' : '') + (fer || pbDow(d) === 0 ? ' fer' : '') + (d === hoje ? ' hoje' : '') + (d < hoje ? ' pas' : '') + '" data-ag="celula" data-v="' + d + '"><div class="ag-ct"><span class="ag-cn">' + Number(d.slice(8)) + '</span>' +
+      (fer ? '<span class="ag-tag fer">' + escapeHtml(fer) + '</span>' : '') + (rec ? '<span class="ag-tag rec">Recesso</span>' : '') +
+      '<button type="button" class="ag-cadd" data-ag="novodia" data-v="' + d + '" aria-label="Novo compromisso neste dia">+</button></div><div class="ag-cs">' +
+      chips.slice(0, 3).map(function(x){ return x.h; }).join('') + (chips.length > 3 ? '<span class="ag-mais" data-ag="folha" data-v="' + d + '">+ ' + (chips.length - 3) + ' mais</span>' : '') +
+      ((fer || rec) && !chips.length ? '<s class="ag-fb ' + (fer ? 'fer' : 'rec') + '"></s>' : '') + '</div></div>';
   }
-  c += '</div><div class="ag-leg"><span><s class="ag-p pr"></s>prazo</span><span><s class="ag-p pe"></s>tarefa</span><span><s class="ag-p au"></s>audiência</span><span><s class="ag-p fe"></s>feriado (TJGO)</span></div>';
-  var l = por[agS.sel] || [], fl = fat[agS.sel] || [];
-  c += agCabDia(agS.sel, fl.length) + agFatLista(agS.sel, fl) + agConflitoHtml(l) + (l.length || fl.length ? l.map(agCartao).join('') : '<div class="financeiro-vazio">Nada neste dia.</div>');
+  c += '</div><div class="ag-leg"><span><s class="ag-p pr"></s>prazo (fatal ou trabalhar)</span><span><s class="ag-p au"></s>audiência</span><span><s class="ag-p pe"></s>tarefa</span><span><s class="ag-p ok"></s>peça pronta</span><span><b class="ag-ex">!</b>atrasado</span></div>';
   return c;
 }
+
+/* folha do dia (toque numa célula do calendário): os cartões do dia e "Novo compromisso neste dia" */
+function agDiaAbrir(iso){
+  agS.diaFolha = iso;
+  var ov = qs('overlayAgDia');
+  if (!ov){
+    ov = document.createElement('div'); ov.className = 'overlay ag-diaov'; ov.id = 'overlayAgDia';
+    ov.innerHTML = '<div class="modal ag-folha"><div class="ag-gr"></div><div class="modal-head"><h2 id="agDiaTit"></h2><button class="icon-btn" id="agDiaX" type="button" aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="modal-body" id="agDiaCorpo"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){ if (e.target === ov || (e.target.closest && e.target.closest('#agDiaX'))){ agDiaFechar(); return; } if (agCliqueGlobal) agCliqueGlobal(e); });
+  }
+  agDiaDesenhar(); ov.classList.add('show');
+}
+function agDiaFechar(){ agS.diaFolha = ''; var ov = qs('overlayAgDia'); if (ov) ov.classList.remove('show'); }
+function agDiaDesenhar(){
+  var iso = agS.diaFolha, corpo = qs('agDiaCorpo'); if (!iso || !corpo) return;
+  var todos = agFiltrados(agEscopoLista(agItens())).sort(agOrdemAgir), por = agPorDia(todos), fat = agFatais(todos), l = por[iso] || [], fl = fat[iso] || [], fer = agNomeFeriado(iso);
+  qs('agDiaTit').textContent = agdDiaSemana(iso) + ', ' + fmtData(iso).slice(0, 5) + (iso === agHoje() ? ' · hoje' : '');
+  corpo.innerHTML = (fer ? '<div class="ag-tag fer">' + escapeHtml(fer) + ' · sem expediente</div>' : '') + agConflitoHtml(l) + (fl.length ? '<div class="ag-fatbox' + (agFatUrg(iso) ? ' urg' : '') + '">' + fl.map(agLinhaFatal).join('') + '</div>' : '') +
+    (l.length ? l.map(agCartao).join('') : '<div class="financeiro-vazio">Nada neste dia.</div>') +
+    '<button type="button" class="ag-novodia" data-ag="novodia" data-v="' + iso + '">+ Novo compromisso neste dia</button>';
+}
+/* arrastar uma faixa para outro dia muda a data (só no computador): o dia de trabalhar, o prazo fatal ou a data da tarefa/audiência, conforme a faixa */
+function agPodeSoltar(key, f, dia){
+  var i = agdItem(key); if (!i || i.fonte !== 'agenda' || i.concluido || !dia || dia < agHoje()) return false;
+  if (i.tipo === 'prazo' && f === 'trab') return dia !== i.trabalhar && dia <= i.data;
+  return dia !== i.data;
+}
+function agSoltarDia(key, f, dia){
+  if (!agPodeSoltar(key, f, dia)) return false;
+  var i = agdItem(key);
+  if (i.tipo === 'prazo' && f === 'trab') agdSalvarDoc(i, { trabalhar: dia >= i.data ? '' : dia }, 'Dia de trabalhar alterado para ' + agAbrevDia(dia) + '.', true);
+  else if (i.tipo === 'prazo'){
+    var patch = { data: dia };
+    if (!(i.trabalhar && i.trabalhar < dia)){ var auto = agAntesUteis(dia, 2); patch.trabalhar = (auto >= agHoje() && auto < dia) ? auto : ''; }
+    agdSalvarDoc(i, patch, 'Prazo fatal alterado para ' + agAbrevDia(dia) + '.', true);
+  } else agdSalvarDoc(i, { data: dia }, (i.tipo === 'audiencia' ? 'Audiência' : 'Tarefa') + ' movida para ' + agAbrevDia(dia) + '.', true);
+  return true;
+}
+
 function agVistaLista(todos){
-  var hoje = agHoje(), h = '', atr = todos.filter(function(x){ return !x.concluido && agDataAgir(x) < hoje && x.tipo !== 'audiencia'; }), futuros = todos.filter(function(x){ return !x.concluido && !(agDataAgir(x) < hoje); }), feitos = todos.filter(function(x){ return x.concluido; }).sort(function(a, b){ return agOrdem(b, a); });
-  if (atr.length) h += '<div class="ag-dia atr">Atrasado</div>' + atr.map(agCartao).join('');
-  var pas = todos.filter(agPassada);
-  if (pas.length) h += '<div class="ag-dia atr">Audiências que passaram: foi realizada?</div>' + pas.map(agCartao).join('');
-  var ult = '';
-  futuros.slice(0, 80).forEach(function(i){ var dg = agDataAgir(i); if (dg !== ult){ ult = dg; h += agCabDia(dg) + agConflitoHtml(futuros.filter(function(x){ return agDataAgir(x) === dg; })); } h += agCartao(i); });
-  if (futuros.length > 80) h += '<div class="saldo-data">Mostrando os 80 primeiros. Use o mês ou a semana para ver os demais.</div>';
-  if ((agS.sit || 'abertos') !== 'abertos' && feitos.length) h += '<div class="ag-dia">Concluídos e cancelados</div>' + feitos.slice(0, 30).map(agCartao).join('');
-  if (!atr.length && !pas.length && !futuros.length && !((agS.sit || 'abertos') !== 'abertos' && feitos.length)) h += '<div class="financeiro-vazio">Nada na agenda. Toque em “Novo compromisso” ou confirme prazos nas Publicações.</div>';
+  var hoje = agHoje(), R = agResumoDia(todos), am = R.am, fimSem = pbSoma(hoje, 7), rap = agS.rap || 'tudo', fat = agFatais(todos), h = '';
+  var abertos = todos.filter(function(x){ return !x.concluido; }), feitos = todos.filter(function(x){ return x.concluido; }).sort(function(a, b){ return agOrdem(b, a); });
+  var amL = [], esta = [], adiante = [];
+  abertos.forEach(function(i){
+    if (agMotivoAtraso(i, hoje) || agEhHoje(i, hoje)) return;
+    var dg = agDataAgir(i); (dg === am ? amL : (dg <= fimSem ? esta : adiante)).push(i);
+  });
+  var nSem = R.dia.length + amL.length + esta.length;
+  h += '<div class="ag-calbar"><div class="ag-rap">' + [['tudo', 'Tudo', ''], ['atr', 'Atrasados', R.atr.length], ['hoje', 'Hoje', R.dia.length], ['sem', '7 dias', nSem]].map(function(c){ return '<button type="button" class="ag-f' + (rap === c[0] ? ' on' : '') + '" data-ag="rap" data-v="' + c[0] + '">' + c[1] + (c[2] !== '' ? ' <small>' + c[2] + '</small>' : '') + '</button>'; }).join('') + '</div>' + agSubToggle() + '</div>';
+  var dias = function(l){ var ult = '', s = ''; l.forEach(function(i){ var dg = agDataAgir(i); if (dg !== ult){ ult = dg; var nf = (fat[dg] || []).length; s += agCabDia(dg, nf) + agFatLista(dg, fat[dg] || []) + agConflitoHtml(l.filter(function(x){ return agDataAgir(x) === dg; })); } s += agCartao(i); }); return s; };
+  if (rap === 'tudo' || rap === 'atr') h += agFaixa('atr', 'Atrasado', R.atr.length, agAtrasadoHtml(R));
+  if (rap === 'tudo' || rap === 'hoje' || rap === 'sem') h += agFaixa('hoje', 'Hoje · ' + escapeHtml(agAbrevDia(hoje)), R.dia.length + (fat[hoje] || []).length, agFatBloco(hoje, fat) + agConflitoHtml(R.dia) + R.dia.map(agCartao).join(''));
+  if (rap === 'tudo' || rap === 'sem') h += agFaixa('am', 'Amanhã · ' + escapeHtml(agAbrevDia(am)), amL.length + (fat[am] || []).length, agFatBloco(am, fat) + agConflitoHtml(amL) + amL.map(agCartao).join(''));
+  if (rap === 'tudo' || rap === 'sem') h += agFaixa('sem', 'Próximos 7 dias', esta.length, dias(esta));
+  if (rap === 'tudo' && adiante.length){
+    h += '<button type="button" class="agb adi" data-ag="adiante" aria-expanded="' + !!agS.adiante + '"><span>Mais adiante</span><em>' + adiante.length + ' ' + (agS.adiante ? '▴' : '›') + '</em></button>';
+    if (agS.adiante){ h += dias(adiante.slice(0, 80)); if (adiante.length > 80) h += '<div class="saldo-data">Mostrando os 80 primeiros. Use o calendário para ver os demais.</div>'; }
+  }
+  if ((agS.sit || 'abertos') !== 'abertos' && feitos.length) h += '<div class="agb am"><span>Concluídos e cancelados</span><em>' + feitos.length + '</em></div>' + feitos.slice(0, 30).map(agCartao).join('');
+  if (!abertos.length && !((agS.sit || 'abertos') !== 'abertos' && feitos.length)) h += '<div class="financeiro-vazio">Nada na agenda. Toque em “Novo compromisso” ou confirme prazos nas Publicações.</div>';
+  else if (rap !== 'tudo' && !(rap === 'atr' ? R.atr.length : (rap === 'hoje' ? R.dia.length : nSem))) h += '<div class="financeiro-vazio">Nada aqui. Toque em “Tudo” para ver o resto.</div>';
   return h;
 }
 function agTipoLinha(i){
@@ -441,13 +593,15 @@ function agDatasPrazo(i){
   return h + '<div class="f"' + (tem || i.situacao === 'pronta' ? '' : ' style="grid-column:1/3"') + '><small>Prazo fatal</small><b>' + escapeHtml(agAbrevDia(i.data)) + '</b><em>' + escapeHtml(fe) + '</em></div></div>';
 }
 /* atalhos do cartão: peça pronta / protocolar, adiar, editar, WhatsApp (e "Entrar na sala" nas audiências online) */
+
 function agAcoesCartao(i){
-  if (i.concluido) return '';
   var k = escapeHtml(i.key), b = '';
+  if (i.concluido) return '<div class="acx"><button type="button" data-ag="det" data-k="' + k + '">Detalhes</button></div>';
   if (i.tipo === 'audiencia' && /^https?:\/\//i.test(i.link || '')) b += '<a class="pri" data-ag="link" href="' + escapeHtml(i.link) + '" target="_blank" rel="noopener noreferrer">Entrar na sala ↗</a>';
   if (i.fonte === 'agenda' && i.tipo === 'prazo') b += i.situacao === 'pronta' ? '<button type="button" class="vd" data-ag="concluir" data-k="' + k + '">Protocolar</button>' : '<button type="button" class="vd" data-ag="pronta" data-k="' + k + '">' + ico('check') + 'Peça pronta</button>';
   b += '<button type="button" data-ag="adiar" data-k="' + k + '">' + ico('clock') + 'Adiar' + ico('chevron-down', 14).replace('class="ico"', 'class="ico ico-d"') + '</button>';
   b += i.fonte === 'agenda' ? '<button type="button" data-ag="abrir" data-k="' + k + '">' + ico('pencil') + 'Editar</button>' : '<button type="button" data-ag="acao" data-k="' + k + '">' + ico('pencil') + 'Abrir na Iniciais</button>';
+  b += '<button type="button" data-ag="det" data-k="' + k + '">Detalhes</button>';
   b += '<button type="button" data-ag="zap" data-k="' + k + '" aria-label="Mensagem de WhatsApp" title="WhatsApp">' + icWhats(20) + '</button>';
   return '<div class="acx">' + b + '</div>';
 }
@@ -461,8 +615,26 @@ function agPronta(key){
   var i = agdItem(key); if (!i || i.fonte !== 'agenda' || i.tipo !== 'prazo' || i.concluido) return;
   agdSalvarDoc(i, { situacao: 'pronta', prontaEm: agHoje(), prontaPor: esS.eu ? esS.eu.nome : '' }, 'Peça pronta. Falta protocolar.', true);
 }
+
+/* segunda linha do cartão compacto: cliente + o que importa (fatal, hora, sala) */
+function agSubCp(i){
+  var p = [], d = i.doc || {}, hoje = agHoje();
+  if (i.cliente) p.push(escapeHtml(i.cliente));
+  if (i.tipo === 'prazo'){
+    if (i.situacao === 'pronta' && !i.concluido) p.push('<b class="agm-ok">pronta ' + ico('check', 13) + (i.prontaPor ? ' por ' + escapeHtml(String(i.prontaPor).split(' ')[0]) : '') + '</b>');
+    p.push(i.data === hoje ? 'prazo fatal hoje' : 'fatal ' + escapeHtml(agAbrevDia(i.data)));
+  } else if (i.tipo === 'audiencia'){
+    var ss = d.sessao || null;
+    if (ss && ss.orgao) p.push(escapeHtml(ss.orgao));
+    if (ss && ss.sustentar && ss.inscAte) p.push(ss.inscFeita ? 'inscrição feita ' + ico('check', 13) : 'inscrição até ' + escapeHtml(fmtData(ss.inscAte).slice(0, 5) + (ss.inscHora ? ' ' + ss.inscHora : '')));
+    if (i.modalidade) p.push(escapeHtml(AG_MODAL[i.modalidade] || i.modalidade).toLowerCase());
+    if (i.local) p.push(ico('map-pin', 13) + escapeHtml(i.local));
+    if (!i.concluido && /^https?:\/\//i.test(i.link || '')) p.push('<a class="agc-sala" data-ag="link" href="' + escapeHtml(i.link) + '" target="_blank" rel="noopener noreferrer">Entrar na sala ↗</a>');
+  } else p.push('tarefa');
+  return p.join(' · ');
+}
 function agCartao(i){
-  var c = agChip(i), cls = i.concluido ? 'ok' : (i.situacao === 'pronta' ? 'pronta' : (i.tipo === 'audiencia' ? 'au' : (i.tipo === 'tarefa' ? 'pe' : 'pr'))), k = escapeHtml(i.key), d = i.doc || {}, tags = '', aberto = !i.concluido && i.tipo === 'prazo';
+  var c = agChipCp(i), cls = i.concluido ? 'ok' : (i.situacao === 'pronta' ? 'pronta' : (i.tipo === 'audiencia' ? 'au' : (i.tipo === 'tarefa' ? 'pe' : 'pr'))), k = escapeHtml(i.key), d = i.doc || {}, tags = '', aberto = !i.concluido && i.tipo === 'prazo';
   if (i.situacao === 'elaboracao') tags += '<span class="pb-tg pz">Em andamento</span>';
   if (i.situacao === 'pronta' && !i.concluido) tags += '<span class="pb-tg ok">Peça pronta</span>';
   if (/alta/i.test(d.prioridade || '')) tags += '<span class="pb-tg pz">Prioridade alta</span>';
@@ -474,37 +646,27 @@ function agCartao(i){
   if (i.concluido && !i.cancelado && i.tipo === 'prazo' && i.protocoladoEm) tags += '<span class="pb-tg ok">Protocolada em ' + escapeHtml(fmtData(i.protocoladoEm)) + '</span>';
   if (i.tipo === 'tarefa' && d.compartilhada === true) tags += '<span class="pb-tg nv">compartilhada</span>';
   if (i.tipo === 'tarefa' && d.repete) tags += '<span class="pb-tg nv">↻ ' + escapeHtml(rpTexto(d.repete)) + '</span>';
-  if (esS.eu && i.tipo !== 'tarefa' && i.fonte !== 'alvara' && !agRespChaves(i).length && !d.respNome) tags += '<span class="pb-tg">sem responsável</span>';
+  if (esS.eu && agS.escopo === 'escritorio' && i.tipo !== 'tarefa' && i.fonte !== 'alvara' && !agRespChaves(i).length && !d.respNome) tags += '<span class="pb-tg">sem responsável</span>';   /* só aparece quando se olha o escritório todo (na "Minha agenda" seria ruído) */
   if (i.concluido && !i.cancelado && d.concluidoPor) tags += '<span class="pb-tg ok">por ' + escapeHtml(String(d.concluidoPor).split(' ')[0]) + '</span>';
   if (esS.eu) tags += agRespAvatares(i, 3) + agProcAvatares(i);
   else (Array.isArray(d.responsaveis) ? d.responsaveis : []).slice(0, 3).forEach(function(n){ tags += '<span class="agc-av" title="' + escapeHtml(n) + '">' + escapeHtml(agdSigla(n)) + '</span>'; });
-  var ok = agBotaoOk(i);
-  return ltEnvolver(i, '<div class="agc ' + cls + '" data-ag="det" data-k="' + k + '"><div style="min-width:0"><div class="agc-top"><span>' + escapeHtml(aberto ? 'Prazo' : agTipoLinha(i)) + '</span><span class="est est-' + c.c + '">' + escapeHtml(c.t) + '</span></div><div class="agc-t">' + escapeHtml(i.titulo) + '</div>' +
-    (i.cliente ? '<div class="agc-s">' + escapeHtml(i.cliente) + '</div>' : '') +
-    (i.tipo === 'audiencia' && i.local ? '<div class="agc-s">' + ico('map-pin', 14) + escapeHtml(i.local) + '</div>' : '') +
-    (i.tipo === 'audiencia' && d.sessao && (d.sessao.orgao || (d.sessao.sustentar && d.sessao.inscAte)) ? '<div class="agc-s">' + escapeHtml([d.sessao.orgao, d.sessao.sustentar && d.sessao.inscAte ? (d.sessao.inscFeita ? 'inscrição feita' : 'inscrição até ' + fmtData(d.sessao.inscAte).slice(0, 5) + (d.sessao.inscHora ? ' ' + d.sessao.inscHora : '')) : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
-    (i.processo ? '<div class="agc-n"><span>' + escapeHtml(i.processo) + '</span><button type="button" class="agc-cp" data-ag="copiar" data-n="' + escapeHtml(i.processo) + '" aria-label="Copiar o número do processo" title="Copiar o número">' + AGD_COPIA + '</button></div>' : '') +
-    (aberto ? agDatasPrazo(i) : '') + '<div class="agc-tg">' + tags + '</div>' + agAcoesCartao(i) + '</div>' + ok + '</div>');
+  var ext = (i.processo ? '<div class="agc-n"><span>' + escapeHtml(i.processo) + '</span><button type="button" class="agc-cp" data-ag="copiar" data-n="' + escapeHtml(i.processo) + '" aria-label="Copiar o número do processo" title="Copiar o número">' + AGD_COPIA + '</button></div>' : '') +
+    (i.tipo === 'audiencia' && d.sessao && (d.sessao.orgao || (d.sessao.sustentar && d.sessao.inscAte)) ? '<div class="agc-s">' + escapeHtml([d.sessao.orgao, d.sessao.sustentar && d.sessao.inscAte ? (d.sessao.inscFeita ? 'inscrição feita' : 'inscrição até ' + fmtData(d.sessao.inscAte).slice(0, 5) + (d.sessao.inscHora ? ' ' + d.sessao.inscHora : '')) : ''].filter(Boolean).join(' · ')) + '</div>' : '');
+  return ltEnvolver(i, '<div class="agc cp ' + cls + (agS.aberto === i.key ? ' aberto' : '') + '" data-ag="exp" data-k="' + k + '"><div style="min-width:0"><div class="agc-t">' + escapeHtml(i.titulo) + '</div><div class="agc-s">' + agSubCp(i) + '</div></div>' +
+    '<span class="est est-' + c.c + ' agc-chip">' + escapeHtml(c.t) + '</span>' + agBotaoOk(i) +
+    '<div class="agc-x"><div class="agc-tipo">' + escapeHtml(aberto ? 'Prazo' : agTipoLinha(i)) + '</div>' + ext + (aberto ? agDatasPrazo(i) : '') + '<div class="agc-tg">' + tags + '</div>' + agAcoesCartao(i) + '</div></div>');
+}
+/* toca no cartão compacto: abre (só um por vez) mostrando datas e ações; tocar de novo fecha */
+function agAlternarCartao(c){
+  var k = c.getAttribute('data-k'), ja = c.classList.contains('aberto');
+  Array.prototype.forEach.call(document.querySelectorAll('.agc.cp.aberto'), function(x){ x.classList.remove('aberto'); });
+  if (!ja) c.classList.add('aberto');
+  agS.aberto = ja ? '' : k;
 }
 
 /* ---------- Meu dia: só o que pede ação hoje ---------- */
-function agMiniSub(i){
-  var p = [], hoje = agHoje();
-  if (i.cliente) p.push(escapeHtml(i.cliente));
-  if (i.tipo === 'prazo'){
-    if (i.situacao === 'pronta') p.push('<b class="agm-ok">peça pronta ' + ico('check', 13) + (i.prontaPor ? ' por ' + escapeHtml(String(i.prontaPor).split(' ')[0]) : '') + '</b>');
-    else if (agTemTrab(i)) p.push('trabalhar até ' + (i.trabalhar < hoje ? '<b class="agm-at">' + escapeHtml(agAbrevDia(i.trabalhar)) + '</b>' : escapeHtml(agAbrevDia(i.trabalhar))));
-    p.push(i.data === hoje ? 'prazo fatal hoje' : 'fatal ' + escapeHtml(agAbrevDia(i.data)));
-  } else if (i.tipo === 'audiencia'){ var ss = (i.doc && i.doc.sessao) || null; if (ss && ss.orgao) p.push(escapeHtml(ss.orgao)); if (ss && ss.sustentar && ss.inscAte) p.push(ss.inscFeita ? 'inscrição feita ' + ico('check', 13) : 'inscrição até ' + escapeHtml(fmtData(ss.inscAte).slice(0, 5) + (ss.inscHora ? ' ' + ss.inscHora : ''))); if (i.modalidade) p.push(escapeHtml(AG_MODAL[i.modalidade] || i.modalidade).toLowerCase()); if (i.local) p.push(ico('map-pin', 13) + escapeHtml(i.local)); }
-  else if (i.tipo === 'tarefa') p.push('tarefa');
-  return p.join(' · ');
-}
-function agMini(i){
-  var hoje = agHoje(), c = agChip(i), cls = i.concluido ? 'ok' : (i.situacao === 'pronta' ? 'pronta' : (i.tipo === 'audiencia' ? 'au' : (i.tipo === 'tarefa' ? 'pe' : 'pr')));
-  if (agTemTrab(i) && i.trabalhar < hoje && i.data >= hoje) c = { t: 'Trabalho atrasado', c: 'atraso' };
-  var lab = i.tipo === 'audiencia' ? 'Audiência' + (i.hora ? ' · ' + i.hora : '') : (i.tipo === 'tarefa' ? 'Tarefa' : 'Prazo');
-  return ltEnvolver(i, '<div class="agc ' + cls + '" data-ag="det" data-k="' + escapeHtml(i.key) + '"><div style="min-width:0"><div class="agc-top"><span>' + escapeHtml(lab) + '</span><span class="est est-' + c.c + '">' + escapeHtml(c.t) + '</span></div><div class="agc-t">' + escapeHtml(i.titulo) + '</div><div class="agc-s">' + agMiniSub(i) + '</div>' + agAcoesCartao(i) + '</div>' + agBotaoOk(i) + '</div>');
-}
+
+function agMini(i){ return agCartao(i); }
 /* ---- Meu dia: o que vem de outras abas (Delegadas, contas fixas, dinheiro). O Meu dia só LÊ essas abas e oferece o botão de resolver; não guarda nada seu. ---- */
 function agMdRefazer(){ try{ if (activeTab === 'agenda' && agS.vista === 'meudia') agRender(); agRenderInicio(); }catch(e){ console.error('meu dia', e); } }
 function agMdMinha(){ return !esS.eu || agS.escopo === 'minha' || !(typeof ppDono === 'function' && ppDono()); }
@@ -545,23 +707,18 @@ function agMdFeitosExtras(){
   }catch(e){}
   return n;
 }
+
 function agMdDados(){
-  var hoje = agHoje(), am = pbSoma(hoje, 1), todos = agEscopoLista(agItens()), ab = todos.filter(function(i){ return !i.concluido; });
-  var D = { hoje: hoje, am: am };
-  D.aud = ab.filter(function(i){ return i.tipo === 'audiencia' && i.data === hoje; }).sort(function(a, b){ return (a.hora || '').localeCompare(b.hora || ''); });
-  D.vence = ab.filter(function(i){ return i.tipo === 'prazo' && i.data === hoje; });
-  D.prontas = ab.filter(function(i){ return i.tipo === 'prazo' && i.situacao === 'pronta' && i.data > hoje; }).sort(agOrdem);
-  D.trab = ab.filter(function(i){ return i.tipo !== 'audiencia' && agDataAgir(i) === hoje && !(i.tipo === 'prazo' && i.data === hoje); }).sort(agOrdemAgir);
-  D.atr = ab.filter(function(i){ return i.tipo !== 'audiencia' && agDataAgir(i) < hoje; }).sort(agOrdemAgir);
-  D.amanha = ab.filter(function(i){ return (i.tipo === 'audiencia' ? i.data : agDataAgir(i)) === am; }).concat(ab.filter(function(i){ return agTemTrab(i) && i.data === am; })).sort(agOrdemAgir);
+  var hoje = agHoje(), todos = agEscopoLista(agItens()), R = agResumoDia(todos), D = { R: R, hoje: hoje, am: R.am };
   D.dg = agMdDelegadas(); D.contas = agMdContas(); D.din = agMdDinheiro();
   D.feitos = todos.filter(function(i){ var d = i.doc || {}; return (i.concluido && !i.cancelado && d.concluidoEm === hoje) || (i.situacao === 'pronta' && !i.concluido && i.prontaEm === hoje); }).length + agMdFeitosExtras();
-  D.abertosHoje = D.aud.length + D.vence.length + D.trab.length + D.atr.length + D.dg.length + D.contas.length + D.din.length;
+  D.abertosHoje = R.dia.length + R.atr.length + D.dg.length + D.contas.length + D.din.length;
   D.total = D.feitos + D.abertosHoje;
   return D;
 }
+
 function agMdLinha(cls, rot, est, titulo, sub, btn){
-  return '<div class="agc ' + cls + '"><div style="min-width:0"><div class="agc-top"><span>' + rot + '</span>' + (est ? '<span class="est est-' + est[1] + '">' + escapeHtml(est[0]) + '</span>' : '') + '</div><div class="agc-t">' + escapeHtml(titulo) + '</div><div class="agc-s">' + sub + '</div></div>' + btn + '</div>';
+  return '<div class="agc cp ' + cls + '"><div style="min-width:0"><div class="agc-t">' + escapeHtml(titulo) + '</div><div class="agc-s"><b>' + rot + '</b>' + (sub ? ' · ' + sub : '') + '</div></div>' + (est ? '<span class="est est-' + est[1] + ' agc-chip">' + escapeHtml(est[0]) + '</span>' : '<span></span>') + btn + '</div>';
 }
 function agMdBtn(a, rot, attrs){ return '<button type="button" class="agc-ok" data-agmd="' + a + '" ' + attrs + ' aria-label="' + rot + '" title="' + rot + '">' + ico('check', 18) + '</button>'; }
 function agMdEstData(iso){
@@ -580,19 +737,25 @@ function agMdDinheiroHtml(it){
   var atr = it.data < agHoje();
   return agMdLinha('au', 'A receber', atr ? ['Atrasado', 'atraso'] : ['Hoje', 'breve'], (it.cliente || 'Sem nome') + ' · ' + fmtMoeda(it.valor), escapeHtml(it.label || 'Parcela') + ' · ' + (atr ? 'venceu em ' : 'vence em ') + escapeHtml(fmtData(it.data)), agMdBtn('receber', 'Registrar o recebimento', 'data-ch="' + escapeHtml(it.chave) + '"'));
 }
+
+/* faixa colorida com a contagem (some se estiver vazia) */
+function agFaixa(cl, tit, n, corpo){ return n ? '<div class="agb ' + cl + '"><span>' + tit + '</span><em>' + n + '</em></div>' + corpo : ''; }
+/* o bloco Atrasado separa o que mudou de natureza: prazo vencido, trabalho atrasado, tarefa atrasada e audiência que passou (foi realizada?) */
+function agAtrasadoHtml(R){
+  var grupos = [[R.venc, 'Prazo vencido'], [R.trab, 'Trabalho atrasado (o prazo fatal ainda não chegou)'], [R.tar, 'Tarefas atrasadas'], [R.aud, 'Audiências que passaram: foi realizada?']], n = grupos.filter(function(g){ return g[0].length; }).length;
+  return grupos.map(function(g){ return g[0].length ? (n > 1 || g[0] === R.aud ? '<div class="agb-sub">' + g[1] + ' · ' + g[0].length + '</div>' : '') + g[0].map(agCartao).join('') : ''; }).join('');
+}
 function agMeuDiaHtml(){
-  var D = agMdDados(), hoje = D.hoje, am = D.am, aud = D.aud, vence = D.vence, prontas = D.prontas, trab = D.trab, atr = D.atr, amanha = D.amanha, feitos = D.feitos, abertosHoje = D.abertosHoje, total = D.total;
+  var D = agMdDados(), R = D.R, am = D.am, hoje = D.hoje;
   var chip = function(n, txt, cl){ return n ? '<span class="' + cl + '">' + n + ' ' + txt + '</span>' : ''; };
   var h = '<div class="agm-h"><b>' + escapeHtml(agdDiaSemana(hoje) + ', ' + fmtData(hoje).slice(0, 5)) + '</b><small>hoje</small></div>' +
-    '<div class="agm-res">' + chip(aud.length, aud.length === 1 ? 'audiência' : 'audiências', 'a') + chip(vence.length, vence.length === 1 ? 'vence hoje' : 'vencem hoje', 'r') + chip(trab.length, 'para trabalhar', 'g') + chip(atr.length, atr.length === 1 ? 'atrasado' : 'atrasados', 'r') + chip(prontas.length, prontas.length === 1 ? 'peça pronta' : 'peças prontas', 'v') + chip(D.dg.length, D.dg.length === 1 ? 'delegada' : 'delegadas', 'g') + chip(D.contas.length + D.din.length, 'contas e parcelas', 'a') + '</div>';
-  if (total) h += '<div class="agm-prog"><i style="width:' + Math.round(feitos / total * 100) + '%"></i></div><div class="saldo-data" style="margin:0 0 4px">' + feitos + ' de ' + total + ' resolvidos hoje</div>';
-  var sec = function(cl, tit, l, nota){ return l.length ? '<div class="agm-sec ' + cl + '"><span>' + tit + '</span><small>' + (nota || l.length) + '</small></div>' + l.map(agMini).join('') : ''; };
-  h += sec('a', 'Audiência hoje', aud) + sec('r', 'Vence hoje', vence, 'falta protocolar') + sec('v', 'Peça pronta · conferir e protocolar', prontas) + sec('g', 'Para trabalhar hoje', trab) + sec('r', 'Atrasado', atr);
-  var sx = function(cl, tit, l, f){ return l.length ? '<div class="agm-sec ' + cl + '"><span>' + tit + '</span><small>' + l.length + '</small></div>' + l.map(f).join('') : ''; };
-  h += sx('g', agMdMinha() ? 'Delegadas a mim' : 'Delegadas (escritório)', D.dg, agMdDelegadaHtml) + sx('a', 'Contas fixas · vencem em até 2 dias', D.contas, agMdContaHtml) + sx('v', 'Dinheiro a receber · vencido ou de hoje', D.din, agMdDinheiroHtml);
-  if (!abertosHoje && !prontas.length) h += '<div class="financeiro-vazio">Nada pedindo ação hoje.</div>';
-  if (amanha.length) h += '<div class="agm-sec"><span>Amanhã · ' + escapeHtml(agdDiaSemana(am).toLowerCase() + ' ' + fmtData(am).slice(0, 5)) + '</span><small>' + amanha.length + '</small></div>' + amanha.slice(0, 6).map(function(i){ var f = i.tipo === 'prazo' && i.data === am && agTemTrab(i); return '<div class="agm-am" data-ag="det" data-k="' + escapeHtml(i.key) + '"><span>' + (f ? ico('flag', 14) + 'Vence: ' : (i.tipo === 'prazo' ? 'Trabalhar: ' : (i.tipo === 'audiencia' ? 'Audiência' + (i.hora ? ' ' + escapeHtml(i.hora) : '') + ': ' : ''))) + escapeHtml(i.titulo) + '</span><span>' + escapeHtml(i.cliente || '') + '</span></div>'; }).join('') + (amanha.length > 6 ? '<div class="saldo-data">e mais ' + (amanha.length - 6) + '</div>' : '');
-  return h;
+    '<div class="agm-res">' + chip(R.atr.length, R.atr.length === 1 ? 'atrasado' : 'atrasados', 'r') + chip(R.dia.length, 'hoje', 'g') + chip(R.prontas.length, R.prontas.length === 1 ? 'peça pronta' : 'peças prontas', 'v') + chip(D.dg.length, D.dg.length === 1 ? 'delegada' : 'delegadas', 'g') + chip(D.contas.length + D.din.length, 'contas e parcelas', 'a') + chip(R.amanha.length, 'amanhã', 'n') + '</div>';
+  if (D.total) h += '<div class="agm-prog"><i style="width:' + Math.round(D.feitos / D.total * 100) + '%"></i></div><div class="saldo-data" style="margin:0 0 4px">' + D.feitos + ' de ' + D.total + ' resolvidos hoje</div>';
+  h += agFaixa('atr', 'Atrasado', R.atr.length, agAtrasadoHtml(R)) + agFaixa('hoje', 'Hoje', R.dia.length, R.dia.map(agCartao).join('')) + agFaixa('pr', 'Peça pronta · conferir e protocolar', R.prontas.length, R.prontas.map(agCartao).join(''));
+  h += agFaixa('dg', agMdMinha() ? 'Delegadas a mim' : 'Delegadas (escritório)', D.dg.length, D.dg.map(agMdDelegadaHtml).join('')) + agFaixa('ct', 'Contas fixas · vencem em até 2 dias', D.contas.length, D.contas.map(agMdContaHtml).join('')) + agFaixa('din', 'Dinheiro a receber · vencido ou de hoje', D.din.length, D.din.map(agMdDinheiroHtml).join(''));
+  if (!D.abertosHoje && !R.prontas.length) h += '<div class="financeiro-vazio">Nada pedindo ação hoje.</div>';
+  if (R.amanha.length || R.fatAm.length) h += agFaixa('am', 'Amanhã · ' + escapeHtml(agdDiaSemana(am).toLowerCase() + ' ' + fmtData(am).slice(0, 5)), R.amanha.length + R.fatAm.length, R.amanha.map(agCartao).join('') + (R.fatAm.length ? '<div class="agb-sub">Vencem amanhã (o trabalho é antes) · ' + R.fatAm.length + '</div><div class="ag-fatbox urg">' + R.fatAm.map(agLinhaFatal).join('') + '</div>' : ''));
+  return h + '<div class="agb-mais"><button type="button" class="btn-text" data-ag="vista" data-v="lista">Ver tudo na Lista ›</button></div>';
 }
 
 /* ---------- Quadro (Kanban geral: prazos, audiências, tarefas, prazos das Iniciais e previsões dos Alvarás) ---------- */
@@ -657,7 +820,7 @@ function agSoltar(key, ck, teste){
   agdSituacao(i, alvo); return true;
 }
 function agVistaQuadro(todos){
-  var cols = agColunas(todos), h = '<div class="pb-seg-lin"><div class="segmented" id="agModo">' + [['urgencia', 'Por urgência'], ['situacao', 'Por situação']].map(function(f){ return '<button type="button" class="seg-btn' + (agS.quadro === f[0] ? ' active' : '') + '" data-ag="modo" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div></div>';
+  var cols = agColunas(todos), h = '<div class="ag-calbar">' + agSubToggle() + '</div><div class="pb-seg-lin"><div class="segmented" id="agModo">' + [['urgencia', 'Por urgência'], ['situacao', 'Por situação']].map(function(f){ return '<button type="button" class="seg-btn' + (agS.quadro === f[0] ? ' active' : '') + '" data-ag="modo" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div></div>';
   h = h.replace(/<\/div><\/div>$/, '</div>' + infoHtml((agS.quadro === 'situacao' ? 'Arraste um cartão entre as colunas para mudar a situação (A fazer, Em andamento, Peça pronta, Concluído).' : 'Arraste um cartão para Concluído para marcar como feito. Para mudar a data de um prazo, use “Adiar”.')) + '</div>');
   h += '<div class="kanban-wrap ag-quadro">' + cols.map(function(c){
     var rail = agS.quadro !== 'situacao' && c.k === 'feito';
@@ -1095,7 +1258,33 @@ function agRevClique(a){
     '.ag-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:var(--t1);color:var(--ink-soft);font-weight:600}.ag-leg span{display:inline-flex;align-items:center;gap:5px}' +
     '.ag-dia{font-size:var(--t2);font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.5px;margin:6px 4px 0}.ag-dia.atr{color:var(--urgente)}.ag-dia.hoje{color:var(--accent)}' +
     '.ag-it{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px 14px 12px 17px;position:relative;overflow:hidden;box-shadow:var(--shadow-sm,0 1px 3px rgba(0,0,0,.06))}.ag-it:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ag-c,#C4C4CB)}' +
-    '.ag-it.pr{--ag-c:var(--urgente)}.ag-it.au{--ag-c:var(--info)}.ag-it.pe{--ag-c:var(--c-gold,#C98500)}.ag-it.ok{--ag-c:var(--success);opacity:.7}';
+    '.ag-it.pr{--ag-c:var(--urgente)}.ag-it.au{--ag-c:var(--info)}.ag-it.pe{--ag-c:var(--c-gold,#C98500)}.ag-it.ok{--ag-c:var(--success);opacity:.7}' +
+    /* ===== agenda enxuta: faixas, cartão compacto, calendário grande ===== */
+    '.agb{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 2px 6px;padding:7px 12px;border-radius:12px;font-size:var(--t2);font-weight:800;letter-spacing:.2px;border:0;width:calc(100% - 4px);font-family:inherit;text-align:left}.agb em{font-style:normal;min-width:22px;height:22px;line-height:22px;border-radius:11px;text-align:center;padding:0 6px;font-size:var(--t1);background:rgba(0,0,0,.12)}' +
+    '.agb.atr{background:rgba(217,59,59,.13);color:var(--urgente)}.agb.hoje{background:rgba(201,133,0,.16);color:var(--tutela,#8a5a00)}.agb.am,.agb.sem{background:var(--surface-2,rgba(0,0,0,.05));color:var(--ink-soft)}.agb.pr{background:rgba(23,137,90,.13);color:var(--success)}.agb.dg,.agb.ct,.agb.din{background:rgba(42,120,214,.12);color:var(--info)}' +
+    'button.agb.adi{background:transparent;border:1px dashed var(--border);color:var(--ink-soft);cursor:pointer;min-height:40px}.agb-sub{font-size:var(--t1);font-weight:700;color:var(--ink-soft);margin:8px 4px 2px}' +
+    '.agc.cp{grid-template-columns:minmax(0,1fr) auto auto;padding:9px 10px 9px 15px}.agc.cp .agc-t{margin-top:0;font-size:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agc.cp:not(.aberto) .agc-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agc.cp .agc-chip{white-space:normal;text-align:right;max-width:116px;line-height:1.15}' +
+    '.agc.cp .agc-x{grid-column:1/-1;display:none;padding-top:8px;border-top:1px dashed var(--border);margin-top:2px}.agc.cp.aberto .agc-x{display:block}.agc.cp.aberto .agc-t{white-space:normal}.agc-tipo{font-size:var(--t1);font-weight:700;color:var(--ink-soft);margin-bottom:2px}' +
+    '.agc.cp .agc-sala{display:inline-flex;align-items:center;min-height:36px;margin:-10px 0;font-weight:700;color:var(--accent)}' +
+    '.agm-res{display:flex;gap:8px;flex-wrap:wrap}.agm-res .n{font-weight:800}' +
+    '.ag-calbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 8px}.ag-nav{display:flex;align-items:center;gap:6px}.ag-nav b{font-size:var(--t5,18px);min-width:120px;text-align:center}.ag-rap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.ag-rap .ag-f small{font-weight:800;opacity:.75}.ag-rap .ag-f.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}' +
+    '.ag-atrlink{display:flex;align-items:center;gap:6px;width:100%;border:1px solid rgba(217,59,59,.3);background:rgba(217,59,59,.08);color:var(--urgente);font:inherit;font-size:var(--t2);font-weight:700;border-radius:12px;padding:9px 12px;margin-bottom:8px;cursor:pointer;min-height:40px}' +
+    '.ag-sem2{display:flex;flex-direction:column;gap:8px}.ag-sdia{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:start;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:10px 10px 10px 8px}.ag-sdia.hoje{border-color:var(--c-gold,#C98500);box-shadow:0 0 0 1px var(--c-gold,#C98500)}.ag-sdia.pas{opacity:.75}' +
+    '.ag-sd{display:flex;flex-direction:column;align-items:center;font-size:var(--t1);font-weight:700;color:var(--ink-soft);text-transform:uppercase}.ag-sd b{font-size:22px;color:var(--ink);line-height:1.1}.ag-sdia.hoje .ag-sd b{color:var(--c-gold,#C98500)}.ag-sc{display:flex;flex-direction:column;gap:6px;min-width:0}.ag-sv{font-size:var(--t2);color:var(--ink-soft)}' +
+    '.ag-sadd{align-self:flex-start;border:0;background:transparent;color:var(--accent);font:inherit;font-size:var(--t2);font-weight:700;padding:6px 2px;cursor:pointer;min-height:32px}' +
+    '.ag-tag{display:inline-block;font-size:var(--t1);font-weight:700;border-radius:8px;padding:2px 7px;background:var(--surface-2,rgba(0,0,0,.06));color:var(--ink-soft)}.ag-tag.fer{background:rgba(217,59,59,.12);color:var(--urgente)}.ag-tag.rec{background:rgba(42,120,214,.12);color:var(--info)}' +
+    '.ag-mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:16px;overflow:hidden}.ag-mg .h{background:var(--surface-2,#f5f5f7);text-align:center;font-size:var(--t1);font-weight:800;color:var(--ink-soft);padding:6px 0;text-transform:uppercase}.ag-mg .pq{display:none}' +
+    '.ag-cd{background:var(--surface);min-height:104px;padding:4px 4px 5px;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0;position:relative}.ag-cd.fora{background:var(--surface-2,#f7f7f9)}.ag-cd.fora .ag-cn{opacity:.4}.ag-cd.fim:not(.hoje){background:var(--surface-2,#fafafb)}.ag-cd.drag-over{outline:2px dashed var(--accent);outline-offset:-2px}' +
+    '.ag-ct{display:flex;align-items:center;gap:4px;min-height:22px}.ag-cn{font-size:var(--t2);font-weight:800;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px}.ag-cd.fer .ag-cn{color:var(--urgente)}.ag-cd.hoje .ag-cn{background:var(--c-gold,#C98500);color:#fff}.ag-cd.hoje{box-shadow:inset 0 0 0 2px var(--c-gold,#C98500)}' +
+    '.ag-cd .ag-tag{font-size:10px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ag-cadd{margin-left:auto;width:22px;height:22px;border-radius:11px;border:0;background:var(--ink);color:var(--bg);font-size:15px;line-height:20px;padding:0;cursor:pointer;opacity:0;font-family:inherit}.ag-cd:hover .ag-cadd{opacity:.9}' +
+    '.ag-cs{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.ag-fb{flex:1;border-radius:6px;opacity:.5;background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(120,120,130,.18) 5px 6px)}' +
+    '.ch{display:flex;align-items:center;gap:3px;border-radius:6px;padding:2px 5px;font-size:11px;font-weight:700;line-height:1.25;min-width:0;cursor:pointer;border-left:3px solid var(--ag-c,#C4C4CB);background:color-mix(in srgb,var(--ag-c,#888) 14%,var(--surface));color:var(--ink)}.ch[draggable=true]{cursor:grab}.ch.arrastado{opacity:.4}' +
+    '.ch.pz{--ag-c:var(--urgente)}.ch.au{--ag-c:var(--info)}.ch.pe{--ag-c:var(--c-gold,#C98500)}.ch.pr{--ag-c:var(--success)}.ch .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.ch .c{display:none}.ch b{color:var(--urgente);font-weight:900}.ch b:empty{display:none}' +
+    '.ch.atr{box-shadow:0 0 0 1.5px var(--urgente)}.ch.ok{opacity:.55;text-decoration:line-through;--ag-c:#9a9aa3}.ag-mais{font-size:11px;font-weight:800;color:var(--accent);padding:1px 4px;cursor:pointer}' +
+    '.ag-leg .ag-p{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--ag-c,#aaa)}.ag-leg .ag-p.pr{background:var(--urgente)}.ag-leg .ag-p.au{background:var(--info)}.ag-leg .ag-p.pe{background:var(--c-gold,#C98500)}.ag-leg .ag-p.ok{background:var(--success)}.ag-leg{margin-top:10px}.ag-ex{color:var(--urgente);font-weight:900}' +
+    '.ag-folha{max-width:560px;width:100%}.ag-folha .modal-body{display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow-y:auto}.ag-novodia{border:1px dashed var(--border);background:transparent;color:var(--accent);font:inherit;font-weight:700;border-radius:14px;padding:12px;cursor:pointer;min-height:44px}' +
+    '@media (max-width:700px){.ag-cd{min-height:64px;padding:3px 2px}.ag-cd .ag-tag,.ag-cadd{display:none}.ch .l{display:none}.ch .c{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.ch{font-size:10px;padding:1px 3px}.ag-mg .gd{display:none}.ag-mg .pq{display:inline}.ag-nav b{min-width:96px}}' +
+    '@media (min-width:701px){.ag-cd{min-height:118px}.ch{font-size:12px;padding:3px 6px}}';
   document.head.appendChild(st);
   agCarregar();
 })();

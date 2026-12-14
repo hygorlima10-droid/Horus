@@ -146,6 +146,7 @@ check(!(cpl.apelidos || []).some(a => /piracanjuba|coapil/i.test(a)) && !(cpa.ap
 /* 4) a agenda mostra os itens */
 await page.click('#agiC [data-agi="agenda"]'); await page.waitForTimeout(600);
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="lista"]').click()); await page.waitForTimeout(600);
+await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); }); await page.waitForTimeout(250);
 const lista = await t('#agWrap');
 check(/Contestação/.test(lista) && /Agravo de Instrumento/.test(lista) && /Prioridade alta/.test(lista), 'a Agenda (lista) mostra os compromissos importados e a prioridade alta');
 /* 5) importar o mesmo arquivo de novo não duplica */

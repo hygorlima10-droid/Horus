@@ -27,7 +27,7 @@ const txt = (s) => page.evaluate((s) => (document.querySelector(s) || {}).innerT
 const sel = (t) => page.evaluate((t) => { const e = Array.from(document.querySelectorAll('#agCorpo .agsel')).find(x => x.querySelector('.agc-t') && x.querySelector('.agc-t').innerText === t); if (e) e.click(); return !!e; }, t);
 const barra = (a) => page.evaluate((a) => { const b = document.querySelector('#agSelBarra [data-lt="' + a + '"]'); if (b && !b.disabled) b.click(); return !!b && !b.disabled; }, a);
 const sair = async () => { await page.evaluate(() => { const b = document.querySelector('#agSelBarra [data-lt="sair"]'); if (b) b.click(); }); await page.waitForTimeout(300); };
-const entrar = async () => { await page.evaluate(() => { if (!document.querySelector('[data-ag="selmodo"]')) document.querySelector('[data-ag="menu"]').click(); document.querySelector('[data-ag="selmodo"]').click(); }); await page.waitForTimeout(500); };
+const entrar = async () => { await page.evaluate(() => { if (!document.querySelector('[data-ag="selmodo"]')) document.querySelector('[data-ag="menu"]').click(); document.querySelector('[data-ag="selmodo"]').click(); }); await page.waitForTimeout(500); await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); }); await page.waitForTimeout(300); };
 const espera = (ms = 1300) => page.waitForTimeout(ms);
 
 check(await page.evaluate(() => { document.querySelector('[data-ag="menu"]').click(); const ok = !!document.querySelector('[data-ag="selmodo"]'); document.querySelector('[data-ag="menu"]').click(); return ok; }), 'a Lista tem o botão "Selecionar" (no menu ⋯)');
