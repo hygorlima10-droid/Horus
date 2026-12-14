@@ -312,6 +312,13 @@ if '/*BP-INICIO*/' in s:
 else:
     assert s.count('/*PV-FIM*/\n') == 1
     s = s.replace('/*PV-FIM*/\n', '/*PV-FIM*/\n' + bloco_bp)
+fp_js = open(R + 'cliente/fichas-padrao.js', encoding='utf-8').read()
+bloco_fp = '/*FP-INICIO*/\n' + fp_js + '\n/*FP-FIM*/\n'
+if '/*FP-INICIO*/' in s:
+    s = re.sub(r'/\*FP-INICIO\*/.*?/\*FP-FIM\*/\n', lambda m: bloco_fp, s, flags=re.S)
+else:
+    assert s.count('/*BP-FIM*/\n') == 1
+    s = s.replace('/*BP-FIM*/\n', '/*BP-FIM*/\n' + bloco_fp)
 ii_js = open(R + 'cliente/info.js', encoding='utf-8').read()
 bloco_ii = '/*II-INICIO*/\n' + ii_js + '\n/*II-FIM*/\n'
 if '/*II-INICIO*/' in s:

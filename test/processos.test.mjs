@@ -50,7 +50,7 @@ check(pd.length === 1 && pd[0].numero === N3 && pd[0].honorarios === 'quitados' 
 check(await nCards() === 3 && /Só processo/.test(await cardDe(N3)) && /honorários já quitados/.test(await cardDe(N3)), 'aparece na lista como "Só processo" com a etiqueta de honorários');
 await page.click('[data-pr="novo"]'); await page.waitForTimeout(300); await page.fill('#pr_numero', N3); await page.click('[data-prf="salvar"]'); await page.waitForTimeout(300);
 check(/já está cadastrado/.test(await t('#pr_erro')), 'não deixa cadastrar o mesmo número duas vezes');
-await page.click('#prX');
+await page.click('#prX'); await page.waitForTimeout(200); if (await page.locator('.fp-desc').count()) await page.click('.fp-desc [data-fp=descartar]');   // com algo digitado, o × pergunta antes de descartar
 
 // reconhecimento de nomes: nome completo da publicação x nome abreviado do cliente
 const nv = await page.evaluate(() => { const n = window.__horusTeste.cliNivel, P = 'COOPERATIVA MISTA DOS PRODUTORES DE LEITE DE MORRINHOS - COMPLEM'; return { complem: n(P, 'Complem'), completo: n(P, 'Cooperativa Mista dos Produtores de Leite de Morrinhos'), igualCaixa: n('FULANO DE TAL', 'Fulano de Tal'), souza: n('MARIA SOUZA DA SILVA', 'Maria Souza'), curto: n('ANA PAULA LIMA', 'Ana'), outro: n('JOSE SANTOS', 'Maria'), comum: n('COOPERATIVA AGROPECUARIA DE PIRACANJUBA', 'Cooperativa Mista de Morrinhos'), ltda: n('CONSTRUTORA ALFA LTDA', 'Construtora Alfa') }; });
@@ -64,7 +64,7 @@ const topo = await page.evaluate(() => { const el = document.getElementById('cli
 check(topo.aberto && topo.porCima && topo.nome === 'Cliente Novo Teste', 'o cadastro de cliente abre por cima do cadastro de processo, com o nome já preenchido');
 await page.click('#cliSalvarBtn'); await page.waitForTimeout(1000);
 check(/Cliente Novo Teste/.test(await t('#pr_chips')) && (await docs('clientes')).some(c => c.nome === 'Cliente Novo Teste'), 'ao salvar, o cliente é cadastrado e já fica vinculado ao processo');
-await page.click('#prX'); await page.waitForTimeout(300);
+await page.click('#prX'); await page.waitForTimeout(200); if (await page.locator('.fp-desc').count()) await page.click('.fp-desc [data-fp=descartar]'); await page.waitForTimeout(150);
 
 // reconhecimento nos formulários de Acordo e Alvará
 await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(500);   // o botão “+” fica só no Início
@@ -75,7 +75,7 @@ check(/Processo/.test(sug) && /Cooperativa Agropecuária x Fulano/.test(sug), 'a
 await page.click('#acordoProcessoSugestao [data-usar-sugestao]'); await page.waitForTimeout(300);
 const partesAc = await page.evaluate(() => document.getElementById('acordoPartesInput').value);
 check(/Cooperativa/.test(partesAc) && /Cooperativa Mista/.test(await t('#pickAcordo')), '"Usar estes dados" preenche as partes e o cliente: [' + partesAc + '] chips=[' + (await t('#pickAcordo')).replace(/\n/g, ' ') + '] sug=[' + (await t('#acordoProcessoSugestao')).replace(/\n/g, ' ') + ']');
-await page.click('#cancelBtnAcordo, #closeModalAcordo'); await page.waitForTimeout(300);
+await page.click('#cancelBtnAcordo, #closeModalAcordo'); await page.waitForTimeout(200); if (await page.locator('.fp-desc').count()) await page.click('.fp-desc [data-fp=descartar]'); await page.waitForTimeout(150);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(500);
 await page.click('#fabNew'); await page.waitForTimeout(300); await page.click('[data-novo-k="alvara"]'); await page.waitForTimeout(500);
 await page.fill('#alvaraProcessoInput', N1); await page.press('#alvaraProcessoInput', 'Tab'); await page.waitForTimeout(300);

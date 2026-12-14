@@ -25,7 +25,7 @@ Células 132–145 px (desktop)/80–90 px (celular); até 2 chips curtos + "+N"
 Topo: data + Atrasados/Hoje/7 dias; Hoje dominante (título até 2 linhas, cliente/processo secundário, hora em chip); Atrasado recolhível por tipo; "Próximos 7 dias" recolhido; dinheiro/contas em seção secundária; círculo de concluir 36–44 px sem coluna vazia. Esboço antes.
 ## Parte 8 — Quadro (média-baixa) [x] feita 14/12 (agenda.js agVistaQuadro/agCartaoQuadro; testes agenda, largura-kanban)
 Colunas 230–260 px com rolagem horizontal interna; cartão enxuto (título, data/urgência, responsável; resto ao expandir); menu "mudar situação/data" além do arrastar; Concluir/⋯ 36 (desktop) / 44 (toque).
-## Parte 9 — Fichas e modais (estrutural, risco médio) [ ]
+## Parte 9 — Fichas e modais (estrutural, risco médio) [x]
 Uma só rolagem; cabeçalho e rodapé (Salvar/Cancelar) fixos; corpo = `calc(100dvh − …)`; celular bottom sheet; desktop 600–720 (complexas 760–900); teclado virtual (visualViewport); confirmar perda de dados. Dono (14/12): há sobreposição de quadros e textos fora dos quadros CONFIRMADA nas fichas do celular → reproduzir TODAS as fichas (Cliente, Processo, Inicial, Acordo, Alvará, Despesa, Receita, Conta, Tarefa, Audiência, Documento, Construção + as de Agenda/Delegadas/Publicações) a 390 px com prints e lista de defeitos ANTES de corrigir. Mexe no modal global → rodar grupos `telas-isoladas` e `permissoes` completos; percorrer as 12 fichas do roteiro.
 ## Parte 10 — Fechamento (baixa) [ ]
 Remover cálculo morto de `#subtitle`; corrigir doc "Minhas | Escritório"; regerar galeria (4 perfis × 390/1280), rodar `telas-isoladas`+`permissoes` (pendentes desde 14/12), roteiro de homologação do relatório §16; iPhone/Android reais = só o dono.
