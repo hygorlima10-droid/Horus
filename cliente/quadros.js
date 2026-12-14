@@ -32,8 +32,9 @@ function qdTrilhos(){
     Array.prototype.forEach.call(w.querySelectorAll('.kanban-col'), function(c){
       var vazia = !c.querySelector('.kanban-card'); c.classList.toggle('q-vazia', vazia);
       if (!vazia) return;
-      var h = c.querySelector('h4'); if (!h || h.querySelector('.q-rot')) return;
-      Array.prototype.forEach.call(h.childNodes, function(n){ if (n.nodeType === 3 && n.textContent.trim()){ var sp = document.createElement('span'); sp.className = 'q-rot'; sp.textContent = n.textContent.trim(); h.replaceChild(sp, n); } });
+      var h = c.querySelector('h4'); if (!h) return;
+      var rot = h.querySelector('.q-rot'); if (rot){ c.style.minHeight = Math.min(420, 72 + rot.textContent.length * 8) + 'px'; return; }   /* o nome na vertical precisa caber: altura mínima pelo tamanho do texto */
+      Array.prototype.forEach.call(h.childNodes, function(n){ if (n.nodeType === 3 && n.textContent.trim()){ var sp = document.createElement('span'); sp.className = 'q-rot'; sp.textContent = n.textContent.trim(); h.replaceChild(sp, n); c.style.minHeight = Math.min(420, 72 + sp.textContent.length * 8) + 'px'; } });
     });
   });
 }

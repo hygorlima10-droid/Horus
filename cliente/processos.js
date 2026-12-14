@@ -441,14 +441,19 @@ function prSug(){
   var seta = qs('prCorpo') ? qs('prCorpo').querySelector('.cli-seta') : null; if (seta){ seta.setAttribute('aria-expanded', prEd.todos ? 'true' : 'false'); seta.classList.toggle('on', !!prEd.todos); }
   if (prEd.todos){   /* a seta abre a lista de todos os clientes, com busca */
     if (!qs('pr_clisq')) sug.innerHTML = '<div class="cli-sq"><input type="search" id="pr_clisq" placeholder="Buscar pelo nome…" autocomplete="off"></div><div id="pr_sugl"></div>';
-    sug.classList.add('todos'); sug.style.display = ''; prSugLista(); return;
+    sug.classList.add('todos'); sug.style.display = ''; prSugLista(); prSugVer(sug, inp); return;
   }
   sug.classList.remove('todos');
   var q = inp.value.trim(), nq = normNome(q);
   var lista = clientes.filter(function(c){ return !c.arquivado && prEd.ids.indexOf(c.id) < 0 && (!nq || normNome(c.nome).indexOf(nq) >= 0); }).sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt-BR'); }).slice(0, 6);
   var h = lista.map(function(c){ return '<div class="cli-sug-item" data-prf="cli-add" data-v="' + escapeHtml(c.id) + '"><b>' + escapeHtml(c.nome) + '</b></div>'; }).join('');
   if (q && !clientes.some(function(c){ return normNome(c.nome) === nq; })) h += '<div class="cli-sug-item novo" data-prf="cli-new" data-v="1">Cadastrar “' + escapeHtml(q) + '”</div>';
-  sug.innerHTML = h; sug.style.display = h ? '' : 'none';
+  sug.innerHTML = h; sug.style.display = h ? '' : 'none'; if (h) prSugVer(sug, inp);
+}
+/* a lista de sugestões abre embaixo do campo, onde a barra fixa (Cancelar/Salvar) a cobria: dá folga embaixo e rola até ela aparecer */
+function prSugVer(sug, inp){
+  sug.style.marginBottom = '96px';
+  try{ if (window.innerWidth <= 700){ var li = inp.closest('.cli-linha') || inp; li.scrollIntoView({ block: 'start' }); } else sug.scrollIntoView({ block: 'nearest' }); }catch(e){}
 }
 /* lista completa (seta ▾): todos os clientes ainda não vinculados, em ordem alfabética, filtrados pelo que foi digitado na busca */
 function prSugLista(){

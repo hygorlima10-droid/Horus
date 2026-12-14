@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42276 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42282 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -75,10 +75,10 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | peticoes-leitor.js | 558 | pl | LEITOR DE PETIÇÃO — comentários no texto (nível 2) |
 | peticoes.js | 284 | pt | PETIÇÃO PARA CORREÇÃO/REVISÃO — aba Iniciais |
 | prazos.js | 290 | dx | DIAS SEM EXPEDIENTE e CONTAGEM DE PRAZOS. |
-| processos.js | 1180 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
+| processos.js | 1185 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
 | proximos-passos.js | 334 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
 | publicacoes.js | 1011 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
-| quadros.js | 108 | qd | QUADROS E BOAS-VINDAS |
+| quadros.js | 109 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 304 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
 | redistribuir.js | 163 |  | Redistribuir saldo — parcelas dos honorários (ficha da Inicial) e do Acordo. |
 | relatorios.js | 225 |  | RELATÓRIOS PARA IMPRIMIR (ou salvar em PDF) |
