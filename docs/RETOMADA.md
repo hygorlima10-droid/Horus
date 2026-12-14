@@ -20,6 +20,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - 13/12 RESUMO DE FINANÇAS MAIS LIMPO (pedido do dono): sem "Mais indicadores" nem avisos de saldo no Resumo (ficam na Divisão); "Repasses a parceiros" só com repasse a pagar > 0 (`mfResumo`, `repasseBlocoHtml`). Familiar intocado. Testes modulo-financeiro, financas-enxutas + 6 ok. Próximo: propostas E, A, C, F (aprovadas).
 
 ## Pendências / ofertas abertas
+- **PLANO DA AUDITORIA (14/12):** relatório de 486 telas analisado; plano em 10 partes em `docs/PLANO-AUDITORIA-15-12.md` (marcar [x] ao fechar; começar pela Parte 1). Aguardando o OK do dono para começar e 2 decisões (delegadas por envolvimento; tirar "+" dos botões).
 - **Agenda enxuta (14/12):** implementada e testada (ver DECISOES); dono vê no celular/desktop e diz o que ajustar. Não testado em celular real (arrastar só no computador; no toque abre a folha do dia).
 - **Diagnóstico de experiência (12/12):** propostas A–F todas feitas (13/12) e registradas em DECISOES; o dono vê no celular/desktop e diz se quer ajustar algo (ex.: Agenda também com seletor "Meus ▾"; slide `prop-f` do deck ainda mostra os números de antes). Guarda `guarda-complexidade` impede o app de voltar a pesar.
 - **Login com Google (12/12):** no ar e testado pelo dono em produção (entrou certinho). Falta só ele testar um convite de pessoa nova pelo Google. Apple: só se o dono aceitar o custo da conta de desenvolvedor.
