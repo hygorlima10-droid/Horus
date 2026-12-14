@@ -47,8 +47,8 @@ for (const larg of [1280, 390]) {
   check(/Selecionar/.test(menu) && /Relatório/.test(menu) && /Importar/.test(menu) && /Calculadora de prazos/.test(menu), larg + ': o ⋯ guarda Selecionar, Relatório, Importar e Calculadora de prazos');
   await page.click('[data-ag="menu"]'); await page.waitForTimeout(200);
   /* --- título --- */
-  const tt = await page.evaluate(() => { const t = document.getElementById('esTitulo'); return t ? { v: !!t.offsetParent, txt: t.innerText.replace(/\s+/g, ' '), sub: document.getElementById('subtitle').offsetParent !== null } : null; });
-  check(tt && tt.v && /Minha agenda/.test(tt.txt) && /Escritório/.test(tt.txt) && !tt.sub, larg + ': "Minha agenda | Escritório" está no título' + (tt ? '' : ' — faltou'));
+  const tt = await page.evaluate(() => { const t = document.getElementById('esTitulo'); return t ? { v: !!t.offsetParent, txt: [...t.querySelectorAll('option')].map(o => o.textContent).join(' ') + ' ' + (t.querySelector('select') || {}).value, sub: document.getElementById('subtitle').offsetParent !== null } : null; });
+  check(tt && tt.v && /Minha/.test(tt.txt) && /Escritório/.test(tt.txt) && !tt.sub, larg + ': o seletor Minha | Escritório está no título e não há subtítulo' + (tt ? '' : ' — faltou'));
   check(!(await vis('#esBarra')), larg + ': a faixa separada de Minha agenda | Escritório não aparece');
   /* --- quadro --- */
   await vista('quadro'); await foto('quadro');

@@ -32,11 +32,11 @@ const lista = async () => { await page.evaluate(() => { const b = document.query
 
 console.log('\n— Minha agenda | Escritório');
 await page.click('[data-tab="agenda"]'); await page.waitForTimeout(900);
-check(await page.locator('#esTitulo .es-b.on').innerText() === 'Minha agenda' && (await page.locator('#esTitulo .es-b').allInnerTexts()).join() === 'Minha agenda,Escritório', 'o proprietário abre em "Minha agenda"');
+check(await page.locator('#esSel').inputValue() === 'minha' && (await page.locator('#esSel option').allInnerTexts()).join() === 'Minha,Escritório', 'o proprietário abre em "Minha agenda"');
 await lista(); let t = await corpo(); await shot('minha');
 check(t.includes('Prazo MEU m1') && t.includes('Minha tarefa m5') && !t.includes('Prazo sem responsável m6') && !t.includes('Prazo do Bruno m2') && !t.includes('Tarefa pessoal do Bruno m3') && !t.includes('Tarefa do escritório m4'), 'em "Minha agenda": só o que o proprietário é responsável ou criou; não os prazos dos processos dos outros advogados nem as tarefas dos outros');
 check(await page.locator('.agc-av').count() > 0, 'os cartões mostram as iniciais dos responsáveis');
-await page.click('#esTitulo .es-b[data-k="escritorio"]'); await page.waitForTimeout(600); t = await corpo(); await shot('escritorio');
+await page.selectOption('#esSel', 'escritorio'); await page.waitForTimeout(600); t = await corpo(); await shot('escritorio');
 check(t.includes('Prazo do Bruno m2') && t.includes('Prazo sem responsável m6') && t.includes('Tarefa do escritório m4') && t.includes('Prazo MEU m1') && !t.includes('Tarefa pessoal do Bruno m3'), 'em "Escritório": prazos de todos e tarefas compartilhadas; a tarefa pessoal de outra pessoa continua escondida');
 check((await page.evaluate(() => document.getElementById('agCorpo').textContent)).includes('compartilhada') && !t.includes('só eu'), 'os cartões de tarefa compartilhada dizem "compartilhada" (a marca "só eu" saiu dos cartões)');
 

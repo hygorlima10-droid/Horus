@@ -72,10 +72,10 @@ check(/Recebi/.test(await dono.evaluate(() => document.body.innerText)) && (awai
 await dono.keyboard.press('Escape'); await dono.evaluate(() => document.querySelectorAll('.overlay.show').forEach((o) => o.classList.remove('show')));
 
 // escopo Escritório: aparece a delegada da outra pessoa
-await dono.evaluate(() => { const b = document.querySelector('[data-es="modo"][data-k="escritorio"]'); b && b.click(); }); await dono.waitForTimeout(1200);
+await dono.selectOption('#esSel', 'escritorio'); await dono.waitForTimeout(1200);
 t = await txt(dono, '#agCorpo');
 check(/Tarefa da outra pessoa/.test(t) && /Delegadas \(escritório\)/i.test(t), 'no modo Escritório o proprietário vê a delegada da outra pessoa');
-await dono.evaluate(() => { const b = document.querySelector('[data-es="modo"][data-k="minha"]'); b && b.click(); }); await dono.waitForTimeout(800);
+await dono.selectOption('#esSel', 'minha'); await dono.waitForTimeout(800);
 
 // cartão-atalho no Início
 await dono.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await dono.waitForTimeout(1500);

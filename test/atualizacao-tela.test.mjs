@@ -49,7 +49,7 @@ const item = p.locator('#drawer [data-tab="atualizacao"]');
 check(await item.count() === 1 && /Atualização/.test(await item.innerText()), 'o menu tem "Atualização"');
 await item.click(); await p.waitForTimeout(2500);
 check(/Atualização monetária/.test(await txt(p, '#auWrap')) && /Nenhum cálculo salvo/.test(await txt(p, '#auWrap')), 'a aba abre com a lista vazia e a explicação');
-check(/Débito atualizado com índices oficiais/.test(await txt(p, '#subtitle')), 'o subtítulo da tela');
+check(/Débito atualizado com índices oficiais/.test(await p.locator('#subtitle').textContent()), 'o subtítulo da tela');
 await p.click('[data-au-a="novo"]');
 const cen = await p.locator('.au-cen').allInnerTexts();
 check(cen.length === 5 && /Cumprimento de sentença/.test(cen[0]) && cen.some((x) => /Honorários sucumbenciais/.test(x)) && cen.some((x) => /Juros futuros/.test(x)) && !cen.some((x) => /^Condenação/i.test(x)), 'cenários: cumprimento de sentença, execução, monitória, honorários, projeção (sem "condenação" à parte)');

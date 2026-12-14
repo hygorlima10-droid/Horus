@@ -79,7 +79,7 @@ console.log('\n— totais e honorários por papel');
 {
   const c = await abrir('caio'); await c.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]').click()); await c.waitForTimeout(900);
   const abas = await c.evaluate(() => [...document.querySelectorAll('#mdAbas-peticoes button')].map((b) => b.textContent.trim()));
-  const sub = await c.locator('#subtitle').innerText();
+  const sub = await c.locator('#subtitle').textContent();
   check(!abas.some((x) => /Resumo|Recebimentos/.test(x)) && abas.length >= 2, 'estagiário sem "Ver totais": Iniciais sem as sub-abas Resumo e Recebimentos: ' + abas.join(' · '));
   check(!/R\$/.test(sub), 'o subtítulo não soma honorários: "' + sub + '"');
   await c.context().close();
@@ -110,14 +110,14 @@ console.log('\n— totais e honorários por papel');
   await a.context().close();
   const d = await abrir('dono'); await d.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]').click()); await d.waitForTimeout(900);
   const abasD = await d.evaluate(() => [...document.querySelectorAll('#mdAbas-peticoes button')].map((b) => b.textContent.trim()));
-  check(abasD.some((x) => /Resumo/.test(x)) && /R\$/.test(await d.locator('#subtitle').innerText()), 'proprietário: Resumo e totais como sempre');
+  check(abasD.some((x) => /Resumo/.test(x)) && /R\$/.test(await d.locator('#subtitle').textContent()), 'proprietário: Resumo e totais como sempre');
   await d.context().close();
 }
 console.log('\n— Clientes por papel');
 {
   const abasDe = (p) => p.evaluate(() => [...document.querySelectorAll('#mdAbas-clientes button')].map((b) => b.textContent.trim()));
   const c = await abrir('caio'); await c.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await c.waitForTimeout(1200);
-  const abC = await abasDe(c), subC = await c.locator('#subtitle').innerText(), temCobrar = await c.evaluate(() => [...document.querySelectorAll('[data-cli-cobrar]')].some((e) => e.offsetParent !== null));
+  const abC = await abasDe(c), subC = await c.locator('#subtitle').textContent(), temCobrar = await c.evaluate(() => [...document.querySelectorAll('[data-cli-cobrar]')].some((e) => e.offsetParent !== null));
   const opts = await c.evaluate(() => [...document.querySelectorAll('#filtroClienteTipo option')].map((o) => o.value));
   check(abC.join('|') === 'Lista|Sem processos', 'estagiário: Clientes só com "Lista" e "Sem processos" (sem Resumo, A cobrar, Em atraso): ' + abC.join('|'));
   check(!/R\$|a receber/.test(subC), 'estagiário: o subtítulo não mostra o total a receber: "' + subC + '"');
@@ -129,10 +129,10 @@ console.log('\n— Clientes por papel');
   const a = await abrir('ana'); await a.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await a.waitForTimeout(1200);
   const abA = await abasDe(a);
   check(abA.some((x) => /Resumo/.test(x)) && abA.some((x) => /A cobrar/.test(x)) && abA.some((x) => /Em atraso/.test(x)), 'advogada: Clientes continua com Resumo e abas de cobrança: ' + abA.join('|'));
-  check(/a receber/.test(await a.locator('#subtitle').innerText()), 'advogada (Ver totais): o subtítulo mostra o total dos clientes dela');
+  check(/a receber/.test(await a.locator('#subtitle').textContent()), 'advogada (Ver totais): o subtítulo mostra o total dos clientes dela');
   await a.context().close();
   const d = await abrir('dono'); await d.evaluate(() => document.querySelector('#drawer [data-tab="clientes"]').click()); await d.waitForTimeout(1200);
-  check((await abasDe(d)).length === 5 && /a receber/.test(await d.locator('#subtitle').innerText()), 'proprietário: Clientes como sempre (5 abas e total no subtítulo)');
+  check((await abasDe(d)).length === 5 && /a receber/.test(await d.locator('#subtitle').textContent()), 'proprietário: Clientes como sempre (5 abas e total no subtítulo)');
   await d.context().close();
 }
 console.log('\n— Início: botão + redondo');

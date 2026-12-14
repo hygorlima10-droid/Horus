@@ -55,7 +55,7 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]'
 check(/Iniciais/.test(await t('#tituloTela')), 'o título da tela passou a ser "Iniciais"');
 // agenda
 await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
-check(/Prazos, audiências e tarefas/.test(await t('#subtitle')) && /Calendário/.test(await t('#agSeg')), 'abre a Agenda com as sub-abas novas (Resumo, Meu dia, Calendário, Lista)');
+check(/Prazos, audiências e tarefas/.test(await page.evaluate(() => document.getElementById('subtitle').textContent)) && /Calendário/.test(await t('#agSeg')), 'abre a Agenda com as sub-abas novas (Resumo, Meu dia, Calendário, Lista)');
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(400);
 await page.evaluate(() => { const ad = document.querySelector('[data-ag="adiante"]'); if (ad && ad.getAttribute('aria-expanded') !== 'true') ad.click(); document.querySelectorAll('.agc.cp').forEach(x => x.classList.add('aberto')); });
 let lista = await t('#agWrap');

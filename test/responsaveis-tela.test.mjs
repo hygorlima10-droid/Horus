@@ -26,13 +26,13 @@ const shot = async (n) => { if (process.env.SHOT) await page.screenshot({ path: 
 console.log('\n— Meus | Escritório');
 await page.click('[data-tab="peticoes"]'); await page.waitForTimeout(800);
 await page.getByText('Lista', { exact: true }).first().click(); await page.waitForTimeout(500);
-const sub0 = await page.locator('#subtitle').innerText();
+const sub0 = await page.locator('#subtitle').textContent();
 check(await page.locator('#esTitulo').isVisible() && !(await page.locator('#esBarra').isVisible()) && await page.locator('#esSel option:checked').innerText() === 'Escritório', 'a barra aparece nas Iniciais, abrindo em "Escritório"');
 let t = await corpo(); check(t.includes('Zeta Meu') && t.includes('Zeta Outro') && t.includes('Zeta Sem'), 'em "Escritório" aparecem todas as Iniciais');
 await page.evaluate(() => window.__horusTeste.pdAtualizar()); await page.waitForTimeout(900); await page.evaluate(() => window.__horusTeste.pdAtualizar()); await page.click('#pdSelo'); await page.waitForTimeout(300); const fp = await page.locator('#overlayPendC').innerText(); check(/sem advogado definido/i.test(fp) && await page.locator('#overlayPendC [data-pdl="sem"]').isVisible(), 'o selo Pendências abre a folha com os registros sem advogado (e o botão Definir)'); await page.evaluate(() => document.getElementById('overlayPend').classList.remove('show')); check(!(await page.locator('.es-aviso').count()), 'e a barra de escopo não repete mais o aviso');
 await page.selectOption('#esSel', 'meus'); await page.waitForTimeout(700); await shot('meus');
 t = await corpo(); check(t.includes('Zeta Meu') && !t.includes('Zeta Outro') && !t.includes('Zeta Sem'), 'em "Meus" só aparece a Inicial em que a OAB do proprietário está entre os advogados');
-check(sub0 !== await page.locator('#subtitle').innerText() && /\b1 caso/.test(await page.locator('#subtitle').innerText()), 'e os totais da tela acompanham ("' + sub0 + '" → "' + await page.locator('#subtitle').innerText() + '")');
+check(sub0 !== await page.locator('#subtitle').textContent() && /\b1 caso/.test(await page.locator('#subtitle').textContent()), 'e os totais da tela acompanham ("' + sub0 + '" → "' + await page.locator('#subtitle').textContent() + '")');
 const nAc = async () => (await page.locator('#menuNAcordos').innerText()).trim();
 check(await nAc() === '1', 'em "Meus" o número de Acordos cai para 1: o Acordo sem advogado entra porque o processo (mesmo número) é meu; o de outro processo, não (' + await nAc() + ')');
 await page.click('[data-tab="clientes"]'); await page.waitForTimeout(600);
