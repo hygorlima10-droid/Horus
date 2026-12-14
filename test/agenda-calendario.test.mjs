@@ -84,6 +84,7 @@ await page.focus('.ag-cd[data-v="' + dia(0) + '"]'); await page.keyboard.press('
 const abertaD = () => page.evaluate(() => { const o = document.getElementById('overlayAgDia'); return !!o && o.classList.contains('show'); });
 check(await abertaD(), 'Enter numa célula abre o dia (painel lateral)');
 const grupos = await page.evaluate(() => [...document.querySelectorAll('#agDiaCorpo .ag-gt')].map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+check(await page.evaluate(() => { const g = document.querySelector('.ag-folha .ag-gd.fat'); if (!g) return true; const c = [...g.querySelectorAll('.ag-fatw .agc')]; return c.length > 0 && !g.querySelector('.ag-fina') && c.every(x => x.querySelector('.agc-ok') && /Prazo fatal/.test(x.innerText)) && !g.querySelector('[data-ag="moverdia"]'); }), 'na folha do dia os prazos fatais são cartões iguais aos outros (botão verde e pílula "Prazo fatal"), sem "Mover para…" e sem bandeirinhas');
 check(grupos.length >= 2 && /^Fatais/.test(grupos[0]) && grupos.some(g => /^Audiências/.test(g)) && grupos.some(g => /^Tarefas/.test(g)), 'a folha do dia tem os grupos Fatais, Audiências e Tarefas: ' + JSON.stringify(grupos));
 const pn = await page.evaluate(() => { const m = document.querySelector('#overlayAgDia .ag-folha').getBoundingClientRect(); return { w: Math.round(m.width), dir: Math.round(innerWidth - m.right) }; });
 check(pn.w >= 380 && pn.w <= 440 && pn.dir <= 20, 'no computador a folha é um painel lateral à direita: ' + JSON.stringify(pn));

@@ -106,8 +106,7 @@ check(!(await page.evaluate(() => !!document.getElementById('inicioAtalhos') || 
 check(await page.evaluate(() => getComputedStyle(document.getElementById('fabNew')).display !== 'none' && document.getElementById('fabNew').getBoundingClientRect().width <= 60), 'no Início o botão + redondo está sempre visível (canto inferior direito)');
 await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(900);
 await page.evaluate(() => document.querySelector('#drawer [data-tab="peticoes"]').click()); await page.waitForTimeout(500);
-await page.click('#fabNew'); await page.waitForTimeout(200);
-check(await page.evaluate(() => document.querySelector('#novoGrid [data-novo-k]').getAttribute('data-novo-k')) === 'peticao', 'em Petições, o + abre a folha "Novo" com Petição primeiro');
+check(await page.evaluate(() => getComputedStyle(document.getElementById('fabNew')).display === 'none'), 'em Petições o botão + não aparece (fica só no Início, pedido de 14/12)');
 await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
 await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(600);
 // --- desfazer

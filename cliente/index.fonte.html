@@ -10135,7 +10135,7 @@ setTimeout(fechar,20000);})();
     qs('bodyClientes').style.display = (tab === 'clientes') ? '' : 'none';
     qs('bodyFinanceiro').style.display = (tab === 'financeiro') ? '' : 'none';
     qs('mesNav').style.display = (tab === 'analises' || tab === 'extratos' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'revisoes' || tab === 'passos' || tab === 'conversas' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';   /* essas telas não dependem do mês escolhido: sobra espaço para o título */
-    qs('fabNew').style.display = (tab === 'arquivados' || tab === 'extratos' || tab === 'analises' || tab === 'obra' || tab === 'publicacoes' || tab === 'agenda' || tab === 'delegadas' || tab === 'atendimentos' || tab === 'atualizacao' || tab === 'minutas' || tab === 'revisoes' || tab === 'passos' || tab === 'conversas' || tab === 'processos' || tab === 'configuracoes') ? 'none' : '';
+    qs('fabNew').style.display = (tab === 'inicio') ? '' : 'none';   /* o botão flutuante “+” fica só no Início (pedido do dono, 14/12) */
     if (tab !== 'financeiro') qs('finFabMenu').style.display = 'none';
     qs('fabNew').title = (tab === 'inicio') ? 'Novo' : (tab === 'peticoes') ? 'Nova inicial' : (tab === 'acordos' ? 'Novo termo de acordo' : (tab === 'alvaras' ? 'Novo alvará' : (tab === 'clientes' ? 'Novo cliente' : 'Lançar')));
     try{ cvFabAtualizar(); }catch(e){}
@@ -19629,7 +19629,6 @@ function agMontarTela(){
     else if (a === 'flt') agdFiltrosAbrir();
     else if (a === 'menu'){ agS.menu = !agS.menu; agRender(); }
     else if (a === 'det') agdAbrir(k);
-    else if (a === 'fatais'){ var iso = b.getAttribute('data-v'); agS.fatAb[iso] = !agFatAberto(iso); agRender(); }
     else if (a === 'copiar') agdCopiarNumero(b.getAttribute('data-n'));
     else if (a === 'nav'){ var n = Number(v); if (agS.vista === 'mes'){ var d = new Date(agS.mes + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); agS.mes = d.toISOString().slice(0, 7); agS.sel = agS.mes + '-01'; } else { agS.ref = pbSoma(agS.ref, 7 * n); } agRender(); }
     else if (a === 'hoje'){ agS.ref = agHoje(); agS.mes = agHoje().slice(0, 7); agS.sel = agHoje(); agRender(); }
@@ -19727,7 +19726,9 @@ function agSubToggle(){
 function agCalBarra(titulo){
   return '<div class="ag-calbar"><div class="ag-nav"><button type="button" class="icon-btn" data-ag="nav" data-v="-1" aria-label="' + (agS.vista === 'mes' ? 'Mês anterior' : 'Semana anterior') + '">‹</button><b>' + titulo + '</b><button type="button" class="icon-btn" data-ag="nav" data-v="1" aria-label="' + (agS.vista === 'mes' ? 'Próximo mês' : 'Próxima semana') + '">›</button><button type="button" class="btn-text" data-ag="hoje">Hoje</button></div>' + agSubToggle() + '</div>';
 }
-function agFatBloco(iso, fat){ var fl = fat[iso] || []; return fl.length ? agFatPilula(iso, fl.length) + agFatLista(iso, fl) : ''; }
+function agAbertosDoDia(l){ return (l || []).filter(function(i){ return !i.concluido; }); }
+function agCarga(l){ var n = agAbertosDoDia(l).length; return n >= 4 ? ' n3' : (n >= 2 ? ' n2' : (n === 1 ? ' n1' : '')); }
+function agBadge(l){ var n = agAbertosDoDia(l).length; return n ? '<em class="ag-n" title="' + n + (n === 1 ? ' compromisso' : ' compromissos') + '">' + n + '</em>' : ''; }
 function agCorpo(){
   if (agS.vista === 'resumo'){ try{ return mjPainel('agenda', mjAgenda()); }catch(e){ console.error('resumo da agenda', e); return '<div class="financeiro-vazio">Não consegui montar o resumo. As outras sub-abas continuam funcionando.</div>'; } }
   if (agS.vista === 'meudia'){ try{ return agMeuDiaHtml(); }catch(e){ console.error('meu dia', e); return '<div class="financeiro-vazio">Não consegui montar o Meu dia. As outras sub-abas continuam funcionando.</div>'; } }
@@ -19738,9 +19739,6 @@ function agCorpo(){
   else h += agVistaLista(todos);
   return h;
 }
-function agAbertosDoDia(l){ return (l || []).filter(function(i){ return !i.concluido; }); }
-function agCarga(l){ var n = agAbertosDoDia(l).length; return n >= 4 ? ' n3' : (n >= 2 ? ' n2' : (n === 1 ? ' n1' : '')); }
-function agBadge(l){ var n = agAbertosDoDia(l).length; return n ? '<em class="ag-n" title="' + n + (n === 1 ? ' compromisso' : ' compromissos') + '">' + n + '</em>' : ''; }
 /* avisos do dia: audiências a menos de 1 hora uma da outra (por pessoa responsável) e prazo + audiência do mesmo processo no mesmo dia */
 function agConflitoHtml(l){
   var ab = agAbertosDoDia(l), msgs = [], min = function(h){ return Number(h.slice(0, 2)) * 60 + Number(h.slice(3)); };
@@ -19763,20 +19761,10 @@ function agPontos(l){
 /* dia fatal dos prazos que têm dia de trabalhar antes (o cartão está no dia de trabalhar): no cabeçalho do dia fica UMA pílula "N prazos vencem neste dia";
    toque para abrir a lista daquele dia. Hoje e amanhã abrem sozinhos, em vermelho (é quando importa). */
 function agFatais(l){ var m = {}, hoje = agHoje(); l.forEach(function(i){ if (agTemTrab(i) && i.data >= hoje) (m[i.data] = m[i.data] || []).push(i); }); return m; }
-function agFatAberto(iso){ var o = agS.fatAb[iso]; return o === undefined ? agDias(iso) <= 1 : !!o; }
-function agFatUrg(iso){ return agDias(iso) <= 1; }
-function agLinhaFatal(i){
-  return '<div class="ag-fina" data-ag="det" data-k="' + escapeHtml(i.key) + '">' + ico('flag', 16) + '<span><b>' + escapeHtml(i.titulo) + '</b>' + (i.cliente ? ' · ' + escapeHtml(i.cliente) : '') + ' <i>(trabalhar até ' + escapeHtml(agAbrevDia(i.trabalhar)) + ')</i></span></div>';
-}
-function agFatPilula(iso, n){
-  var q = agDias(iso) === 0 ? ' hoje' : (agDias(iso) === 1 ? ' amanhã' : ' neste dia'), ab = agFatAberto(iso);
-  return '<button type="button" class="ag-fpill' + (agFatUrg(iso) ? ' urg' : '') + '" data-ag="fatais" data-v="' + iso + '" aria-expanded="' + (ab ? 'true' : 'false') + '">' + ico('flag', 14) + n + (n === 1 ? ' prazo vence' : ' prazos vencem') + q + '<span class="ag-fp-s">' + (ab ? '▴' : '▾') + '</span></button>';
-}
-function agFatLista(iso, fl){ return fl.length && agFatAberto(iso) ? '<div class="ag-fatbox' + (agFatUrg(iso) ? ' urg' : '') + '">' + fl.map(agLinhaFatal).join('') + '</div>' : ''; }
 function agCabDia(iso, nFat){
   var f = agNomeFeriado(iso), rec = !f && pbRecesso(iso) && pbDow(iso) !== 0 && pbDow(iso) !== 6;
   var nome = PB_DIAS[pbDow(iso)]; nome = nome.charAt(0).toUpperCase() + nome.slice(1).split('-')[0];
-  return '<div class="ag-dia' + (iso === agHoje() ? ' hoje' : '') + (nFat ? ' tem-fat' : '') + '" id="agd-' + iso + '"><span>' + nome + ' · ' + fmtData(iso).slice(0, 5) + (iso === agHoje() ? ' · hoje' : '') + (f ? ' · ' + escapeHtml(f) + ' (sem expediente)' : '') + (rec ? ' · recesso: prazos suspensos' : '') + '</span>' + (nFat ? agFatPilula(iso, nFat) : '') + '</div>';
+  return '<div class="ag-dia' + (iso === agHoje() ? ' hoje' : '') + '' + '" id="agd-' + iso + '"><span>' + nome + ' · ' + fmtData(iso).slice(0, 5) + (iso === agHoje() ? ' · hoje' : '') + (f ? ' · ' + escapeHtml(f) + ' (sem expediente)' : '') + (rec ? ' · recesso: prazos suspensos' : '') + '</span></div>';
 }
 
 function agVistaSemana(todos){
@@ -19789,7 +19777,7 @@ function agVistaSemana(todos){
     var l = por[d] || [], fer = agNomeFeriado(d), rec = !fer && pbRecesso(d) && pbDow(d) !== 0 && pbDow(d) !== 6;
     return '<div class="ag-sdia' + (d === hoje ? ' hoje' : '') + (d < hoje ? ' pas' : '') + '" id="agd-' + d + '"><div class="ag-sd"><span>' + AG_DOW[pbDow(d)] + '</span><b>' + d.slice(8, 10) + '</b></div><div class="ag-sc">' +
       (fer ? '<div class="ag-tag fer">' + escapeHtml(fer) + ' · sem expediente</div>' : '') + (rec ? '<div class="ag-tag rec">Recesso · prazos suspensos</div>' : '') +
-      agFatBloco(d, fat) + agConflitoHtml(l) + (l.length ? l.map(agCartao).join('') : '<div class="ag-sv">' + (fer || rec ? '' : 'Nada neste dia.') + '</div>') +
+      agConflitoHtml(l) + (l.length ? l.map(agCartao).join('') : '<div class="ag-sv">' + (fer || rec ? '' : 'Nada neste dia.') + '</div>') +
       '<button type="button" class="ag-sadd" data-ag="novodia" data-v="' + d + '" aria-label="Novo compromisso neste dia">Novo neste dia</button></div></div>';
   }).join('') + '</div>';
   return h;
@@ -19872,7 +19860,7 @@ function agDiaDesenhar(){
   qs('agDiaSub').textContent = (nAb ? nAb + (nAb === 1 ? ' item' : ' itens') : 'sem itens') + (fl.length + fatais.length ? ' · ' + (fl.length + fatais.length) + (fl.length + fatais.length === 1 ? ' fatal' : ' fatais') : '');
   var cart = function(i, f){ return agCartao(i) + agMoverHtml(i, f); };
   corpo.innerHTML = (fer ? '<div class="ag-tag fer">' + escapeHtml(fer) + ' · sem expediente</div>' : '') + agConflitoHtml(l) +
-    agDiaGrupo('Fatais', fl.length + fatais.length, (fl.length ? '<div class="ag-fatbox' + (agFatUrg(iso) ? ' urg' : '') + '">' + fl.map(agLinhaFatal).join('') + '</div>' : '') + fatais.map(function(i){ return cart(i, 'fatal'); }).join(''), 'fat') +
+    agDiaGrupo('Fatais', fl.length + fatais.length, fl.concat(fatais).map(function(i){ return '<div class="ag-fatw">' + agCartao(i, { chip: { t: iso === agHoje() ? 'Prazo fatal hoje' : (agDias(iso) === 1 ? 'Prazo fatal amanhã' : 'Prazo fatal'), c: 'atraso' } }) + '</div>'; }).join(''), 'fat') +
     agDiaGrupo('Audiências', aud.length, aud.map(function(i){ return cart(i, 'dia'); }).join('')) +
     agDiaGrupo('Trabalhar até hoje', trab.length, trab.map(function(i){ return cart(i, i.concluido ? 'dia' : 'trab'); }).join('')) +
     agDiaGrupo('Tarefas', tar.length, tar.map(function(i){ return cart(i, 'dia'); }).join('')) +
@@ -19907,10 +19895,10 @@ function agVistaLista(todos){
   });
   var nSem = R.dia.length + amL.length + esta.length;
   h += '<div class="ag-calbar"><div class="ag-rap">' + [['tudo', 'Tudo', ''], ['atr', 'Atrasados', R.atr.length], ['hoje', 'Hoje', R.dia.length], ['sem', '7 dias', nSem]].map(function(c){ return '<button type="button" class="ag-f' + (rap === c[0] ? ' on' : '') + '" data-ag="rap" data-v="' + c[0] + '">' + c[1] + (c[2] !== '' ? ' <small>' + c[2] + '</small>' : '') + '</button>'; }).join('') + '</div>' + agSubToggle() + '</div>';
-  var dias = function(l){ var ult = '', s = ''; l.forEach(function(i){ var dg = agDataAgir(i); if (dg !== ult){ ult = dg; var nf = (fat[dg] || []).length; s += agCabDia(dg, nf) + agFatLista(dg, fat[dg] || []) + agConflitoHtml(l.filter(function(x){ return agDataAgir(x) === dg; })); } s += agCartao(i); }); return s; };
+  var dias = function(l){ var ult = '', s = ''; l.forEach(function(i){ var dg = agDataAgir(i); if (dg !== ult){ ult = dg; s += agCabDia(dg, 0) + agConflitoHtml(l.filter(function(x){ return agDataAgir(x) === dg; })); } s += agCartao(i); }); return s; };
   if (rap === 'tudo' || rap === 'atr') h += agFaixa('atr', 'Atrasado', R.atr.length, agAtrasadoHtml(R));
-  if (rap === 'tudo' || rap === 'hoje' || rap === 'sem') h += agFaixa('hoje', 'Hoje · ' + escapeHtml(agAbrevDia(hoje)), R.dia.length + (fat[hoje] || []).length, agFatBloco(hoje, fat) + agConflitoHtml(R.dia) + R.dia.map(agCartao).join(''));
-  if (rap === 'tudo' || rap === 'sem') h += agFaixa('am', 'Amanhã · ' + escapeHtml(agAbrevDia(am)), amL.length + (fat[am] || []).length, agFatBloco(am, fat) + agConflitoHtml(amL) + amL.map(agCartao).join(''));
+  if (rap === 'tudo' || rap === 'hoje' || rap === 'sem') h += agFaixa('hoje', 'Hoje · ' + escapeHtml(agAbrevDia(hoje)), R.dia.length, agConflitoHtml(R.dia) + R.dia.map(agCartao).join(''));
+  if (rap === 'tudo' || rap === 'sem') h += agFaixa('am', 'Amanhã · ' + escapeHtml(agAbrevDia(am)), amL.length, agConflitoHtml(amL) + amL.map(agCartao).join(''));
   if (rap === 'tudo' || rap === 'sem') h += agFaixa('sem', 'Próximos 7 dias', esta.length, dias(esta));
   if (rap === 'tudo' && adiante.length){
     h += '<button type="button" class="agb adi" data-ag="adiante" aria-expanded="' + !!agS.adiante + '"><span>Mais adiante</span><em>' + adiante.length + ' ' + (agS.adiante ? '▴' : '›') + '</em></button>';
@@ -19979,8 +19967,8 @@ function agSubCp(i){
   } else p.push('tarefa');
   return p.join(' · ');
 }
-function agCartao(i){
-  var c = agChipCp(i), cls = i.concluido ? 'ok' : (i.situacao === 'pronta' ? 'pronta' : (i.tipo === 'audiencia' ? 'au' : (i.tipo === 'tarefa' ? 'pe' : 'pr'))), k = escapeHtml(i.key), d = i.doc || {}, tags = '', aberto = !i.concluido && i.tipo === 'prazo';
+function agCartao(i, opt){
+  var c = (opt && opt.chip) || agChipCp(i), cls = i.concluido ? 'ok' : (i.situacao === 'pronta' ? 'pronta' : (i.tipo === 'audiencia' ? 'au' : (i.tipo === 'tarefa' ? 'pe' : 'pr'))), k = escapeHtml(i.key), d = i.doc || {}, tags = '', aberto = !i.concluido && i.tipo === 'prazo';
   if (i.situacao === 'elaboracao') tags += '<span class="pb-tg pz">Em andamento</span>';
   if (i.situacao === 'pronta' && !i.concluido) tags += '<span class="pb-tg ok">Peça pronta</span>';
   if (/alta/i.test(d.prioridade || '')) tags += '<span class="pb-tg pz">Prioridade alta</span>';
@@ -20113,11 +20101,10 @@ function agMdSeteHtml(l, R){
     if (d !== ult){ ult = d; h += '<div class="agb-sub">' + (d === R.am ? 'Amanhã' : escapeHtml(agdDiaSemana(d))) + ' · ' + escapeHtml(fmtData(d).slice(0, 5)) + '</div>'; }
     h += agCartao(i);
   });
-  if (R.fatAm.length) h += '<div class="agb-sub">Vencem amanhã (o trabalho é antes) · ' + R.fatAm.length + '</div><div class="ag-fatbox urg">' + R.fatAm.map(agLinhaFatal).join('') + '</div>';
   return h;
 }
 function agMeuDiaHtml(){
-  var D = agMdDados(), R = D.R, hoje = D.hoje, todos = agEscopoLista(agItens()), sete = agMdSete(todos, hoje), nSete = sete.length + R.fatAm.length;
+  var D = agMdDados(), R = D.R, hoje = D.hoje, todos = agEscopoLista(agItens()), sete = agMdSete(todos, hoje), nSete = sete.length;
   var dgAtr = D.dg.filter(function(x){ return x.atrasada; }), dgHj = D.dg.filter(function(x){ return !x.atrasada; }), nHoje = R.dia.length + dgHj.length, nAtr = R.atr.length + dgAtr.length, nDin = D.contas.length + D.din.length;
   var kpi = function(cl, n, rot, s){ return '<button type="button" class="agm-k ' + cl + '" data-ag="mdkpi" data-s="' + s + '"><b>' + n + '</b><span>' + rot + '</span></button>'; };
   var h = '<div class="agm-h"><b>' + escapeHtml(agdDiaSemana(hoje) + ', ' + fmtData(hoje).slice(0, 5)) + '</b><small>hoje</small></div>' +
@@ -20635,7 +20622,7 @@ function agRevClique(a){
     '.ag-kc{cursor:pointer}.ag-kc .kc-proc{display:flex;align-items:center;justify-content:space-between;gap:6px}.ag-kc .kc-proc>span{min-width:0;overflow-wrap:anywhere}.ag-kc .kc-num{overflow-wrap:anywhere}.ag-kc .kc-proc .pb-cp{width:36px;height:36px;flex:none}.agc>.agc-ok{align-self:start;margin-top:22px}.ag-fina{display:flex;gap:8px;align-items:center;font-size:var(--t2);color:var(--ink-soft);padding:6px 10px;border-left:3px solid var(--urgente);background:rgba(217,59,59,.06);border-radius:8px;margin:5px 0;cursor:pointer}.ag-fina b{color:var(--ink)}.ag-dia.tem-fat{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;text-transform:uppercase}.ag-fpill{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:3px 11px;min-height:36px;font:800 12px system-ui,sans-serif;background:#E8EBF5;color:#4A5372;cursor:pointer;text-transform:none;letter-spacing:0}.ag-fpill.urg{background:#FDE3E3;color:#B42323}.ag-fp-s{font-size:10px;margin-left:2px}.ag-fatbox{border:1px solid rgba(100,110,140,.25);border-radius:10px;padding:2px 8px;margin:5px 0;background:rgba(100,110,140,.05)}.ag-fatbox.urg{border-color:rgba(217,59,59,.3);background:rgba(217,59,59,.05)}.ag-fatbox .ag-fina{background:transparent;margin:3px 0}' +
     '.agc.pronta{--ag-c:var(--success)}.acx .vd{background:var(--success);color:#fff;border-color:transparent}.agd2>div.ok{border-left-color:var(--success);background:rgba(23,137,90,.09)}.agd2 .ok em{color:var(--success)}' +
     '.agm-h{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}.agm-h b{font-size:var(--t5,18px)}.agm-h small{font-size:var(--t2);color:var(--ink-soft)}.agm-res{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.agm-res span{border-radius:99px;padding:4px 10px;font-size:var(--t1);font-weight:800;background:var(--surface-2,#eceae4);color:var(--ink)}.agm-res .r{background:rgba(217,59,59,.12);color:var(--urgente)}.agm-res .a{background:rgba(42,120,214,.13);color:var(--info)}.agm-res .g{background:rgba(201,133,0,.16);color:#8a5a00}.agm-res .v{background:rgba(23,137,90,.14);color:var(--success)}' +
-    '.agm-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.agm-k{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}.agm-k b{font-size:26px;line-height:1.1}.agm-k span{font-size:var(--t1);font-weight:700;color:var(--ink-soft)}.agm-k.r b{color:var(--urgente)}.agm-k.h{background:#1c2a3a;border-color:#1c2a3a}.agm-k.h b,.agm-k.h span{color:#fff}.agm-k.h span{opacity:.85}.agb-t{cursor:pointer;min-height:44px}.agb-ch{font-style:normal;margin-left:2px}.agm-grid{display:block}.agm-c2 .agc{margin-bottom:4px}@media (min-width:901px){.agm-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}.agm-c1 .agb.hoje{background:#1c2a3a;color:#fff}.agm-c1 .agb.hoje em{background:rgba(255,255,255,.2)}.agm-c1 .agc-t{font-size:var(--t4,16px)}}' +
+    '.agm-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.agm-k{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}.agm-k b{font-size:26px;line-height:1.1}.agm-k span{font-size:var(--t1);font-weight:700;color:var(--ink-soft)}.agm-k.r b{color:var(--urgente)}.ag-fatw .agc{background:rgba(217,59,59,.07)}.agm-k.h{background:rgba(23,137,90,.14);border-color:rgba(23,137,90,.35)}.agm-k.h b,.agm-k.h span{color:#0f6b46}.agm-k.h span{opacity:1}.agb-t{cursor:pointer;min-height:44px}.agb-ch{font-style:normal;margin-left:2px}.agm-grid{display:block}.agm-c2 .agc{margin-bottom:4px}@media (min-width:901px){.agm-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}.agm-c1 .agb.hoje{background:rgba(23,137,90,.16);color:#0f6b46}.agm-c1 .agb.hoje em{background:rgba(23,137,90,.22)}.agm-c1 .agc-t{font-size:var(--t4,16px)}}' +
     '.agm-prog{height:8px;border-radius:99px;background:var(--surface-2,#eceae4);overflow:hidden;margin:2px 0 4px}.agm-prog i{display:block;height:100%;background:var(--success);border-radius:99px}.agm-sec{font-size:var(--t1);font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:14px 2px 5px;display:flex;justify-content:space-between;color:var(--ink-soft)}.agm-sec.r{color:var(--urgente)}.agm-sec.a{color:var(--info)}.agm-sec.g{color:#8a5a00}.agm-sec.v{color:var(--success)}.agm-sec small{font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink-soft)}' +
     '.agm-am{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2);padding:7px 10px;background:var(--surface-2,#f6f4ee);border-radius:10px;margin:4px 0;cursor:pointer}.agm-am span:last-child{color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agm-ok{color:var(--success)}.agm-at{color:var(--urgente)}' +
     '.ag-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}.ag-nav b{font-size:var(--t4)}' +

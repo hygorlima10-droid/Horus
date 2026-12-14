@@ -45,6 +45,7 @@ await page.selectOption('#esSel', 'escritorio'); await page.waitForTimeout(500);
 check((await corpo()).includes('Zeta Outro'), 'voltar a "Escritório" mostra tudo de novo');
 
 console.log('\n— seletor de advogados responsáveis');
+await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(500);   // o “+” fica só no Início
 await page.click('#fabNew'); await page.click('[data-novo-k="peticao"]'); await page.waitForSelector('#esResp_casos .es-chips'); await shot('form');
 check((await page.locator('#esResp_casos').innerText()).includes('sem advogado definido'), 'registro novo abre sem ninguém marcado (o app não marca sozinho)');
 await page.click('#esResp_casos [data-esr="abrir"]'); await page.waitForSelector('#esResp_casos .es-lista input');

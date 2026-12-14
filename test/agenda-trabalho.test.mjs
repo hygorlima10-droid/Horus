@@ -82,8 +82,6 @@ check(await page.evaluate(() => !!document.querySelector('.overlay.show') && /Re
 await novo({ tipo: 'prazo', titulo: 'Contestação urgente', cliente: 'Cliente Urgente', data: dia(1), trabalhar: hoje });
 await novo({ tipo: 'prazo', titulo: 'Réplica urgente', cliente: 'Cliente Urgente 2', data: dia(1), trabalhar: hoje });
 await page.reload(); await page.waitForTimeout(3000); await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(1200);
-check(await page.evaluate(() => { const p = document.querySelector('#agCorpo .ag-fpill.urg'); return !!p && /2 prazos vencem amanhã/.test(p.innerText.replace(/\s+/g, ' ')) && document.querySelectorAll('#agCorpo .ag-fatbox.urg .ag-fina').length === 2; }), 'o que vence amanhã: pílula vermelha "2 prazos vencem amanhã" e a lista já vem aberta');
-await page.evaluate(() => document.querySelector('#agCorpo .ag-fpill.urg').click()); await page.waitForTimeout(300);
-check(await page.evaluate(() => document.querySelectorAll('#agCorpo .ag-fatbox.urg').length === 0), 'tocar na pílula aberta recolhe a lista');
+check(await page.evaluate(() => !document.querySelector('#agCorpo .ag-fpill, #agCorpo .ag-fatbox, #agCorpo .ag-fina')), 'sem pílula nem caixa de bandeiras na lista (pedido do dono, 14/12): o prazo aparece só como cartão, no dia de trabalhar');
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros[0] : ''));
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTUDO CERTO'); process.exit(falhas ? 1 : 0);

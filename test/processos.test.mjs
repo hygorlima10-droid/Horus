@@ -67,7 +67,7 @@ check(/Cliente Novo Teste/.test(await t('#pr_chips')) && (await docs('clientes')
 await page.click('#prX'); await page.waitForTimeout(300);
 
 // reconhecimento nos formulários de Acordo e Alvará
-await page.evaluate(() => document.querySelector('#drawer [data-tab="acordos"]').click()); await page.waitForTimeout(500);
+await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(500);   // o botão “+” fica só no Início
 await page.click('#fabNew'); await page.waitForTimeout(300); await page.click('[data-novo-k="acordo"]'); await page.waitForTimeout(500);
 await page.fill('#acordoProcessoInput', N3); await page.press('#acordoProcessoInput', 'Tab'); await page.waitForTimeout(300);
 const sug = await t('#acordoProcessoSugestao');
@@ -76,7 +76,7 @@ await page.click('#acordoProcessoSugestao [data-usar-sugestao]'); await page.wai
 const partesAc = await page.evaluate(() => document.getElementById('acordoPartesInput').value);
 check(/Cooperativa/.test(partesAc) && /Cooperativa Mista/.test(await t('#pickAcordo')), '"Usar estes dados" preenche as partes e o cliente: [' + partesAc + '] chips=[' + (await t('#pickAcordo')).replace(/\n/g, ' ') + '] sug=[' + (await t('#acordoProcessoSugestao')).replace(/\n/g, ' ') + ']');
 await page.click('#cancelBtnAcordo, #closeModalAcordo'); await page.waitForTimeout(300);
-await page.evaluate(() => document.querySelector('#drawer [data-tab="alvaras"]').click()); await page.waitForTimeout(500);
+await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]').click()); await page.waitForTimeout(500);
 await page.click('#fabNew'); await page.waitForTimeout(300); await page.click('[data-novo-k="alvara"]'); await page.waitForTimeout(500);
 await page.fill('#alvaraProcessoInput', N1); await page.press('#alvaraProcessoInput', 'Tab'); await page.waitForTimeout(300);
 check(/Inicial|Maquele/.test(await t('#alvaraProcessoSugestao')), 'no Alvará, o número de uma Inicial também é reconhecido');
