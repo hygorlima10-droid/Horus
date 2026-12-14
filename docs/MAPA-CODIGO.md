@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42272 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42276 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -35,7 +35,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | delegada-agenda.js | 83 |  | Tarefa delegada criada de dentro de uma tarefa (ou prazo) da Agenda: serve para a tarefa COMPLEMENTAR (ex.: ti |
 | delegada-pecas.js | 137 |  | Sugestões de peças e prazos para a TAREFA DELEGADA (publicação, Agenda e a ficha da aba Delegadas). |
 | delegada-pub.js | 83 |  | Tarefa delegada criada de dentro da publicação (terceiro botão ao lado de "Criar audiência" e "Criar tarefa"). |
-| delegadas.js | 903 | dg | DELEGADAS — a "planilha" de tarefas delegadas da equipe, dentro do app (substitui a do Google Sheets). |
+| delegadas.js | 907 | dg | DELEGADAS — a "planilha" de tarefas delegadas da equipe, dentro do app (substitui a do Google Sheets). |
 | despesas.js | 110 | dsp | SUB-ABA "DESPESAS" — Finanças › Despesas (depois da PF; no familiar, depois de "Salário e fixos") |
 | documentos.js | 299 | dcm | DOCUMENTOS — "Enviar documentos": além do extrato, o app lê boleto, Pix "copia e cola" e comprovante de pagame |
 | duplicidade.js | 82 | dup | TAREFA OU PRAZO JÁ EXISTENTE — antes de cadastrar, o app olha o MESMO PROCESSO e avisa se já há algo parecido: |

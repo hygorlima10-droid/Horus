@@ -724,6 +724,10 @@ function dgAbrirFicha(id, forcaFixa){
   var ajFx = function(){ var f = qs('dgf_fixa').checked, r = qs('dgf_repete').value; qs('dgf_w_fx').style.display = f ? '' : 'none'; qs('dgf_w_dow').style.display = r === 'semanal' ? '' : 'none'; qs('dgf_w_dia').style.display = r === 'mensal' ? '' : 'none'; qs('dgf_w_fatal').style.display = f ? 'none' : ''; };
   qs('dgf_fixa').addEventListener('change', ajFx); qs('dgf_repete').addEventListener('change', ajFx); ajFx();
   if (ovI){ qs('dgf_fixa').checked = true; ajFx(); }
+  /* digitou/escolheu um processo já cadastrado: o cliente dele entra sozinho (se o campo Cliente estiver vazio) */
+  var pI = qs('dgf_processo'), cI = qs('dgf_cliente');
+  var puxaCli = function(){ if (!pI || !cI) return; var dc = dgClienteDoProcesso(pI.value.trim()); if (dc.nome && !cI.value.trim()) cI.value = dc.nome; };
+  if (pI){ pI.addEventListener('input', puxaCli); pI.addEventListener('change', puxaCli); }
   if (novo){ var t = qs('dgf_titulo'); if (t) t.focus(); }
 }
 function dgLerFicha(){
