@@ -136,6 +136,8 @@ await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout
 check(await page.evaluate(() => !!document.querySelector('.ag-sub [data-v="quadro"]')), 'dentro da Lista há o botão Lista | Quadro');
 await page.click('.ag-sub [data-v="quadro"]'); await page.waitForTimeout(500);
 check(/Por urgência/.test(await page.evaluate(() => document.querySelector('#agModo .seg-btn.active').innerText)) && (await page.evaluate(() => document.querySelectorAll('.ag-quadro .kanban-col').length)) === 6, 'o Quadro abre por urgência, com 6 colunas');
+check(await page.evaluate(() => { const ab = [...document.querySelectorAll('.ag-qabas .ag-qaba')], vis = [...document.querySelectorAll('.ag-quadro .kanban-col')].filter(c => c.getBoundingClientRect().height > 0); return ab.length === 6 && vis.length === 1 && ab.filter(b => b.classList.contains('on')).length === 1; }), 'no celular o Quadro mostra uma coluna por vez, com abas no topo');
+await page.addStyleTag({ content: '.ag-quadro .kanban-col{display:flex!important}' });   // o resto do teste confere o conteúdo de todas as colunas
 const colTxt = async k => page.evaluate(k => (document.querySelector('[data-agcol="' + k + '"]') || {}).innerText || '', k);
 check(/Preparar inicial/.test(await colTxt('hoje')) || /Preparar inicial/.test(await colTxt('atrasado')), 'a tarefa de hoje está na coluna "Hoje" (ou "Atrasado", se a data do celular já virou)');
 const todosCards = await t('.ag-quadro');
@@ -162,6 +164,10 @@ check((await page.evaluate(() => document.querySelectorAll('.ag-quadro .kanban-c
 check(/Recolher o sistema/.test(await colTxt('afazer')) && /Avançar/.test(await colTxt('afazer')), 'prazos da Agenda aparecem em "A fazer" com o botão Avançar');
 await page.click('[data-agcol="afazer"] .ag-kc:has-text("Recolher o sistema") [data-ag="mover"]'); await page.waitForTimeout(1000);
 check((await ag()).find(d => d.titulo === 'Recolher o sistema').situacao === 'elaboracao' && /Recolher o sistema/.test(await colTxt('elaboracao')), 'Avançar passa o prazo para "Em elaboração"');
+// alternativa ao arrastar: o menu ⋯ muda a situação sem arrastar
+await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") .kc-mm'); await page.selectOption('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") [data-agmvcol]', 'afazer'); await page.waitForTimeout(1000);
+check((await ag()).find(d => d.titulo === 'Recolher o sistema').situacao === 'afazer', 'o menu ⋯ do cartão tem “Mudar situação” (alternativa a arrastar) e ela grava');
+await page.click('[data-agcol="afazer"] .ag-kc:has-text("Recolher o sistema") [data-ag="mover"]'); await page.waitForTimeout(1000);
 await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") .kc-mm'); await page.click('[data-agcol="elaboracao"] .ag-kc:has-text("Recolher o sistema") [data-ag="concluir"]'); await page.waitForTimeout(400); await page.click('#agpOk'); await page.waitForTimeout(1000);
 check((await ag()).find(d => d.titulo === 'Recolher o sistema').concluido === true && /Recolher o sistema/.test(await colTxt('feito')), '"Marcar protocolada" leva para "Concluído"');
 await page.click('[data-ag="vista"][data-v="lista"]'); await page.waitForTimeout(400);

@@ -43,7 +43,10 @@ const abrirMeuDia = async (p) => {
   await p.evaluate(() => { const b = document.querySelector('[data-ag="vista"][data-v="meudia"]'); b && b.click(); }); await p.waitForTimeout(1500);
   return txt(p, '#agCorpo');
 };
+const abrirSec = async (p, s) => { await p.evaluate((x) => { const b = document.querySelector('#agCorpo [data-ag="mdsec"][data-s="' + x + '"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, s); await p.waitForTimeout(500); };
 let t = await abrirMeuDia(dono);
+{ const ini = await dono.evaluate(() => ({ atr: document.querySelector('#agCorpo [data-ag="mdsec"][data-s="atr"]')?.getAttribute('aria-expanded'), sete: document.querySelector('#agCorpo [data-ag="mdsec"][data-s="sete"]')?.getAttribute('aria-expanded'), din: document.querySelector('#agCorpo [data-ag="mdsec"][data-s="din"]')?.getAttribute('aria-expanded'), kpis: document.querySelectorAll('#agCorpo .agm-kpis .agm-k').length })); check(ini.kpis === 3 && ini.atr === 'true' && ini.din === 'false', 'Meu dia novo: 3 números no topo, Atrasados aberto e Dinheiro e contas recolhido (' + JSON.stringify(ini) + ')'); }
+await abrirSec(dono, 'din'); t = await txt(dono, '#agCorpo');
 if (process.env.DEPURAR) console.log('TEXTO:', t.slice(0, 1500));
 check(/Hoje/.test(t) && /Vence hoje/i.test(t) && /Audiência/i.test(t), 'o que já existia continua (audiência e vence hoje, agora na faixa Hoje)');
 check(/Delegadas a mim/i.test(t) && /Juntar procuração/.test(t) && /Pedir certidão/.test(t), 'delegadas minhas (atrasada e de hoje) aparecem');
@@ -53,7 +56,7 @@ check(/Aluguel \(vence em 2 dias\)/.test(t) && /Condomínio \(venceu há 5 dias\
 check(!/Internet \(vence em 4 dias\)/.test(t), 'conta fixa que vence só em 4 dias não aparece (a regra é 2 dias antes)');
 check(/Dinheiro a receber/i.test(t) && /Maria Souza/i.test(t), 'parcela vencida do cliente aparece em "Dinheiro a receber"');
 check(/\d+ de \d+ resolvidos hoje/.test(t), 'o placar considera os itens novos: ' + (t.match(/\d+ de \d+ resolvidos hoje/) || [''])[0]);
-{ const ordem = await dono.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agb span')).map(e => e.innerText.trim())); const ix = (r) => ordem.findIndex(x => r.test(x)); check(ix(/^Atrasado/) >= 0 && ix(/^Atrasado/) < ix(/^Hoje/) && ix(/^Hoje/) < ix(/^Delegadas/) && ix(/^Delegadas/) < ix(/^Contas/), 'a ordem é sempre Atrasado → Hoje → Delegadas → Contas: ' + ordem.join(' | ')); }
+{ const ordem = await dono.evaluate(() => Array.from(document.querySelectorAll('#agCorpo .agb span')).map(e => e.innerText.trim())); const ix = (r) => ordem.findIndex(x => r.test(x)); check(ix(/^Hoje/) >= 0 && ix(/^Hoje/) < ix(/^Delegadas/) && ix(/^Delegadas/) < ix(/^Atrasados/) && ix(/^Atrasados/) < ix(/^Dinheiro e contas/), 'a ordem é Hoje → Delegadas → Atrasados → Dinheiro e contas: ' + ordem.join(' | ')); }
 
 // resolver na linha: delegada concluída some e entra no placar
 const antes = Number((t.match(/(\d+) de \d+ resolvidos hoje/) || [0, 0])[1]);
@@ -74,7 +77,7 @@ await dono.keyboard.press('Escape'); await dono.evaluate(() => document.querySel
 // escopo Escritório: aparece a delegada da outra pessoa
 await dono.selectOption('#esSel', 'escritorio'); await dono.waitForTimeout(1200);
 t = await txt(dono, '#agCorpo');
-check(/Tarefa da outra pessoa/.test(t) && /Delegadas \(escritório\)/i.test(t), 'no modo Escritório o proprietário vê a delegada da outra pessoa');
+check(/Tarefa da outra pessoa/.test(t) && /Delegadas (atrasadas|\(escritório\))/i.test(t), 'no modo Escritório o proprietário vê a delegada da outra pessoa');
 await dono.selectOption('#esSel', 'minha'); await dono.waitForTimeout(800);
 
 // cartão-atalho no Início
@@ -96,7 +99,7 @@ check(geo.sw <= geo.cw + 1, 'celular: sem rolagem horizontal (' + geo.sw + ' x '
 check(geo.md && geo.hero && geo.md.bottom <= geo.hero.top + 1, 'celular: o cartão fica acima dos números');
 check(geo.card && geo.card.right <= geo.cw && geo.card.left >= 0, 'celular: o cartão cabe na largura da tela');
 if (process.env.FOTOS) { await cel.screenshot({ path: process.env.FOTOS + '/meudia-inicio-cel.png' }); }
-await abrirMeuDia(cel);
+await abrirMeuDia(cel); await abrirSec(cel, 'din'); await abrirSec(cel, 'sete');
 const geo2 = await cel.evaluate(() => { const l = [...document.querySelectorAll('#agCorpo .agc')].map((e) => e.getBoundingClientRect()); return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, fora: l.filter((r) => r.right > document.documentElement.clientWidth + 1 || r.left < -1).length, n: l.length }; });
 check(geo2.sw <= geo2.cw + 1 && geo2.fora === 0 && geo2.n >= 7, 'celular: as linhas do Meu dia (inclusive as novas) cabem na tela (' + geo2.n + ' cartões)');
 if (process.env.FOTOS) { await cel.setViewportSize({ width: 390, height: 2300 }); await cel.waitForTimeout(500); await cel.screenshot({ path: process.env.FOTOS + '/meudia-agenda-cel.png' }); }
@@ -106,7 +109,7 @@ const est = await abrir('caio', 1280, 900);
 const eEst = await est.evaluate(() => window.__horusEu.id);
 await api('dono', 'POST', 'db/delegadas', { titulo: 'Tarefa do Caio', resp: 'u:' + eEst, prioridade: 'Média', status: 'afazer', fatal: hoje, criadoEm: agora });
 await est.reload(); await est.waitForFunction(() => window.__horusEu && window.__horusEu.pronto, null, { timeout: 60000 }); await est.waitForTimeout(4000);
-t = await abrirMeuDia(est);
+t = await abrirMeuDia(est); await abrirSec(est, 'din'); t = await txt(est, '#agCorpo');
 check(/Tarefa do Caio/.test(t) && /Delegadas a mim/i.test(t), 'estagiário vê a tarefa delegada a ele');
 check(/Aluguel \(vence em 2 dias\)/.test(t), 'estagiário vê as contas fixas do escritório');
 check(!/Dinheiro a receber/i.test(t) && !/MARIA SOUZA|Maria Souza/i.test(t), 'estagiário NÃO vê o dinheiro dos clientes');

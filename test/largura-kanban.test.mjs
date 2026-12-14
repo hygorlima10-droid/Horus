@@ -41,7 +41,7 @@ await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTime
 const cabe = s => page.evaluate(s => { const k = document.querySelector(s); if (!k) return null; const cs = Array.from(k.children).filter(c => c.offsetParent); const R = k.getBoundingClientRect(); return { rola: k.scrollWidth > k.clientWidth + 1, dentro: cs.every(c => c.getBoundingClientRect().right <= R.right + 1), n: cs.length, menor: Math.min(...cs.map(c => Math.round(c.getBoundingClientRect().width))) }; }, s);
 await aba('agenda'); await page.waitForTimeout(500);
 let kb = await cabe('.ag-quadro');
-check(kb && !kb.rola && kb.dentro && kb.n === 6, 'Agenda → Quadro por urgência: as 6 colunas cabem na tela, sem rolar de lado');
+check(kb && kb.n === 6 && await page.evaluate(() => [...document.querySelectorAll('.ag-quadro .kanban-col:not(.recolhida)')].every(c => { const w = Math.round(c.getBoundingClientRect().width); return w >= 229 && w <= 261; })) && (!kb.rola || await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)), 'Agenda → Quadro por urgência: 6 colunas de 230–260 px; se não couberem, a rolagem lateral é só dentro do quadro (a página não rola)');
 check(await page.evaluate(() => { const c = document.querySelector('.ag-col-feito'); return c.classList.contains('recolhida') && c.getBoundingClientRect().width < 80; }), '“Concluído” começa como uma trilha estreita');
 await page.evaluate(() => window.__horusTeste.mdIrSub('peticoes', 'quadro', false)); await aba('peticoes'); kb = await cabe('#kanbanPeticoes');
 check(kb && !kb.rola && kb.dentro, 'Iniciais → Quadro: todas as colunas à vista (' + (kb && kb.n) + ' colunas, a menor com ' + (kb && kb.menor) + ' px)');

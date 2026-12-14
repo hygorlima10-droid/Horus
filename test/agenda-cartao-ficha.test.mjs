@@ -21,6 +21,9 @@ for (const larg of [1440, 390]) {
   const page = await abrir(larg, larg < 600 ? 844 : 900);
   await page.evaluate(() => document.querySelector('#drawer [data-tab="agenda"]').click()); await page.waitForTimeout(900);
   await page.evaluate(() => { const l = document.querySelector('[data-ag="vista"][data-v="lista"]'); l && l.click(); const b = document.querySelector('.ag-sub [data-v="quadro"]'); b && b.click(); }); await page.waitForTimeout(900);
+  // no celular o Quadro mostra uma coluna por vez: abre a aba da coluna onde o cartão está
+  const mostrar = async () => { await page.evaluate(() => { const c = [...document.querySelectorAll('.ag-quadro .ag-kc')].find(x => /CF contestação/.test(x.textContent)); const col = c && c.closest('[data-agcol]'); const ab = col && document.querySelector('.ag-qaba[data-v="' + col.getAttribute('data-agcol') + '"]'); if (ab && ab.getBoundingClientRect().width) ab.click(); }); await page.waitForTimeout(400); };
+  await mostrar();
   const cartao = page.locator('.ag-quadro .ag-kc', { hasText: 'CF contestação' }).first();
   if (process.env.PRINTS) { await cartao.scrollIntoViewIfNeeded(); await page.waitForTimeout(500); } if (process.env.PRINTS) await page.screenshot({ path: process.env.PRINTS + '/quadro-' + larg + '.png' });
   check(await cartao.count() === 1, larg + 'px: o cartão aparece no quadro');
@@ -35,10 +38,10 @@ for (const larg of [1440, 390]) {
   await cartao.locator('.kc-mm').click(); await cartao.locator('[data-ag="adiar"]').click(); await page.waitForTimeout(500);
   check(!(await aberta(page)), larg + 'px: "Adiar" continua abrindo só o adiamento, não a ficha');
   await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
-  await cartao.locator('.kc-nome').click(); await page.waitForTimeout(600);
+  await mostrar(); await cartao.locator('.kc-nome').click(); await page.waitForTimeout(600);
   check(await aberta(page) && /CF contestação/.test(await page.locator('#agdC').innerText()), larg + 'px: tocar no título abre a ficha da tarefa');
   await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
-  await cartao.locator('.kc-chips').click({ position: { x: 3, y: 3 } }).catch(() => cartao.click({ position: { x: 8, y: 8 } })); await page.waitForTimeout(600);
+  await mostrar(); await cartao.locator('.kc-chips').click({ position: { x: 3, y: 3 } }).catch(() => cartao.click({ position: { x: 8, y: 8 } })); await page.waitForTimeout(600);
   check(await aberta(page), larg + 'px: tocar em outra parte do cartão também abre a ficha');
   await page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
   check(await cartao.getAttribute('draggable') === 'true', larg + 'px: o cartão continua podendo ser arrastado');

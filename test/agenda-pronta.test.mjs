@@ -27,14 +27,15 @@ const abas = await page.evaluate(() => Array.from(document.querySelectorAll('#ag
 check(JSON.stringify(abas) === JSON.stringify(['Resumo', 'Meu dia', 'Calendário', 'Lista']), 'as sub-abas da Agenda: Resumo primeiro, Meu dia em segundo: ' + abas.join(' · '));
 check(await page.evaluate(() => { const b = document.querySelector('#agSeg [role=tab][aria-selected=true]'); return !!b && /Resumo/.test(b.innerText); }), 'a Agenda abre no Resumo');
 await page.evaluate(() => document.querySelector('[data-ag="vista"][data-v="meudia"]').click()); await page.waitForTimeout(700);
-const secoes = () => page.evaluate(() => { const o = {}; let at = ''; Array.from(document.querySelectorAll('#agCorpo > *')).forEach(e => { if (e.classList.contains('agb')) { at = e.querySelector('span').innerText.trim(); o[at] = []; } else if (at && (e.classList.contains('agc') || e.classList.contains('agm-am'))) o[at].push(e.textContent.replace(/\s+/g, ' ')); }); return o; });
+const secoes = () => page.evaluate(() => { const o = {}; let at = ''; Array.from(document.querySelectorAll('#agCorpo .agb, #agCorpo .agc, #agCorpo .agm-am')).forEach(e => { if (e.classList.contains('agb')) { at = e.querySelector('span').innerText.trim(); o[at] = []; } else if (at && (e.classList.contains('agc') || e.classList.contains('agm-am'))) o[at].push(e.textContent.replace(/\s+/g, ' ')); }); return o; });
+await page.evaluate(() => { const b = document.querySelector('#agCorpo [data-ag="mdsec"][data-s="sete"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(500);
 let sc = await secoes(); const tem = (sec, t) => Object.keys(sc).some(k => k.toLowerCase().startsWith(sec.toLowerCase()) && sc[k].some(x => x.includes(t)));
 check(tem('Hoje', 'Audiência de hoje') && /Entrar na sala/.test((sc[Object.keys(sc).find(k => /^Hoje/i.test(k))] || [''])[0]), 'Meu dia: "Hoje" traz a audiência (primeiro) com o "Entrar na sala"');
 check(tem('Hoje', 'Vence hoje teste'), 'Meu dia: "Hoje" traz o prazo fatal de hoje');
 check(tem('Peça pronta', 'Pronta para conferir') && tem('Peça pronta', 'Murilo'), 'Meu dia: "Peça pronta · conferir e protocolar" traz a peça pronta, com quem marcou (Murilo)');
 check(tem('Hoje', 'Prazo para marcar pronta') && tem('Hoje', 'Tarefa de hoje'), 'Meu dia: "Hoje" traz o prazo no dia de trabalhar e a tarefa de hoje');
 check(tem('Atrasado', 'Trabalho atrasado teste') && /Trabalho há/.test((sc[Object.keys(sc).find(k => /^Atrasado/i.test(k))] || []).join(' ')), 'Meu dia: "Atrasado" traz o trabalho que passou do dia');
-check(tem('Amanhã', 'Prazo com trabalho amanhã'), 'Meu dia: prévia de amanhã');
+check(tem('Próximos 7 dias', 'Prazo com trabalho amanhã'), 'Meu dia: Próximos 7 dias traz a prévia de amanhã');
 check(!tem('Hoje', 'Pronta para conferir') && !tem('Atrasado', 'Pronta para conferir'), 'a peça pronta não aparece como "para trabalhar" nem "atrasado"');
 check(await page.evaluate(() => /2 de 7 resolvidos hoje/.test(document.getElementById('agCorpo').innerText)), 'a barra mostra "2 de 7 resolvidos hoje" (uma tarefa concluída hoje e uma peça marcada pronta hoje)');
 // marcar peça pronta pelo Meu dia
