@@ -47,8 +47,8 @@ export function montarDps(x) {
     `<DPS xmlns="${NS}" versao="1.02"><infDPS Id="${id}">` +
     `<tpAmb>${x.ambiente || 2}</tpAmb><dhEmi>${x.dhEmi || dhBrasilia()}</dhEmi><verAplic>${esc(x.verAplic || 'Horus-proto-1')}</verAplic>` +
     `<serie>${serie}</serie><nDPS>${nDPS}</nDPS><dCompet>${esc(sv.competencia)}</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>` +
-    `<prest><CNPJ>${dig(p.cnpj)}</CNPJ>${tag('IM', cortar(p.im, 15))}${tag('xNome', cortar(p.nome, 300))}` +
-      (p.endereco && dig(p.endereco.cep) ? enderecoNac(p.endereco, cLocEmi) : '') + tag('fone', dig(p.fone)) + tag('email', cortar(p.email, 80)) +
+    `<prest><CNPJ>${dig(p.cnpj)}</CNPJ>${tag('IM', cortar(p.im, 15))}` +
+      /* quando o emitente é o próprio prestador (tpEmit 1) o governo recusa nome, endereço, fone e e-mail (E0121): ele usa o cadastro da Receita */
       `<regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest>` +
     toma + `<indDest>0</indDest>` +
     `<serv><locPrest><cLocPrestacao>${sv.cLocPrestacao || cLocEmi}</cLocPrestacao></locPrest><cServ><cTribNac>${sv.cTribNac || COD_ADVOCACIA}</cTribNac>${tag('cTribMun', sv.cTribMun)}<xDescServ>${esc(cortar(sv.descricao, 2000))}</xDescServ></cServ></serv>` +
@@ -61,7 +61,6 @@ export function montarDps(x) {
 export function conferir(x) {
   const falta = [], p = x.prestador || {}, t = x.tomador || {}, s = x.servico || {};
   if (dig(p.cnpj).length !== 14) falta.push('CNPJ do prestador');
-  if (!p.nome) falta.push('nome do prestador');
   if (p.aliqSimples == null || p.aliqSimples === '') falta.push('alíquota do Simples do prestador');
   if (![11, 14].includes(dig(t.doc).length)) falta.push('CPF ou CNPJ do tomador');
   if (!t.nome) falta.push('nome do tomador');

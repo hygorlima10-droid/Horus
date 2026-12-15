@@ -1021,3 +1021,8 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 
 ## 15/12 — Fase 2: E1229 persistiu com a declaração UTF-8 (2º envio)
 - O 2º `resultado.txt` do dono repetiu `E1229` (idDPS novo, então rodou de novo; não dá para saber se com o zip novo). Hipóteses: pacote antigo; o governo exige `charset` no cabeçalho; quebra de linha depois da declaração; BOM. `enviar.mjs` (v3) agora tenta, no mesmo clique, 4 variantes (padrão, `content-type; charset=utf-8`, quebra de linha após a declaração, BOM) e para na primeira resposta que não seja E1229; o `resultado.txt` traz a versão do programa, os 60 primeiros caracteres do XML e os primeiros bytes de cada envio, para diagnóstico. `teste-offline.mjs` cobre o laço (servidor falso responde E1229 duas vezes).
+
+## 15/12 — Fase 2: governo passou do E1229; novo erro E0121 (nome do prestador)
+- Resultado real v3: a variante "padrão" (com declaração `<?xml … UTF-8?>`) já passou da codificação; o governo agora recusa com E0121: com emitente = prestador (`tpEmit 1`) não se informa nome do prestador.
+- `prototipo-nfse/dps.mjs`: `<prest>` leva só CNPJ + IM + regTrib (sem xNome, endereço, fone, e-mail — o governo usa o cadastro da Receita); `conferir` não exige mais nome do prestador. `enviar.mjs` rotulado v4. `teste-offline.mjs` ajustado (tudo certo).
+- Próximos erros virão um por vez (cTribMun, retenção do ISS com tomador PJ, etc.).
