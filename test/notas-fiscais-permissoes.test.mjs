@@ -52,11 +52,11 @@ const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cn
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
 for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
-  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
 let st = await dono('GET', '/api/nfse/status');
-check(st.s === 200 && st.j.segredo && !st.j.certificado && st.j.cofreCloudflare && st.j.falta.join() === 'certificado' && st.j.ambiente === 2, 'sem certificado: falta só o certificado; ambiente de testes por padrão');
+check(st.s === 200 && !st.j.certificado && st.j.conexao === 'propria' && st.j.falta.join() === 'certificado' && st.j.ambiente === 2 && !JSON.stringify(st.j).includes('segredo'), 'sem certificado: falta só o certificado; ambiente de testes por padrão');
 check((await dono('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'errada' })).s === 400, 'senha errada: recusa');
 check((await dono('POST', '/api/nfse/certificado', { pfx: Buffer.from('lixo').toString('base64'), senha: 'x' })).s === 400, 'arquivo que não é certificado: recusa');
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Outra Empresa', cnpj: '45.723.174/0001-10', aliq: 6.5 } });
@@ -66,10 +66,10 @@ let up = await dono('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'senh
 check(up.s === 200 && up.j.titular.doc === '11222333000181' && up.j.status.pronto === true, 'certificado certo: guardado e a emissão fica pronta');
 check(!JSON.stringify(up.j).includes('PRIVATE') && !JSON.stringify(up.j).includes(pfxB64.slice(20, 60)), 'a resposta não devolve a chave nem o arquivo');
 const bk2 = await dono('GET', '/api/backup');
-check(bk2.s === 200 && !JSON.stringify(bk2.j).includes('"caixa"') && !JSON.stringify(bk2.j).includes('_nfse'), 'o backup não leva o cofre');
+check(bk2.s === 200 && !JSON.stringify(bk2.j).includes('"pfx"') && !JSON.stringify(bk2.j).includes('_nfse'), 'o backup não leva o cofre');
 check((await dono('GET', '/api/db/_nfse')).s >= 400, 'o cofre não aparece na leitura genérica de coleções');
 
-const pedido = (docId, extra = {}) => ({ docId, rk: 'c1|parcela|1|2026-12-10|100000', base: { cliente: 'Cliente de Teste', data: '2026-12-10', tag: 'Honorários' }, tomador: { doc: '45.723.174/0001-10', nome: 'Murilo Teste Ltda' }, servico: { descricao: 'Honorários advocatícios', valor: 1000, competencia: '2026-12-10' }, ...extra });
+const pedido = (docId, extra = {}) => ({ docId, senha: 'senha-falsa', rk: 'c1|parcela|1|2026-12-10|100000', base: { cliente: 'Cliente de Teste', data: '2026-12-10', tag: 'Honorários' }, tomador: { doc: '45.723.174/0001-10', nome: 'Murilo Teste Ltda' }, servico: { descricao: 'Honorários advocatícios', valor: 1000, competencia: '2026-12-10' }, ...extra });
 let em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1'));
 check(em.s === 200 && em.j.ok && em.j.ambiente === 2 && em.j.doc.status === 'teste' && em.j.doc.numero === '1' && em.j.doc.chave.length === 50 && em.j.doc.xmlGz === undefined, 'ambiente de testes: nota 1 emitida, guardada como "teste" (não vale)');
 check(recebidos.length === 1 && recebidos[0].includes('<Signature') && recebidos[0].includes('<CNPJ>45723174000110</CNPJ>') && recebidos[0].includes('<tpAmb>2</tpAmb>'), 'o governo recebeu a DPS assinada, ambiente 2, tomador certo');
@@ -77,6 +77,13 @@ const lido = (await dono('GET', '/api/db/notasFiscais')).j.docs.find((d) => d.id
 check(lido && lido.data.status === 'teste' && lido.data.emitidaPeloHorus && lido.data.xmlGz, 'o registro ficou em notasFiscais com o XML compactado');
 const x = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
 check(x.status === 200 && (await x.text()).includes('<nNFSe>1</nNFSe>'), 'o XML da nota pode ser baixado');
+const antesDeSenha = recebidos.length;
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1', { senha: 'errada' }));
+check(em.s === 200 && em.j.ok === false && em.j.etapa === 'senha' && /Senha do certificado errada/.test(em.j.erros[0].descricao) && recebidos.length === antesDeSenha, 'senha errada: avisa e nada vai ao governo');
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1', { senha: '' }));
+check(em.s === 200 && em.j.etapa === 'senha' && /Digite a senha/.test(em.j.erros[0].descricao), 'sem senha: pede a senha');
+check(!JSON.stringify((await dono('GET', '/api/db/notasFiscais')).j).includes('senha-falsa') && !JSON.stringify((await dono('GET', '/api/backup')).j).includes('senha-falsa'), 'a senha não fica guardada em lugar nenhum');
+check((await dono('DELETE', '/api/nfse/identidade')).s === 200, 'a identidade do governo guardada pode ser esquecida');
 modoGov = 'erro';
 em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2'));
 check(em.s === 200 && em.j.ok === false && em.j.erros[0].codigo === 'E0240', 'recusa do governo: o app recebe o código e o texto');

@@ -172,7 +172,7 @@ check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .
   await page.click('#overlayNfC [data-nfa="voltar"]').catch(() => {}); await page.waitForTimeout(200);
   await page.click('#overlayNfC [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(900);
   let d7 = await tx('#overlayNfC');
-  check(/Emitir pelo Horus/.test(d7) && /✓ Segredo de segurança/.test(d7) && /✗ Certificado A1/.test(d7) && /✓ Conexão com o governo/.test(d7), 'Emissão: aba Dados mostra o que está pronto (segredo e conexão) e o que falta (certificado)');
+  check(/Emitir pelo Horus/.test(d7) && /✗ Certificado A1/.test(d7) && !/segredo|cofre da cloudflare/i.test(d7), 'Emissão: aba Dados mostra o que falta (só o certificado), sem pedir segredo nem cofre da Cloudflare');
   check(/Testes \(a nota não vale\)/.test(d7) && await page.evaluate(() => document.querySelector('#overlayNfC [data-nfa="amb2"]').classList.contains('active')), 'Emissão: o ambiente começa em TESTES');
   await page.click('#overlayNfC [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
   await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(500);
@@ -199,7 +199,13 @@ check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .
   }
   const cf = await tx('#overlayNfC');
   check(/conferir e emitir/i.test(cf) && /TESTES/.test(cf) && /Morrinhos/.test(cf) && await vis('#overlayNfC [data-nfa="emitirok"]'), 'Emissão: tela de conferência mostra TESTES, prestador, tomador, serviço e valor');
-  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  check(await vis('#nfx_sen'), 'Emissão: a conferência pede a senha do certificado');
+  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(500);
+  check(/Digite a senha do certificado/.test(await tx('#overlayNfC')), 'Emissão: sem senha, avisa e não emite');
+  await page.fill('#nfx_sen', 'senha-errada'); await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2000);
+  check(/Senha do certificado errada/.test(await tx('#overlayNfC')) && await page.inputValue('#nfx_sen') === '', 'Emissão: senha errada é recusada e o campo fica limpo');
+  await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  check(!(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Emissão: depois de emitir, a senha não fica na página');
   const aposT = await tx('#overlayNfC');
   check(/nota de TESTE \(nº 1, não vale\)/i.test(aposT) && /continua .sem nota./.test(aposT), 'Emissão: nota de teste nº 1 emitida e o recebimento continua "sem nota"');
   await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
@@ -216,7 +222,7 @@ check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .
   await page.fill('#nfv_doc', '11444777000161'); await page.dispatchEvent('#nfv_doc', 'input');
   await page.click('#overlayNfC [data-nfa="avconf"]'); await page.waitForTimeout(500);
   check(/conferir e emitir/i.test(await tx('#overlayNfC')) && /Consulta jurídica/.test(await tx('#overlayNfC')) && /350,00/.test(await tx('#overlayNfC')), 'Avulsa: conferência mostra serviço e valor');
-  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
   check(/nota de teste emitida/i.test(await tx('#overlayNfC')), 'Avulsa: nota de teste emitida');
   await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(/TESTE nº 2/.test(await tx('#overlayNfC')), 'Avulsa: aparece na lista de Avulsas como TESTE nº 2');
@@ -232,7 +238,7 @@ check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .
   await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(500);
   await page.click('#overlayNfC [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
   check(/VALE DE VERDADE/.test(await tx('#overlayNfC')) && /Emitir a nota que vale/.test(await tx('#overlayNfC')), 'Produção: a conferência avisa em vermelho que a nota vale');
-  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
   const aposP = await tx('#overlayNfC');
   check(/nota emitida/i.test(aposP) && /Número da NFS-e\s*3/.test(aposP) && await vis('#overlayNfC [data-nfa="zap"]') && await vis('#overlayNfC [data-nfa="xml"]') && !(await vis('#overlayNfC [data-nfa="desfazer"]')), 'Produção: nota nº 3 emitida; oferece WhatsApp, e-mail e XML; sem "Desfazer"');
   await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);

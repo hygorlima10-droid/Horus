@@ -1,6 +1,5 @@
 /* Emissão da NFS-e Nacional pelo Worker: monta a DPS, assina com o certificado do cofre, compacta (gzip + base64) e envia ao Sefin Nacional.
-   A conversa com o governo exige o certificado também na CONEXÃO (mTLS): o Worker só consegue isso por um "binding" de certificado da Cloudflare (env.NFSE_CERT),
-   criado uma vez com o atalho do Windows (ver docs/NFSE-COFRE.md). Sem ele, a emissão para antes de enviar e explica o que falta. */
+   A conversa com o governo exige o certificado também na CONEXÃO (mTLS): quem faz isso é `enviar` (src/nfse/tls.js, ou o binding NFSE_CERT da Cloudflare como plano B). */
 import { montarDps, conferir } from './dps.js';
 import { assinarDps, paraB64, deB64 } from './xmldsig.js';
 

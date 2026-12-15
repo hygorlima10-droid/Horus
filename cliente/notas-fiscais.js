@@ -484,7 +484,8 @@ function nfCliqueFolha(ev){
   else if (a === 'ass'){ nfS.ass = b.getAttribute('data-v'); var c0 = nfCfgDoForm(); if (c0.doc){ c0.doc.prest.assinatura = nfS.ass; nfS.cfg = Object.assign({}, nfCfg(), c0.doc); } nfDesenhar(); }
   else if (a === 'emistatus') nfEmiCarregar(true);
   else if (a === 'certenviar') nfCertEnviar();
-  else if (a === 'certapagar'){ if (window.confirm('Apagar o certificado do cofre? Para emitir de novo será preciso enviá-lo outra vez.')) pbApi('/api/nfse/certificado', 'DELETE').then(function(){ toast('Certificado apagado do cofre.'); nfEmiCarregar(true); }).catch(function(e){ toast('Não consegui: ' + (e.message || 'erro')); }); }
+  else if (a === 'certapagar'){ if (window.confirm('Apagar o certificado guardado? Para emitir de novo será preciso enviá-lo outra vez.')) pbApi('/api/nfse/certificado', 'DELETE').then(function(){ toast('Certificado apagado do cofre.'); nfEmiCarregar(true); }).catch(function(e){ toast('Não consegui: ' + (e.message || 'erro')); }); }
+  else if (a === 'identapagar'){ if (window.confirm('Esquecer a identidade do site do governo? Use só se o governo trocou o certificado do site dele; na próxima nota ela é guardada de novo.')) pbApi('/api/nfse/identidade', 'DELETE').then(function(){ toast('Identidade esquecida.'); nfEmiCarregar(true); }).catch(function(x){ nfS.emi.msg = x.message || 'Não consegui.'; nfDesenhar(); }); }
   else if (a === 'amb2') nfAmbiente(2, '');
   else if (a === 'amb1'){ nfS.emi.prod = true; nfDesenhar(); }
   else if (a === 'amb1ok') nfAmbiente(1, nfLer('nfx_conf'));
@@ -507,7 +508,7 @@ function nfCliqueFolha(ev){
    EMISSÃO PELO HORUS (Fase 3) — o servidor (src/nfse.js) assina com o certificado A1 do cofre e envia ao governo.
    Por padrão fala com o ambiente de TESTES (a nota não vale); "valer de verdade" só depois de digitar PRODUCAO.
    ============================================================ */
-var NF_FALTAS = { segredo: 'o segredo de segurança no painel da Cloudflare', certificado: 'enviar o certificado A1', 'cofre-cloudflare': 'enviar o certificado ao cofre da Cloudflare (atalho do Windows)', 'dados-prestador': 'o CNPJ e a alíquota (aba Dados)' };
+var NF_FALTAS = { certificado: 'enviar o certificado A1', 'dados-prestador': 'o CNPJ e a alíquota (aba Dados)' };
 var NF_DICAS = { E0240: 'O CEP do tomador não confere com a cidade. Corrija em “Editar dados da nota” ou apague o CEP.', E0207: 'O CPF/CNPJ do tomador não existe na Receita. Confira os números.', E0121: 'O prestador não pode informar nome ou endereço quando é ele quem emite.' };
 function nfEmiCarregar(forcar){
   var e = nfS.emi; if (!nfPode() || e.carregando || (e.st && !forcar)) return;
@@ -528,7 +529,7 @@ function nfCertEnviar(){
   if (!sn){ e.msg = 'Digite a senha do certificado.'; nfDesenhar(); return; }
   e.msg = 'Enviando…'; nfDesenhar();
   nfFileB64(f).then(function(b){ return pbApi('/api/nfse/certificado', 'POST', { pfx: b, senha: sn }); }).then(function(r){
-    e.st = r.status; e.msg = 'Certificado guardado no cofre ✓'; toast('Certificado guardado.'); nfDesenhar();
+    e.st = r.status; e.msg = 'Certificado guardado ✓'; toast('Certificado guardado.'); nfDesenhar();
   }).catch(function(x){ e.msg = x.message || 'Não consegui guardar o certificado.'; nfDesenhar(); });
 }
 function nfAmbiente(amb, conf){
@@ -543,15 +544,13 @@ function nfEmiDadosHtml(){
   if (!st) return h + '<div class="saldo-data">Verificando…</div></div>';
   var lin = function(ok, t, extra){ return '<div class="nf-lin"><div class="nf-lin-t"><b>' + (ok ? '✓ ' : '✗ ') + t + '</b>' + (extra ? '<span>' + extra + '</span>' : '') + '</div></div>'; };
   var cert = st.certificado;
-  h += '<div class="saldo-data" style="margin-bottom:6px">Com tudo pronto, o botão “Emitir pelo Horus” aparece em cada recebimento e na aba Avulsas. O certificado fica guardado cifrado; a senha dele não é guardada.</div>' +
-    lin(st.segredo, 'Segredo de segurança (NFSE_CHAVE_MESTRA)', st.segredo ? '' : 'Falta criar no painel da Cloudflare: Workers › controle-juridico › Settings › Variables and Secrets › Add › tipo “Secret”, nome NFSE_CHAVE_MESTRA, valor = uma frase longa (16 letras ou mais) que só você sabe. Guarde-a no seu gerenciador de senhas. Depois toque em “Verificar de novo”.') +
+  h += '<div class="saldo-data" style="margin-bottom:6px">Com tudo pronto, o botão “Emitir pelo Horus” aparece em cada recebimento e na aba Avulsas. O arquivo do certificado fica guardado, protegido pela própria senha dele; a senha NÃO é guardada: você digita a cada nota.</div>' +
     lin(!!cert, 'Certificado A1 do CNPJ', cert ? escapeHtml(cert.nome) + ' — CNPJ ' + escapeHtml(cert.doc) + ' — vale até ' + nfDataBr(cert.validoAte) : 'Escolha o arquivo .pfx abaixo.') +
-    lin(st.cofreCloudflare, 'Conexão com o governo (cofre da Cloudflare)', st.cofreCloudflare ? '' : 'Falta enviar o certificado ao cofre da Cloudflare: use o atalho ENVIAR-CERTIFICADO-AO-COFRE do Windows e me passe o código que ele mostrar (não é segredo).') +
     lin(st.falta.indexOf('dados-prestador') < 0, 'CNPJ e alíquota do prestador', 'Os campos “Quem emite” e “Alíquota do Simples” acima, salvos.');
-  if (st.segredo && !cert) h += '<div class="field"><label class="field-label" for="nfx_pfx">Arquivo do certificado A1 (.pfx ou .p12)</label><input type="file" id="nfx_pfx" accept=".pfx,.p12,application/x-pkcs12"></div>' +
+  if (!cert) h += '<div class="field"><label class="field-label" for="nfx_pfx">Arquivo do certificado A1 (.pfx ou .p12)</label><input type="file" id="nfx_pfx" accept=".pfx,.p12,application/x-pkcs12"></div>' +
     '<div class="field"><label class="field-label" for="nfx_senha">Senha do certificado</label><input type="password" id="nfx_senha" autocomplete="off"></div>' +
-    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="certenviar">Guardar no cofre</button></div>';
-  if (cert) h += '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="certapagar">Apagar o certificado do cofre</button></div>';
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="certenviar">Guardar o certificado</button></div>';
+  if (cert) h += '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="certapagar">Apagar o certificado guardado</button>' + (st.identidadeGoverno ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="identapagar">Esquecer a identidade do governo</button>' : '') + '</div>';
   h += '<div class="field"><label class="field-label">Ambiente</label><div class="segmented"><button type="button" class="seg-btn' + (st.ambiente === 2 ? ' active' : '') + '" data-nfa="amb2">Testes (a nota não vale)</button><button type="button" class="seg-btn' + (st.ambiente === 1 ? ' active' : '') + '" data-nfa="amb1">Valendo de verdade</button></div></div>';
   if (e.prod && st.ambiente !== 1) h += '<div class="pb-aviso">Notas emitidas em produção valem perante a Receita e só se cancelam pelo Emissor Nacional. Para continuar, digite <b>PRODUCAO</b>:</div>' + nfCampo('nfx_conf', 'Confirmação', '', 'maxlength="12" autocapitalize="characters"') +
     '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="amb1ok">Passar para produção</button><button type="button" class="btn btn-ghost pb-b" data-nfa="ambcancelar">Cancelar</button></div>';
@@ -577,7 +576,8 @@ function nfConfHtml(m){
     nfLinha('ISS', 'Simples Nacional · município Morrinhos-GO · ' + NF_COD_ROTULO, false) + '</div>';
   if (!nfDigitos(t.doc)) h += '<div class="pb-aviso">Falta o CPF ou CNPJ do tomador.' + (av ? ' Volte e preencha.' : ' <button type="button" class="btn-text" data-nfa="editar">Editar dados da nota</button>') + '</div>';
   if (e.res && e.res.ok === false) h += '<div class="pb-aviso"><b>O governo não aceitou:</b><br>' + (e.res.erros || []).map(function(x){ return escapeHtml((x.codigo ? x.codigo + ' — ' : '') + x.descricao) + (NF_DICAS[x.codigo] ? '<br><i>' + escapeHtml(NF_DICAS[x.codigo]) + '</i>' : ''); }).join('<br>') + '</div>';
-  h += '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="emitirok"' + (e.enviando || !st || !st.pronto || !nfDigitos(t.doc) ? ' disabled' : '') + '>' + (e.enviando ? 'Emitindo…' : (valendo ? 'Emitir a nota que vale' : 'Emitir a nota de teste')) + '</button>' +
+  h += '<div class="field"><label class="field-label" for="nfx_sen">Senha do certificado (digite a cada nota; não fica guardada)</label><input type="password" id="nfx_sen" autocomplete="off"' + (e.enviando ? ' disabled' : '') + '></div>' +
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="emitirok"' + (e.enviando || !st || !st.pronto || !nfDigitos(t.doc) ? ' disabled' : '') + '>' + (e.enviando ? 'Emitindo…' : (valendo ? 'Emitir a nota que vale' : 'Emitir a nota de teste')) + '</button>' +
     '<button type="button" class="btn btn-ghost pb-b" data-nfa="' + (av ? 'avvoltar' : 'cancelar') + '"' + (e.enviando ? ' disabled' : '') + '>Voltar</button></div>';
   return h;
 }
@@ -590,11 +590,14 @@ function nfDadosEmissao(rk){
 function nfEmitirAgora(){
   var e = nfS.emi; if (e.enviando) return;
   var rk = nfS.ficha, m = nfDadosEmissao(rk); if (!m){ e.res = { ok: false, erros: [{ codigo: '', descricao: 'Não achei os dados da nota.' }] }; nfDesenhar(); return; }
+  var senha = qs('nfx_sen') ? qs('nfx_sen').value : '';
+  if (!senha){ e.res = { ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: 'Digite a senha do certificado.' }] }; nfDesenhar(); return; }
+  if (qs('nfx_sen')) qs('nfx_sen').value = '';
   e.enviando = true; e.res = null; nfDesenhar();
   var c = m.t.c || {}, id = nfDocId(rk);
   nfIbge(c.cep).then(function(ibge){
     var end = ibge && nfDigitos(c.cep).length === 8 && c.logradouro && c.bairro ? { cep: nfDigitos(c.cep), cMun: ibge, logradouro: c.logradouro, numero: c.numero || 'S/N', bairro: c.bairro } : undefined;
-    return pbApi('/api/nfse/emitir', 'POST', { docId: id, rk: rk, avulsa: m.avulsa, base: m.base,
+    return pbApi('/api/nfse/emitir', 'POST', { docId: id, rk: rk, senha: senha, avulsa: m.avulsa, base: m.base,
       tomador: { doc: nfDigitos(m.t.doc), nome: m.t.nome, fone: nfDigitos(m.t.fone), email: m.t.email || '', endereco: end },
       servico: { descricao: m.desc, valor: Number(m.valor), competencia: String(m.comp || '').slice(0, 10) } });
   }).then(function(r){

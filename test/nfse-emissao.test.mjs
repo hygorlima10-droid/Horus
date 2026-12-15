@@ -1,4 +1,4 @@
-// Notas fiscais, Fase 3 — emissão pelo Worker (src/nfse/*): DPS igual à do protótipo, assinatura conferida pela biblioteca xml-crypto, cofre cifrado, abertura do .pfx,
+// Notas fiscais, Fase 3 — emissão pelo Worker (src/nfse/*): DPS igual à do protótipo, assinatura conferida pela biblioteca xml-crypto, abertura do .pfx,
 // resposta do governo (201 e erro). Tudo com certificado e CNPJ FALSOS gerados aqui. Sem servidor:  node test/rodar.mjs nfse-emissao
 import forge from 'node-forge';
 import { SignedXml } from 'xml-crypto';
@@ -6,7 +6,7 @@ import { DOMParser } from '@xmldom/xmldom';
 import { montarDps as montarDpsProto } from '../prototipo-nfse/dps.mjs';
 import { montarDps, conferir } from '../src/nfse/dps.js';
 import { assinarDps, paraB64, deB64 } from '../src/nfse/xmldsig.js';
-import { abrirPfx, cifrar, decifrar } from '../src/nfse/cofre.js';
+import { abrirPfx } from '../src/nfse/cofre.js';
 import { emitirNota, erosDoGoverno, gzip, gunzip, URLS } from '../src/nfse/emitir.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 
@@ -65,14 +65,13 @@ const dig = (s) => (s.match(/<DigestValue>([^<]+)<\/DigestValue>/) || [])[1];
 check(dig(sx.getSignedXml()) === dig(assinado), 'o digest é idêntico ao do xml-crypto');
 check(val(sx.getSignedXml()) === val(assinado), 'o valor da assinatura é idêntico ao do xml-crypto (mesma forma canônica)');
 
-console.log('\n— cofre cifrado');
-const caixa = await cifrar({ pkcs8: ab.pkcs8, cert: ab.cert }, 'segredo-de-teste-longo');
-check(!JSON.stringify(caixa).includes(ab.pkcs8.slice(10, 40)) && caixa.v === 1, 'o que vai para o banco não contém a chave');
-const aberto = await decifrar(caixa, 'segredo-de-teste-longo');
-check(aberto.pkcs8 === ab.pkcs8 && aberto.cert === ab.cert, 'com o segredo certo volta igual');
-msg = ''; try { await decifrar(caixa, 'outro-segredo'); } catch (e) { msg = e.message; } check(/NFSE_CHAVE_MESTRA/.test(msg), 'com outro segredo não abre: "' + msg + '"');
-const c2 = await cifrar({ a: 1 }, 'x'.repeat(20)), c3 = await cifrar({ a: 1 }, 'x'.repeat(20));
-check(c2.ct !== c3.ct && c2.sal !== c3.sal, 'cada cifra usa sal e vetor novos');
+console.log('\n— senha');
+let msgS = ''; try { abrirPfx(pfx, 'errada'); } catch (e) { msgS = e.message; }
+check(/Senha do certificado errada/.test(msgS), 'senha errada não abre o arquivo: "' + msgS + '"');
+msgS = ''; try { abrirPfx(pfx, ''); } catch (e) { msgS = e.message; }
+check(/Digite a senha/.test(msgS), 'sem senha pede a senha');
+const aberto = abrirPfx(pfx, 'senha-falsa');
+check(aberto.pkcs8 === ab.pkcs8 && aberto.cert === ab.cert, 'a senha certa abre de novo, sempre igual (nada fica guardado)');
 
 console.log('\n— emissão com o governo de mentira');
 const nfseXml = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>42</nNFSe><xLocEmi>Morrinhos</xLocEmi></infNFSe></NFSe>';
