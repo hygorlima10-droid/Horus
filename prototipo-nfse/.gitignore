@@ -5,3 +5,4 @@ saida/
 *.pem
 *.key
 *.crt
+windows/*.pfx

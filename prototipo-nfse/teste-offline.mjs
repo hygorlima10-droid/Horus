@@ -53,7 +53,7 @@ check(conferir({ ...base, servico: { ...base.servico, valor: 0 } }).includes('va
 
 console.log('\n— assinatura (certificado de teste autoassinado)');
 const key = join(tmp, 'k.pem'), crt = join(tmp, 'c.pem');
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '2', '-subj', '/CN=TESTE NFSE PROTOTIPO/O=sem validade'], { stdio: 'pipe' });
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '2', '-subj', '/CN=TESTE NFSE PROTOTIPO:11222333000181/O=sem validade'], { stdio: 'pipe' });
 const chave = readFileSync(key, 'utf8'), cert = readFileSync(crt, 'utf8');
 const ass = assinarDps(xml, chave, cert);
 check(/<Signature xmlns="http:\/\/www\.w3\.org\/2000\/09\/xmldsig#"/.test(ass) && ass.indexOf('</infDPS><Signature') > 0, 'assinatura entra como irmã do infDPS, dentro da DPS');
@@ -71,7 +71,11 @@ const lido = lerPfx(pfx, 'senha-de-teste');
 check(/PRIVATE KEY/.test(lido.chave) && /BEGIN CERTIFICATE/.test(lido.cert), 'o .pfx entrega chave e certificado');
 let recusou = false; try { lerPfx(pfx, 'senha-errada'); } catch (e) { recusou = /senha errada/.test(e.message); }
 check(recusou, 'senha errada é recusada com mensagem clara');
-check(titular(lido.cert).cn === 'TESTE NFSE PROTOTIPO', 'lê o nome do titular do certificado');
+const tt = titular(lido.cert);
+check(tt.nome === 'TESTE NFSE PROTOTIPO' && tt.doc === '11222333000181' && /^\d{4}-\d\d-\d\d$/.test(tt.validoAte), 'lê nome, CNPJ e validade do titular do certificado');
+const antigo = join(tmp, 'antigo.pfx');
+execFileSync('openssl', ['pkcs12', '-export', '-legacy', '-inkey', key, '-in', crt, '-out', antigo, '-passout', 'pass:senha-de-teste'], { stdio: 'pipe' });
+check(/PRIVATE KEY/.test(lerPfx(antigo, 'senha-de-teste').chave), 'também lê o formato antigo de .pfx (o dos certificados A1 comuns)');
 check(verificarAssinatura(assinarDps(xml, lido.chave, lido.cert), lido.cert).ok, 'assinar com o certificado vindo do .pfx também confere');
 
 console.log('\n— envio (servidor falso local com certificado de cliente obrigatório)');
@@ -83,14 +87,15 @@ const srv = https.createServer({ key: readFileSync(srvKey), cert: readFileSync(s
 });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const porta = srv.address().port, dadosJson = join(tmp, 'dados.json');
-writeFileSync(dadosJson, JSON.stringify({ serie: 1, nDPS: '3', ...Object.fromEntries(Object.entries(base).filter(([k]) => ['prestador', 'tomador', 'servico'].includes(k))) }));
-const saida = await new Promise((res) => { let o = ''; const c = spawn('node', [join(AQUI, 'enviar.mjs'), dadosJson, '--enviar'], { cwd: tmp, env: { ...process.env, NFSE_PFX: pfx, NFSE_PFX_SENHA: 'senha-de-teste', NFSE_URL: `https://localhost:${porta}/nfse`, NODE_EXTRA_CA_CERTS: srvCrt } }); c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); c.on('close', () => res(o)); });
+writeFileSync(dadosJson, JSON.stringify({ serie: 1, nDPS: '3', prestador: { ...base.prestador, cnpj: 'DO_CERTIFICADO', nome: 'DO_CERTIFICADO' }, tomador: base.tomador, servico: base.servico }));
+const saida = await new Promise((res) => { let o = ''; const c = spawn('node', [join(AQUI, 'enviar.mjs'), dadosJson, pfx], { cwd: tmp, env: { ...process.env, NFSE_PFX: pfx, NFSE_PFX_SENHA: 'senha-de-teste', NFSE_URL: `https://localhost:${porta}/nfse`, NODE_EXTRA_CA_CERTS: srvCrt } }); c.stdin.end('s\n'); c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); c.on('close', () => res(o)); });
 srv.close();
 check(recebido && recebido.metodo === 'POST' && recebido.url === '/nfse' && /json/.test(recebido.ct), 'envia um POST em JSON para o endereço configurado');
 check(recebido && recebido.cliente, 'apresenta o certificado do cliente (mTLS)');
 let xmlEnviado = ''; try { xmlEnviado = gunzipSync(Buffer.from(JSON.parse(recebido.corpo).dpsXmlGZipB64, 'base64')).toString('utf8'); } catch (e) {}
 check(xmlEnviado.startsWith('<DPS') && xmlEnviado.includes('<Signature') && verificarAssinatura(xmlEnviado, lido.cert).ok, 'o corpo leva a DPS assinada (gzip + base64) e a assinatura confere do outro lado');
-check(/Resposta 400/.test(saida) && /rejeição de teste/.test(saida), 'mostra a resposta do servidor (aqui, uma rejeição de teste)');
+check(/HTTP 400/.test(saida) && /rejeição de teste/.test(saida) && /rejeição de teste/.test(readFileSync(join(tmp, 'resultado.txt'), 'utf8')), 'mostra e guarda a resposta do servidor (aqui, uma rejeição de teste)');
+check(xmlEnviado.includes('<prest><CNPJ>11222333000181</CNPJ>') && /TESTE NFSE PROTOTIPO/.test(xmlEnviado), 'o CNPJ e o nome do prestador vieram do certificado');
 check(!/senha-de-teste/.test(saida), 'a senha do certificado não aparece na saída');
 
 rmSync(tmp, { recursive: true, force: true });

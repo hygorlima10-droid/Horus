@@ -12,6 +12,9 @@
 - Enviar de verdade ao ambiente de testes: falta um **certificado digital** (o próprio A1 do CNPJ serve; o ambiente de testes aceita certificado real com dados fictícios) e a rede liberar o endereço da Sefin de testes.
 - Confirmar no Swagger oficial: endereço exato (`NFSE_URL`), nome do campo do envelope (`dpsXmlGZipB64`), algoritmos de assinatura exigidos, `cTribMun` de Morrinhos, e a regra de retenção do ISS quando o tomador é o Murilo (PJ).
 
+## Para o proprietário (Windows): um clique
+Gerar o pacote: `python3 prototipo-nfse/empacotar-windows.py`. O zip leva o atalho `INICIAR-TESTE.bat` e o `LEIA-ME.txt` com o passo a passo em português simples.
+
 ## Como rodar (para quem entende de computador)
 ```
 cd prototipo-nfse && npm install
