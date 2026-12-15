@@ -965,3 +965,7 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 - Iniciais e Alvarás › Fases no celular (≤ 700 px): uma coluna por vez, com a fileira de abas e a contagem iguais às da Agenda (`qdAbas` em `cliente/quadros.js`, reaproveita as classes `ag-qabas/ag-qaba` do `agenda.js`; escolha guardada por coluna `data-pcol`/`data-kcol`). No computador a fileira some e as colunas continuam lado a lado. Sem rolagem lateral.
 - Importar do Control Jus: apagados `cliente/agenda-importar.js`, `test/agenda-importar.test.mjs`, o item do menu ⋯ e a rota `importar` da Agenda; `montar.py` não injeta mais o bloco AGI. Dados já importados ficam (rodapé "Importado do Control Jus" em `agenda-detalhe.js`). Sem rota no servidor.
 - Testes: `quadros` (celular e computador), `agenda-enxuta` (menu sem Importar), `agenda` (conta só as abas da Agenda), + agenda-detalhe, delegada-agenda, largura-kanban, modulo-resumo, processos, botoes-padrao ok.
+
+## 15/12 — PARTE 13: relatório do Murilo enxuto
+- `gerarTextoMurilo` (`cliente/index.fonte.html`, não é módulo): sem título "Prestação de contas", sem "Murilo, segue…", sem "Referência", sem despedida. Começa em "*1) A receber até …*"; termina em "*TOTAL A PASSAR*" e, se houver chave Pix, ela vem sozinha numa linha seguida de "Chave PIX 👆🏽". Sem botões de copiar/enviar a chave (decisão do dono). Texto da cobrança de cliente (`gerarTextoProprio`) não mudou.
+- Testes: `cobranca-texto` reescrito (formato novo, Pix numa linha, sem botões Pix), `honorarios-cobranca-relatorio` e `pagamento-direto` ok.

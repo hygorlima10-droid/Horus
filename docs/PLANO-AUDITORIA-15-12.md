@@ -38,7 +38,7 @@ Conferido no código antes de planejar. Lição: o teste da Parte 5 só pegava "
 ## Parte 12 — Quadros no celular e retirar o Control Jus (média) [x] feita 15/12
 (1) Quadros de Iniciais e de Alvarás › Fases no celular: sem rolagem horizontal; igual ao da Agenda (`ag-qabas`/`qativa` em `agenda.js:20609`): fileira de abas com o nome e a contagem de cada coluna, uma coluna por vez, "Avançar ›/⋯ Mudar situação" nos cartões. Computador continua em colunas (arrastar só lá). Reaproveitar o CSS/JS da Agenda numa função comum em vez de copiar. Teste: 390 px sem rolagem lateral, trocar de aba, avançar cartão.
 (2) RETIRAR a importação do Control Jus: apagar `cliente/agenda-importar.js` (329 linhas, `agiAbrir`), a linha do `montar.py:157`, o botão "Importar" do menu da Agenda (`agenda.js:325` e o item no menu `agenda.js:409`), `test/agenda-importar.test.mjs` (e sua entrada em `rodar.mjs` grupo principal) e atualizar `docs/MAPA-CODIGO.md`. NÃO apagar dados: compromissos antigos com `origem:'controljus'` continuam aparecendo (o rodapé "Importado do Control Jus" em `agenda-detalhe.js:140` fica). Sem mexer no servidor (não há rota própria).
-## Parte 13 — Relatório do Murilo enxuto + chave Pix (média) [ ] — ESBOÇO DO TEXTO PARA O DONO APROVAR ANTES
+## Parte 13 — Relatório do Murilo enxuto + chave Pix (média) [x] feita 15/12 — ESBOÇO DO TEXTO PARA O DONO APROVAR ANTES
 Texto novo (`gerarTextoMurilo`, `index.fonte.html` ~12458; sem "Prestação de contas", sem "Murilo, segue…", sem despedida). Exemplo com dados inventados:
 ```
 *1) A receber até 31/12/2026*

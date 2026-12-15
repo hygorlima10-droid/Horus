@@ -12463,10 +12463,7 @@ setTimeout(fechar,20000);})();
     var t = [];
     var fim = fimDoMes(d.mes), mesTxt = mesLabel(d.mes).toLowerCase();
     var temProx = !!(cfg.incluirProximo && d.prox.length), temOutros = !!(cfg.incluirOutros !== false && d.outros && d.outros.length);
-    t.push('*Prestação de contas — honorários*');
-    t.push('Murilo, segue o que tenho a receber.');
-    t.push('Referência: ' + mesTxt + ' · gerado em ' + fmtData(todayISO()));
-    t.push('');
+    /* sem título, saudação nem despedida (dono, 15/12): o texto começa direto na seção 1 */
     /* os itens vêm primeiro; os totais ficam no fim ("TOTAL A PASSAR"), para o Murilo somar de cabeça o que leu */
     t.push('*1) A receber até ' + fmtData(fim) + '*');
     if (!d.itens.length){
@@ -12500,8 +12497,9 @@ setTimeout(fechar,20000);})();
       t.push('*TOTAL A PASSAR: ' + fmtMoeda(relTotalGeral(d, cfg)) + '*' + (secoesTotal.length > 1 ? ' (itens ' + secoesTotal.slice(0, -1).join(', ') + ' e ' + secoesTotal[secoesTotal.length - 1] + ')' : ''));
       t.push('');
     }
-    if (cfg.pix){ t.push('Chave PIX para pagamento: ' + cfg.pix); t.push(''); }
-    t.push('Qualquer divergência, me avise que confiro. Obrigado!');
+    /* a chave Pix sai sozinha numa linha (fácil de copiar no WhatsApp), com o rótulo logo abaixo */
+    if (cfg.pix){ t.push(cfg.pix); t.push('Chave PIX 👆🏽'); }
+    while (t.length && t[t.length - 1] === '') t.pop();
     return t.join('\n');
   }
   /* cliente: "venceu em 10/10, há 38 dias" / "vence em 20/12" / "vence hoje" */
