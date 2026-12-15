@@ -76,6 +76,7 @@
     var o = e.target.closest ? (e.target.closest('.overlay.show') || (e.target.classList && e.target.classList.contains('overlay') && e.target.classList.contains('show') ? e.target : null)) : null;
     if (!o || !o.getAttribute('data-fp-sujo')) return;
     var fora = e.target === o, bt = e.target.closest && e.target.closest('button');
+    if (bt && bt.closest('[data-fp-livre]')) return;   /* perguntas internas da ficha (ex.: "Cadastrar honorários?") têm o próprio Cancelar */
     var txt = bt ? (bt.textContent || '').replace(/\s+/g, ' ').trim() : '';
     var cancela = fora || (bt && (/^(cancelar|fechar|×|✕|x)$/i.test(txt) || /^closeModal/.test(bt.id || '') || bt.getAttribute('aria-label') === 'Fechar' || bt.classList.contains('modal-close')));
     if (!cancela) return;

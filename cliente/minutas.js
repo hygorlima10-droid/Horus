@@ -420,7 +420,7 @@ function mnPerguntarCadastro(){
   var m = mnModal(mnS.f), total = qlDinheiro(mnS.f.total) || 0, n = Math.max(1, Math.min(60, parseInt(mnS.f.parcelas, 10) || 1)), prim = mnS.f.primeiroVencimento || '', l = mnTemFixo(m) ? gerarParcelasAuto(total, n, 0, prim) : [];
   var nomes = [mnS.cid].concat(mnS.outros).map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean).join(' e ');
   var forma = { boleto: 'boleto', pix: 'Pix', cartao: 'cartão' }[mnS.f.pagamento] || '';
-  var d = document.createElement('div'); d.id = 'mnDlg'; d.className = 'mn-dlg';
+  var d = document.createElement('div'); d.id = 'mnDlg'; d.className = 'mn-dlg'; d.setAttribute('data-fp-livre', '1');
   d.innerHTML = '<div class="mn-dim" data-mna="cad-cancelar"></div><div class="mn-dlgbox" role="dialog" aria-modal="true"><h3>Cadastrar os honorários deste contrato?</h3>' +
     '<p>Assim ele entra na ficha de <b>' + escapeHtml(nomes) + '</b>, com as parcelas e o que já foi pago.</p>' +
     '<div class="mn-res"><b>' + escapeHtml(qlTitulo(mnS.f.acao) || 'Contrato de honorários') + '</b><br>' + (m === 'fixo' ? fmtMoeda(total) + ' · ' + (n === 1 ? 'pagamento único' : n + ' parcelas de ' + fmtMoeda(l[0].valor)) : escapeHtml(mnResumoForm(mnS.f).replace(/ em (\d+)/, function(x, k){ return k === '1' ? ' (pagamento único)' : ' em ' + k + ' parcelas'; }))) + (mnTemFixo(m) ? '<br><small>' + (n === 1 ? 'vencimento ' : '1.º vencimento ') + escapeHtml(fmtData(prim)) + (forma ? ' · ' + forma : '') + '</small>' : '<br><small>êxito: recebido pelo escritório e destacado do valor</small>') + '</div>' +

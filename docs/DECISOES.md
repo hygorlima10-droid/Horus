@@ -976,3 +976,8 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 
 ## 15/12 — Tema escuro: dono escolheu a Opção 2 (fundo #242424)
 - `public/tema.css` (e bloco inline de `index.fonte.html`): `--bg #242424`, `--surface #2E2E2E`, `--surface-2 #3A3A3A`, `--border #4B4B4B`, `--ink #F2F2F2`, `--ink-soft #B3B3B3`; manifest `#242424`; aba ativa do quadro no escuro `#4B4B4B` (`agenda.js`). Substitui a Opção A (#121212) da Parte 14. Teste `tema-escuro` ajustado e ok.
+
+## 15/12 — Dois ajustes finais (prints do iPhone)
+- Construção: os 5 botões (Gasto, Aporte, Liberação, Retirada, Saldo) voltam a ficar numa linha só no celular. `.ob-tiles` em `cliente/index.fonte.html`: padding 6px 2px, ícone 18 px, texto 11 px (10 px abaixo de 360 px), com `!important` porque o CSS v2 de botões tem especificidade alta. Teste `obra-layout` mede: 1 linha, nada cortado, nada fora da tela, altura >= 50.
+- Minutas: as pílulas de filtro foram trocadas por um único botão "Filtro" (ícone de funil, mostra o modelo ativo) que abre um menu com todos os itens e contagens (`mnFiltroHtml`, `mnAcao` 'filtro-menu'/'filtro' em `cliente/minutas-aba.js`); fecha ao escolher, ao clicar fora e com Esc. Testes `minutas-aba` e `documentos-simples-tela` ajustados.
+- `#mnDlg` (perguntas internas, ex.: "Cadastrar honorários?") ganhou `data-fp-livre`; `fichas-padrao.js` ignora esses botões ao decidir o aviso "Descartar o que você digitou?".

@@ -134,7 +134,9 @@ console.log('\n— A aba Minutas lista e filtra os documentos novos');
 await page.evaluate(() => document.querySelector('#drawer [data-tab="minutas"]').click()); await page.waitForTimeout(1500);
 const corpo = await page.evaluate(() => document.body.innerText);
 check(/Recibo de honorários/.test(corpo) && /Substabelecimento/.test(corpo) && /Declaração de residência/.test(corpo) && /Notificação extrajudicial/.test(corpo), 'a lista mostra os 4 tipos');
-check(await page.evaluate(() => [...document.querySelectorAll('.mnt-chip')].map(x => x.textContent).join('|')).then((x) => /Recibo/.test(x) && /Substabelecimento/.test(x) && /Notificação/.test(x)), 'os filtros por tipo incluem os novos');
+await page.click('#mnWrap [data-mnt="filtro-menu"]'); await page.waitForTimeout(200);
+check(await page.evaluate(() => [...document.querySelectorAll('.mnt-fi')].map(x => x.textContent).join('|')).then((x) => /Recibo/.test(x) && /Substabelecimento/.test(x) && /Notificação/.test(x)), 'o filtro por tipo (botão único) inclui os novos');
+await page.click('#mnWrap [data-mnt="filtro-menu"]'); await page.waitForTimeout(150);
 
 console.log('\n— Servidor');
 const { DOCS } = await import('./_documentos-simples.mjs');

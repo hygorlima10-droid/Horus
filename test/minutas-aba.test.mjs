@@ -52,7 +52,7 @@ check(await vis('#overlayMn.show') && /Para quem é a minuta/i.test(await txt('#
 await page.fill('#mn_cbusca', 'maria'); await page.waitForTimeout(200);
 check(/TESTE-MA Maria/.test(await txt('#mn_clista')) && !/João Carlos/.test(await txt('#mn_clista')), 'a busca acha o cliente pelo nome');
 await page.click('#mn_clista [data-mna="cliente"]'); await page.waitForTimeout(500);
-check(/Maria das Dores/.test(await txt('#overlayMnC')) && /Tudo certo/.test(await txt('#mn_pend')), 'escolhido o cliente, a ficha da minuta aparece completa');
+check(/Maria das Dores/.test(await txt('#overlayMnC')) && /Tudo certo/.test(await txt('#mn_pend')), 'escolhido o cliente, a ficha da minuta aparece completa ' + (await txt('#mn_pend')).slice(0, 200));
 await page.fill('#mn_especial', 'Poderes especiais de teste.'); await page.click('#mn_gerar'); await page.waitForTimeout(1800);
 check(/Minuta pronta/i.test(await txt('#overlayMnC')) && /guardada na aba Minutas/.test(await txt('#overlayMnC')), 'gera o PDF e avisa que a minuta ficou guardada na aba');
 const g1 = (await api('GET', '/api/db/minutas')).j.docs || [];
@@ -72,7 +72,10 @@ await page.fill('#mnBusca', NUM.slice(0, 11)); await page.waitForTimeout(300);
 check(/Vistas|vistas/i.test(await txt('#mnCorpo')) && !/Nenhuma minuta com esse filtro/.test(await txt('#mnCorpo')), 'a busca acha pelo número do processo');
 await page.fill('#mnBusca', 'zzzz'); await page.waitForTimeout(300); check(/Nenhuma minuta com esse filtro/.test(await txt('#mnCorpo')), 'busca sem resultado: avisa');
 await page.fill('#mnBusca', ''); await page.waitForTimeout(300);
-await page.click('#mnWrap [data-mnt="filtro"][data-v="contrato"]'); check(/Nenhuma minuta com esse filtro/.test(await txt('#mnCorpo')), 'o filtro por modelo funciona'); await page.click('#mnWrap [data-mnt="filtro"][data-v="todos"]');
+check(!(await page.locator('.mnt-chip').count()) && await page.locator('#mnWrap [data-mnt="filtro-menu"]').count() === 1 && await page.locator('#mnWrap .mnt-fi').count() === 0, 'Minutas: um único botão "Filtro" no lugar das pílulas (a lista só aparece ao tocar)');
+await page.click('#mnWrap [data-mnt="filtro-menu"]'); await page.waitForTimeout(200);
+check(await page.evaluate(() => { const m = document.querySelector('.mnt-fmenu'), b = document.querySelector('.mnt-filbtn'); if (!m || !b) return false; const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && document.querySelectorAll('.mnt-fi').length >= 7 && b.getAttribute('aria-expanded') === 'true'; }), 'Minutas: o botão abre a lista com todos os modelos, dentro da tela');
+await page.click('#mnWrap [data-mnt="filtro"][data-v="contrato"]'); check(/Nenhuma minuta com esse filtro/.test(await txt('#mnCorpo')) && /Contrato/.test(await txt('.mnt-filbtn')), 'o filtro por modelo funciona e o botão mostra o modelo escolhido'); await page.click('#mnWrap [data-mnt="filtro-menu"]'); await page.waitForTimeout(150); await page.click('#mnWrap [data-mnt="filtro"][data-v="todos"]');
 
 console.log('\n— cliente novo na hora');
 await page.click('#mnWrap [data-mnt="nova"]'); await page.waitForTimeout(800);
