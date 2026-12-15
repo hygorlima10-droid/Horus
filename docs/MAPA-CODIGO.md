@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42194 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42196 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -46,7 +46,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | familiar-inicio.js | 108 | fmi | INÍCIO DO FAMILIAR — tela enxuta: saudação + Central de atenção com os próximos vencimentos (esboço aprovado e |
 | familiar.js | 27 | fam | FAMILIAR — conta de um familiar do proprietário (ex.: irmão) só com os módulos liberados (Construção e/ou Fina |
 | fatura.js | 311 | fat | FATURA DO CARTÃO DE CRÉDITO — Extratos › aba "Cartão de crédito" |
-| fichas-padrao.js | 86 |  | FICHAS (Parte 9 da auditoria, 14/12): regras comuns a todas as fichas (.overlay > .modal). |
+| fichas-padrao.js | 88 |  | FICHAS (Parte 9 da auditoria, 14/12): regras comuns a todas as fichas (.overlay > .modal). |
 | fichas.js | 37 |  | FICHAS DE CADASTRO — Onda 3b |
 | financas-botoes.js | 30 |  | Finanças: todos os botões no padrão de cartão do app (36 px, cantos arredondados, cor pela função; nenhum só d |
 | futuro.js | 136 | fut | FUTURO — Fase 3, etapa 3.7 (Análises > Futuro; só o proprietário) |

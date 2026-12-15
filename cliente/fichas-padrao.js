@@ -78,7 +78,9 @@
     var fora = e.target === o, bt = e.target.closest && e.target.closest('button');
     if (bt && bt.closest('[data-fp-livre]')) return;   /* perguntas internas da ficha (ex.: "Cadastrar honorários?") têm o próprio Cancelar */
     var txt = bt ? (bt.textContent || '').replace(/\s+/g, ' ').trim() : '';
-    var cancela = fora || (bt && (/^(cancelar|fechar|×|✕|x)$/i.test(txt) || /^closeModal/.test(bt.id || '') || bt.getAttribute('aria-label') === 'Fechar' || bt.classList.contains('modal-close')));
+    /* um "×" que carrega dados (data-…) é ação do item (ex.: tirar uma palavra da lista), não o fechar da ficha */
+    var acaoDoItem = bt && Array.prototype.some.call(bt.attributes, function(at){ return /^data-/.test(at.name) && at.name !== 'data-bt'; });
+    var cancela = fora || (bt && (/^(cancelar|fechar)$/i.test(txt) || (!acaoDoItem && /^(×|✕|x)$/i.test(txt)) || /^closeModal/.test(bt.id || '') || bt.getAttribute('aria-label') === 'Fechar' || bt.classList.contains('modal-close')));
     if (!cancela) return;
     e.stopImmediatePropagation(); e.preventDefault();
     perguntar(function(){ o.removeAttribute('data-fp-sujo'); if (bt) bt.click(); else o.click(); });

@@ -11,7 +11,7 @@ const LIM = { menu: { proprietario: 26, advogada: 24, estagiario: 18 }, fileiras
 /* ---- exceções aceitas de propósito (precisam de motivo) ---- */
 const JUSTIFICADOS = {
   'Resumo': { controles: 36, motivo: 'o Resumo de Finanças junta a Visão geral e a Divisão do mês numa tela (proposta B); são cartões que levam a cada assunto' },
-  'Iniciais': { perfis: ['estagiario'], controles: 46, motivo: 'perfil estagiário: cada cartão da lista tem "Avançar ›" e "⋯"; vale rever se a lista passar a paginar' },
+  'Iniciais': { perfis: ['estagiario'], controles: 52, motivo: 'perfil estagiário: cada cartão da lista tem "Avançar ›" e "⋯" (a coluna ativa mostra todos) e as 4 abas de coluna do celular; vale rever se a lista passar a paginar' },
 };
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const br = await chromium.launch();
@@ -28,10 +28,11 @@ for (const quem of Object.keys(TOK)) {
     const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('#drawer, #btbar, header.topbar, .overlay, [hidden]'); };
     const area = document.getElementById('app') || document.body;
     const ctl = [...area.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab]')].filter(vis);
-    const barras = [...area.querySelectorAll('.md-abas, .dg-abas, .abas, [role=tablist]')].filter(vis);
+    const barras = [...area.querySelectorAll('.md-abas, .dg-abas, .abas, [role=tablist]')].filter((b) => vis(b) && !b.classList.contains('qd-abas'));   /* .qd-abas escolhe a coluna do quadro no celular: não é fileira de abas da tela */
     const fileiras = new Set(barras.map((b) => Math.round(b.getBoundingClientRect().top / 8))).size;
     const abas = Math.max(0, ...barras.map((b) => [...b.querySelectorAll('button, [role=tab]')].filter(vis).length));
-    return { nome, controles: ctl.length, fileiras, abas };
+    const por = {}; ctl.forEach((e) => { const k = (e.closest('[id]') || {}).id || e.tagName; por[k] = (por[k] || 0) + 1; });
+    return { nome, controles: ctl.length, fileiras, abas, por: JSON.stringify(por).slice(0, 300) };
   }, nome);
   medidas.push(Object.assign(await medir('Início'), { menuTab: 'inicio' }));
   for (const it of menu) {
@@ -43,7 +44,7 @@ for (const quem of Object.keys(TOK)) {
   }
   for (const m of medidas) {
     const j = just(m.nome);
-    console.log('       ' + m.nome.padEnd(28) + ' controles ' + String(m.controles).padStart(3) + ' · fileiras de abas ' + m.fileiras + ' · abas ' + m.abas);
+    console.log('       ' + m.nome.padEnd(28) + ' controles ' + String(m.controles).padStart(3) + ' · fileiras de abas ' + m.fileiras + ' · abas ' + m.abas + (m.controles > LIM.controles ? ' · ' + m.por : ''));
     if (j.motivo) console.log('         (exceção aceita: ' + j.motivo + ')');
   }
   const ruins = (campo, lim) => medidas.filter((m) => m[campo] > (just(m.nome)[campo] || lim));

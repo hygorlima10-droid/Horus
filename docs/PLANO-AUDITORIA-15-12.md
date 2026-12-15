@@ -69,3 +69,6 @@ Remover cálculo morto de `#subtitle`; corrigir doc "Minhas | Escritório"; rege
 - Ordem NOVA (dono, 14/12): 1 → 5 (esboço aprovado) → 2 → 4 → 3 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 (10–14 vieram dos prints de 15/12; 13 e 14 só depois do esboço aprovado) (bugs primeiro; UX grande só com esboço aprovado).
 - Partes 1–4 podem ir juntas num mesmo dia, mas em chamados separados; 6–9 uma por conversa/`/compact`.
 - Testes direcionados por parte; grupo completo só nas partes 9 e 10. Galeria: só as telas afetadas (`TELAS=`).
+
+
+- [x] Parte 15 (fechamento dos testes) — feita em 15/12; resta galeria por perfil e roteiro de homologação §16.

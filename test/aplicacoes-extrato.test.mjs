@@ -87,9 +87,11 @@ check(/Aplicação automática/.test(t) && /Aplicação manual/.test(t) && /Resg
 await p.fill('[data-ap-in="auto"]', 'caixa tem'); await p.click('[data-ap="add"][data-t="auto"]'); await p.waitForTimeout(1200);
 cfg = (await (await api('GET', 'config')).json()).docs.find((d) => d.id === 'extratos').data;
 check(cfg.aplicacoes.extras.auto.includes('CAIXA TEM'), 'acrescentar palavra pela tela grava na lista da pessoa');
-await p.click('[data-ap="tira"][data-t="rendimento"][data-f="RENTABILIDADE"]'); await p.waitForTimeout(1200);
+p.on('response', (r) => { if (/config/.test(r.url()) && r.request().method() !== 'GET') console.log('  [diag] ' + r.request().method() + ' ' + r.status() + ' ' + (r.request().postData() || '').slice(0, 300)); }); p.on('console', (m) => { if (m.type() === 'error') console.log('  [diag] console ' + m.text().slice(0, 200)); });
+await p.waitForTimeout(600); await p.click('[data-ap="tira"][data-t="rendimento"][data-f="RENTABILIDADE"]');
+for (let i = 0; i < 12; i++) { await p.waitForTimeout(500); cfg = (await (await api('GET', 'config')).json()).docs.find((d) => d.id === 'extratos').data; if ((cfg.aplicacoes.removidas.rendimento || []).length) break; } await p.waitForTimeout(500);
 cfg = (await (await api('GET', 'config')).json()).docs.find((d) => d.id === 'extratos').data;
-check(cfg.aplicacoes.removidas.rendimento.includes('RENTABILIDADE') && await p.locator('.ap-chip.ap-off').count() === 1, 'tirar palavra pronta pela tela: fica riscada e dá para devolver');
+check(cfg.aplicacoes.removidas.rendimento.includes('RENTABILIDADE') && await p.locator('.ap-chip.ap-off').count() === 1, 'tirar palavra pronta pela tela: fica riscada e dá para devolver ' + JSON.stringify({ rem: cfg.aplicacoes.removidas, off: await p.locator('.ap-chip.ap-off').allInnerTexts() }));
 await p.selectOption('[data-ap-conta="sicoob|pj|2"]', 'reserva'); await p.waitForTimeout(1200);
 cfg = (await (await api('GET', 'config')).json()).docs.find((d) => d.id === 'extratos').data;
 check(cfg.contas['sicoob|pj|2'].aplicacao === 'reserva', 'mudar o destino da conta pela tela grava na conta');

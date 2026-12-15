@@ -30,6 +30,7 @@ check(await page.evaluate(() => document.querySelectorAll('.kanban-card .kc-top 
 const k1 = await t('[data-kcard="v1"]');
 check(/Previsão \d\d\/\d\d · em 5 dias/.test(k1) && /nesta fase/.test(k1) && /Cliente próprio/.test(k1), 'cartão: selo de previsão (em 5 dias), tempo na fase e origem');
 check(await page.evaluate(() => !!document.querySelector('.kanban-col-head .ct-ic') && !!document.querySelector('.kanban-col-head .fv-chip')), 'colunas com ícone e contador');
+await page.evaluate(() => { const c = document.querySelector('[data-kcard="v2"]'), col = c && c.closest('.kanban-col'), cols = Array.from(document.querySelectorAll('.kanban-col')), ab = document.querySelectorAll('.qd-abas .ag-qaba'); if (col && ab.length) { const b = ab[cols.indexOf(col)]; if (b) b.click(); } }); await page.waitForTimeout(300);
 await page.click('[data-kcard="v2"] .kc-avancar'); await page.waitForTimeout(800);
 check(await page.evaluate(() => !!document.querySelector('[data-kcard="v2"] .kc-confirm')) || (await get('alvaras', 'v2')).fase !== 'aguardando', '"Avançar" continua funcionando (pede confirmação ou move)');
 if (await page.evaluate(() => !!document.querySelector('[data-kcard="v2"] [data-k-nao]'))) { await page.click('[data-kcard="v2"] [data-k-nao]'); await page.waitForTimeout(300); }
