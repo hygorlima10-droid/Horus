@@ -1,4 +1,4 @@
-// Tema escuro neutro (dono, 15/12): fundo cinza-escuro sem tom azulado (#121212), texto legível, e telas principais sem fundo claro "vazando".
+// Tema escuro neutro (dono, 15/12): fundo cinza-escuro sem tom azulado (#242424), texto legível, e telas principais sem fundo claro "vazando".
 // Servidor do grupo 'leitor':  node test/rodar.mjs tema-escuro      (FOTOS=pasta salva os prints)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
@@ -13,7 +13,7 @@ for (const [w, h, rotulo] of [[390, 844, 'celular'], [1280, 800, 'computador']])
   await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(300);
   const v = await p.evaluate(() => { const cs = getComputedStyle(document.documentElement), g = (n) => cs.getPropertyValue(n).trim().toLowerCase(); return { bg: g('--bg'), surface: g('--surface'), s2: g('--surface-2'), border: g('--border'), soft: g('--ink-soft'), ink: g('--ink') }; });
   const neutro = (hex) => /^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$|^#([0-9a-f]{2})\4\4$/i.test(hex) || (/^#[0-9a-f]{6}$/i.test(hex) && hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7));
-  check(v.bg === '#121212' && [v.bg, v.surface, v.s2, v.border, v.soft, v.ink].every(neutro), rotulo + ': fundos, bordas e textos do tema escuro são cinza neutro, sem azulado (' + JSON.stringify(v) + ')');
+  check(v.bg === '#242424' && [v.bg, v.surface, v.s2, v.border, v.soft, v.ink].every(neutro), rotulo + ': fundos, bordas e textos do tema escuro são cinza neutro, sem azulado (' + JSON.stringify(v) + ')');
   const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ctr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   check(ctr(v.soft, v.surface) >= 6 && ctr(v.ink, v.bg) >= 12, rotulo + ': o texto de apoio e o texto principal têm contraste confortável (' + ctr(v.soft, v.surface).toFixed(1) + ' e ' + ctr(v.ink, v.bg).toFixed(1) + ')');
