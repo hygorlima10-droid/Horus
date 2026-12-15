@@ -1031,3 +1031,6 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 - Resultado real v4: passou do E0121; o governo conferiu o tomador no cadastro da Receita e recusou o CPF de exemplo (E0207). Número de teste não serve: o tomador precisa existir.
 - `prototipo-nfse/windows/dados-teste.json`: tomador `doc` = "INFORMAR". `enviar.mjs` (v5) pergunta o CNPJ do tomador (o do Murilo; Enter = usa o do certificado) ou lê `NFSE_TOMADOR`; o número fica só no PC do dono e não vai para o `resultado.txt`. `teste-offline.mjs` ganhou o caso "INFORMAR" (tudo certo). LEIA-ME-WINDOWS atualizado.
 - Próximos erros prováveis: nome do tomador divergente do cadastro, cTribMun, retenção do ISS.
+
+## 15/12 — Fase 2: erro E0240 (CEP do tomador)
+Resultado v5: o governo passou do E0207 (aceitou o CNPJ digitado) e recusou o CEP de exemplo do tomador (E0240: CEP não existe ou não pertence ao município). Correção: `windows/dados-teste.json` sem endereço do tomador (endereço é opcional na DPS); `enviar.mjs` v6. Para a emissão real no Horus, o endereço virá da ficha do tomador (CEP já busca automático). Teste offline: tudo certo.

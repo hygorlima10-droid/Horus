@@ -15,7 +15,7 @@ Como usar
 3. De dois cliques em INICIAR-TESTE.
    Na primeira vez ele prepara o programa (1 minuto, precisa de internet).
 4. Digite a senha do certificado quando pedir (nao aparece na tela) e confirme com Enter.
-   Depois ele pede o CNPJ do tomador (o do Murilo, so numeros). O governo confere esse numero na Receita, por isso precisa ser real. Ele fica so no seu computador.
+   Depois ele pede o CNPJ do tomador (o do Murilo, so numeros). O governo confere esse numero na Receita, por isso precisa ser real. Ele fica so no seu computador. A nota de teste vai sem endereco do tomador (o governo confere o CEP de verdade).
 5. Ele mostra o que vai enviar e pergunta "Enviar agora? (S/N)". Digite S.
 6. No fim, abra o arquivo resultado.txt desta pasta e me mande o TEXTO dele (copie e cole no chat).
 

@@ -3,7 +3,6 @@
   "nDPS": "AUTO",
   "prestador": { "cnpj": "DO_CERTIFICADO", "nome": "DO_CERTIFICADO", "im": "", "fone": "", "email": "", "aliqSimples": 6.0,
     "endereco": { "cep": "75650-000", "logradouro": "Rua de Teste", "numero": "1", "bairro": "Centro", "cMun": "5213806" } },
-  "tomador": { "doc": "INFORMAR", "nome": "Tomador de Teste",
-    "endereco": { "cep": "75650-000", "logradouro": "Rua de Teste", "numero": "2", "bairro": "Centro", "cMun": "5213806" } },
+  "tomador": { "doc": "INFORMAR", "nome": "Tomador de Teste" },
   "servico": { "descricao": "Teste de integracao - prestacao de servicos advocaticios", "valor": 100, "competencia": "2026-12-10" }
 }

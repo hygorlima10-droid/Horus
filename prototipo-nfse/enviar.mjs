@@ -68,7 +68,7 @@ console.log('\nDestino: AMBIENTE DE TESTES do governo (' + URL_TESTE + ')\nNão 
 const ok = (await perguntar('Enviar agora? (S/N): ')).trim().toLowerCase();
 if (ok !== 's' && ok !== 'sim') { console.log('Cancelado. Nada foi enviado.'); process.exit(0); }
 
-const VERSAO = 'enviar v5 (tomador real digitado; sem nome do prestador)';
+const VERSAO = 'enviar v6 (tomador sem endereço de exemplo)';
 const buf = (xmlTxt, bom) => Buffer.concat([bom ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0), Buffer.from(xmlTxt, 'utf8')]);
 // Se o governo disser E1229 (codificação), tenta a próxima variante; para na primeira resposta que não seja E1229.
 const VARIANTES = [
