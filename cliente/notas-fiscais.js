@@ -462,6 +462,18 @@ function nfCompartilhar(){
     return navigator.share(dados).then(function(){ nfRegistrarEnvio(reg, 'Compartilhar'); });
   }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui compartilhar o PDF.'); });
 }
+function nfBaixarXml(id, numero){   // busca o XML e entrega como arquivo (no celular, abre a folha de compartilhar/salvar em Arquivos; em página nova ele aparecia em branco)
+  var nome = 'nfse-' + (numero || id) + '.xml';
+  fetch('/api/nfse/xml/' + encodeURIComponent(id), { credentials: 'same-origin' }).then(function(r){
+    if (!r.ok) throw new Error(r.status === 404 ? 'esta nota não tem XML guardado' : 'erro ' + r.status);
+    return r.blob();
+  }).then(function(b){
+    var f = new File([b], nome, { type: 'application/xml' });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: nome });
+    var u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = nome; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
+  }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui baixar o XML: ' + (e.message || 'erro')); });
+}
 function nfCliqueFolha(ev){
   var b = ev.target.closest ? ev.target.closest('[data-nfa]') : null; if (!b) return;
   var a = b.getAttribute('data-nfa'), rk = b.getAttribute('data-rk') || nfS.ficha;
@@ -492,7 +504,7 @@ function nfCliqueFolha(ev){
   else if (a === 'ambcancelar'){ nfS.emi.prod = false; nfDesenhar(); }
   else if (a === 'emitirconf'){ nfS.modo = 'emitir'; nfS.emi.res = null; nfEmiCarregar(true); nfDesenhar(); }
   else if (a === 'emitirok') nfEmitirAgora();
-  else if (a === 'xml'){ var rx = nfS.docs[nfDocId(nfS.ficha)]; if (rx) window.open('/api/nfse/xml/' + encodeURIComponent(rx.id || nfDocId(nfS.ficha)), '_blank'); }
+  else if (a === 'xml'){ var rx = nfS.docs[nfDocId(nfS.ficha)]; if (rx) nfBaixarXml(rx.id || nfDocId(nfS.ficha), rx.numero); }
   else if (a === 'avnova'){ nfS.avId = 'av|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); nfS.av = null; nfS.ficha = nfS.avId; nfS.modo = ''; nfS.cepAnt = {}; nfS.emi.res = null; nfDesenhar(); }
   else if (a === 'avconf') nfAvConferir();
   else if (a === 'avvoltar'){ nfS.modo = ''; nfDesenhar(); }

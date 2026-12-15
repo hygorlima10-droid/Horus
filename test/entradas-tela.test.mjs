@@ -241,6 +241,8 @@ check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .
   await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
   const aposP = await tx('#overlayNfC');
   check(/nota emitida/i.test(aposP) && /Número da NFS-e\s*3/.test(aposP) && await vis('#overlayNfC [data-nfa="zap"]') && await vis('#overlayNfC [data-nfa="xml"]') && !(await vis('#overlayNfC [data-nfa="desfazer"]')), 'Produção: nota nº 3 emitida; oferece WhatsApp, e-mail e XML; sem "Desfazer"');
+  { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#overlayNfC [data-nfa="xml"]')]);
+    check(!!dl && /^nfse-3\.xml$/.test(dl.suggestedFilename()), 'XML: o botão entrega o arquivo nfse-3.xml (sem abrir página em branco no celular)'); }
   await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(await semNota() === pend0 - 1, 'Produção: a nota que vale tira o recebimento do alerta (' + await semNota() + ' sem nota)');
   check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .modal'); return m.scrollWidth <= m.clientWidth + 1; }), 'Emissão: a folha continua cabendo em 390 px');
