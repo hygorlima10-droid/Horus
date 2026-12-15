@@ -1,7 +1,7 @@
 TESTE DE NOTA FISCAL - passo a passo (Windows)
 
 O que isto faz
-- Monta uma nota de teste (valor R$ 100, tomador ficticio), assina com o seu certificado A1 e envia ao AMBIENTE DE TESTES do governo.
+- Monta uma nota de teste (valor R$ 100, tomador com o CNPJ que voce digitar), assina com o seu certificado A1 e envia ao AMBIENTE DE TESTES do governo.
 - Nao emite nota de verdade e nao cobra nada. Serve para descobrirmos se o Horus consegue falar com a Receita.
 - O certificado e a senha ficam so no seu computador.
 
@@ -15,6 +15,7 @@ Como usar
 3. De dois cliques em INICIAR-TESTE.
    Na primeira vez ele prepara o programa (1 minuto, precisa de internet).
 4. Digite a senha do certificado quando pedir (nao aparece na tela) e confirme com Enter.
+   Depois ele pede o CNPJ do tomador (o do Murilo, so numeros). O governo confere esse numero na Receita, por isso precisa ser real. Ele fica so no seu computador.
 5. Ele mostra o que vai enviar e pergunta "Enviar agora? (S/N)". Digite S.
 6. No fim, abra o arquivo resultado.txt desta pasta e me mande o TEXTO dele (copie e cole no chat).
 

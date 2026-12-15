@@ -47,6 +47,14 @@ if (!seco) {
     dados.prestador.cnpj = tit.doc; if (!dados.prestador.nome || /certificado/i.test(dados.prestador.nome)) dados.prestador.nome = tit.nome;
   }
 }
+// O governo confere o CPF/CNPJ do tomador no cadastro da Receita (erro E0207): número de exemplo não passa.
+// Por isso o dados-teste.json traz "INFORMAR" e o número real é digitado aqui, fica só neste computador e não vai para o resultado.txt.
+if (!/\d{11}/.test(String(dados.tomador.doc || '').replace(/\D/g, ''))) {
+  let d = (process.env.NFSE_TOMADOR || '').replace(/\D/g, '');
+  if (!d) d = (await perguntar('\nCNPJ do tomador (o do Murilo), só números. Se não souber, aperte Enter e uso o do próprio certificado: ')).replace(/\D/g, '');
+  if (!d && tit && tit.doc) d = tit.doc;
+  dados.tomador.doc = d;
+}
 const falta = conferir(dados);
 if (falta.length) { console.error('Falta: ' + falta.join(', ')); process.exit(1); }
 const { xml, id } = montarDps(dados);
@@ -60,7 +68,7 @@ console.log('\nDestino: AMBIENTE DE TESTES do governo (' + URL_TESTE + ')\nNão 
 const ok = (await perguntar('Enviar agora? (S/N): ')).trim().toLowerCase();
 if (ok !== 's' && ok !== 'sim') { console.log('Cancelado. Nada foi enviado.'); process.exit(0); }
 
-const VERSAO = 'enviar v4 (sem nome do prestador; tenta variantes de codificação)';
+const VERSAO = 'enviar v5 (tomador real digitado; sem nome do prestador)';
 const buf = (xmlTxt, bom) => Buffer.concat([bom ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0), Buffer.from(xmlTxt, 'utf8')]);
 // Se o governo disser E1229 (codificação), tenta a próxima variante; para na primeira resposta que não seja E1229.
 const VARIANTES = [

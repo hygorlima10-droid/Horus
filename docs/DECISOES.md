@@ -1026,3 +1026,8 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 - Resultado real v3: a variante "padrão" (com declaração `<?xml … UTF-8?>`) já passou da codificação; o governo agora recusa com E0121: com emitente = prestador (`tpEmit 1`) não se informa nome do prestador.
 - `prototipo-nfse/dps.mjs`: `<prest>` leva só CNPJ + IM + regTrib (sem xNome, endereço, fone, e-mail — o governo usa o cadastro da Receita); `conferir` não exige mais nome do prestador. `enviar.mjs` rotulado v4. `teste-offline.mjs` ajustado (tudo certo).
 - Próximos erros virão um por vez (cTribMun, retenção do ISS com tomador PJ, etc.).
+
+## 15/12 — Fase 2: erro E0207 (CPF do tomador não encontrado)
+- Resultado real v4: passou do E0121; o governo conferiu o tomador no cadastro da Receita e recusou o CPF de exemplo (E0207). Número de teste não serve: o tomador precisa existir.
+- `prototipo-nfse/windows/dados-teste.json`: tomador `doc` = "INFORMAR". `enviar.mjs` (v5) pergunta o CNPJ do tomador (o do Murilo; Enter = usa o do certificado) ou lê `NFSE_TOMADOR`; o número fica só no PC do dono e não vai para o `resultado.txt`. `teste-offline.mjs` ganhou o caso "INFORMAR" (tudo certo). LEIA-ME-WINDOWS atualizado.
+- Próximos erros prováveis: nome do tomador divergente do cadastro, cTribMun, retenção do ISS.

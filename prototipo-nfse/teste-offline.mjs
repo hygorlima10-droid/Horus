@@ -89,6 +89,11 @@ await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const porta = srv.address().port, dadosJson = join(tmp, 'dados.json');
 writeFileSync(dadosJson, JSON.stringify({ serie: 1, nDPS: '3', prestador: { ...base.prestador, cnpj: 'DO_CERTIFICADO', nome: 'DO_CERTIFICADO' }, tomador: base.tomador, servico: base.servico }));
 const saida = await new Promise((res) => { let o = ''; const c = spawn('node', [join(AQUI, 'enviar.mjs'), dadosJson, pfx], { cwd: tmp, env: { ...process.env, NFSE_PFX: pfx, NFSE_PFX_SENHA: 'senha-de-teste', NFSE_URL: `https://localhost:${porta}/nfse`, NODE_EXTRA_CA_CERTS: srvCrt } }); c.stdin.end('s\n'); c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); c.on('close', () => res(o)); });
+// tomador "INFORMAR" no dados-teste.json: o número real vem de NFSE_TOMADOR (ou é digitado) e entra no XML
+writeFileSync(join(tmp, 'dados-inf.json'), JSON.stringify({ serie: 1, nDPS: '4', prestador: base.prestador, tomador: { ...base.tomador, doc: 'INFORMAR' }, servico: base.servico }));
+const infSaida = execFileSync('node', [join(AQUI, 'enviar.mjs'), join(tmp, 'dados-inf.json'), '--seco'], { cwd: tmp, env: { ...process.env, NFSE_PFX_SENHA: 'senha-de-teste', NFSE_TOMADOR: '11.444.777/0001-61' }, encoding: 'utf8' });
+const arqInf = (infSaida.match(/saida\/(\S+\.xml)/) || [])[1];
+check(arqInf && readFileSync(join(tmp, 'saida', arqInf), 'utf8').includes('<toma><CNPJ>11444777000161</CNPJ>') && !infSaida.includes('11444777000161'), 'tomador "INFORMAR": o número digitado entra no XML e não aparece na saída');
 srv.close();
 check(recebido && recebido.metodo === 'POST' && recebido.url === '/nfse' && /json/.test(recebido.ct), 'envia um POST em JSON para o endereço configurado');
 check(recebido && recebido.cliente, 'apresenta o certificado do cliente (mTLS)');
