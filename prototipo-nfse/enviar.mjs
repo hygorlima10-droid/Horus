@@ -50,7 +50,8 @@ if (!seco) {
 const falta = conferir(dados);
 if (falta.length) { console.error('Falta: ' + falta.join(', ')); process.exit(1); }
 const { xml, id } = montarDps(dados);
-const assinado = pfx ? assinarDps(xml, pfx.chave, pfx.cert) : xml;
+const DECL = '<?xml version="1.0" encoding="UTF-8"?>';   // o governo recusa XML sem a declaração UTF-8 (erro E1229)
+const assinado = DECL + (pfx ? assinarDps(xml, pfx.chave, pfx.cert) : xml);
 saida(); writeFileSync('saida/' + id + '.xml', assinado);
 console.log('Nota de teste montada' + (pfx ? ' e assinada' : ' (sem assinar)') + ': valor R$ ' + Number(dados.servico.valor).toFixed(2) + ', tomador ' + dados.tomador.nome + '.');
 console.log('Arquivo: saida/' + id + '.xml');

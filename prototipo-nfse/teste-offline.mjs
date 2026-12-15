@@ -93,7 +93,9 @@ srv.close();
 check(recebido && recebido.metodo === 'POST' && recebido.url === '/nfse' && /json/.test(recebido.ct), 'envia um POST em JSON para o endereço configurado');
 check(recebido && recebido.cliente, 'apresenta o certificado do cliente (mTLS)');
 let xmlEnviado = ''; try { xmlEnviado = gunzipSync(Buffer.from(JSON.parse(recebido.corpo).dpsXmlGZipB64, 'base64')).toString('utf8'); } catch (e) {}
-check(xmlEnviado.startsWith('<DPS') && xmlEnviado.includes('<Signature') && verificarAssinatura(xmlEnviado, lido.cert).ok, 'o corpo leva a DPS assinada (gzip + base64) e a assinatura confere do outro lado');
+check(xmlEnviado.startsWith('<?xml version="1.0" encoding="UTF-8"?><DPS') && xmlEnviado.includes('<Signature') && verificarAssinatura(xmlEnviado, lido.cert).ok, 'o corpo leva a DPS assinada, com a declaração UTF-8 (gzip + base64), e a assinatura confere do outro lado');
+const acentos = Buffer.from(xmlEnviado, 'utf8');
+check(validar(xmlEnviado) === '' && acentos.includes(Buffer.from('advocatícios', 'utf8')), 'o XML enviado, com a declaração, continua válido no esquema oficial e os acentos seguem em UTF-8');
 check(/HTTP 400/.test(saida) && /rejeição de teste/.test(saida) && /rejeição de teste/.test(readFileSync(join(tmp, 'resultado.txt'), 'utf8')), 'mostra e guarda a resposta do servidor (aqui, uma rejeição de teste)');
 check(xmlEnviado.includes('<prest><CNPJ>11222333000181</CNPJ>') && /TESTE NFSE PROTOTIPO/.test(xmlEnviado), 'o CNPJ e o nome do prestador vieram do certificado');
 check(!/senha-de-teste/.test(saida), 'a senha do certificado não aparece na saída');
