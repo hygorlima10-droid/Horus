@@ -44,7 +44,18 @@ function rptGerar(){
 }
 function rptTabela(cols, linhas){
   if (!linhas.length) return '<div class="rpt-vazio">Nada para mostrar.</div>';
-  return '<table class="rpt-tab"><thead><tr>' + cols.map(function(c){ return '<th>' + rptE(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + linhas.map(function(l){ return '<tr>' + l.map(function(c){ return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  return '<table class="rpt-tab"><thead><tr>' + cols.map(function(c){ return '<th>' + rptE(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + linhas.map(function(l){ return '<tr>' + l.map(function(c){ return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' + rptCartoes(cols, linhas);
+}
+/* no celular a tabela larga vira uma lista de cartões (cada linha: o que vem antes do título numa linha, o título, e "coluna: valor" para o resto); na impressão continua a tabela */
+function rptCartoes(cols, linhas){
+  var txt = function(h){ return String(h == null ? '' : h).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim(); };
+  return '<div class="rpt-cards">' + linhas.map(function(l){
+    var ti = -1; l.forEach(function(c, i){ if (ti < 0 && /<b>/.test(String(c))) ti = i; });
+    if (ti < 0){ var mx = -1; l.forEach(function(c, i){ if (txt(c).length > mx){ mx = txt(c).length; ti = i; } }); }
+    var ant = l.slice(0, ti).map(txt).filter(function(t){ return t && t !== '—'; }).join(' · ');
+    var resto = l.map(function(c, i){ return i > ti && txt(c) && txt(c) !== '—' ? '<div class="rpt-cr"><span>' + rptE(cols[i]) + '</span> ' + c + '</div>' : ''; }).join('');
+    return '<div class="rpt-card">' + (ant ? '<div class="rpt-ca">' + rptE(ant) + '</div>' : '') + '<div class="rpt-ct">' + l[ti] + '</div>' + resto + '</div>';
+  }).join('') + '</div>';
 }
 function rptDiaTit(iso){ var nome = PB_DIAS[pbDow(iso)]; nome = nome.charAt(0).toUpperCase() + nome.slice(1); var f = agNomeFeriado(iso); return nome + ' · ' + fmtData(iso) + (f ? ' · ' + f + ' (sem expediente)' : ''); }
 
@@ -220,6 +231,8 @@ function rptHonorariosClienteGerar(cid, op){
   st.textContent = '.rpt-ul{margin:3px 0 0 18px;padding:0;font-size:12px}.rpt-ul li{margin:2px 0}#overlayRpt{z-index:400}.rpt-modal{max-width:920px;width:100%}.rpt-folha{background:#fff;color:#111;border-radius:12px;padding:18px 16px;font-size:13px;line-height:1.4;overflow-x:auto}.rpt-cab{border-bottom:2px solid #111;margin-bottom:10px;padding-bottom:6px}.rpt-marca{font-weight:800;letter-spacing:.08em;font-size:12px;display:flex;align-items:center;gap:8px}.rpt-marca img{display:block;width:34px;height:34px;object-fit:contain}.rpt-folha h1{font-size:20px;margin:2px 0}.rpt-sub{font-size:12px;color:#444}' +
     '.rpt-dia{font-size:14px;margin:14px 0 4px;padding-bottom:2px;border-bottom:1px solid #999;color:#111}.rpt-tab{width:100%;min-width:620px;border-collapse:collapse;font-size:12px}.rpt-tab td:first-child,.rpt-tab thead th:first-child{white-space:nowrap}.rpt-dados{min-width:0}.rpt-dados td:first-child{white-space:normal}.rpt-tab th,.rpt-tab td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.rpt-tab thead th{background:#eee}.rpt-dados th{width:30%;background:#f3f3f3}.rpt-peq{font-size:11px;color:#444}.rpt-vazio{padding:14px 0;color:#555}' +
     '.rpt-it{border:1px solid #bbb;border-radius:6px;padding:6px 8px;margin:6px 0;page-break-inside:avoid}.rpt-l1{font-size:12px;color:#222}.rpt-trecho{font-size:12px;margin-top:2px}' +
+    '.rpt-cards{display:none}@media screen and (max-width:700px){.rpt-tab:not(.rpt-dados){display:none}.rpt-cards{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}.rpt-card{border:1px solid #bbb;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.rpt-ca{font-size:12px;font-weight:700;color:#555;margin-bottom:2px}.rpt-ct{font-size:14px}.rpt-cr{font-size:12px;color:#333;margin-top:2px}.rpt-cr span{font-weight:700;color:#666}.rpt-cr span::after{content:":"}}' +
+    '@media print{.rpt-cards{display:none!important}}' +
     '@media print{body.rpt-aberto{background:#fff!important}body.rpt-aberto>*:not(#overlayRpt){display:none!important}body.rpt-aberto #overlayRpt{position:static!important;display:block!important;background:#fff!important;padding:0!important;overflow:visible!important}body.rpt-aberto #overlayRpt .modal{box-shadow:none!important;max-width:none!important;width:auto!important;max-height:none!important;padding:0!important;background:#fff!important;border:0!important}body.rpt-aberto #overlayRpt .modal-body{padding:0!important}body.rpt-aberto .rpt-barra{display:none!important}.rpt-folha{padding:0!important;border-radius:0;overflow:visible!important}.rpt-tab tr{page-break-inside:avoid}.rpt-dia{page-break-after:avoid}@page{size:A4;margin:14mm}}';
   document.head.appendChild(st);
 })();

@@ -46,7 +46,7 @@
   document.addEventListener('input', function(e){
     cresce(e.target);
     var o = e.target.closest && e.target.closest('.overlay.show');
-    if (o && e.isTrusted && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'search' && !e.target.hasAttribute('data-fp-livre')) o.setAttribute('data-fp-sujo', '1');
+    if (o && o.id !== 'overlayRpt' && e.isTrusted && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'search' && !e.target.closest('[data-fp-livre]')) o.setAttribute('data-fp-sujo', '1');
   }, true);
   /* ao abrir uma ficha: limpa a marca de "digitado" e ajusta os campos longos; ao fechar, limpa */
   new MutationObserver(function(ms){

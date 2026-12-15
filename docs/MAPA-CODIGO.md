@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42464 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42485 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -67,7 +67,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
-| padrao-visual.js | 28 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
+| padrao-visual.js | 36 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
 | pagamento-direto.js | 250 | pd | PAGAMENTO SEPARADO — processos em que o pagador (ex.: o Murilo) paga a parte de cada advogado, direto a cada u |
 | papel.js | 145 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |
 | pdf-simples.js | 54 |  | PDF SIMPLES (sem biblioteca): páginas A4 com texto pesquisável (Helvetica e Helvetica-Negrito, codificação Win |
@@ -82,7 +82,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | quadros.js | 109 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 304 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
 | redistribuir.js | 163 |  | Redistribuir saldo — parcelas dos honorários (ficha da Inicial) e do Acordo. |
-| relatorios.js | 225 |  | RELATÓRIOS PARA IMPRIMIR (ou salvar em PDF) |
+| relatorios.js | 238 |  | RELATÓRIOS PARA IMPRIMIR (ou salvar em PDF) |
 | repasses.js | 275 | rc | DIVISÃO DOS HONORÁRIOS E REPASSES ENTRE ADVOGADOS — Fase 5, etapa 5.6 |
 | repetir.js | 133 | rp | TAREFAS QUE SE REPETEM |
 | responsaveis.js | 234 | es | ADVOGADOS RESPONSÁVEIS E ESCOPO "MEUS / ESCRITÓRIO" — Fase 5, etapa 5.4 |

@@ -66,6 +66,12 @@ const medir = (modo) => page.evaluate((modo) => {
     const x = recorte(a), y = recorte(b), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (w > 6 && h > 6 && (w * h) / Math.max(1, Math.min(x.width * x.height, y.width * y.height)) > 0.25) out.defeitos.push({ tipo: 'sobreposição', desc: nm(a) + ' × ' + nm(b), medida: Math.round(w) + 'x' + Math.round(h) });
   }
+  /* campos de data/hora: no iPhone, com a aparência nativa, passam da borda da ficha (o Chromium não mostra isso; por isso conferimos a causa e a posição) */
+  for (const d of [...modal.querySelectorAll('input[type=date], input[type=time], input[type=month], input[type=datetime-local]')].filter(vis)) {
+    const cs = getComputedStyle(d), r = d.getBoundingClientRect(), pr = (d.parentElement || modal).getBoundingClientRect();
+    if ((cs.appearance || cs.webkitAppearance) !== 'none') out.defeitos.push({ tipo: 'campo de data com aparência nativa (estoura no iPhone)', desc: d.id || d.name || 'campo' });
+    if (r.right > pr.right + 1 || r.right > mr.right + 1) out.defeitos.push({ tipo: 'campo de data passa da borda', desc: (d.id || d.name || 'campo') + ' ' + Math.round(r.right) + ' > ' + Math.round(Math.min(pr.right, mr.right)) });
+  }
   if (modo === 'teclado') {   /* o campo em foco tem de ficar entre o cabeçalho e o rodapé */
     const fe = document.activeElement; if (fe && modal.contains(fe) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(fe.tagName)) { const r = fe.getBoundingClientRect(); if (r.top < hb - 1 || r.bottom > ft + 1) out.defeitos.push({ tipo: 'campo em foco escondido', desc: nm(fe), medida: Math.round(r.top) + '→' + Math.round(r.bottom) + ' (livre ' + Math.round(hb) + '→' + Math.round(ft) + ') rolador=' + (() => { const c = fe.closest('.modal-body'); return c ? 'body st=' + Math.round(c.scrollTop) + '/' + c.scrollHeight + ' h=' + c.clientHeight + ' foot-dentro=' + !!c.querySelector('.f-rod-in') : 'sem body'; })() }); }
   }

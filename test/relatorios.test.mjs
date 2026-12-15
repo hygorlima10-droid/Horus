@@ -48,6 +48,15 @@ await foto('r-agenda');
 check(/Relatório da Agenda/.test(fo) && /Contestação/.test(fo) && /Audiência de instrução/.test(fo) && /Preparar réplica/.test(fo), 'o relatório dos próximos 30 dias traz prazo, audiência e tarefa');
 check(/Instrução e julgamento/.test(fo) && /Sala virtual/.test(fo) && /meet\.google\.com/.test(fo) && /09:00/.test(fo), 'a audiência sai com tipo, local, link e hora');
 check(!/Recurso antigo/.test(fo) && !/Embargos cumpridos/.test(fo), 'sem os atrasados e sem os concluídos');
+// celular (390 px): a tabela larga vira cartões empilhados, sem rolagem para o lado; no computador continua a tabela
+const vp0 = page.viewportSize() || { width: 390, height: 900 }; await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
+const cel = await page.evaluate(() => { const f = document.getElementById('rptFolha'), tab = f.querySelector('.rpt-tab:not(.rpt-dados)'), cs = f.querySelector('.rpt-cards'); const ov = [...f.querySelectorAll('.rpt-card')].filter(c => c.scrollWidth > c.clientWidth + 1).length; return { tabela: tab ? getComputedStyle(tab).display : 'sem', cartoes: cs ? getComputedStyle(cs).display : 'sem', n: f.querySelectorAll('.rpt-card').length, lateral: f.scrollWidth > f.clientWidth + 1, estoura: ov, txt: [...f.querySelectorAll('.rpt-card')].map(c => c.innerText).join(' | ') }; });
+check(cel.tabela === 'none' && cel.cartoes === 'flex' && cel.n >= 3 && !cel.lateral && cel.estoura === 0, 'no celular o relatório da Agenda vira cartões (' + cel.n + ') sem tabela e sem rolagem para o lado');
+if (process.env.DEBUG_RC) console.log('DEBUG', JSON.stringify(cel.txt));
+check(/Contestação/.test(cel.txt) && /Audiência de instrução/.test(cel.txt) && /Situação/.test(cel.txt), 'os cartões trazem título, cliente·processo e situação');
+await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300);
+check(await page.evaluate(() => getComputedStyle(document.querySelector('#rptFolha .rpt-tab:not(.rpt-dados)')).display) === 'table' && await page.evaluate(() => getComputedStyle(document.querySelector('#rptFolha .rpt-cards')).display) === 'none', 'no computador (e na impressão) continua a tabela');
+await page.setViewportSize(vp0); await page.waitForTimeout(300);
 check(/1 prazo, 1 audiência, 1 tarefa/.test(fo), 'o resumo conta prazos, audiências e tarefas: ' + (fo.match(/\d+ prazos?, \d+ audiências?, \d+ tarefas?/) || [''])[0]);
 await page.check('#rptop_feitos'); await page.waitForTimeout(300);
 fo = await t('#rptFolha'); check(/Embargos cumpridos/.test(fo) && /protocolada em/i.test(fo), 'incluindo concluídos, aparece o protocolado com a data');

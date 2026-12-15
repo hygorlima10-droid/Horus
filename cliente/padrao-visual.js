@@ -19,6 +19,14 @@
     '@media (max-width:640px){.ob-gasto-val .saldo-data{text-align:left}}' +
     /* Extratos: o campo de data respeita a largura do cartão e os cartões de cada mês têm espaço entre si, com o mês numa linha e o resumo na de baixo */
     '.field input[type=date],#impCorte{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}' +
+    /* CARTÕES ENCOSTADOS (iPhone): sem espaço entre dois cartões parece que um cobre o outro. Faturas lançadas e o fim do Resumo de Finanças ("Entenda sua divisão mensal") */
+    '.fat-ja+.fat-ja{margin-top:12px}#finGeral{margin-bottom:12px}.fv-entenda{margin-bottom:12px}.fv-entenda>.fin-detalhes{margin-top:0;border-top:0;padding-top:0}' +
+    /* CAMPOS DE DATA/HORA no iPhone: com a aparência nativa o Safari ignora "box-sizing" e soma o enchimento à largura de 100% (o campo passava da borda da ficha).
+       Sem a aparência nativa ele obedece. O seletor de data continua abrindo no toque; o valor fica à esquerda e a altura é mantida. */
+    'input[type=date]:not(#_),input[type=time]:not(#_),input[type=month]:not(#_),input[type=datetime-local]:not(#_){-webkit-appearance:none;appearance:none;box-sizing:border-box;max-width:100%;min-width:0;min-height:40px;text-align:left;margin-left:0;margin-right:0}' +
+    'input[type=date]:not(#_)::-webkit-date-and-time-value,input[type=time]:not(#_)::-webkit-date-and-time-value,input[type=month]:not(#_)::-webkit-date-and-time-value,input[type=datetime-local]:not(#_)::-webkit-date-and-time-value{text-align:left;min-width:0;margin:0}' +
+    '@media (max-width:700px),(pointer:coarse){input[type=date]:not(#_),input[type=time]:not(#_),input[type=month]:not(#_),input[type=datetime-local]:not(#_){min-height:46px}}' +
+    '.ag-mv input[type=date]:not(#_){min-height:0}' +
     '.ext-dd{margin:0 0 10px;min-width:0}.ext-dd>summary{display:block!important;padding-right:20px;line-height:1.45;overflow-wrap:anywhere}' +
     '.ext-dd>summary>b{display:block;font-size:var(--t4);margin-bottom:2px}' +
     '.ext-dd .plan-linha{min-width:0;gap:10px}.ext-dd .plan-linha>span{min-width:0;overflow-wrap:anywhere}' +
