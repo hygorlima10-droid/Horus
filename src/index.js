@@ -10,6 +10,7 @@ import { checarColecao, resolverColecao, ehProprietario, doCofre, ehCofre, baseD
 import { checarRotaDjen, checarAcessoColecao, linhasVisiveis, autorizarGravacao, autorizarExclusao, normalizarUsuario, ehDono, carimbarAutor, escopoDoAdvogado } from './politica.js';
 import { idsDeCapacidade } from './capacidades.js';
 import { garantirMigracoes } from './migracao.js';
+import { nfseRotas } from './nfse.js';
 import { restauracaoRotas, SQL_NO_BACKUP } from './restauracao.js';
 import { usuariosRotas } from './usuarios.js';
 import { sincronizarPasso } from './passos.js';
@@ -732,6 +733,7 @@ const ROTAS = {
   indices: ['sessao', (r, e, p, a) => (ehDono(a) || ehFamiliarAuth(a) ? indicesRotas(r, e, p, a) : erro(403, 'forbidden', 'Só o proprietário pode usar isto.'))], calendario: ['sessao', (r, e, p, a) => calendarioRotas(r, e, p, a)], planilha: ['sessao', (r, e, p, a) => planilhaRotas(r, e, p, a)], equipe: ['sessao', (r, e) => equipeRotas(r, e)], agenda: ['sessao', (r, e, p, a) => agendaRotas(r, e, p, a)], 'sem-advogado': ['proprietario', (r, e, p, a) => semAdvogadoRotas(r, e, p, a)],
   peticoes: ['sessao', (r, e, p, a) => peticoesRotas(r, e, p, a, { enviarAviso, donoId })],
   conversa: ['sessao', (r, e, p, a) => conversaRotas(r, e, p, a, { enviarAviso })],   // conversa dentro de um passo ou de uma revisão (quem vê é conferido dentro)
+  nfse: ['proprietario', (r, e, p, a) => nfseRotas(r, e, p, a)],   // emissão de NFS-e (certificado A1 no cofre cifrado): só o proprietário
   minutas: ['sessao', (r, e, p, a) => minutasRotas(r, e, p, a)],   // minutas em PDF (Browser Run); só o proprietário e os advogados (conferido dentro)
   atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a, { enviarAviso, donoId })],
   documentos: ['sessao', (r, e, p, a) => documentosRotas(r, e, p, a, { enviarAviso, donoId })],   // arquivos dos clientes e processos no R2 (familiar não usa; escopo do advogado conferido dentro)

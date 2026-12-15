@@ -1,0 +1,147 @@
+/* Rotas da emissão de NFS-e pelo Horus (Fase 3). SÓ O PROPRIETÁRIO (a tabela de rotas de src/index.js já barra os outros; aqui confere de novo).
+     GET    /api/nfse/status                 o que já está pronto e o que falta (segredo, certificado, cofre da Cloudflare, ambiente)
+     POST   /api/nfse/certificado            { pfx (base64), senha }  guarda o A1 cifrado (a senha não é guardada)
+     DELETE /api/nfse/certificado            apaga o certificado do cofre
+     PUT    /api/nfse/ambiente               { ambiente: 1|2, confirmar?: 'PRODUCAO' }   2 = testes (padrão), 1 = valendo
+     POST   /api/nfse/emitir                 { docId, rk, tomador, servico, base }  emite, e grava o resultado em notasFiscais/<docId>
+     GET    /api/nfse/xml/<docId>            o XML da NFS-e emitida
+   Dados no banco: coleção reservada `_nfse` (cofre, config, contador-<ambiente>, trava-<docId>); fora do backup e de /api/db. */
+import { abrirPfx, cifrar, decifrar } from './nfse/cofre.js';
+import { emitirNota, gzip, gunzip, URLS } from './nfse/emitir.js';
+import { paraB64, deB64 } from './nfse/xmldsig.js';
+
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const erro = (status, code, message) => json({ error: { code, message } }, status);
+const COL = '_nfse', ID_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, MAX_PFX = 64 * 1024, TRAVA_MS = 2 * 60 * 1000;
+const dig = (s) => String(s == null ? '' : s).replace(/\D/g, '');
+
+async function ler(env, id, padrao = null) {
+  const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL, id).first();
+  try { return r ? JSON.parse(r.dados) : padrao; } catch (e) { return padrao; }
+}
+const gravar = (env, colecao, id, dados) => env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(colecao, id, JSON.stringify(dados), Date.now()).run();
+const apagar = (env, id) => env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, id).run();
+const segredoOk = (env) => typeof env.NFSE_CHAVE_MESTRA === 'string' && env.NFSE_CHAVE_MESTRA.length >= 16;
+
+/* o envio ao governo: o binding de certificado da Cloudflare (mTLS). Só nos testes automáticos vale um endereço falso, e só com AMBIENTE=teste */
+function enviador(env) {
+  if (env.NFSE_CERT && typeof env.NFSE_CERT.fetch === 'function') return (u, i) => env.NFSE_CERT.fetch(u, i);
+  if (env.AMBIENTE === 'teste' && env.NFSE_URL_FALSA) return (u, i) => fetch(env.NFSE_URL_FALSA, i);
+  return null;
+}
+const hojeBR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+
+/* próximo número de DPS (único por CNPJ e série): contador atômico por ambiente */
+async function proximoNDps(env, ambiente) {
+  const id = 'contador-' + ambiente;
+  await env.DB.prepare("INSERT OR IGNORE INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?)").bind(COL, id, JSON.stringify({ prox: 0 }), Date.now()).run();
+  const r = await env.DB.prepare("UPDATE docs SET dados = json_set(dados, '$.prox', json_extract(dados, '$.prox') + 1), atualizado = ? WHERE colecao = ? AND id = ? RETURNING json_extract(dados, '$.prox') AS n").bind(Date.now(), COL, id).first();
+  return r ? Number(r.n) : 1;
+}
+
+export async function statusNfse(env) {
+  const cofre = await ler(env, 'cofre'), config = await ler(env, 'config', {});
+  const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
+  let prest = {}; try { prest = (JSON.parse(cfgNota ? cfgNota.dados : '{}').prest) || {}; } catch (e) { /* sem dados do prestador */ }
+  const ambiente = config.ambiente === 1 ? 1 : 2, binding = !!enviador(env);
+  const falta = [];
+  if (!segredoOk(env)) falta.push('segredo');
+  if (!cofre) falta.push('certificado');
+  if (!binding) falta.push('cofre-cloudflare');
+  if (!dig(prest.cnpj) || prest.aliq == null || prest.aliq === '') falta.push('dados-prestador');
+  return { segredo: segredoOk(env), certificado: cofre ? { ...cofre.titular, enviadoEm: cofre.enviadoEm } : null, cofreCloudflare: binding, ambiente, prestador: !!dig(prest.cnpj), falta, pronto: falta.length === 0 };
+}
+
+export async function nfseRotas(request, env, partes, auth) {
+  if (auth && auth.usuario && auth.usuario.papel !== 'proprietario') return erro(403, 'forbidden', 'Só o proprietário pode usar isto.');
+  const sub = partes[1], met = request.method;
+
+  if (sub === 'status') { if (met !== 'GET') return erro(405, 'method', 'Método não permitido.'); return json(await statusNfse(env)); }
+
+  if (sub === 'certificado') {
+    if (met === 'DELETE') { await apagar(env, 'cofre'); return json({ ok: true }); }
+    if (met !== 'POST') return erro(405, 'method', 'Método não permitido.');
+    if (!segredoOk(env)) return erro(409, 'sem_segredo', 'Falta criar o segredo NFSE_CHAVE_MESTRA no painel da Cloudflare (pelo menos 16 letras e números). Sem ele o certificado não é guardado.');
+    let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
+    if (!b || typeof b.pfx !== 'string' || typeof b.senha !== 'string') return erro(400, 'bad_request', 'Envie o arquivo e a senha.');
+    let bytes; try { bytes = deB64(b.pfx.replace(/\s/g, '')); } catch (e) { return erro(400, 'bad_request', 'Arquivo ilegível.'); }
+    if (bytes.length > MAX_PFX) return erro(413, 'quota_exceeded', 'Arquivo grande demais para um certificado.');
+    let ab; try { ab = abrirPfx(bytes, b.senha); } catch (e) { return erro(400, 'bad_request', e.message); }
+    const t = ab.titular, hoje = hojeBR();
+    if (t.doc.length !== 14) return erro(400, 'bad_request', 'Este certificado não é de CNPJ (e-CNPJ). Use o A1 do CNPJ do escritório.');
+    if (t.validoAte < hoje) return erro(400, 'bad_request', 'Este certificado venceu em ' + t.validoAte.split('-').reverse().join('/') + '.');
+    const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
+    let cnpjCfg = ''; try { cnpjCfg = dig((JSON.parse(cfgNota ? cfgNota.dados : '{}').prest || {}).cnpj); } catch (e) { /* sem cadastro ainda */ }
+    if (cnpjCfg && cnpjCfg !== t.doc) return erro(400, 'bad_request', 'O certificado é de outro CNPJ (' + t.doc + ') e não do cadastrado em Notas fiscais › Dados.');
+    const caixa = await cifrar({ pkcs8: ab.pkcs8, cert: ab.cert }, env.NFSE_CHAVE_MESTRA);
+    await gravar(env, COL, 'cofre', { caixa, titular: t, enviadoEm: new Date().toISOString() });
+    return json({ ok: true, titular: t, status: await statusNfse(env) });
+  }
+
+  if (sub === 'ambiente') {
+    if (met !== 'PUT') return erro(405, 'method', 'Método não permitido.');
+    let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
+    const amb = Number(b && b.ambiente);
+    if (amb !== 1 && amb !== 2) return erro(400, 'bad_request', 'Ambiente inválido.');
+    if (amb === 1 && b.confirmar !== 'PRODUCAO') return erro(400, 'bad_request', 'Para emitir valendo, confirme digitando PRODUCAO.');
+    await gravar(env, COL, 'config', { ambiente: amb, em: new Date().toISOString() });
+    return json({ ok: true, ambiente: amb });
+  }
+
+  if (sub === 'xml') {
+    const id = partes[2]; if (met !== 'GET' || !id || !ID_OK.test(id)) return erro(400, 'bad_request', 'Pedido inválido.');
+    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', id).first();
+    let d = null; try { d = r && JSON.parse(r.dados); } catch (e) { /* ilegível */ }
+    if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
+    return new Response(await gunzip(deB64(d.xmlGz)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': 'attachment; filename="nfse-' + (d.numero || id) + '.xml"', 'cache-control': 'no-store' } });
+  }
+
+  if (sub === 'emitir') {
+    if (met !== 'POST') return erro(405, 'method', 'Método não permitido.');
+    let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
+    if (!b || typeof b.docId !== 'string' || !ID_OK.test(b.docId) || typeof b.rk !== 'string' || !b.rk) return erro(400, 'bad_request', 'Pedido sem identificação da nota.');
+    const st = await statusNfse(env);
+    if (!st.pronto) return erro(409, 'nao_pronto', 'A emissão ainda não está pronta: falta ' + st.falta.map((f) => ({ segredo: 'o segredo no painel da Cloudflare', certificado: 'enviar o certificado', 'cofre-cloudflare': 'enviar o certificado ao cofre da Cloudflare (atalho do Windows)', 'dados-prestador': 'o CNPJ e a alíquota em Notas fiscais › Dados' }[f] || f)).join('; ') + '.');
+    const antes = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', b.docId).first();
+    let ant = null; try { ant = antes ? JSON.parse(antes.dados) : null; } catch (e) { /* recomeça */ }
+    if (ant && ant.status === 'emitida' && ant.chave) return erro(409, 'ja_emitida', 'Esta nota já foi emitida (número ' + (ant.numero || '?') + ').');
+    /* trava: dois toques seguidos não podem emitir duas notas */
+    const trava = await ler(env, 'trava-' + b.docId);
+    if (trava && Date.now() - trava.em < TRAVA_MS) return erro(409, 'em_andamento', 'Esta nota já está sendo emitida. Aguarde um instante.');
+    await gravar(env, COL, 'trava-' + b.docId, { em: Date.now() });
+    try {
+      const cfgRow = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
+      let cfg = {}; try { cfg = JSON.parse(cfgRow.dados); } catch (e) { /* já conferido em statusNfse */ }
+      const p = cfg.prest || {}, cofreReg = await ler(env, 'cofre');
+      let cofre; try { cofre = await decifrar(cofreReg.caixa, env.NFSE_CHAVE_MESTRA); } catch (e) { return erro(500, 'cofre', e.message); }
+      if (dig(p.cnpj) !== cofreReg.titular.doc) return erro(409, 'cnpj_diferente', 'O CNPJ cadastrado em Notas fiscais › Dados não é o do certificado guardado.');
+      const t = b.tomador || {}, s = b.servico || {}, ambiente = st.ambiente;
+      const nDPS = await proximoNDps(env, ambiente);
+      const dados = {
+        ambiente, nDPS, serie: 1,
+        prestador: { cnpj: p.cnpj, im: p.im || '', nome: p.nome || '', aliqSimples: p.aliq, endereco: { cMun: '5213806' } },
+        tomador: { doc: t.doc, nome: String(t.nome || '').slice(0, 300), fone: t.fone || '', email: t.email || '', endereco: t.endereco && dig(t.endereco.cep) ? t.endereco : undefined },
+        servico: { descricao: String(s.descricao || '').slice(0, 2000), valor: Number(s.valor), competencia: String(s.competencia || '').slice(0, 10), cTribNac: '171401', cLocPrestacao: '5213806' },
+        retencao: !!b.retencao,
+      };
+      const r = await emitirNota({ dados, cofre, enviar: enviador(env), agora: undefined });
+      if (!r.ok) return json({ ok: false, etapa: r.etapa, erros: r.erros, status: r.status || 0, ambiente });   // 200 de propósito: o app precisa ler o texto do governo
+      const base = b.base && typeof b.base === 'object' ? b.base : {};
+      const agora = new Date().toISOString();
+      const doc = {
+        ...(ant || {}), rk: b.rk, cliente: String(base.cliente || t.nome || '').slice(0, 200), data: String(base.data || '').slice(0, 10), tag: String(base.tag || '').slice(0, 80),
+        avulsa: !!b.avulsa, valor: dados.servico.valor, descricao: dados.servico.descricao, competencia: dados.servico.competencia,
+        status: ambiente === 1 ? 'emitida' : 'teste',   // nota de TESTE não vale e não tira o recebimento da lista "sem nota"
+        numero: r.nNFSe, chave: r.chave, emissao: hojeBR(), emitidaPeloHorus: true, ambiente, nDPS, idDps: r.idDps,
+        tomador: { nome: dados.tomador.nome, doc: dig(t.doc) }, xmlGz: paraB64(await gzip(new TextEncoder().encode(r.nfseXml || ''))),
+        envios: (ant && ant.envios) || [], id: b.docId, atualizadoEm: agora, criadoEm: (ant && ant.criadoEm) || agora,
+      };
+      let gravou = true;
+      try { await gravar(env, 'notasFiscais', b.docId, doc); } catch (e) { gravou = false; console.error('nfse: nota emitida mas não gravada', e); }
+      return json({ ok: true, gravou, doc: gravou ? { ...doc, xmlGz: undefined } : doc, ambiente });   // se não gravou, o app recebe tudo (inclusive o XML) para tentar de novo
+    } finally { await apagar(env, 'trava-' + b.docId); }
+  }
+
+  return erro(404, 'not_found', 'Não encontrado.');
+}
+export { URLS };

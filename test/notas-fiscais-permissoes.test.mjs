@@ -30,6 +30,75 @@ const bk = await dono('GET', '/api/backup');
 check(bk.s === 200 && bk.j && JSON.stringify(bk.j).includes('"notasFiscais"'), 'o backup do proprietário inclui as notas fiscais');
 check((await ana('GET', '/api/backup')).s === 403, 'advogada não baixa o backup');
 
+
+console.log('\n— emissão pelo Horus (Fase 3): só o proprietário; certificado cifrado; governo de mentira');
+const { default: forge } = await import('node-forge');
+const { createServer } = await import('node:http');
+const zlib = await import('node:zlib');
+let modoGov = 'ok', recebidos = [], contaNota = 0;
+const gov = createServer((req, res) => {
+  let t = ''; req.on('data', (c) => t += c); req.on('end', () => {
+    const env = JSON.parse(t), xml = zlib.gunzipSync(Buffer.from(env.dpsXmlGZipB64, 'base64')).toString('utf8'); recebidos.push(xml);
+    res.setHeader('content-type', 'application/json');
+    if (modoGov === 'erro') { res.statusCode = 400; res.end(JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })); return; }
+    contaNota++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + contaNota + '</nNFSe></infNFSe></NFSe>';
+    res.statusCode = 201; res.end(JSON.stringify({ tipoAmbiente: 2, idDps: 'x', chaveAcesso: 'NFS' + String(contaNota).padStart(50, '7'), dataHoraProcessamento: '2026-12-15T10:00:00-03:00', nfseXmlGZipB64: zlib.gzipSync(Buffer.from(nfse)).toString('base64') }));
+  });
+});
+await new Promise((ok) => gov.listen(18817, '127.0.0.1', ok));
+const par = forge.pki.rsa.generateKeyPair(2048), cert = forge.pki.createCertificate();
+cert.publicKey = par.publicKey; cert.serialNumber = '01'; cert.validity.notBefore = new Date('2026-01-10T00:00:00Z'); cert.validity.notAfter = new Date('2027-01-10T00:00:00Z');
+const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cnpj }, { name: 'countryName', value: 'BR' }];
+cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
+const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
+for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+}
+await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
+let st = await dono('GET', '/api/nfse/status');
+check(st.s === 200 && st.j.segredo && !st.j.certificado && st.j.cofreCloudflare && st.j.falta.join() === 'certificado' && st.j.ambiente === 2, 'sem certificado: falta só o certificado; ambiente de testes por padrão');
+check((await dono('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'errada' })).s === 400, 'senha errada: recusa');
+check((await dono('POST', '/api/nfse/certificado', { pfx: Buffer.from('lixo').toString('base64'), senha: 'x' })).s === 400, 'arquivo que não é certificado: recusa');
+await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Outra Empresa', cnpj: '45.723.174/0001-10', aliq: 6.5 } });
+check((await dono('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'senha-falsa' })).s === 400, 'certificado de outro CNPJ que o cadastrado: recusa');
+await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
+let up = await dono('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'senha-falsa' });
+check(up.s === 200 && up.j.titular.doc === '11222333000181' && up.j.status.pronto === true, 'certificado certo: guardado e a emissão fica pronta');
+check(!JSON.stringify(up.j).includes('PRIVATE') && !JSON.stringify(up.j).includes(pfxB64.slice(20, 60)), 'a resposta não devolve a chave nem o arquivo');
+const bk2 = await dono('GET', '/api/backup');
+check(bk2.s === 200 && !JSON.stringify(bk2.j).includes('"caixa"') && !JSON.stringify(bk2.j).includes('_nfse'), 'o backup não leva o cofre');
+check((await dono('GET', '/api/db/_nfse')).s >= 400, 'o cofre não aparece na leitura genérica de coleções');
+
+const pedido = (docId, extra = {}) => ({ docId, rk: 'c1|parcela|1|2026-12-10|100000', base: { cliente: 'Cliente de Teste', data: '2026-12-10', tag: 'Honorários' }, tomador: { doc: '45.723.174/0001-10', nome: 'Murilo Teste Ltda' }, servico: { descricao: 'Honorários advocatícios', valor: 1000, competencia: '2026-12-10' }, ...extra });
+let em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1'));
+check(em.s === 200 && em.j.ok && em.j.ambiente === 2 && em.j.doc.status === 'teste' && em.j.doc.numero === '1' && em.j.doc.chave.length === 50 && em.j.doc.xmlGz === undefined, 'ambiente de testes: nota 1 emitida, guardada como "teste" (não vale)');
+check(recebidos.length === 1 && recebidos[0].includes('<Signature') && recebidos[0].includes('<CNPJ>45723174000110</CNPJ>') && recebidos[0].includes('<tpAmb>2</tpAmb>'), 'o governo recebeu a DPS assinada, ambiente 2, tomador certo');
+const lido = (await dono('GET', '/api/db/notasFiscais')).j.docs.find((d) => d.id === 'r-emissao1');
+check(lido && lido.data.status === 'teste' && lido.data.emitidaPeloHorus && lido.data.xmlGz, 'o registro ficou em notasFiscais com o XML compactado');
+const x = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
+check(x.status === 200 && (await x.text()).includes('<nNFSe>1</nNFSe>'), 'o XML da nota pode ser baixado');
+modoGov = 'erro';
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2'));
+check(em.s === 200 && em.j.ok === false && em.j.erros[0].codigo === 'E0240', 'recusa do governo: o app recebe o código e o texto');
+check(!(await dono('GET', '/api/db/notasFiscais')).j.docs.some((d) => d.id === 'r-emissao2'), 'recusada: nada é gravado como emitido');
+modoGov = 'ok';
+check((await dono('PUT', '/api/nfse/ambiente', { ambiente: 1 })).s === 400, 'valer de verdade exige digitar PRODUCAO');
+check((await dono('PUT', '/api/nfse/ambiente', { ambiente: 1, confirmar: 'PRODUCAO' })).s === 200, 'com a confirmação, passa para produção');
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1'));
+check(em.s === 200 && em.j.ok && em.j.doc.status === 'emitida' && em.j.doc.ambiente === 1, 'em produção a mesma recebimento vira "emitida"');
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1'));
+check(em.s === 409 && em.j.error.code === 'ja_emitida', 'não emite duas vezes a mesma nota');
+const dupla = await Promise.all([dono('POST', '/api/nfse/emitir', pedido('r-emissao3')), dono('POST', '/api/nfse/emitir', pedido('r-emissao3'))]);
+check(dupla.filter((r) => r.j && r.j.ok).length === 1 && dupla.some((r) => r.s === 409), 'dois toques ao mesmo tempo: só uma nota sai');
+await dono('PUT', '/api/nfse/ambiente', { ambiente: 2 });
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao4', { tomador: { doc: '123', nome: '' } }));
+check(em.s === 200 && em.j.ok === false && em.j.etapa === 'conferir', 'dados incompletos: avisa antes de falar com o governo');
+check((await dono('DELETE', '/api/nfse/certificado')).s === 200 && (await dono('GET', '/api/nfse/status')).j.certificado === null, 'o certificado pode ser apagado do cofre');
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao5'));
+check(em.s === 409 && em.j.error.code === 'nao_pronto', 'sem certificado a emissão explica o que falta');
+for (const id of ['r-emissao1', 'r-emissao3']) await dono('DELETE', '/api/db/notasFiscais/' + id);
+await new Promise((ok) => gov.close(ok));
+
 console.log('\n— limpeza');
 check((await dono('DELETE', '/api/db/notasFiscais/r-teste1')).s === 200 && (await dono('DELETE', '/api/db/notasFiscais/r-teste2')).s === 200 && (await dono('DELETE', '/api/db/notasFiscais/cfg')).s === 200, 'proprietário apaga');
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);
