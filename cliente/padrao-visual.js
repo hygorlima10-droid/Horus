@@ -19,6 +19,8 @@
     '@media (max-width:640px){.ob-gasto-val .saldo-data{text-align:left}}' +
     /* Extratos: o campo de data respeita a largura do cartão e os cartões de cada mês têm espaço entre si, com o mês numa linha e o resumo na de baixo */
     '.field input[type=date],#impCorte{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}' +
+    /* Início › Central de atenção: "Ver todos (N)" é um botão comum, de uma linha só (antes ficava espremido em 3 linhas) */
+    '#atencaoMais:not(#_):not(#__){white-space:nowrap;flex:none;width:auto;max-width:100%;align-self:flex-start;margin:8px 0 0}' +
     /* CARTÕES ENCOSTADOS (iPhone): sem espaço entre dois cartões parece que um cobre o outro. Faturas lançadas e o fim do Resumo de Finanças ("Entenda sua divisão mensal") */
     '.fat-ja+.fat-ja{margin-top:12px}#finGeral{margin-bottom:12px}.fv-entenda{margin-bottom:12px}.fv-entenda>.fin-detalhes{margin-top:0;border-top:0;padding-top:0}' +
     /* CAMPOS DE DATA/HORA no iPhone: com a aparência nativa o Safari ignora "box-sizing" e soma o enchimento à largura de 100% (o campo passava da borda da ficha).

@@ -268,7 +268,7 @@ function auCorpoLista(){
   return cab + h + (mais > 0 ? '<div class="au-acts" style="justify-content:center"><button type="button" class="btn btn-ghost" data-au-a="mais">Mostrar mais (' + mais + ' ' + (mais === 1 && unid === 'cálculos' ? 'cálculo' : (mais === 1 ? 'cliente' : unid)) + ')</button></div>' : '');
 }
 function auListaHtml(){
-  var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">＋ Novo cálculo</button></div>' + auSerieAviso();
+  var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">Novo cálculo</button></div>' + auSerieAviso();
   if (auS.erro) h += '<div class="au-av">' + escapeHtml(auS.erro) + '</div>';
   if (!auS.ok) return h + '<div class="financeiro-vazio">Carregando…</div>';
   if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>.' + infoHtml('Os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.') + '</div>';
@@ -298,7 +298,7 @@ function auSel(rot, caminho, val, ops){ return '<div class="au-f"><label>' + rot
 function auLinhas(lista, rotulo){
   var c = auS.calc, a = c[lista] || [];
   return a.map(function(x, i){ return '<div class="au-lin"><input type="date" data-au-l="' + lista + '" data-i="' + i + '" data-c="data" value="' + escapeHtml(x.data || '') + '" aria-label="Data"><input type="text" inputmode="decimal" autocomplete="off" data-au-l="' + lista + '" data-i="' + i + '" data-c="valor" data-m="1" value="' + escapeHtml(x.valor == null ? '' : x.valor) + '" placeholder="Valor (R$)" aria-label="Valor"><input class="d" type="text" data-au-l="' + lista + '" data-i="' + i + '" data-c="desc" value="' + escapeHtml(x.desc || '') + '" placeholder="Descrição (opcional)" aria-label="Descrição"><button type="button" class="au-x" data-au-a="del" data-l="' + lista + '" data-i="' + i + '" aria-label="Remover">×</button></div>'; }).join('') +
-    '<div class="au-acts" style="margin:4px 0 0"><button type="button" class="btn btn-ghost" data-au-a="add" data-l="' + lista + '">＋ ' + rotulo + '</button></div>';
+    '<div class="au-acts" style="margin:4px 0 0"><button type="button" class="btn btn-ghost" data-au-a="add" data-l="' + lista + '">' + rotulo + '</button></div>';
 }
 function auAcessoriosHtml(c){
   var a = c.acessorios, h = '', chk = function(caminho, on){ return '<input type="checkbox" data-au="' + caminho + '" data-t="b"' + (on ? ' checked' : '') + '>'; };

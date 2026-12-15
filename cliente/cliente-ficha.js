@@ -171,7 +171,7 @@ function hnCardHtml(d, du, dr, hoje){
 }
 function hnSecaoHtml(c, docs, us, hoje){
   var itens = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(x){ return x.du.length; });
-  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button>' + (itens.length ? '<button type="button" class="btn btn-ghost" data-pf="relfin">Relatório de honorários</button>' : '') + '</div>' +
+  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">Novo contrato de honorários</button>' + (itens.length ? '<button type="button" class="btn btn-ghost" data-pf="relfin">Relatório de honorários</button>' : '') + '</div>' +
     (itens.length ? itens.map(function(x){ return hnCardHtml(x.d, x.du, resumoDeUnidades(x.du), hoje); }).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum honorário cadastrado para este cliente ainda. Ao gerar o contrato em Minutas, o app pergunta se quer cadastrar os honorários aqui.</div>');
   return { n: itens.length, html: corpo };
 }

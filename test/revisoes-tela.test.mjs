@@ -20,7 +20,7 @@ const texto = (p, sel) => p.evaluate((s) => (document.querySelector(s) || { inne
 const bruno = await abrir('bruno');
 const M = await bruno.evaluate(() => {
   const nav = document.getElementById('mainTabs'), ord = [...nav.children].map((e) => e.classList.contains('dr-grp') ? '#' + e.textContent.trim() : (e.getAttribute('data-tab') || e.id || '?'));
-  const usos = [...document.querySelectorAll('#drawer .dr-it use')].map((u) => u.getAttribute('href'));
+  const usos = [...document.querySelectorAll('#drawer .dr-it use')].filter((u) => u.closest('.dr-it').getClientRects().length > 0).map((u) => u.getAttribute('href'));
   return { ord, usos, rev: !!document.querySelector('#drawer [data-tab="revisoes"] use[href="#ic-revisoes"]') };
 });
 const i = (k) => M.ord.indexOf(k);

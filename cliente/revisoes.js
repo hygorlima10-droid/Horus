@@ -81,7 +81,7 @@ function rwVazio(f){
   return '<div class="rw-vazio"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>';
 }
 function rwAjudaHtml(){
-  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Em “＋ Enviar para revisão” (ou na ficha da Inicial) você escolhe a Inicial, ou o processo e o tipo de peça (agravo, apelação…), e envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
+  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Em “Enviar para revisão” (ou na ficha da Inicial) você escolhe a Inicial, ou o processo e o tipo de peça (agravo, apelação…), e envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
     '<span>Tudo o que está em revisão aparece nesta tela, Inicial ou outra peça. “Parada” = 2 dias úteis sem andamento.</span></div>';
 }
 function rwRender(){
@@ -92,7 +92,7 @@ function rwRender(){
   }).join('');
   var lista = por[rwS.filtro];
   w.innerHTML = '<div class="rw-wrap"><div class="rw-h"><div><b>Revisões</b><span>' + total + (total === 1 ? ' petição' : ' petições') + ' · Iniciais e outras peças</span></div>' +
-    '<div class="rw-hb"><button type="button" class="btn" data-rw="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-rw="nova">＋ Enviar para revisão</button></div></div>' +
+    '<div class="rw-hb"><button type="button" class="btn" data-rw="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-rw="nova">Enviar para revisão</button></div></div>' +
     (rwS.ajuda ? rwAjudaHtml() : '') +
     '<div class="rw-barra"><input type="text" id="rwBusca" placeholder="Buscar por cliente, arquivo ou pessoa" autocomplete="off" value="' + escapeHtml(rwS.q) + '"></div>' +
     '<div class="rw-chips">' + chips + '</div>' +

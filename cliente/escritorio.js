@@ -30,7 +30,7 @@ function esqDesenhar(){
       return '<div class="esq-card"><div>' + (a.assinatura ? '<img class="esq-ass" alt="assinatura" src="' + a.assinatura + '">' : '') + '<b>' + escapeHtml(a.nome || 'Sem nome') + '</b><small>' + escapeHtml(oab) + (a.whatsapp ? ' · ' + escapeHtml(a.whatsapp) : '') + '</small>' +
         (x.existe ? (fal.length ? '<small class="esq-falta">falta: ' + escapeHtml(fal.join(', ')) + '</small>' : '<small class="esq-ok">dados completos</small>') : '<small class="esq-falta">ainda não cadastrado</small>') + '</div>' +
         '<button type="button" class="btn btn-ghost pb-b" data-esq="adv" data-id="' + escapeHtml(x.id) + '">' + (x.existe ? 'Editar' : 'Cadastrar') + '</button></div>';
-    }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">＋ Outro advogado</button></div></div>' +
+    }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">Outro advogado</button></div></div>' +
     '<div class="pb-painel"><div class="pb-sec-t">Gerador de minutas (PDF)</div>' + esqAtivosHtml() + '</div>' +
     '<div class="pb-aviso" style="margin:10px 4px" data-ii>Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
   qs('overlayEsqC').innerHTML = h;

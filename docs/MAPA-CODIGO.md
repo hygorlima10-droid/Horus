@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42485 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42492 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -21,7 +21,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
 | atualizacao.js | 714 |  | ATUALIZAÇÃO MONETÁRIA (menu: Atualização): cálculo de débito atualizado, no formato do demonstrativo do TJDFT, |
 | backup.js | 77 | bk | BACKUP E RESTAURAÇÃO SEGURA |
-| botoes-padrao.js | 95 |  | PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo |
+| botoes-padrao.js | 96 |  | PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo |
 | calendario.js | 42 | cl | AUDIÊNCIAS NO CALENDÁRIO DO IPHONE |
 | catalogo.js | 443 | cat | CATÁLOGO ÚNICO DE CATEGORIAS DE DESPESA |
 | categorias.js | 308 |  | CATEGORIAS: ícones e cores, lançamentos dentro de cada categoria (Análises) |
@@ -67,7 +67,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
-| padrao-visual.js | 36 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
+| padrao-visual.js | 38 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
 | pagamento-direto.js | 250 | pd | PAGAMENTO SEPARADO — processos em que o pagador (ex.: o Murilo) paga a parte de cada advogado, direto a cada u |
 | papel.js | 145 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |
 | pdf-simples.js | 54 |  | PDF SIMPLES (sem biblioteca): páginas A4 com texto pesquisável (Helvetica e Helvetica-Negrito, codificação Win |

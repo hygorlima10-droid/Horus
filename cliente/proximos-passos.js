@@ -101,7 +101,7 @@ function ppVazio(f){
   return '<div class="pp-vazio"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>';
 }
 function ppAjudaHtml(){
-  return '<div class="pp-ajuda"><b>Como funciona</b><ol><li>Toque em “＋ Novo passo”: escolha o processo, escreva o que fazer e o prazo.</li><li>O advogado do processo (ou o proprietário) responde: De acordo, Ajustar ou Dúvida.</li><li>Com “De acordo”, a tarefa vai para Delegadas e, havendo prazo, para a Agenda. Quando fizer, toque em “Marcar como feito”.</li></ol>' +
+  return '<div class="pp-ajuda"><b>Como funciona</b><ol><li>Toque em “Novo passo”: escolha o processo, escreva o que fazer e o prazo.</li><li>O advogado do processo (ou o proprietário) responde: De acordo, Ajustar ou Dúvida.</li><li>Com “De acordo”, a tarefa vai para Delegadas e, havendo prazo, para a Agenda. Quando fizer, toque em “Marcar como feito”.</li></ol>' +
     '<span>“Parado” = 2 dias úteis sem conferência.</span></div>';
 }
 function ppRender(){
@@ -113,7 +113,7 @@ function ppRender(){
   }).join('');
   var lista = por[f];
   w.innerHTML = '<div class="pp-wrap"><div class="pp-h"><div><b>Próximos passos</b><span>' + total + (total === 1 ? ' passo' : ' passos') + ' · o que fazer em cada processo</span></div>' +
-    '<div class="pp-hb"><button type="button" class="btn" data-pp="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-pp="novo">＋ Novo passo</button></div></div>' +
+    '<div class="pp-hb"><button type="button" class="btn" data-pp="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-pp="novo">Novo passo</button></div></div>' +
     (ppS.ajuda ? ppAjudaHtml() : '') +
     '<div class="pp-barra"><input type="text" id="ppBusca" placeholder="Buscar por cliente, processo ou texto" autocomplete="off" value="' + escapeHtml(ppS.q) + '"></div>' +
     '<div class="pp-chips">' + chips + '</div>' +
@@ -134,7 +134,7 @@ function ppFichaHtml(r){
   ppCss(); var num = r.num, l = ppDoProcesso(num).sort(function(a, b){ return (a.status === 'feito') - (b.status === 'feito') || String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')); });
   var partes = (typeof prPartes === 'function' ? prPartes(r) : '') || '';
   return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Próximos passos deste processo</b><span>' + (l.length ? l.length + (l.length === 1 ? ' passo' : ' passos') : 'nenhum passo ainda') + '</span></div>' +
-    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-pp="novo-proc" data-n="' + escapeHtml(r.numero) + '" data-p="' + escapeHtml(partes) + '">＋ Novo passo</button></div></div>' +
+    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-pp="novo-proc" data-n="' + escapeHtml(r.numero) + '" data-p="' + escapeHtml(partes) + '">Novo passo</button></div></div>' +
     '<div class="pp-lista">' + (!ppS.ok ? '<div class="pp-vazio"><b>Carregando…</b></div>' : (l.length ? l.map(function(p){ return ppCartao(p, true); }).join('') : '<div class="pp-vazio"><b>Nenhum passo para este processo</b><span>Escreva o que precisa ser feito; o advogado confere e, com "De acordo", vira tarefa com prazo na Agenda.</span></div>')) + '</div></div>';
 }
 /* ---------- vindo da Publicação: "Escrever próximo passo" abre o formulário já com o processo, o prazo (se a publicação já tem) e um texto sugerido ---------- */

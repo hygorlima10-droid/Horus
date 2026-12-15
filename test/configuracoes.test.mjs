@@ -78,7 +78,7 @@ check(ed && ed.data.dias === 10 && ed.data.contagem === 'corridos' && /10 dias c
 check(await page.evaluate(() => (window.__horusTeste.pbNomesPecas() || [])[0]) === 'Memoriais (alegações finais)', 'o tipo novo é sugerido primeiro ao digitar a peça na Agenda');
 await page.click('[data-pcs="tapagar"]'); await page.waitForTimeout(200); await page.click('[data-pcs="tapagar"]'); await page.waitForTimeout(1000);
 check(/Seus tipos de prazo \(0\)/i.test(await t('#pcsCorpo')) && ((await api('GET', 'db/pecasAprendidas')).j.docs || []).filter((d) => d.data.tipo === 'manual').length === 0, 'apagar tira o tipo da lista e do servidor');
-await page.click('#pcsX'); await page.waitForTimeout(300);
+await page.click('#pcsX'); await page.waitForTimeout(300); if (await page.locator('.fp-desc').count()) await page.click('.fp-desc [data-fp=descartar]');
 check(!(await vis('#fabNew')) && !(await vis('#mesNav')), 'a aba Configurações não mostra o botão “+” nem o seletor de mês');
 await page.click('#menuBtn'); await page.waitForTimeout(400); await page.click('#drawer [data-tab="processos"]'); await page.waitForTimeout(600);
 check(!(await vis('#cfWrap')), 'voltar para outra aba esconde as Configurações');

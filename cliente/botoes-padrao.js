@@ -58,7 +58,8 @@
     if (b.hasAttribute('data-bt')) return;
     var t = (b.textContent || '').replace(/\s+/g, ' ').trim(), c = b.classList, tp;
     if (c.contains('pb-fora') || c.contains('dg-sel') || (c.contains('acao') && /^Recebi/.test(t))) tp = 'cmp';   /* campo ▾ e o cartão grande "Recebi R$" do Início: só ganham a altura mínima */
-    else if (c.contains('agc-ok')) tp = 'ver';   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
+    else if (c.contains('agc-ok')) tp = 'ver';
+    else if (c.contains('acao-ouro')) tp = 'pri';   /* o botão-bloco dourado (ex.: "Gasto" da Construção) é o principal da tela */   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
     else if (!/[A-Za-zÀ-ú0-9]/.test(t)) tp = 'ic';
     else if (c.contains('acao-excluir') || c.contains('btn-danger-text') || RX_PER.test(t)) tp = 'per';
     else if (c.contains('acao-pagar') || c.contains('q-verde') || RX_VER.test(t)) tp = 'ver';

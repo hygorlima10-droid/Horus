@@ -15,7 +15,7 @@ const coletar = (page) => page.evaluate(() => {
   for (const e of document.querySelectorAll('[id^="body"] button, [id^="body"] summary')) {
     if (!vis(e)) continue;
     const t = (e.textContent || '').replace(/\s+/g, ' ').trim(), bt = e.getAttribute('data-bt'), r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-    if (/^\+\s*\S/.test(t)) out.mais.push(t.slice(0, 40));
+    if (/^[+＋✚➕]\s*\S/.test(t)) out.mais.push(t.slice(0, 40));
     if (getComputedStyle(e, '::before').content.replace(/["']/g, '') === '+') out.mais.push('(css) ' + t.slice(0, 30));
     if (!bt) continue;
     const mob = innerWidth < 700, min = (bt === 'pri' || bt === 'ver') ? (mob ? 44 : 36) : (mob ? 40 : 32);
@@ -49,6 +49,12 @@ for (const [w, nome] of [[390, 'celular'], [1280, 'computador']]) {
   check(baixos.length === 0, 'alturas pelo tipo' + (baixos.length ? ':\n      ' + [...new Set(baixos)].slice(0, 12).join('\n      ') : ''));
   if (w < 600) check(escond.length === 0, 'no fim da rolagem nada fica escondido sob a barra de baixo' + (escond.length ? ' — ' + escond.slice(0, 6).join(' | ') : ''));
   for (const k of ['pri', 'ver', 'per']) check(cores[k].size <= 1, 'todos os botões "' + k + '" têm a mesma cor (' + [...cores[k]].join(' / ') + ')');
+  /* Parte 11 (prints de 15/12): "Ver todos" de uma linha, barra da Construção com ícone em todos, rodapé do relatório do Murilo no padrão */
+  if (w < 600) {
+    check(await page.evaluate(() => { const b = document.getElementById('atencaoMais'); return !!b && getComputedStyle(b).whiteSpace === 'nowrap'; }), '"Ver todos (N)" do Início: botão de uma linha só (não quebra em 3 linhas)');
+    const rm = await page.evaluate(() => { const wa = document.getElementById('relMuriloWa'); if (!wa) return null; const cs = getComputedStyle(wa); const fb = [...document.querySelectorAll('.rm-foot .btn')].filter((b) => b.offsetParent); return { bt: wa.getAttribute('data-bt'), bg: cs.backgroundColor, quebrado: fb.filter((b) => b.getBoundingClientRect().height > 60).length }; });
+    check(rm && rm.bt === 'ver' && rm.bg !== 'rgb(18, 23, 42)' && rm.quebrado === 0, 'relatório do Murilo/cobrança: "Enviar pelo WhatsApp" é verde (confirmar) e os botões do rodapé não quebram em duas linhas ' + JSON.stringify(rm));
+  }
   await ctx.close();
 }
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);

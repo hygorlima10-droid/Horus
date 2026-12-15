@@ -12,7 +12,7 @@ function cpjHtml(){
     '<div class="f-sec-t" style="margin-top:12px">Representantes legais</div>' +
     '<div class="field"><label class="field-label">Como assinam</label><div class="segmented" id="cpj_ass"><button type="button" class="seg-btn" data-cpj="ass" data-value="conjunta">Em conjunto</button><button type="button" class="seg-btn" data-cpj="ass" data-value="isolada">Cada um sozinho</button></div>' +
     '<div class="saldo-data">Em conjunto: todos os escolhidos assinam e o texto diz “neste ato representada, em conjunto, por…” (ex.: presidente e vice-presidente). Sozinho: basta um (a minuta usa o primeiro, e você escolhe outro ao gerar).</div></div>' +
-    '<div id="cpj_reps"></div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-cpj="addrep">＋ Adicionar representante</button></div><datalist id="cpj_cargos">' + QL_CARGOS.map(function(c){ return '<option value="' + c + '">'; }).join('') + '</datalist><div class="saldo-data" id="cpj_previa"></div>';
+    '<div id="cpj_reps"></div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-cpj="addrep">Adicionar representante</button></div><datalist id="cpj_cargos">' + QL_CARGOS.map(function(c){ return '<option value="' + c + '">'; }).join('') + '</datalist><div class="saldo-data" id="cpj_previa"></div>';
 }
 function cpjRepVazio(){ return { cargo: '', nome: '', sexo: '', nacionalidade: '', estadoCivil: '', profissao: '', cpf: '', rg: '', rgOrgao: '', endereco: '' }; }
 function cpjCampoRep(i, f, rot, tipo, extra){ return '<div class="field"><label class="field-label">' + rot + '</label><input type="text" data-cpjr="' + i + ':' + f + '" ' + (extra || '') + ' autocomplete="off" value="' + escapeHtml(cpjReps[i][f] || '') + '"></div>'; }

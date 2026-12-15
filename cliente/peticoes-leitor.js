@@ -306,7 +306,7 @@ function leiPdfDecorar(){
   Array.prototype.forEach.call(leiS.pdfNo.querySelectorAll('.lei-pg'), function(w){
     var n = Number(w.getAttribute('data-pg')), x = w.querySelector('.lei-pgx'), h = '';
     (leiS.marcasPdf || []).forEach(function(o){ if (o.pos && o.pos.pagina && o.pos.p === n - 1) h += '<button type="button" class="lei-pgb" data-cid="' + o.c.id + '">' + o.n + '</button>'; });
-    if (leiS.podePdf) h += '<button type="button" class="lei-pgbt" data-lei="pagina" data-pg="' + n + '">＋ Comentar a página</button>';
+    if (leiS.podePdf) h += '<button type="button" class="lei-pgbt" data-lei="pagina" data-pg="' + n + '">Comentar a página</button>';
     x.innerHTML = h; leiMarcarPdf(w);
   });
 }
@@ -512,7 +512,7 @@ function leiAoSelecionar(){
   var a = leiAncoraDe(leiS.doc, s.p, s.ini, s.fim); if (!a || !a.quote.trim()) return;
   leiS.sel = a;
   var rg = window.getSelection().getRangeAt(0), rb = rg.getBoundingClientRect(), rr = raiz.getBoundingClientRect();
-  var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'lei-bolha'; bt.setAttribute('data-lei', 'comentar'); bt.textContent = '＋ Comentar';
+  var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'lei-bolha'; bt.setAttribute('data-lei', 'comentar'); bt.textContent = 'Comentar';
   bt.style.left = Math.max(6, Math.min(raiz.clientWidth - 120, rb.left - rr.left + raiz.scrollLeft)) + 'px'; bt.style.top = Math.max(4, rb.top - rr.top + raiz.scrollTop - 44) + 'px';
   raiz.appendChild(bt);
 }

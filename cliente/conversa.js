@@ -95,7 +95,7 @@ function cvDesenhar(){
   var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
     : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
     '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
-  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
+  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
   if (cvS.chamando) h += cvPickHtml(d);
   h += '<div id="cvDec">' + cvDecHtml(d) + '</div><div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
   h += '</div><div class="cv-env"><textarea id="cvTexto" rows="2" maxlength="2000" placeholder="Escreva a sua mensagem">' + escapeHtml(cvS.rasc || '') + '</textarea>' +

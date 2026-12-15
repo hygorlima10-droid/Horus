@@ -67,7 +67,7 @@ check(await vis('#overlayMn.show') && await page.inputValue('#mn_especial') === 
 await page.click('#overlayMn [data-mna="modelo"][data-v="vistas"]'); await page.fill('#mn_autos', NUM); await page.click('#overlayMn [data-mna="rascunho"]'); await page.waitForTimeout(1000);
 const g2 = ((await api('GET', '/api/db/minutas')).j.docs || []);
 check(g2.length === 1 && g2[0].data.modelo === 'vistas' && g2[0].data.f.autos === NUM && g2[0].data.geradas === 1, '"Salvar rascunho" atualiza a mesma minuta (sem criar outra e sem apagar o histórico de PDFs)');
-await page.click('#overlayMn [data-mna="fechar"]'); await page.waitForTimeout(400);
+await page.click('#overlayMn [data-mna="fechar"]'); await page.waitForTimeout(400); if (await page.locator('.fp-desc').count()) await page.click('.fp-desc [data-fp=descartar]');
 await page.fill('#mnBusca', NUM.slice(0, 11)); await page.waitForTimeout(300);
 check(/Vistas|vistas/i.test(await txt('#mnCorpo')) && !/Nenhuma minuta com esse filtro/.test(await txt('#mnCorpo')), 'a busca acha pelo número do processo');
 await page.fill('#mnBusca', 'zzzz'); await page.waitForTimeout(300); check(/Nenhuma minuta com esse filtro/.test(await txt('#mnCorpo')), 'busca sem resultado: avisa');

@@ -874,7 +874,9 @@
   .rm-texto{width:100%;min-height:280px;font-family:var(--font-sans);font-size:var(--t4);line-height:1.5;padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);color:var(--ink);resize:vertical;}
   .rm-status{font-size:var(--t3);color:var(--ink-soft);margin-top:8px;}
   .rm-status button{background:none;border:none;color:var(--accent);font-weight:700;cursor:pointer;padding:0;font-size:var(--t3);}
-  .rm-foot{flex-wrap:wrap;}
+  .rm-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;}
+  .rm-foot .btn{white-space:nowrap;min-width:0;padding-left:6px;padding-right:6px;}
+  .rm-foot .rm-wa{grid-column:1/-1;}
   .rm-wa{background:#1FA855;color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;}
   .stall-chip.tipo-relatorio{border-left-color:#1FA855;cursor:pointer;}
   .stall-chip.tipo-relatorio .up-when{color:#1FA855;}
@@ -1449,7 +1451,9 @@
   .ob-acao{margin-top:12px;} .ob-acoes2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;} .ob-acoes2 .btn{justify-content:center;width:100%;} .ob-acoes2 #obraGastoBtn{grid-column:1/-1;} .ob-acoes2 #obraRetiradaBtn,.ob-acoes2 #obraEditarBtn{grid-column:1/-1;} .ob-acoes2 #obraEditarBtn{justify-self:center;}
   .ob-gasto{flex-wrap:wrap;} .ob-gasto-info{flex:1;} .ob-gasto > .ob-gasto-val{flex-basis:100%;flex-direction:column;align-items:flex-start;padding-left:38px;margin-top:-2px;gap:4px;} .ob-gasto-val span{flex-wrap:wrap;justify-content:flex-start;gap:14px;}
   .ob-nm{display:flex;align-items:center;gap:8px;} .ob-gasto > .ct-ic{margin-top:2px;} .ob-etapa .ob-nm .ct-ic{flex-shrink:0;}
-  .ob-tiles{margin-bottom:6px;} .ob-edit{text-align:right;margin:0 4px 8px;} .ob-edit .btn-text{padding:2px 4px;}
+  .ob-tiles{margin-bottom:6px;}
+  @media (max-width:520px){.ob-tiles{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));}}
+ .ob-edit{text-align:right;margin:0 4px 8px;} .ob-edit .btn-text{padding:2px 4px;}
   .ob-mo-top b.ob-nm{display:flex;align-items:center;gap:8px;}
   .cli-av{display:flex;align-items:center;gap:8px;} .cli-av .ct-ic{flex-shrink:0;} .arq-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;} .cli-foot .fv-chip{font-size:var(--t1);}
   .ob-mo-abater{width:100%;justify-content:center;margin-top:10px;}
@@ -3146,7 +3150,7 @@ setTimeout(fechar,20000);})();
       <button class="btn btn-ghost" id="relMuriloCsv">Exportar CSV</button>
       <button class="btn btn-ghost" id="relMuriloCopiar">Copiar</button>
       <button class="btn btn-ghost" id="relMuriloShare" style="display:none;">Compartilhar</button>
-      <a class="btn btn-primary rm-wa" id="relMuriloWa" href="#" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+      <a class="btn btn-primary rm-wa" data-bt="ver" id="relMuriloWa" href="#" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
     </div>
   </div>
 </div>
@@ -28132,7 +28136,7 @@ function leiPdfDecorar(){
   Array.prototype.forEach.call(leiS.pdfNo.querySelectorAll('.lei-pg'), function(w){
     var n = Number(w.getAttribute('data-pg')), x = w.querySelector('.lei-pgx'), h = '';
     (leiS.marcasPdf || []).forEach(function(o){ if (o.pos && o.pos.pagina && o.pos.p === n - 1) h += '<button type="button" class="lei-pgb" data-cid="' + o.c.id + '">' + o.n + '</button>'; });
-    if (leiS.podePdf) h += '<button type="button" class="lei-pgbt" data-lei="pagina" data-pg="' + n + '">＋ Comentar a página</button>';
+    if (leiS.podePdf) h += '<button type="button" class="lei-pgbt" data-lei="pagina" data-pg="' + n + '">Comentar a página</button>';
     x.innerHTML = h; leiMarcarPdf(w);
   });
 }
@@ -28338,7 +28342,7 @@ function leiAoSelecionar(){
   var a = leiAncoraDe(leiS.doc, s.p, s.ini, s.fim); if (!a || !a.quote.trim()) return;
   leiS.sel = a;
   var rg = window.getSelection().getRangeAt(0), rb = rg.getBoundingClientRect(), rr = raiz.getBoundingClientRect();
-  var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'lei-bolha'; bt.setAttribute('data-lei', 'comentar'); bt.textContent = '＋ Comentar';
+  var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'lei-bolha'; bt.setAttribute('data-lei', 'comentar'); bt.textContent = 'Comentar';
   bt.style.left = Math.max(6, Math.min(raiz.clientWidth - 120, rb.left - rr.left + raiz.scrollLeft)) + 'px'; bt.style.top = Math.max(4, rb.top - rr.top + raiz.scrollTop - 44) + 'px';
   raiz.appendChild(bt);
 }
@@ -33292,7 +33296,7 @@ function agdgBloco(i){
     return '<button type="button" class="agdg-t' + (dgFeita(t) ? ' feita' : '') + '" data-agd="dgt" data-k="' + escapeHtml(t.id) + '" title="Abrir a tarefa nas Delegadas"><span class="agdg-n">' + escapeHtml(t.titulo) + '</span><span class="agdg-m">' + escapeHtml(dgCurto(t.resp) || 'sem responsável') + (t.fatal ? ' · até ' + escapeHtml(fmtData(t.fatal).slice(0, 5)) : '') + ' · ' + escapeHtml(dgStatusDe(t.status)[1]) + '</span></button>';
   }).join('');
   return agdBloco('Tarefas delegadas', (lis ? '<div class="agdg-l">' + lis + '</div>' : '<div class="agd-sub" style="margin:0 0 6px">Nenhuma ainda. Use para uma tarefa complementar (ex.: tirar as custas).</div>') +
-    '<div class="agd-acoes"><button type="button" class="btn btn-ghost pb-b" data-agd="delegar">＋ Criar tarefa delegada</button></div>');
+    '<div class="agd-acoes"><button type="button" class="btn btn-ghost pb-b" data-agd="delegar">Criar tarefa delegada</button></div>');
 }
 function agdgDiaMais(n){ return somarDias(todayISO(), n); }
 function agCriarDelegada(key){
@@ -33979,7 +33983,7 @@ function hnCardHtml(d, du, dr, hoje){
 }
 function hnSecaoHtml(c, docs, us, hoje){
   var itens = docs.map(function(d){ return { d: d, du: us.filter(function(u){ return u.docTipo === d.tipo && u.docId === d.doc.id; }) }; }).filter(function(x){ return x.du.length; });
-  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">＋ Novo contrato de honorários</button>' + (itens.length ? '<button type="button" class="btn btn-ghost" data-pf="relfin">Relatório de honorários</button>' : '') + '</div>' +
+  var corpo = '<div class="lc-acts"><button type="button" class="btn btn-primary" data-pf="hon-novo">Novo contrato de honorários</button>' + (itens.length ? '<button type="button" class="btn btn-ghost" data-pf="relfin">Relatório de honorários</button>' : '') + '</div>' +
     (itens.length ? itens.map(function(x){ return hnCardHtml(x.d, x.du, resumoDeUnidades(x.du), hoje); }).join('') : '<div class="s" style="color:var(--ink-soft);font-size:var(--t3);">Nenhum honorário cadastrado para este cliente ainda. Ao gerar o contrato em Minutas, o app pergunta se quer cadastrar os honorários aqui.</div>');
   return { n: itens.length, html: corpo };
 }
@@ -34105,7 +34109,7 @@ function cpjHtml(){
     '<div class="f-sec-t" style="margin-top:12px">Representantes legais</div>' +
     '<div class="field"><label class="field-label">Como assinam</label><div class="segmented" id="cpj_ass"><button type="button" class="seg-btn" data-cpj="ass" data-value="conjunta">Em conjunto</button><button type="button" class="seg-btn" data-cpj="ass" data-value="isolada">Cada um sozinho</button></div>' +
     '<div class="saldo-data">Em conjunto: todos os escolhidos assinam e o texto diz “neste ato representada, em conjunto, por…” (ex.: presidente e vice-presidente). Sozinho: basta um (a minuta usa o primeiro, e você escolhe outro ao gerar).</div></div>' +
-    '<div id="cpj_reps"></div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-cpj="addrep">＋ Adicionar representante</button></div><datalist id="cpj_cargos">' + QL_CARGOS.map(function(c){ return '<option value="' + c + '">'; }).join('') + '</datalist><div class="saldo-data" id="cpj_previa"></div>';
+    '<div id="cpj_reps"></div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-cpj="addrep">Adicionar representante</button></div><datalist id="cpj_cargos">' + QL_CARGOS.map(function(c){ return '<option value="' + c + '">'; }).join('') + '</datalist><div class="saldo-data" id="cpj_previa"></div>';
 }
 function cpjRepVazio(){ return { cargo: '', nome: '', sexo: '', nacionalidade: '', estadoCivil: '', profissao: '', cpf: '', rg: '', rgOrgao: '', endereco: '' }; }
 function cpjCampoRep(i, f, rot, tipo, extra){ return '<div class="field"><label class="field-label">' + rot + '</label><input type="text" data-cpjr="' + i + ':' + f + '" ' + (extra || '') + ' autocomplete="off" value="' + escapeHtml(cpjReps[i][f] || '') + '"></div>'; }
@@ -34220,7 +34224,7 @@ function esqDesenhar(){
       return '<div class="esq-card"><div>' + (a.assinatura ? '<img class="esq-ass" alt="assinatura" src="' + a.assinatura + '">' : '') + '<b>' + escapeHtml(a.nome || 'Sem nome') + '</b><small>' + escapeHtml(oab) + (a.whatsapp ? ' · ' + escapeHtml(a.whatsapp) : '') + '</small>' +
         (x.existe ? (fal.length ? '<small class="esq-falta">falta: ' + escapeHtml(fal.join(', ')) + '</small>' : '<small class="esq-ok">dados completos</small>') : '<small class="esq-falta">ainda não cadastrado</small>') + '</div>' +
         '<button type="button" class="btn btn-ghost pb-b" data-esq="adv" data-id="' + escapeHtml(x.id) + '">' + (x.existe ? 'Editar' : 'Cadastrar') + '</button></div>';
-    }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">＋ Outro advogado</button></div></div>' +
+    }).join('') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-esq="outro">Outro advogado</button></div></div>' +
     '<div class="pb-painel"><div class="pb-sec-t">Gerador de minutas (PDF)</div>' + esqAtivosHtml() + '</div>' +
     '<div class="pb-aviso" style="margin:10px 4px" data-ii>Estes dados preenchem as procurações e os contratos. Só você muda; os advogados leem para gerar as minutas e o estagiário não vê (a assinatura não circula).</div>';
   qs('overlayEsqC').innerHTML = h;
@@ -34610,7 +34614,7 @@ function mnDesenhar(){
   var c = mnCliente();
   if (!c){   /* primeiro passo: quem é o cliente */
     qs('overlayMnC').innerHTML = mnContextoHtml() + '<div class="f-sec"><div class="f-sec-t">Para quem é a minuta?</div><input type="text" id="mn_cbusca" placeholder="Digite o nome do cliente…" autocomplete="off" value="' + escapeHtml(mnS.cbusca || '') + '"><div id="mn_clista" class="cli-sug mn-lista">' + mnClientesHtml() + '</div>' +
-      '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-mna="novocli">＋ Cadastrar novo cliente</button></div><div class="saldo-data">Cliente novo: informe o nome e a qualificação (CPF, RG, estado civil, endereço…); ao salvar, a minuta continua daqui.</div></div>' +
+      '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-mna="novocli">Cadastrar novo cliente</button></div><div class="saldo-data">Cliente novo: informe o nome e a qualificação (CPF, RG, estado civil, endereço…); ao salvar, a minuta continua daqui.</div></div>' +
       '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="fechar">Fechar</button></div>'; var i0 = qs('mn_cbusca'); if (i0) i0.focus(); return;
   }
   var mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], perfis = mnPerfisLista(), h = '';
@@ -34626,7 +34630,7 @@ function mnDesenhar(){
   /* pessoas */
   var rotP = { declaracao: 'Declarante', residencia: 'Declarante', contrato: 'Contratantes', recibo: 'Quem pagou', substabelecimento: 'Cliente representado', notificacao: 'Notificantes (clientes)' }[mod.id] || 'Outorgantes';
   h += '<div class="f-sec"><div class="f-sec-t">' + rotP + '</div>' + mnPessoaHtml(c, true) + mnS.outros.map(function(id){ var o = clienteById(id); return o ? mnPessoaHtml(o, false) : ''; }).join('') +
-    (mod.max > 1 && mnS.outros.length + 1 < mod.max ? '<div id="mn_add_box"><button type="button" class="btn btn-ghost pb-b" data-mna="addabrir">＋ Incluir outra pessoa (cônjuge, sócio…)</button></div>' : '') + '</div>';
+    (mod.max > 1 && mnS.outros.length + 1 < mod.max ? '<div id="mn_add_box"><button type="button" class="btn btn-ghost pb-b" data-mna="addabrir">Incluir outra pessoa (cônjuge, sócio…)</button></div>' : '') + '</div>';
   /* advogados */
   var advLista = function(tipo, titulo, sel){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="' + tipo + '" value="' + escapeHtml(p._id) + '"' + (sel.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
   var advMulti = function(titulo){ return '<div class="f-sec"><div class="f-sec-t">' + titulo + '</div><div class="saldo-data" style="margin-bottom:4px" data-ii>Marque um ou mais advogados: cada um entra no contrato com a sua sociedade e o seu CNPJ.</div>' + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="titular" value="' + escapeHtml(p._id) + '"' + (mnS.titulares.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (p.sociedade && p.sociedade.nome ? escapeHtml(p.sociedade.nome) + ' · ' : 'sem sociedade · ') + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + (p.assinatura ? ' · assinatura' : ' · sem assinatura') + '</small></span></label>'; }).join('') : mnSemPerfis()) + '</div>'; };
@@ -35002,7 +35006,7 @@ function mnTabRender(){
   if (!mnPode()){ w.innerHTML = '<div class="pb-aviso">As minutas são da equipe do escritório.</div>'; return; }
   var cont = function(m){ return mnT.docs.filter(function(d){ return m === 'todos' || d.modelo === m; }).length; };
   var foco = document.activeElement && document.activeElement.id === 'mnBusca';
-  w.innerHTML = '<div class="mnt-wrap"><div class="mnt-h"><div><b>Minutas</b><span>' + mnT.docs.length + (mnT.docs.length === 1 ? ' minuta' : ' minutas') + '</span></div><div class="mnt-hb">' + (function(){ var n = 0; try{ var c = cfConferir(); n = c.semCadastro.length + c.divergentes.length; }catch(e){} return n ? '<button type="button" class="btn btn-ghost mnt-conf" data-mnt-conf="1">Conferir contratos (' + n + ')</button>' : ''; })() + '<button type="button" class="btn btn-primary" data-mnt="nova" data-cli="" data-proc="">＋ Nova minuta</button></div></div>' +
+  w.innerHTML = '<div class="mnt-wrap"><div class="mnt-h"><div><b>Minutas</b><span>' + mnT.docs.length + (mnT.docs.length === 1 ? ' minuta' : ' minutas') + '</span></div><div class="mnt-hb">' + (function(){ var n = 0; try{ var c = cfConferir(); n = c.semCadastro.length + c.divergentes.length; }catch(e){} return n ? '<button type="button" class="btn btn-ghost mnt-conf" data-mnt-conf="1">Conferir contratos (' + n + ')</button>' : ''; })() + '<button type="button" class="btn btn-primary" data-mnt="nova" data-cli="" data-proc="">Nova minuta</button></div></div>' +
     '<div class="mnt-barra"><input type="text" id="mnBusca" placeholder="Buscar por cliente, processo, ação ou modelo" autocomplete="off" value="' + escapeHtml(mnT.q) + '"></div>' +
     '<div class="mnt-chips">' + [['todos', 'Todas']].concat(QL_MODELOS.map(function(m){ return [m.id, m.t]; })).map(function(f){ return '<button type="button" class="mnt-chip' + (mnT.filtro === f[0] ? ' on' : '') + '" data-mnt="filtro" data-v="' + f[0] + '">' + escapeHtml(f[1]) + ' (' + cont(f[0]) + ')</button>'; }).join('') + '</div>' +
     '<div id="mnCorpo">' + mnCorpoLista() + '</div></div>';
@@ -37214,7 +37218,7 @@ function rwVazio(f){
   return '<div class="rw-vazio"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>';
 }
 function rwAjudaHtml(){
-  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Em “＋ Enviar para revisão” (ou na ficha da Inicial) você escolhe a Inicial, ou o processo e o tipo de peça (agravo, apelação…), e envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
+  return '<div class="rw-ajuda"><b>Como funciona</b><ol><li>Em “Enviar para revisão” (ou na ficha da Inicial) você escolhe a Inicial, ou o processo e o tipo de peça (agravo, apelação…), e envia o arquivo para um advogado.</li><li>O revisor comenta no leitor e devolve ou aprova.</li><li>Quem escreveu ajusta, envia de novo e, aprovada, protocola.</li></ol>' +
     '<span>Tudo o que está em revisão aparece nesta tela, Inicial ou outra peça. “Parada” = 2 dias úteis sem andamento.</span></div>';
 }
 function rwRender(){
@@ -37225,7 +37229,7 @@ function rwRender(){
   }).join('');
   var lista = por[rwS.filtro];
   w.innerHTML = '<div class="rw-wrap"><div class="rw-h"><div><b>Revisões</b><span>' + total + (total === 1 ? ' petição' : ' petições') + ' · Iniciais e outras peças</span></div>' +
-    '<div class="rw-hb"><button type="button" class="btn" data-rw="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-rw="nova">＋ Enviar para revisão</button></div></div>' +
+    '<div class="rw-hb"><button type="button" class="btn" data-rw="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-rw="nova">Enviar para revisão</button></div></div>' +
     (rwS.ajuda ? rwAjudaHtml() : '') +
     '<div class="rw-barra"><input type="text" id="rwBusca" placeholder="Buscar por cliente, arquivo ou pessoa" autocomplete="off" value="' + escapeHtml(rwS.q) + '"></div>' +
     '<div class="rw-chips">' + chips + '</div>' +
@@ -37437,7 +37441,7 @@ function ppVazio(f){
   return '<div class="pp-vazio"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>';
 }
 function ppAjudaHtml(){
-  return '<div class="pp-ajuda"><b>Como funciona</b><ol><li>Toque em “＋ Novo passo”: escolha o processo, escreva o que fazer e o prazo.</li><li>O advogado do processo (ou o proprietário) responde: De acordo, Ajustar ou Dúvida.</li><li>Com “De acordo”, a tarefa vai para Delegadas e, havendo prazo, para a Agenda. Quando fizer, toque em “Marcar como feito”.</li></ol>' +
+  return '<div class="pp-ajuda"><b>Como funciona</b><ol><li>Toque em “Novo passo”: escolha o processo, escreva o que fazer e o prazo.</li><li>O advogado do processo (ou o proprietário) responde: De acordo, Ajustar ou Dúvida.</li><li>Com “De acordo”, a tarefa vai para Delegadas e, havendo prazo, para a Agenda. Quando fizer, toque em “Marcar como feito”.</li></ol>' +
     '<span>“Parado” = 2 dias úteis sem conferência.</span></div>';
 }
 function ppRender(){
@@ -37449,7 +37453,7 @@ function ppRender(){
   }).join('');
   var lista = por[f];
   w.innerHTML = '<div class="pp-wrap"><div class="pp-h"><div><b>Próximos passos</b><span>' + total + (total === 1 ? ' passo' : ' passos') + ' · o que fazer em cada processo</span></div>' +
-    '<div class="pp-hb"><button type="button" class="btn" data-pp="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-pp="novo">＋ Novo passo</button></div></div>' +
+    '<div class="pp-hb"><button type="button" class="btn" data-pp="ajuda" aria-label="Como funciona">?</button><button type="button" class="btn btn-primary" data-pp="novo">Novo passo</button></div></div>' +
     (ppS.ajuda ? ppAjudaHtml() : '') +
     '<div class="pp-barra"><input type="text" id="ppBusca" placeholder="Buscar por cliente, processo ou texto" autocomplete="off" value="' + escapeHtml(ppS.q) + '"></div>' +
     '<div class="pp-chips">' + chips + '</div>' +
@@ -37470,7 +37474,7 @@ function ppFichaHtml(r){
   ppCss(); var num = r.num, l = ppDoProcesso(num).sort(function(a, b){ return (a.status === 'feito') - (b.status === 'feito') || String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')); });
   var partes = (typeof prPartes === 'function' ? prPartes(r) : '') || '';
   return '<div class="pp-wrap pp-ficha"><div class="pp-h"><div><b>Próximos passos deste processo</b><span>' + (l.length ? l.length + (l.length === 1 ? ' passo' : ' passos') : 'nenhum passo ainda') + '</span></div>' +
-    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-pp="novo-proc" data-n="' + escapeHtml(r.numero) + '" data-p="' + escapeHtml(partes) + '">＋ Novo passo</button></div></div>' +
+    '<div class="pp-hb"><button type="button" class="btn btn-primary" data-pp="novo-proc" data-n="' + escapeHtml(r.numero) + '" data-p="' + escapeHtml(partes) + '">Novo passo</button></div></div>' +
     '<div class="pp-lista">' + (!ppS.ok ? '<div class="pp-vazio"><b>Carregando…</b></div>' : (l.length ? l.map(function(p){ return ppCartao(p, true); }).join('') : '<div class="pp-vazio"><b>Nenhum passo para este processo</b><span>Escreva o que precisa ser feito; o advogado confere e, com "De acordo", vira tarefa com prazo na Agenda.</span></div>')) + '</div></div>';
 }
 /* ---------- vindo da Publicação: "Escrever próximo passo" abre o formulário já com o processo, o prazo (se a publicação já tem) e um texto sugerido ---------- */
@@ -37766,7 +37770,7 @@ function cvDesenhar(){
   var h = '<div class="cv-wrap">' + (aba ? '<div class="cv-topo"><button type="button" class="btn cv-volta" data-cv="voltar">‹ Conversas</button>' + itemBt + '</div>'
     : (fab ? '<div class="cv-topo"><button type="button" class="btn" data-cv="fvolta">‹ Conversas</button><button type="button" class="btn" data-cv="ampliar">Ampliar ⤢</button></div>' : '')) +
     '<div class="cv-tit">' + ((aba || fab) ? '<span class="cv-tp">' + escapeHtml(cvTipoRot(a.tipo)) + '</span> ' : '') + escapeHtml(tit) + '</div>';
-  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">＋ Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
+  if (d) h += '<div class="cv-gente"><span class="cv-gl">Na conversa:</span>' + gente.map(function(p){ return '<span class="cv-pe">' + escapeHtml(cvPrim(p.nome) || 'Equipe') + '</span>'; }).join('') + '<button type="button" class="cv-chamar" data-cv="chamar">Chamar alguém</button><button type="button" class="cv-chamar" data-cv="arquivar">' + (cvArq(d) ? 'Tirar do arquivo' : 'Arquivar') + '</button></div>';
   if (cvS.chamando) h += cvPickHtml(d);
   h += '<div id="cvDec">' + cvDecHtml(d) + '</div><div class="cv-msgs" id="cvMsgs">' + cvMsgsHtml(d);
   h += '</div><div class="cv-env"><textarea id="cvTexto" rows="2" maxlength="2000" placeholder="Escreva a sua mensagem">' + escapeHtml(cvS.rasc || '') + '</textarea>' +
@@ -40814,7 +40818,7 @@ function auCorpoLista(){
   return cab + h + (mais > 0 ? '<div class="au-acts" style="justify-content:center"><button type="button" class="btn btn-ghost" data-au-a="mais">Mostrar mais (' + mais + ' ' + (mais === 1 && unid === 'cálculos' ? 'cálculo' : (mais === 1 ? 'cliente' : unid)) + ')</button></div>' : '');
 }
 function auListaHtml(){
-  var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">＋ Novo cálculo</button></div>' + auSerieAviso();
+  var h = '<div class="au-h"><b>Atualização monetária</b><button type="button" class="btn btn-primary" data-au-a="novo">Novo cálculo</button></div>' + auSerieAviso();
   if (auS.erro) h += '<div class="au-av">' + escapeHtml(auS.erro) + '</div>';
   if (!auS.ok) return h + '<div class="financeiro-vazio">Carregando…</div>';
   if (!auS.itens.length) return h + '<div class="financeiro-vazio">Nenhum cálculo salvo ainda. Toque em <b>Novo cálculo</b>.' + infoHtml('Os índices são oficiais (Banco Central e IBGE) e o resultado sai em PDF para juntar no processo.') + '</div>';
@@ -40844,7 +40848,7 @@ function auSel(rot, caminho, val, ops){ return '<div class="au-f"><label>' + rot
 function auLinhas(lista, rotulo){
   var c = auS.calc, a = c[lista] || [];
   return a.map(function(x, i){ return '<div class="au-lin"><input type="date" data-au-l="' + lista + '" data-i="' + i + '" data-c="data" value="' + escapeHtml(x.data || '') + '" aria-label="Data"><input type="text" inputmode="decimal" autocomplete="off" data-au-l="' + lista + '" data-i="' + i + '" data-c="valor" data-m="1" value="' + escapeHtml(x.valor == null ? '' : x.valor) + '" placeholder="Valor (R$)" aria-label="Valor"><input class="d" type="text" data-au-l="' + lista + '" data-i="' + i + '" data-c="desc" value="' + escapeHtml(x.desc || '') + '" placeholder="Descrição (opcional)" aria-label="Descrição"><button type="button" class="au-x" data-au-a="del" data-l="' + lista + '" data-i="' + i + '" aria-label="Remover">×</button></div>'; }).join('') +
-    '<div class="au-acts" style="margin:4px 0 0"><button type="button" class="btn btn-ghost" data-au-a="add" data-l="' + lista + '">＋ ' + rotulo + '</button></div>';
+    '<div class="au-acts" style="margin:4px 0 0"><button type="button" class="btn btn-ghost" data-au-a="add" data-l="' + lista + '">' + rotulo + '</button></div>';
 }
 function auAcessoriosHtml(c){
   var a = c.acessorios, h = '', chk = function(caminho, on){ return '<input type="checkbox" data-au="' + caminho + '" data-t="b"' + (on ? ' checked' : '') + '>'; };
@@ -41642,6 +41646,8 @@ document.addEventListener('change', function(ev){
     '@media (max-width:640px){.ob-gasto-val .saldo-data{text-align:left}}' +
     /* Extratos: o campo de data respeita a largura do cartão e os cartões de cada mês têm espaço entre si, com o mês numa linha e o resumo na de baixo */
     '.field input[type=date],#impCorte{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}' +
+    /* Início › Central de atenção: "Ver todos (N)" é um botão comum, de uma linha só (antes ficava espremido em 3 linhas) */
+    '#atencaoMais:not(#_):not(#__){white-space:nowrap;flex:none;width:auto;max-width:100%;align-self:flex-start;margin:8px 0 0}' +
     /* CARTÕES ENCOSTADOS (iPhone): sem espaço entre dois cartões parece que um cobre o outro. Faturas lançadas e o fim do Resumo de Finanças ("Entenda sua divisão mensal") */
     '.fat-ja+.fat-ja{margin-top:12px}#finGeral{margin-bottom:12px}.fv-entenda{margin-bottom:12px}.fv-entenda>.fin-detalhes{margin-top:0;border-top:0;padding-top:0}' +
     /* CAMPOS DE DATA/HORA no iPhone: com a aparência nativa o Safari ignora "box-sizing" e soma o enchimento à largura de 100% (o campo passava da borda da ficha).
@@ -41720,7 +41726,8 @@ document.addEventListener('change', function(ev){
     if (b.hasAttribute('data-bt')) return;
     var t = (b.textContent || '').replace(/\s+/g, ' ').trim(), c = b.classList, tp;
     if (c.contains('pb-fora') || c.contains('dg-sel') || (c.contains('acao') && /^Recebi/.test(t))) tp = 'cmp';   /* campo ▾ e o cartão grande "Recebi R$" do Início: só ganham a altura mínima */
-    else if (c.contains('agc-ok')) tp = 'ver';   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
+    else if (c.contains('agc-ok')) tp = 'ver';
+    else if (c.contains('acao-ouro')) tp = 'pri';   /* o botão-bloco dourado (ex.: "Gasto" da Construção) é o principal da tela */   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
     else if (!/[A-Za-zÀ-ú0-9]/.test(t)) tp = 'ic';
     else if (c.contains('acao-excluir') || c.contains('btn-danger-text') || RX_PER.test(t)) tp = 'per';
     else if (c.contains('acao-pagar') || c.contains('q-verde') || RX_VER.test(t)) tp = 'ver';
@@ -42333,7 +42340,7 @@ function renderObra(){
     '<div class="rs-tiles"><div class="fv-tile"><span class="fv-tl">' + fvIc('hammer', '#B7791E') + 'Orçamento</span><b>' + fmtMoeda(r.orcamento) + '</b><small>' + (r.orcamento > 0 ? fmtPerc(r.detalhado / r.orcamento * 100) + ' detalhado em etapas' : 'sem orçamento') + '</small></div>' +
     '<div class="fv-tile"><span class="fv-tl">' + fvIc('bank', '#2A78D6') + obRotCred(fin.tipo) + '</span><b>' + (fin.valor > 0 ? fmtMoeda(fin.valor) : '—') + '</b><small>' + obSitCred(fin) + (fin.banco ? ' · ' + escapeHtml(fin.banco) : '') + '</small></div></div>' +
     '<div class="fp-nota ob-notas">' + (extObraComparacaoHtml() ? extObraComparacaoHtml() + '<br>' : '') + 'Detalhado em etapas: ' + fmtMoeda(r.detalhado) + (r.semDetalhar > 0.004 ? ' · falta detalhar ' + fmtMoeda(r.semDetalhar) : '') + (folga !== null ? '<br>Financiamento: ' + (folga >= 0 ? 'folga de ' + fmtMoeda(folga) + ' sobre o orçamento' : 'faltam ' + fmtMoeda(-folga) + ' para o orçamento') : '') + '</div></div>';
-  h = '<div class="ini-acoes ob-tiles"><button type="button" class="acao acao-ouro" id="obraGastoBtn" title="Lançar gasto"><svg><use href="#ic-receipt"/></svg><span>Gasto</span></button><button type="button" class="acao" id="obraAporteBtn"><span>Aporte</span></button><button type="button" class="acao" id="obraLiberacaoBtn"><svg><use href="#ic-bank"/></svg><span>Liberação</span></button><button type="button" class="acao" id="obraRetiradaBtn" title="Devolver sobra à PF/PJ"><svg><use href="#ic-undo"/></svg><span>Devolver</span></button><button type="button" class="acao" id="obraSaldoBtn" title="Atualizar o saldo da conta da obra para o que o banco mostra"><svg><use href="#ic-coin"/></svg><span>Saldo</span></button></div><div class="ob-edit"><button type="button" class="btn-text" id="obraEditarBtn">Editar a obra</button></div>' + h;
+  h = '<div class="ini-acoes ob-tiles"><button type="button" class="acao acao-ouro" id="obraGastoBtn" title="Lançar gasto"><svg><use href="#ic-receipt"/></svg><span>Gasto</span></button><button type="button" class="acao" id="obraAporteBtn" title="Dinheiro que você colocou na obra"><svg><use href="#ic-lc-hand-coins"/></svg><span>Aporte</span></button><button type="button" class="acao" id="obraLiberacaoBtn"><svg><use href="#ic-bank"/></svg><span>Liberação</span></button><button type="button" class="acao" id="obraRetiradaBtn" title="Devolver sobra à PF/PJ"><svg><use href="#ic-undo"/></svg><span>Devolver</span></button><button type="button" class="acao" id="obraSaldoBtn" title="Atualizar o saldo da conta da obra para o que o banco mostra"><svg><use href="#ic-coin"/></svg><span>Saldo</span></button></div><div class="ob-edit"><button type="button" class="btn-text" id="obraEditarBtn">Editar a obra</button></div>' + h;
 
   h += obraContratosHtml(r, cfg);
 

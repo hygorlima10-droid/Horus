@@ -15,7 +15,7 @@ function agdgBloco(i){
     return '<button type="button" class="agdg-t' + (dgFeita(t) ? ' feita' : '') + '" data-agd="dgt" data-k="' + escapeHtml(t.id) + '" title="Abrir a tarefa nas Delegadas"><span class="agdg-n">' + escapeHtml(t.titulo) + '</span><span class="agdg-m">' + escapeHtml(dgCurto(t.resp) || 'sem responsável') + (t.fatal ? ' · até ' + escapeHtml(fmtData(t.fatal).slice(0, 5)) : '') + ' · ' + escapeHtml(dgStatusDe(t.status)[1]) + '</span></button>';
   }).join('');
   return agdBloco('Tarefas delegadas', (lis ? '<div class="agdg-l">' + lis + '</div>' : '<div class="agd-sub" style="margin:0 0 6px">Nenhuma ainda. Use para uma tarefa complementar (ex.: tirar as custas).</div>') +
-    '<div class="agd-acoes"><button type="button" class="btn btn-ghost pb-b" data-agd="delegar">＋ Criar tarefa delegada</button></div>');
+    '<div class="agd-acoes"><button type="button" class="btn btn-ghost pb-b" data-agd="delegar">Criar tarefa delegada</button></div>');
 }
 function agdgDiaMais(n){ return somarDias(todayISO(), n); }
 function agCriarDelegada(key){
