@@ -28,6 +28,7 @@ import { documentosRotas, limparDocumentos, copiarDocumentos } from './documento
 import { atalhoRotas, resolverCodigo, registrarUso, MAX_ARQ_EXTRATO } from './atalho.js';
 import { paginasDeAcesso, autenticar, segurancaRotas, temProprietario, proprietario } from './acesso.js';
 import { auditoriaRotas, historicoRotas, lixeiraRotas, limparSeguranca, stmtRegistro, stmtLixeira, registraColecao, vaiParaLixeira, tituloDe, mudancas, autorDe } from './auditoria.js';
+import { rotasDeTeste } from './teste.js';
 
 const NOME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;   // nomes que começam com _ são reservados ao sistema
 const MAX_DOC = 900 * 1024;        // bytes por registro
@@ -677,6 +678,8 @@ export default {
     ctx.waitUntil(event.cron === '0 13 * * *' ? (async () => { try { await lerDjen(env); } catch (e) { console.error('leitura do DJEN', e); } try { await limparSeguranca(env); } catch (e) { console.error('limpeza', e); } try { await limparVisitas(env); } catch (e) { console.error('visitas antigas', e); } try { await limparAudiosAntigos(env); } catch (e) { console.error('áudios antigos', e); } try { await limparDocumentos(env); } catch (e) { console.error('lixeira dos documentos', e); } try { await copiarDocumentos(env); } catch (e) { console.error('cópia dos documentos', e); } try { await buscarIndices(env); } catch (e) { console.error('índices da construção', e); } try { await buscarAtualizacao(env); } catch (e) { console.error('índices da atualização monetária', e); } await enviarResumoDiario(env); })() : (event.cron === '0 15,17,19,21 * * *' ? (async () => { try { const r = await relerSePreciso(env, { sempre: [17, 21].includes(new Date(event.scheduledTime).getUTCHours()) }); if (r && r.novas) await enviarResumoDiario(env, { soPublicacoes: true }); } catch (e) { console.error('releitura do DJEN', e); } })() : (async () => { try { await fazerBackup(env); } catch (e) { console.error('backup', e); } try { await enviarSemanal(env); } catch (e) { console.error('resumo semanal', e); } })()));
   },
   async fetch(request, env, ctx) {
+    const teste = await rotasDeTeste(request, env);   // /__test/reset e /__test/semente: só com AMBIENTE=teste e vindo de 127.0.0.1 (src/teste.js)
+    if (teste) return teste;
     return comSeguranca(await tratar(request, env, ctx));
   },
 };

@@ -1,18 +1,24 @@
 #!/usr/bin/env node
-// Roda os testes do Horus de uma vez só: sobe o servidor local certo para cada grupo, com banco novo, roda os testes e desliga.
-//   node test/rodar.mjs                  todos os grupos
-//   node test/rodar.mjs principal login  só esses grupos
-//   node test/rodar.mjs financas-pj      só esse teste (o grupo certo é escolhido sozinho)
-//   node test/rodar.mjs --lista          mostra grupos e testes
-// Precisa de: Node, wrangler (npm install), Playwright instalado no computador (os testes de tela usam o Chromium).
-// O Diário Oficial, o DataJud e o Claude são simulados pelos próprios testes (portas 8890, 8891, 9996 e 9998).
+// Roda os testes do Horus: sobe o servidor local certo, limpa o banco entre os testes, roda e desliga.
+//   node test/rodar.mjs principal login      só esses grupos
+//   node test/rodar.mjs financas-pj           só esse teste (o grupo certo é escolhido sozinho)
+//   node test/rodar.mjs test/financas-pj.test.mjs   o mesmo, passando o caminho do arquivo
+//   node test/rodar.mjs --lista               mostra grupos e testes
+// Opções:  --jobs=N  testes de tela ao mesmo tempo (1 a 4; padrão JOBS_PADRAO; cada vaga tem servidor e banco próprios)
+//          --serial  nunca em paralelo        --servidor-novo  volta ao jeito antigo (servidor e banco novos a cada teste)
+//          --medir   mostra o pico de memória (servidores + navegador + testes)
+// Como funciona: UM servidor por configuração, reaproveitado entre testes e grupos (POST /__test/reset limpa o D1 e o R2 e POST /__test/semente
+// recarrega a semente; só existem com AMBIENTE=teste e vindo de 127.0.0.1) e UM Chromium para todos os testes (test/_navegador.mjs).
+// Precisa de: Node, wrangler (npm install), Playwright instalado no computador. O Diário Oficial, o DataJud e o Claude são simulados pelos testes (portas 8890 etc.).
 import { spawn, execSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, dirname, basename, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..'), SENHA = 'senha-de-teste-123', LOGS = join(tmpdir(), 'horus-testes');
+const JOBS_PADRAO = 1;
 const BASE_ANTIGA = { SENHA, IMPORTAR_AUTO: '0', LOGIN_ANTIGO: '1', DJEN_URL: 'http://127.0.0.1:8890/api/v1/comunicacao', DJEN_ESPERA_MS: '0', DATAJUD_URL: 'http://127.0.0.1:8891', SIDRA_URL: 'http://127.0.0.1:8892', BCB_URL: 'http://127.0.0.1:8892' };
 
 /* Cada grupo = um servidor (porta, variáveis) + a lista de testes. "porTeste": servidor e banco novos a cada teste. */
@@ -44,55 +50,138 @@ const GRUPOS = {
   'envio-extratos': { porta: 8795, vars: { ...BASE_ANTIGA, ENVIO_TOKEN: 'token-de-teste-com-mais-de-24-caracteres' }, testes: ['extratos-arquivo'] },
 };
 
-if (process.argv.includes('--lista')) { for (const [g, c] of Object.entries(GRUPOS)) console.log(g + ': ' + c.testes.join(', ')); process.exit(0); }
-const pedidos = process.argv.slice(2).filter((a) => !a.startsWith('-'));
-const escolhidos = pedidos.length ? Object.entries(GRUPOS).map(([g, c]) => [g, { ...c, testes: pedidos.includes(g) ? c.testes : c.testes.filter((t) => pedidos.includes(t)) }]).filter(([, c]) => c.testes.length) : Object.entries(GRUPOS);
-if (pedidos.length && !escolhidos.length) { console.error('Nada encontrado para: ' + pedidos.join(', ') + '  (use --lista)'); process.exit(2); }
+/* ---------- linha de comando ---------- */
+const argv = process.argv.slice(2), temFlag = (n) => argv.includes(n);
+const valorFlag = (n, pad) => { const i = argv.findIndex((a) => a === n || a.startsWith(n + '=')); if (i < 0) return pad; return argv[i].includes('=') ? argv[i].split('=')[1] : argv[i + 1]; };
+const JOBS = Math.max(1, Math.min(4, Number(valorFlag('--jobs', process.env.HORUS_JOBS || JOBS_PADRAO)) || 1)), SERIAL = temFlag('--serial'), SERVIDOR_NOVO = temFlag('--servidor-novo') || process.env.HORUS_SERVIDOR_NOVO === '1', MEDIR = temFlag('--medir');
+if (temFlag('--lista')) { for (const [g, c] of Object.entries(GRUPOS)) console.log(g + ': ' + c.testes.join(', ')); process.exit(0); }
+const valoresDeFlag = new Set(); { const i = argv.indexOf('--jobs'); if (i >= 0) valoresDeFlag.add(i + 1); }
+const nomeDoTeste = (a) => basename(a).replace(/\.test\.mjs$/, '').replace(/\.mjs$/, '');
+const pedidos = [];
+argv.forEach((a, i) => {
+  if (a.startsWith('-') || valoresDeFlag.has(i)) return;
+  if (/[\\/]/.test(a) || /\.mjs$/.test(a)) {   // caminho de arquivo: test/x.test.mjs, ./test/x.test.mjs, x.test.mjs
+    const cand = [resolve(a), join(RAIZ, a), join(RAIZ, 'test', a)].find((p) => existsSync(p));
+    if (!cand) { console.error('Arquivo não encontrado: ' + a); process.exit(2); }
+    pedidos.push(nomeDoTeste(cand));
+  } else pedidos.push(a);
+});
+let escolhidos = pedidos.length ? Object.entries(GRUPOS).map(([g, c]) => [g, { ...c, testes: pedidos.includes(g) ? c.testes : c.testes.filter((t) => pedidos.includes(t)) }]).filter(([, c]) => c.testes.length) : Object.entries(GRUPOS);
+if (pedidos.length && !escolhidos.length) { console.error('Nada encontrado para: ' + pedidos.join(', ') + '  (use --lista; o teste precisa estar em um grupo de test/rodar.mjs)'); process.exit(2); }
 
+/* ---------- servidores ---------- */
 mkdirSync(LOGS, { recursive: true });
 const sh = (c) => { try { execSync(c, { cwd: RAIZ, stdio: 'ignore' }); } catch (e) { /* ignora */ } };
-const parar = () => { sh("pkill -f 'wrangler dev --local'"); sh('pkill -x workerd'); };
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-let servidor = null;
-async function subir(nome, g, sufixo) {
-  parar(); await espera(1500);
-  const dir = join(tmpdir(), 'horus-dados-' + nome + sufixo); rmSync(dir, { recursive: true, force: true });
-  const d1 = (extra) => execSync('npx wrangler d1 execute controle-juridico --local --persist-to ' + dir + ' ' + extra, { cwd: RAIZ, stdio: 'ignore' });
-  d1('--file schema.sql'); for (const f of [].concat(g.semente || [])) d1('--file ' + f);
-  const args = ['wrangler', 'dev', '--local', '--persist-to', dir, '--port', String(g.porta), ...(g.args || [])];
-  for (const [k, v] of Object.entries(g.vars)) args.push('--var', k + ':' + v);
-  const log = join(LOGS, 'servidor-' + nome + '.log'); writeFileSync(log, '');
-  servidor = spawn('npx', args, { cwd: RAIZ, detached: true, stdio: ['ignore', 'ignore', 'ignore'] });
-  for (let i = 0; i < 60; i++) { try { const r = await fetch('http://127.0.0.1:' + g.porta + '/login', { redirect: 'manual', signal: AbortSignal.timeout(2000) }); if (r) return dir; } catch (e) { /* ainda subindo */ } await espera(1000); }
-  throw new Error('o servidor do grupo ' + nome + ' não subiu');
+const chaveDe = (g) => g.sem_servidor ? null : JSON.stringify([g.vars, g.args || [], [].concat(g.semente || [])]);
+{   // grupos com a mesma configuração ficam lado a lado (o servidor é reaproveitado); a ordem entre grupos não importa: cada grupo começa com banco limpo
+  const ordem = []; escolhidos.forEach(([, g]) => { const k = chaveDe(g); if (!ordem.includes(k)) ordem.push(k); });
+  escolhidos = escolhidos.map((e, i) => [e, i]).sort((a, b) => ordem.indexOf(chaveDe(a[0][1])) - ordem.indexOf(chaveDe(b[0][1])) || a[1] - b[1]).map(([e]) => e);
 }
-const desligar = () => { const tinha = !!servidor; try { if (servidor) process.kill(-servidor.pid); } catch (e) { /* já saiu */ } servidor = null; if (tinha) parar(); };   // grupo sem servidor (unitários, pre-push) não mata o servidor de outro grupo em andamento
-const rodarTeste = (t, env) => new Promise((ok) => {
-  const arq = existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs', saida = [];
-  const p = spawn('node', ['test/' + arq], { cwd: RAIZ, env: { ...process.env, ...env } }), corte = setTimeout(() => { p.kill('SIGKILL'); saida.push('FALHA tempo esgotado (' + Math.round((Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-|documentos-tela)/.test(arq) ? 500000 : 200000)) / 1000) + ' s)'); }, Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-|documentos-tela)/.test(arq) ? 500000 : 200000));
-  p.stdout.on('data', (b) => saida.push(String(b))); p.stderr.on('data', (b) => saida.push(String(b)));
-  p.on('close', (cod) => { clearTimeout(corte); const txt = saida.join(''); writeFileSync(join(LOGS, t + '.txt'), txt); ok({ t, ok: cod === 0, txt }); });
-});
+const vivos = [];   // servidores no ar: { chave, porta, dir, proc, nome }
+const parar = () => { sh("pkill -f 'wrangler dev --local'"); sh('pkill -x workerd'); };
+let semN = 0;
+async function ligar(srv, g, comSemente) {   // cria o banco (schema [+ semente no jeito antigo]) e sobe o wrangler dev
+  srv.dir = join(tmpdir(), 'horus-dados-' + srv.nome + '-' + (++semN)); rmSync(srv.dir, { recursive: true, force: true });
+  const d1 = (extra) => execSync('npx wrangler d1 execute controle-juridico --local --persist-to ' + srv.dir + ' ' + extra, { cwd: RAIZ, stdio: 'ignore' });
+  srv.limpo = !!comSemente;   // jeito antigo: o banco já nasce semeado
+  d1('--file schema.sql'); if (comSemente) for (const f of [].concat(g.semente || [])) d1('--file ' + f);
+  const args = ['wrangler', 'dev', '--local', '--persist-to', srv.dir, '--port', String(srv.porta), ...(g.args || []), '--var', 'AMBIENTE:teste'];
+  for (const [k, v] of Object.entries(g.vars)) args.push('--var', k + ':' + v);
+  srv.proc = spawn('npx', args, { cwd: RAIZ, detached: true, stdio: ['ignore', 'ignore', 'ignore'] });
+  for (let i = 0; i < 90; i++) { try { const r = await fetch('http://127.0.0.1:' + srv.porta + '/login', { redirect: 'manual', signal: AbortSignal.timeout(2000) }); if (r) return srv; } catch (e) { /* ainda subindo */ } await espera(1000); }
+  throw new Error('o servidor do grupo ' + srv.nome + ' não subiu');
+}
+async function matar(srv) {
+  try { if (srv.proc) process.kill(-srv.proc.pid, 'SIGTERM'); } catch (e) { /* já saiu */ }
+  await espera(700); try { if (srv.proc) process.kill(-srv.proc.pid, 'SIGKILL'); } catch (e) { /* já saiu */ }
+  for (let i = 0; i < 20; i++) { try { await fetch('http://127.0.0.1:' + srv.porta + '/login', { redirect: 'manual', signal: AbortSignal.timeout(800) }); await espera(500); } catch (e) { break; } }
+  srv.proc = null;
+}
+async function desligarTodos() { const l = vivos.splice(0); await Promise.all(l.map(matar)); if (l.length) { parar(); await espera(500); } }
+const portaDaVaga = (g, i) => g.porta + 10000 * i;
+async function servidoresDoGrupo(nome, g, n) {   // reaproveita os que já estão no ar para esta configuração; sobe os que faltam
+  const k = chaveDe(g);
+  if (vivos.length && vivos[0].chave !== k) await desligarTodos();
+  while (vivos.length < n) { const i = vivos.length, srv = { chave: k, porta: portaDaVaga(g, i), nome: nome + (i ? '-v' + i : '') }; vivos.push(srv); await ligar(srv, g, SERVIDOR_NOVO); }
+  return vivos.slice(0, n);
+}
+function dividirSql(txt) {   // separa o .sql em comandos (respeita '...' e comentários --)
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (q) { cur += c; if (c === "'") { if (txt[i + 1] === "'") { cur += "'"; i++; } else q = false; } continue; }
+    if (c === "'") { q = true; cur += c; continue; }
+    if (c === '-' && txt[i + 1] === '-') { while (i < txt.length && txt[i] !== '\n') i++; continue; }
+    if (c === ';') { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim()); return out;
+}
+const sementes = new Map();
+const comandosDaSemente = (g) => { const k = [].concat(g.semente || []).join('|'); if (!sementes.has(k)) sementes.set(k, [].concat(g.semente || []).flatMap((f) => dividirSql(readFileSync(join(RAIZ, f), 'utf8')))); return sementes.get(k); };
+async function limparEsemear(srv, g) {   // D1 e R2 vazios + semente do grupo (rotas de src/teste.js; só existem com AMBIENTE=teste e vindo de 127.0.0.1)
+  const base = 'http://127.0.0.1:' + srv.porta, pedir = async (rota, corpo) => { const r = await fetch(base + rota, { method: 'POST', headers: { 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(rota + ' → ' + r.status + ' ' + (await r.text()).slice(0, 200)); };
+  await pedir('/__test/reset'); const cmds = comandosDaSemente(g);
+  for (let i = 0; i < cmds.length; i += 40) await pedir('/__test/semente', { sql: cmds.slice(i, i + 40) });
+}
+async function prepararBanco(srv, g) {   // jeito novo; se falhar, recai no jeito antigo (servidor e banco novos)
+  if (SERVIDOR_NOVO) { if (srv.limpo) { srv.limpo = false; return; } await matar(srv); await ligar(srv, g, true); srv.limpo = false; return; }
+  try { await limparEsemear(srv, g); } catch (e) { console.log('  (limpeza falhou: ' + String(e.message).slice(0, 120) + '; reiniciando este servidor)'); await matar(srv); await ligar(srv, g, true); }
+}
 
+/* ---------- navegador único ---------- */
+let navegador = null;
+async function abrirNavegador() {
+  try { const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'); navegador = await chromium.launchServer({ headless: true }); }
+  catch (e) { console.log('(Chromium único indisponível: ' + String(e.message).slice(0, 100) + '; cada teste abre o seu)'); }
+}
+
+/* ---------- um teste ---------- */
+const trancas = new Map();   // portas de servidores de mentira que o teste abre (.listen): dois testes com a mesma porta não rodam juntos
+const portasDoTeste = (arq) => { try { const s = readFileSync(join(RAIZ, 'test', arq), 'utf8'), ps = [...s.matchAll(/\.listen\(\s*(\d{4,5})/g)].map((m) => m[1]); return /\.listen\(/.test(s) && !ps.length ? ['*'] : [...new Set(ps)].sort(); } catch (e) { return []; } };
+async function adquirir(portas) { const soltar = []; for (const p of portas) { while (trancas.get(p)) await trancas.get(p); let ok; trancas.set(p, new Promise((r) => { ok = r; })); soltar.push(() => { trancas.delete(p); ok(); }); } return () => soltar.forEach((f) => f()); }
+const rodarTeste = (t, env) => new Promise((ok) => {
+  const arq = existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs', saida = [], ini = Date.now();
+  const limite = Number(process.env.TEMPO_MS) || (/^auditoria-botoes/.test(arq) ? 900000 : /^(toque|layout-|documentos-tela)/.test(arq) ? 500000 : 200000);
+  const pre = env.HORUS_WS ? ['--import', pathToFileURL(join(RAIZ, 'test', '_navegador.mjs')).href] : [];
+  const p = spawn('node', [...pre, 'test/' + arq], { cwd: RAIZ, env: { ...process.env, ...env } }), corte = setTimeout(() => { p.kill('SIGKILL'); saida.push('FALHA tempo esgotado (' + Math.round(limite / 1000) + ' s)'); }, limite);
+  p.stdout.on('data', (b) => saida.push(String(b))); p.stderr.on('data', (b) => saida.push(String(b)));
+  p.on('close', (cod) => { clearTimeout(corte); const txt = saida.join(''); writeFileSync(join(LOGS, t + '.txt'), txt); ok({ t, ok: cod === 0, txt, seg: Math.round((Date.now() - ini) / 1000) }); });
+});
 const resultado = [], t0 = Date.now();
-process.on('SIGINT', () => { desligar(); process.exit(130); });
+const relatar = (nome, r) => { resultado.push({ grupo: nome, ...r }); console.log((r.ok ? '  ok     ' : '  FALHOU ') + r.t + '  (' + r.seg + ' s)'); if (!r.ok) console.log(r.txt.split('\n').filter((l) => /FALHA|rror/.test(l)).slice(0, 8).map((l) => '           ' + l.trim()).join('\n')); };
+
+/* ---------- memória (--medir) ---------- */
+let pico = 0, medidor = null;
+if (MEDIR) medidor = setInterval(() => { try { const kb = execSync("ps -eo rss=,comm= | awk '/(node|workerd|chrome|headless_shell|chromium)/ {s+=$1} END {print s+0}'").toString().trim(); pico = Math.max(pico, Number(kb) / 1024); } catch (e) { /* ignora */ } }, 2000);
+
+process.on('SIGINT', async () => { try { if (navegador) await navegador.close(); } catch (e) { /* já saiu */ } await desligarTodos(); process.exit(130); });
 try {
+  if (escolhidos.some(([, g]) => !g.sem_servidor)) { sh("pkill -f 'horus-dados-'"); sh('pkill -x workerd'); await espera(1000); await abrirNavegador(); }
   for (const [nome, g] of escolhidos) {
     console.log('\n== grupo ' + nome + (g.sem_servidor ? '' : ' (porta ' + g.porta + ')'));
-    let dir = '';
-    if (!g.sem_servidor && !g.porTeste) dir = await subir(nome, g, '');
-    for (const t of g.testes.filter((x) => !process.env.SO_TESTES || process.env.SO_TESTES.split(',').includes(x))) {   // SO_TESTES=a,b,c roda só esses, na ordem do grupo
-      if (g.porTeste) dir = await subir(nome, g, '-' + t);
-      const env = g.sem_servidor ? {} : { BASE: 'http://127.0.0.1:' + g.porta, DADOS: dir };
-      const r = await rodarTeste(t, env); resultado.push({ grupo: nome, ...r });
-      console.log((r.ok ? '  ok     ' : '  FALHOU ') + t);
-      if (!r.ok) console.log(r.txt.split('\n').filter((l) => /FALHA|rror/.test(l)).slice(0, 8).map((l) => '           ' + l.trim()).join('\n'));
-      if (g.porTeste) desligar();
-    }
-    if (!g.sem_servidor && !g.porTeste) desligar();
+    const lista = g.testes.filter((x) => !process.env.SO_TESTES || process.env.SO_TESTES.split(',').includes(x));   // SO_TESTES=a,b,c roda só esses, na ordem do grupo
+    if (g.sem_servidor) { for (const t of lista) relatar(nome, await rodarTeste(t, {})); continue; }
+    const paralelo = g.porTeste && !SERIAL && JOBS > 1 && lista.length > 1, n = paralelo ? Math.min(JOBS, lista.length) : 1;
+    const vagas = await servidoresDoGrupo(nome, g, n);
+    if (!g.porTeste) await prepararBanco(vagas[0], g);   // grupo de banco compartilhado: limpa e semeia uma vez, no começo
+    const fila = [...lista], ordemSaida = new Map();
+    await Promise.all(vagas.map(async (srv) => {
+      while (fila.length) {
+        const t = fila.shift(), soltar = await adquirir(portasDoTeste(existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs'));
+        try {
+          if (g.porTeste) await prepararBanco(srv, g);
+          const env = { BASE: 'http://127.0.0.1:' + srv.porta, DADOS: srv.dir, ...(navegador ? { HORUS_WS: navegador.wsEndpoint() } : {}) };
+          ordemSaida.set(t, await rodarTeste(t, env));
+        } finally { soltar(); }
+        relatar(nome, ordemSaida.get(t));
+      }
+    }));
   }
-} finally { desligar(); }
+} finally { clearInterval(medidor); try { if (navegador) await navegador.close(); } catch (e) { /* já saiu */ } await desligarTodos(); }
 const ruins = resultado.filter((r) => !r.ok);
-console.log('\n' + (resultado.length - ruins.length) + ' de ' + resultado.length + ' testes passaram em ' + Math.round((Date.now() - t0) / 1000) + ' s. Logs completos em ' + LOGS);
+console.log('\n' + (resultado.length - ruins.length) + ' de ' + resultado.length + ' testes passaram em ' + Math.round((Date.now() - t0) / 1000) + ' s (jobs ' + JOBS + (SERVIDOR_NOVO ? ', servidor novo' : '') + '). Logs completos em ' + LOGS);
+if (MEDIR) console.log('Pico de memória (servidores + navegador + testes): ' + Math.round(pico) + ' MB');
 if (ruins.length) console.log('Falharam: ' + ruins.map((r) => r.t).join(', '));
 process.exit(ruins.length ? 1 : 0);

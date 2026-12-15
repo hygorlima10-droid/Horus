@@ -115,7 +115,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
 | src/documentos.js | 442 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
 | src/google.js | 28 | Entrar com o Google (OAuth "authorization code" com PKCE). Só entra quem já tem acesso cadastrado no Horus: o  |
-| src/index.js | 808 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/index.js | 811 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
@@ -131,6 +131,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/responsaveis.js | 156 | Advogados responsáveis (Fase 5, etapa 5.4): |
 | src/restauracao.js | 182 | Restauração segura de backup (rotas /api/restaurar/...). |
 | src/resumo-atendimento.js | 151 | FICHA DE ATENDIMENTO: resumo do caso narrado pelo cliente, feito a partir da transcrição. |
+| src/teste.js | 38 | Rotas SÓ para os testes automáticos (test/rodar.mjs): limpam o D1 e o R2 e recarregam a semente, para reaprove |
 | src/transcricao.js | 64 | TRANSCRIÇÃO DE ÁUDIO (atendimentos): provedores intercambiáveis. |
 | src/usuarios.js | 186 | Usuários e convites (Fase 5, etapa 5.2): rotas /api/usuarios, só do proprietário. |
 | src/visitas.js | 20 | VISITAS AO ESCRITÓRIO (coleções `visitas` e `relatoriosVisitas`): quem foi ao escritório, o que queria, quem p |
