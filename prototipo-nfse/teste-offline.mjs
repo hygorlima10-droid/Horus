@@ -81,9 +81,9 @@ check(verificarAssinatura(assinarDps(xml, lido.chave, lido.cert), lido.cert).ok,
 console.log('\n— envio (servidor falso local com certificado de cliente obrigatório)');
 const srvKey = join(tmp, 'sk.pem'), srvCrt = join(tmp, 'sc.pem');
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', srvKey, '-out', srvCrt, '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'pipe' });
-let recebido = null;
+let recebido = null, chamadas = 0;
 const srv = https.createServer({ key: readFileSync(srvKey), cert: readFileSync(srvCrt), requestCert: true, rejectUnauthorized: false }, (rq, rs) => {
-  let b = ''; rq.on('data', (c) => (b += c)); rq.on('end', () => { recebido = { metodo: rq.method, url: rq.url, ct: rq.headers['content-type'], cliente: !!(rq.socket.getPeerCertificate() || {}).subject, corpo: b }; rs.writeHead(400, { 'content-type': 'application/json' }); rs.end(JSON.stringify({ erro: 'rejeição de teste' })); });
+  let b = ''; rq.on('data', (c) => (b += c)); rq.on('end', () => { chamadas++; if (!recebido) recebido = { metodo: rq.method, url: rq.url, ct: rq.headers['content-type'], cliente: !!(rq.socket.getPeerCertificate() || {}).subject, corpo: b }; rs.writeHead(400, { 'content-type': 'application/json' }); rs.end(JSON.stringify(chamadas < 3 ? { erros: [{ Codigo: 'E1229', Descricao: 'Xml não está utilizando codificação UTF-8.' }] } : { erros: [{ Codigo: 'E9999', Descricao: 'rejeição de teste' }] })); });
 });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const porta = srv.address().port, dadosJson = join(tmp, 'dados.json');
@@ -96,6 +96,7 @@ let xmlEnviado = ''; try { xmlEnviado = gunzipSync(Buffer.from(JSON.parse(recebi
 check(xmlEnviado.startsWith('<?xml version="1.0" encoding="UTF-8"?><DPS') && xmlEnviado.includes('<Signature') && verificarAssinatura(xmlEnviado, lido.cert).ok, 'o corpo leva a DPS assinada, com a declaração UTF-8 (gzip + base64), e a assinatura confere do outro lado');
 const acentos = Buffer.from(xmlEnviado, 'utf8');
 check(validar(xmlEnviado) === '' && acentos.includes(Buffer.from('advocatícios', 'utf8')), 'o XML enviado, com a declaração, continua válido no esquema oficial e os acentos seguem em UTF-8');
+check(chamadas === 3 && /charset=utf-8/.test(saida) && /quebra de linha/.test(saida), 'diante de E1229 tenta as variantes e para na primeira resposta diferente (3 envios)');
 check(/HTTP 400/.test(saida) && /rejeição de teste/.test(saida) && /rejeição de teste/.test(readFileSync(join(tmp, 'resultado.txt'), 'utf8')), 'mostra e guarda a resposta do servidor (aqui, uma rejeição de teste)');
 check(xmlEnviado.includes('<prest><CNPJ>11222333000181</CNPJ>') && /TESTE NFSE PROTOTIPO/.test(xmlEnviado), 'o CNPJ e o nome do prestador vieram do certificado');
 check(!/senha-de-teste/.test(saida), 'a senha do certificado não aparece na saída');

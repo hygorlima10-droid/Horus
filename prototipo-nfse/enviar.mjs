@@ -60,14 +60,30 @@ console.log('\nDestino: AMBIENTE DE TESTES do governo (' + URL_TESTE + ')\nNão 
 const ok = (await perguntar('Enviar agora? (S/N): ')).trim().toLowerCase();
 if (ok !== 's' && ok !== 'sim') { console.log('Cancelado. Nada foi enviado.'); process.exit(0); }
 
-const corpo = JSON.stringify({ dpsXmlGZipB64: gzipSync(Buffer.from(assinado, 'utf8')).toString('base64') });
-const req = https.request(URL_TESTE, { method: 'POST', key: pfx.chave, cert: pfx.cert, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(corpo) } }, (res) => {
-  let b = ''; res.on('data', (c) => (b += c));
-  res.on('end', () => {
-    const txt = 'Resposta do governo: HTTP ' + res.statusCode + '\n' + b.slice(0, 6000);
-    console.log('\n' + txt); writeFileSync('resultado.txt', txt + '\n');
-    console.log('\nA resposta foi salva em resultado.txt (não contém senha nem o certificado).');
+const VERSAO = 'enviar v3 (tenta variantes de codificação)';
+const buf = (xmlTxt, bom) => Buffer.concat([bom ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0), Buffer.from(xmlTxt, 'utf8')]);
+// Se o governo disser E1229 (codificação), tenta a próxima variante; para na primeira resposta que não seja E1229.
+const VARIANTES = [
+  { nome: 'padrão', ct: 'application/json', xml: assinado, bom: false },
+  { nome: 'content-type com charset=utf-8', ct: 'application/json; charset=utf-8', xml: assinado, bom: false },
+  { nome: 'quebra de linha depois da declaração', ct: 'application/json; charset=utf-8', xml: assinado.replace(DECL, DECL + '\n'), bom: false },
+  { nome: 'com BOM UTF-8 no início', ct: 'application/json; charset=utf-8', xml: assinado, bom: true }
+];
+const enviarVariante = (v) => new Promise((resolve) => {
+  const xmlBytes = buf(v.xml, v.bom);
+  const corpo = Buffer.from(JSON.stringify({ dpsXmlGZipB64: gzipSync(xmlBytes).toString('base64') }), 'utf8');
+  const req = https.request(URL_TESTE, { method: 'POST', key: pfx.chave, cert: pfx.cert, headers: { 'content-type': v.ct, 'content-length': corpo.length } }, (res) => {
+    let b = ''; res.setEncoding('utf8'); res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, corpo: b, inicio: xmlBytes.subarray(0, 48).toString('hex') }));
   });
+  req.on('error', (e) => resolve({ status: 0, corpo: 'Falha de conexão: ' + e.message, inicio: '' }));
+  req.end(corpo);
 });
-req.on('error', (e) => { const t = 'Falha de conexão: ' + e.message; console.error(t); writeFileSync('resultado.txt', t + '\n'); process.exit(1); });
-req.end(corpo);
+let relatorio = VERSAO + '\nDeclaração enviada: ' + assinado.slice(0, 60) + '\n';
+for (const v of VARIANTES) {
+  const r = await enviarVariante(v);
+  const bloco = '\n[' + v.nome + '] Resposta do governo: HTTP ' + r.status + '\n' + r.corpo.slice(0, 6000) + '\n(primeiros bytes enviados: ' + r.inicio + ')\n';
+  relatorio += bloco; console.log(bloco);
+  if (!/E1229/.test(r.corpo)) break;
+}
+writeFileSync('resultado.txt', relatorio);
+console.log('A resposta foi salva em resultado.txt (não contém senha nem o certificado).');
