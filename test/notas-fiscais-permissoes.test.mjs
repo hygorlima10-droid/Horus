@@ -52,7 +52,7 @@ const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cn
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
 for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
-  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
 let st = await dono('GET', '/api/nfse/status');
@@ -84,9 +84,14 @@ em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1', { senha: '' }))
 check(em.s === 200 && em.j.etapa === 'senha' && /Digite a senha/.test(em.j.erros[0].descricao), 'sem senha: pede a senha');
 check(!JSON.stringify((await dono('GET', '/api/db/notasFiscais')).j).includes('senha-falsa') && !JSON.stringify((await dono('GET', '/api/backup')).j).includes('senha-falsa'), 'a senha não fica guardada em lugar nenhum');
 check((await dono('DELETE', '/api/nfse/identidade')).s === 200, 'a identidade do governo guardada pode ser esquecida');
+const diario = (await dono('GET', '/api/nfse/tentativas')).j.lista || [];
+check(diario.length >= 2 && diario[0].etapa === 'senha' && diario.some((t) => t.ok && t.numero === '1' && t.nDPS === 1), 'o diário guarda cada tentativa (senha errada e nota emitida)');
+check(!JSON.stringify(diario).includes('senha-falsa') && !JSON.stringify(diario).includes('errada"'), 'o diário nunca guarda a senha');
 modoGov = 'erro';
 em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2'));
 check(em.s === 200 && em.j.ok === false && em.j.erros[0].codigo === 'E0240', 'recusa do governo: o app recebe o código e o texto');
+const d2 = ((await dono('GET', '/api/nfse/tentativas')).j.lista || [])[0];
+check(d2 && d2.etapa === 'governo' && d2.erros[0].codigo === 'E0240' && /<Signature/.test(d2.dps) && d2.httpStatus === 400, 'a recusa do governo fica no diário, com a DPS enviada');
 check(!(await dono('GET', '/api/db/notasFiscais')).j.docs.some((d) => d.id === 'r-emissao2'), 'recusada: nada é gravado como emitido');
 modoGov = 'ok';
 check((await dono('PUT', '/api/nfse/ambiente', { ambiente: 1 })).s === 400, 'valer de verdade exige digitar PRODUCAO');

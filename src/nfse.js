@@ -2,11 +2,12 @@
      GET    /api/nfse/status                 o que já está pronto e o que falta (certificado, dados do prestador, ambiente)
      POST   /api/nfse/certificado            { pfx (base64), senha }  confere a senha, guarda o arquivo A1 (protegido pela própria senha) e ESQUECE a senha
      DELETE /api/nfse/certificado            apaga o certificado guardado
+     GET    /api/nfse/tentativas             as últimas 20 tentativas de emissão (resultado, erros do governo, DPS enviada), para diagnóstico; nunca contém senha
      DELETE /api/nfse/identidade             esquece a identidade do site do governo guardada (usar se o governo trocar o certificado do site)
      PUT    /api/nfse/ambiente               { ambiente: 1|2, confirmar?: 'PRODUCAO' }   2 = testes (padrão), 1 = valendo
      POST   /api/nfse/emitir                 { docId, rk, senha, tomador, servico, base }  (senha do certificado, a cada nota) emite, e grava o resultado em notasFiscais/<docId>
      GET    /api/nfse/xml/<docId>            o XML da NFS-e emitida
-   Dados no banco: coleção reservada `_nfse` (cofre, config, pins, contador-<ambiente>, trava-<docId>); fora do backup e de /api/db. */
+   Dados no banco: coleção reservada `_nfse` (cofre, config, pins, tentativas, contador-<ambiente>, trava-<docId>); fora do backup e de /api/db. */
 import { abrirPfx } from './nfse/cofre.js';
 import { postHttps } from './nfse/tls.js';
 import { emitirNota, gzip, gunzip, URLS } from './nfse/emitir.js';
@@ -35,6 +36,14 @@ function enviador(env, cofre) {
     pinGet: async (host) => ((await ler(env, 'pins', {}))[host]) || null,
     pinSet: async (host, v) => { const p = await ler(env, 'pins', {}); p[host] = v; await gravar(env, COL, 'pins', p); },
   });
+}
+/* diário das tentativas de emissão (as últimas 20): serve para entender o que o governo respondeu. Nunca guarda a senha nem a chave. Falhar aqui não pode atrapalhar a emissão. */
+async function registrar(env, reg) {
+  try {
+    const d = await ler(env, 'tentativas', { lista: [] });
+    d.lista = [{ em: new Date().toISOString(), ...reg }, ...(d.lista || [])].slice(0, 20);
+    await gravar(env, COL, 'tentativas', d);
+  } catch (e) { console.error('nfse: não consegui registrar a tentativa', e); }
 }
 const hojeBR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -82,6 +91,11 @@ export async function nfseRotas(request, env, partes, auth) {
     return json({ ok: true, titular: t, status: await statusNfse(env) });
   }
 
+  if (sub === 'tentativas') {
+    if (met !== 'GET') return erro(405, 'method', 'Método não permitido.');
+    return json(await ler(env, 'tentativas', { lista: [] }));
+  }
+
   if (sub === 'identidade') {
     if (met !== 'DELETE') return erro(405, 'method', 'Método não permitido.');
     await apagar(env, 'pins'); return json({ ok: true });
@@ -117,7 +131,7 @@ export async function nfseRotas(request, env, partes, auth) {
     /* a senha do certificado vem a cada nota; errada, nada é gasto (nem número de DPS, nem trava) */
     if (typeof b.senha !== 'string' || !b.senha) return json({ ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: 'Digite a senha do certificado.' }] });
     const cofreReg = await ler(env, 'cofre');
-    let cofre; try { cofre = abrirPfx(deB64(cofreReg.pfx), b.senha); } catch (e) { return json({ ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: e.message }] }); }
+    let cofre; try { cofre = abrirPfx(deB64(cofreReg.pfx), b.senha); } catch (e) { await registrar(env, { docId: b.docId, ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: e.message }] }); return json({ ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: e.message }] }); }
     if (dig(cofre.titular.doc) !== cofreReg.titular.doc) return erro(500, 'cofre', 'O arquivo guardado não confere com o titular registrado. Envie o certificado de novo.');
     if (cofre.titular.validoAte < hojeBR()) return json({ ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: 'Este certificado venceu em ' + cofre.titular.validoAte.split('-').reverse().join('/') + '. Envie o novo A1 em Notas fiscais › Dados.' }] });
     /* trava: dois toques seguidos não podem emitir duas notas */
@@ -139,6 +153,7 @@ export async function nfseRotas(request, env, partes, auth) {
         retencao: !!b.retencao,
       };
       const r = await emitirNota({ dados, cofre, enviar: enviador(env, cofre), agora: undefined });
+      await registrar(env, { docId: b.docId, ambiente, nDPS, ok: r.ok, etapa: r.ok ? 'ok' : r.etapa, httpStatus: r.status || 0, idDps: r.idDps || '', erros: r.erros || [], bruto: r.bruto || '', numero: r.nNFSe || '', dps: r.ok ? '' : String(r.dpsXml || '').slice(0, 6000) });
       if (!r.ok) return json({ ok: false, etapa: r.etapa, erros: r.erros, status: r.status || 0, ambiente });   // 200 de propósito: o app precisa ler o texto do governo
       const base = b.base && typeof b.base === 'object' ? b.base : {};
       const agora = new Date().toISOString();
@@ -153,6 +168,9 @@ export async function nfseRotas(request, env, partes, auth) {
       let gravou = true;
       try { await gravar(env, 'notasFiscais', b.docId, doc); } catch (e) { gravou = false; console.error('nfse: nota emitida mas não gravada', e); }
       return json({ ok: true, gravou, doc: gravou ? { ...doc, xmlGz: undefined } : doc, ambiente });   // se não gravou, o app recebe tudo (inclusive o XML) para tentar de novo
+    } catch (e) {
+      await registrar(env, { docId: b.docId, ok: false, etapa: 'interno', erros: [{ codigo: '', descricao: String(e && e.message || e).slice(0, 400) }] });
+      throw e;
     } finally { await apagar(env, 'trava-' + b.docId); }
   }
 

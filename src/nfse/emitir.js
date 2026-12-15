@@ -44,7 +44,7 @@ export async function emitirNota({ dados, cofre, enviar, agora }) {
   try {
     r = await enviar(URLS[amb], { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo });
     texto = await r.text();
-  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 200) }] }; }
+  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 200) }] }; }
   let j = null; try { j = JSON.parse(texto); } catch (e) { /* segue com o texto */ }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
     let nfseXml = '';
@@ -53,5 +53,5 @@ export async function emitirNota({ dados, cofre, enviar, agora }) {
     return { ok: true, status: r.status, idDps: j.idDps || id, chave, nNFSe: (nfseXml.match(/<nNFSe>(\d+)<\/nNFSe>/) || [])[1] || '', nfseXml, dhProc: j.dataHoraProcessamento || '', ambiente: amb, dpsXml: assinado };
   }
   const erros = erosDoGoverno(texto);
-  return { ok: false, etapa: 'governo', status: r.status, idDps: id, erros: erros.length ? erros : [{ codigo: '', descricao: 'O governo recusou (HTTP ' + r.status + ').' }], bruto: String(texto || '').slice(0, 1500) };
+  return { ok: false, etapa: 'governo', status: r.status, idDps: id, dpsXml: assinado, erros: erros.length ? erros : [{ codigo: '', descricao: 'O governo recusou (HTTP ' + r.status + ').' }], bruto: String(texto || '').slice(0, 1500) };
 }
