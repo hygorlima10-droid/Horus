@@ -44,7 +44,7 @@ export async function emitirNota({ dados, cofre, enviar, agora }) {
   try {
     r = await enviar(URLS[amb], { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo });
     texto = await r.text();
-  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 200) }] }; }
+  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 900) }] }; }
   let j = null; try { j = JSON.parse(texto); } catch (e) { /* segue com o texto */ }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
     let nfseXml = '';

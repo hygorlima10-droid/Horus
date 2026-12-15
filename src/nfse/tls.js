@@ -103,7 +103,7 @@ async function conferirServidor(ders, host, { agora, pinGet, pinSet }) {
 
 /* ---------- a conversa ---------- */
 async function apertoDeMao(socket, host, cl, op) {
-  const ch = canal(socket, op.tempoMs || 30000), hs = [];
+  const ch = canal(socket, op.tempoMs || 30000), hs = [], marca = (t) => { if (op.passos && op.passos.length < 40) op.passos.push(t); };
   const enviarReg = (tipo, dado) => ch.escrever(cat(Uint8Array.of(tipo, 3, 3), v16(dado)));
   const msg = (tipo, corpo) => cat(Uint8Array.of(tipo), v24(corpo));
   const est = { cifra: null, seqR: 0, seqE: 0 };   // estado dos registros cifrados
@@ -139,6 +139,7 @@ async function apertoDeMao(socket, host, cl, op) {
   const hello = msg(1, cat(Uint8Array.of(3, 3), cr, Uint8Array.of(0), v16(cat(...Object.keys(SUITES).map((k) => u16(Number(k))))), Uint8Array.of(1, 0), v16(exts)));
   hs.push(hello);
   await ch.escrever(cat(Uint8Array.of(22, 3, 1), v16(hello)));
+  marca('ClientHello enviado');
 
   /* ServerHello ... ServerHelloDone */
   let sr, suite, ders = [], ske = null, pedido = null;
@@ -159,8 +160,10 @@ async function apertoDeMao(socket, host, cl, op) {
       pedido = { algs };
     }
   }
+  marca('ServerHelloDone (cifra 0x' + suite.toString(16) + ', ' + ders.length + ' certificados, pedido de certificado: ' + (pedido ? 'sim, algs ' + pedido.algs.map((a) => a.toString(16)).join('/') : 'NÃO') + ')');
   if (!sr || !ske) throw falha('A conversa com o governo veio incompleta.');
   const folha = await conferirServidor(ders, host, op);
+  marca('certificado do servidor conferido');
 
   /* ServerKeyExchange: curva, ponto do servidor e assinatura (confere que quem tem a chave do certificado participou) */
   if (ske[0] !== 3 || ((ske[1] << 8) | ske[2]) !== 0x0017) throw falha('O governo usou uma curva que o Horus não conhece.');
@@ -201,37 +204,40 @@ async function apertoDeMao(socket, host, cl, op) {
     const mCv = msg(15, cat(u16(escolha), v16(sig))); hs.push(mCv); saida.push(mCv);
   }
   await enviarReg(22, cat(...saida));
+  marca('certificado de cliente' + (assinouComCertificado ? ' e prova' : ' NÃO') + ' enviados');
   await ch.escrever(cat(Uint8Array.of(20, 3, 3), v16(Uint8Array.of(1))));   // ChangeCipherSpec
 
   /* Finished (cifrado) */
   const meuFim = (await prf(S.hash, mestre, 'client finished', await digest(S.hash, cat(...hs)), 12));
   const mFim = msg(20, meuFim);
   await enviarReg(22, await aead(cifra.chaveC, cifra.ivC, est.seqE++, 22, mFim, false));
-  hs.push(mFim);
+  hs.push(mFim); marca('Finished enviado');
 
   /* o servidor responde ChangeCipherSpec + Finished */
   const esperado = await prf(S.hash, mestre, 'server finished', await digest(S.hash, cat(...hs)), 12);
   while (true) {
     const r = await lerRegistro();
     if (r.tipo === 21) throw alerta(r.d);
-    if (r.tipo === 20) { est.cifra = cifra; est.seqR = 0; break; }
+    if (r.tipo === 20) { est.cifra = cifra; est.seqR = 0; marca('ChangeCipherSpec do servidor'); break; }
     throw falha('Resposta inesperada do governo (esperava a confirmação da conexão).');
   }
   const f = await lerMsg();
   if (f.tipo !== 20 || f.corpo.length !== 12 || hex(f.corpo) !== hex(esperado)) throw falha('A confirmação final do governo não confere. Por segurança, parei.');
+  marca('Finished do servidor conferido');
 
   return {
-    async enviar(dado) { for (let i = 0; i < dado.length || i === 0; i += 16000) { await enviarReg(23, await aead(cifra.chaveC, cifra.ivC, est.seqE++, 23, dado.slice(i, i + 16000), false)); } },
+    async enviar(dado) { marca('enviando a requisição (' + dado.length + ' bytes)'); for (let i = 0; i < dado.length || i === 0; i += 16000) { await enviarReg(23, await aead(cifra.chaveC, cifra.ivC, est.seqE++, 23, dado.slice(i, i + 16000), false)); } },
     async receber() {
       const partes = [];
       try {
         while (true) {
           const r = await lerRegistro();
+          marca('registro tipo ' + r.tipo + (r.tipo === 22 ? '/msg ' + r.d[0] : r.tipo === 21 ? '/alerta ' + r.d[1] : '') + ' (' + r.d.length + ' bytes)');
           if (r.tipo === 23) partes.push(r.d);
           else if (r.tipo === 21) { if (r.d[1] === 0 || r.d[0] === 1) break; throw alerta(r.d); }
           if (op.completo && op.completo(cat(...partes))) break;
         }
-      } catch (e) { if (!e.fim) throw e; }
+      } catch (e) { if (!e.fim && !(partes.length && /demorou demais/.test(e.message))) throw e; }   // fim da conexão, ou silêncio depois de já ter recebido dados: usa o que veio
       return cat(...partes);
     },
     fechar: ch.fechar,
@@ -274,15 +280,16 @@ export async function postHttps(url, init, cliente, op) {
   const cab = { Host: host, 'Content-Type': (init.headers || {})['content-type'] || 'application/json', Accept: (init.headers || {}).accept || 'application/json', 'Content-Length': String(corpo.length), Connection: 'close', 'User-Agent': 'Horus' };
   const pedido = cat(te.encode('POST ' + u.pathname + u.search + ' HTTP/1.1\r\n' + Object.entries(cab).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n\r\n'), corpo);
   const socket = await comTempo(Promise.resolve(op.abrirSocket(host, porta)), op.tempoMs || 30000, 'Não consegui abrir a conexão com o governo.');
-  let sessao;
+  let sessao; const passos = [];
   try {
-    sessao = await apertoDeMao(socket, host, cliente, { agora: op.agora || Date.now(), pinGet: op.pinGet, pinSet: op.pinSet, tempoMs: op.tempoMs, completo: respostaCompleta });
+    sessao = await apertoDeMao(socket, host, cliente, { passos, agora: op.agora || Date.now(), pinGet: op.pinGet, pinSet: op.pinSet, tempoMs: op.tempoMs, completo: respostaCompleta });
     await sessao.enviar(pedido);
     const bruto = await sessao.receber(), r = pedaco(bruto);
     if (!r) throw falha('O governo respondeu algo que não é uma resposta HTTP.');
     const dado = /chunked/i.test(r.cab['transfer-encoding'] || '') ? desfazerChunks(r.corpo).dado : r.corpo;
     const st = r.st >= 200 && r.st <= 599 ? r.st : 502;
     return new Response([204, 205, 304].includes(st) ? null : td.decode(dado), { status: st });
-  } finally { if (sessao) await sessao.fechar(); else { try { socket.close && await socket.close(); } catch (e) { /* ok */ } } }
+  } catch (e) { e.message = String(e.message) + ' [passos: ' + (passos.join(' > ') || 'nenhum') + ']'; throw e; }
+  finally { if (sessao) await sessao.fechar(); else { try { socket.close && await socket.close(); } catch (e) { /* ok */ } } }
 }
 export { b64, bin };

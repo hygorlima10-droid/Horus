@@ -83,5 +83,13 @@ const abrir2 = async () => { const s = net.connect(servidor2.address().port, '12
 r = await postHttps('https://localhost/x', { ...init, body: '{}' }, { pkcs8, certDer: cli.der }, { ...op, abrirSocket: abrir2, pinGet: async () => null });
 check(r.status === 200 && (await r.text()) === 'ok' && rec2 && /AES256-GCM-SHA384/.test(rec2.cifra) && Buffer.from(rec2.cert).equals(Buffer.from(cli.der)), 'AES-256, SHA-384 e assinatura PSS funcionam (' + (rec2 && rec2.cifra) + ')');
 servidor2.close();
+
+console.log('\n— servidor que fica mudo depois da conexão (o caso real): o erro diz em que passo parou');
+const mudo = tls.createServer({ key: srv.chave, cert: srv.pem, requestCert: true, rejectUnauthorized: false, minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }, (s) => { s.on('data', () => {}); s.on('error', () => {}); });
+mudo.listen(0, '127.0.0.1'); await once(mudo, 'listening');
+const abrir3 = async () => { const s = net.connect(mudo.address().port, '127.0.0.1'); await once(s, 'connect'); return { readable: Readable.toWeb(s), writable: Writable.toWeb(s), close() { s.destroy(); } }; };
+m = await erroDe(() => postHttps('https://localhost/x', { ...init, body: '{}' }, { pkcs8, certDer: cli.der }, { ...op, abrirSocket: abrir3, tempoMs: 1500, pinGet: async () => null }));
+check(/demorou demais/.test(m) && /passos:.*Finished do servidor conferido.*enviando a requisição/.test(m), 'silêncio do servidor: erro claro com os passos (' + m.slice(m.indexOf('[passos')).slice(0, 160) + ')');
+mudo.close();
 servidor.close();
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);
