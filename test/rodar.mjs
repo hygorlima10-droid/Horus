@@ -4,7 +4,7 @@
 //   node test/rodar.mjs financas-pj           só esse teste (o grupo certo é escolhido sozinho)
 //   node test/rodar.mjs test/financas-pj.test.mjs   o mesmo, passando o caminho do arquivo
 //   node test/rodar.mjs --lista               mostra grupos e testes
-// Opções:  --jobs=N  testes de tela ao mesmo tempo (1 a 4; padrão JOBS_PADRAO; cada vaga tem servidor e banco próprios)
+// Opções:  --jobs=N  testes de tela ao mesmo tempo (1 a 4; padrão 3; cada vaga tem servidor e banco próprios)
 //          --serial  nunca em paralelo        --servidor-novo  volta ao jeito antigo (servidor e banco novos a cada teste)
 //          --medir   mostra o pico de memória (servidores + navegador + testes)
 // Como funciona: UM servidor por configuração, reaproveitado entre testes e grupos (POST /__test/reset limpa o D1 e o R2 e POST /__test/semente
@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..'), SENHA = 'senha-de-teste-123', LOGS = join(tmpdir(), 'horus-testes');
-const JOBS_PADRAO = 1;
+const JOBS_PADRAO = 3;
 const BASE_ANTIGA = { SENHA, IMPORTAR_AUTO: '0', LOGIN_ANTIGO: '1', DJEN_URL: 'http://127.0.0.1:8890/api/v1/comunicacao', DJEN_ESPERA_MS: '0', DATAJUD_URL: 'http://127.0.0.1:8891', SIDRA_URL: 'http://127.0.0.1:8892', BCB_URL: 'http://127.0.0.1:8892' };
 
 /* Cada grupo = um servidor (porta, variáveis) + a lista de testes. "porTeste": servidor e banco novos a cada teste. */
@@ -138,8 +138,8 @@ async function abrirNavegador() {
 }
 
 /* ---------- um teste ---------- */
-const trancas = new Map();   // portas de servidores de mentira que o teste abre (.listen): dois testes com a mesma porta não rodam juntos
-const portasDoTeste = (arq) => { try { const s = readFileSync(join(RAIZ, 'test', arq), 'utf8'), ps = [...s.matchAll(/\.listen\(\s*(\d{4,5})/g)].map((m) => m[1]); return /\.listen\(/.test(s) && !ps.length ? ['*'] : [...new Set(ps)].sort(); } catch (e) { return []; } };
+const trancas = new Map();   // recursos que dois testes não podem usar ao mesmo tempo: porta de servidor de mentira (.listen) e arquivo fixo em /tmp
+const portasDoTeste = (arq) => { try { const s = readFileSync(join(RAIZ, 'test', arq), 'utf8'), ps = [...s.matchAll(/\.listen\(\s*(\d{4,5})/g)].map((m) => 'porta ' + m[1]), fs = [...s.matchAll(/['"`](\/tmp\/(?!claude-0|horus-)[^'"`$\s]+)['"`]/g)].map((m) => 'arquivo ' + m[1]); return [...new Set([...(/\.listen\(/.test(s) && !ps.length ? ['porta *'] : ps), ...fs])].sort(); } catch (e) { return []; } };
 async function adquirir(portas) { const soltar = []; for (const p of portas) { while (trancas.get(p)) await trancas.get(p); let ok; trancas.set(p, new Promise((r) => { ok = r; })); soltar.push(() => { trancas.delete(p); ok(); }); } return () => soltar.forEach((f) => f()); }
 const rodarTeste = (t, env) => new Promise((ok) => {
   const arq = existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs', saida = [], ini = Date.now();
@@ -149,6 +149,8 @@ const rodarTeste = (t, env) => new Promise((ok) => {
   p.stdout.on('data', (b) => saida.push(String(b))); p.stderr.on('data', (b) => saida.push(String(b)));
   p.on('close', (cod) => { clearTimeout(corte); const txt = saida.join(''); writeFileSync(join(LOGS, t + '.txt'), txt); ok({ t, ok: cod === 0, txt, seg: Math.round((Date.now() - ini) / 1000) }); });
 });
+/* download.path() e afins só funcionam com o navegador aberto pelo próprio teste (com o navegador compartilhado o Playwright responde "Path is not available when connecting remotely") */
+const precisaNavegadorProprio = (t) => { try { return /\.path\(\)/.test(readFileSync(join(RAIZ, 'test', existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs'), 'utf8')); } catch (e) { return false; } };
 const resultado = [], t0 = Date.now();
 const relatar = (nome, r) => { resultado.push({ grupo: nome, ...r }); console.log((r.ok ? '  ok     ' : '  FALHOU ') + r.t + '  (' + r.seg + ' s)'); if (!r.ok) console.log(r.txt.split('\n').filter((l) => /FALHA|rror/.test(l)).slice(0, 8).map((l) => '           ' + l.trim()).join('\n')); };
 
@@ -172,7 +174,7 @@ try {
         const t = fila.shift(), soltar = await adquirir(portasDoTeste(existsSync(join(RAIZ, 'test', t + '.test.mjs')) ? t + '.test.mjs' : t + '.mjs'));
         try {
           if (g.porTeste) await prepararBanco(srv, g);
-          const env = { BASE: 'http://127.0.0.1:' + srv.porta, DADOS: srv.dir, ...(navegador ? { HORUS_WS: navegador.wsEndpoint() } : {}) };
+          const env = { BASE: 'http://127.0.0.1:' + srv.porta, DADOS: srv.dir, ...(navegador && !precisaNavegadorProprio(t) ? { HORUS_WS: navegador.wsEndpoint() } : {}) };
           ordemSaida.set(t, await rodarTeste(t, env));
         } finally { soltar(); }
         relatar(nome, ordemSaida.get(t));
