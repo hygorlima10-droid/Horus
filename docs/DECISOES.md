@@ -1034,3 +1034,9 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 
 ## 15/12 — Fase 2: erro E0240 (CEP do tomador)
 Resultado v5: o governo passou do E0207 (aceitou o CNPJ digitado) e recusou o CEP de exemplo do tomador (E0240: CEP não existe ou não pertence ao município). Correção: `windows/dados-teste.json` sem endereço do tomador (endereço é opcional na DPS); `enviar.mjs` v6. Para a emissão real no Horus, o endereço virá da ficha do tomador (CEP já busca automático). Teste offline: tudo certo.
+
+## 15/12 — Fase 2 NFS-e: aceita pelo governo (ambiente de testes)
+- `enviar v6` (tomador sem endereço, CNPJ real do tomador digitado pelo dono, certificado A1 do CNPJ do dono, que nunca saiu do PC dele): resposta **HTTP 201**, `tipoAmbiente 2`, `SefinNacional_1.8.0`, chave de acesso devolvida e NFS-e nº 1 com Morrinhos, serviço Advocacia, valor R$ 100,00, `tribISSQN 1`, `tpRetISSQN 1`.
+- Erros resolvidos ao longo da Fase 2: E1229 (UTF-8), E0121 (prestador com tpEmit=1 só CNPJ), E0207 (CNPJ do tomador real), E0240 (endereço do tomador de exemplo; opcional, retirado).
+- `enviar.mjs` corta o corpo da resposta em 6000 caracteres (nota devolvida chega incompleta no relatório); na Fase 3 gravar a resposta inteira.
+- Ainda a confirmar: `cTribMun`, alíquota/Anexo IV com o contador, retenção do ISS com tomador PJ, se Morrinhos usa o Emissor Nacional em produção.
