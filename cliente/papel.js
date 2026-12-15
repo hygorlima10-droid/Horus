@@ -33,6 +33,7 @@ function ppFamInicial(){ return ppFamTela('inicio') ? 'inicio' : (ppFamTela('obr
 function ppTelaPermitida(tab){
   if (ppFamiliar()) return ppFamTela(tab);
   if (ppDono()) return true;
+  if (tab === 'notasfiscais') return false;   /* só o proprietário (ver a linha ppDono acima), até a emissão de notas estabilizar */
   if (PP_TAB_CAP[tab]) return ppCap(PP_TAB_CAP[tab]);
   if (tab === 'atendimentos') return ppCap('atendimentos.ver') || ppCap('visitas.ver');
   if (tab === 'financeiro' || tab === 'analises' || tab === 'extratos') return ppPapel() === 'advogado';   /* o advogado tem as finanças dele (cofre próprio) */

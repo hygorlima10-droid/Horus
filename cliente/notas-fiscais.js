@@ -93,7 +93,7 @@ function nfMesclarTomador(t, o){
 }
 
 /* ---------- estado e dados ---------- */
-var nfS = { ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null };
+var nfS = { ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null };
 /* só o proprietário, e só depois de o servidor confirmar o papel (antes disso o app presume proprietário e faria um pedido que o servidor recusa) */
 function nfPode(){ try{ var e = window.__horusEu; return !!(e && e.pronto && e.papel === 'proprietario') && ppDono(); }catch(x){ return false; } }
 function nfCfg(){ return nfS.cfg || {}; }
@@ -110,6 +110,7 @@ function nfCarregar(forcar){
     nfS.carregando = false;
     try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
     try{ if (typeof entAplicar === 'function' && activeTab === 'financeiro') entAplicar(); }catch(e){}
+    nfBadge(); nfRefazerFichaCliente();
     nfDesenhar();
   });
   return nfS.p;
@@ -120,12 +121,14 @@ function nfSalvar(id, doc){
   return pbApi('/api/db/notasFiscais/' + encodeURIComponent(id), 'PUT', doc).then(function(){
     nfS.docs[id] = doc; if (id === 'cfg') nfS.cfg = doc;
     try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
+    nfBadge();
   });
 }
 function nfApagar(id){
   return pbApi('/api/db/notasFiscais/' + encodeURIComponent(id), 'DELETE').then(function(){
     delete nfS.docs[id];
     try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(e){}
+    nfBadge();
   });
 }
 /* todos os recebimentos que pedem nota: honorários cadastrados (a parte do escritório) e receitas avulsas da PJ */
@@ -192,9 +195,9 @@ function nfCentralChip(x){
 function nfBotaoHtml(rk){
   if (!nfPode() || !rk) return '';
   if (!nfS.ok) nfCarregar();
-  var r = nfS.ok ? nfReg(rk) : null, rot = r ? (r.status === 'emitida' ? 'Nota ✓' : 'Dispensada') : 'Nota',
+  var r = nfS.ok ? nfReg(rk) : null, rot = r ? (r.status === 'emitida' ? 'Nota nº ' + (r.numero || '—') + ' ✓' : 'Dispensada') : (nfS.ok && nfAtivo() ? 'Sem nota ›' : 'Nota ›'),
       cls = 'nf-bt' + (r ? (r.status === 'emitida' ? ' ok' : ' disp') : (nfS.ok && nfAtivo() ? ' falta' : ''));
-  return '<button type="button" class="' + cls + '" data-nf="abrir" data-rk="' + escapeHtml(rk) + '" title="Nota fiscal deste recebimento">' + rot + '</button>';
+  return '<button type="button" class="' + cls + '" data-nf="abrir" data-rk="' + escapeHtml(rk) + '" title="Abrir esta nota na aba Notas fiscais">' + rot + '</button>';
 }
 
 /* ---------- telas ---------- */
@@ -210,9 +213,34 @@ function nfLinha(rot, valor, copia){
   return '<div class="nf-lin"><div class="nf-lin-t"><span>' + rot + '</span><b>' + (valor ? escapeHtml(valor) : '<em>falta preencher</em>') + '</b></div>' +
     (valor && copia !== false ? '<button type="button" class="nf-cp" data-nfa="copiar" data-v="' + escapeHtml(valor) + '">Copiar</button>' : '') + '</div>';
 }
+function nfAbaValida(k){ if (k === 'av' || k === 'disp'){ nfS.sub = k; return 'arq'; } return ['pend', 'emit', 'arq', 'cfg'].indexOf(k) >= 0 ? k : 'pend'; }
 function nfTopoHtml(){
-  var pn = nfPendentes().length, ab = function(k, rot){ return '<button type="button" class="seg-btn' + (nfS.aba === k ? ' active' : '') + '" data-nfa="aba" data-k="' + k + '">' + rot + '</button>'; };
-  return '<div class="segmented nf-abas">' + ab('pend', 'Sem nota' + (pn ? ' (' + pn + ')' : '')) + ab('emit', 'Emitidas') + ab('av', 'Avulsas') + ab('disp', 'Dispensadas') + ab('cfg', 'Dados') + '</div>';
+  var pn = nfPendentes().length;
+  return mdBarraHtml([['pend', 'Sem nota', pn || ''], ['emit', 'Emitidas'], ['arq', 'Arquivadas'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
+}
+function nfAcoesTopoHtml(){ return '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button></div>'; }
+function nfBadge(){ try{ var e = qs('menuNNotas'); if (!e) return; var n = nfPode() && nfS.ok && nfAtivo() ? nfPendentes().length : 0; e.textContent = n > 0 ? String(n) : ''; }catch(x){} }
+/* mês das Emitidas e o relatório para o contador */
+function nfMesAtual(){ return /^\d{4}-\d{2}$/.test(nfS.mes) ? nfS.mes : todayISO().slice(0, 7); }
+function nfMesRotulo(m){ var p = String(m).split('-'); return p.length === 2 ? p[1] + '/' + p[0] : String(m); }
+function nfMesSomar(m, n){ var p = String(m).split('-'), a = Number(p[0]), me = Number(p[1]) - 1 + n; a += Math.floor(me / 12); me = ((me % 12) + 12) % 12; return a + '-' + ('0' + (me + 1)).slice(-2); }
+function nfEmitidasDoMes(mes){
+  return Object.keys(nfS.docs).map(function(k){ return nfS.docs[k]; }).filter(function(d){ return d && d.rk && d.status === 'emitida' && String(d.emissao || d.data || '').slice(0, 7) === mes; })
+    .sort(function(a, b){ return String(b.emissao || b.data || '').localeCompare(String(a.emissao || a.data || '')); });
+}
+function nfNomeDe(d){ return String((d.tomador && d.tomador.nome) || d.cliente || ''); }
+function nfCsvMes(mes){
+  var q = function(v){ v = String(v == null ? '' : v); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var linhas = ['Número;Emissão;Tomador;Tipo;Valor (R$);Chave de acesso'];
+  nfEmitidasDoMes(mes).slice().reverse().forEach(function(d){
+    linhas.push([d.numero || '', nfDataBr(d.emissao || d.data), nfNomeDe(d), d.avulsa ? 'Avulsa' : (d.tag || 'Honorários'), (Number(d.valor) || 0).toFixed(2).replace('.', ','), nfDigitos(d.chave)].map(q).join(';'));
+  });
+  return '\ufeff' + linhas.join('\r\n') + '\r\n';
+}
+function nfRelatorioMes(){
+  var mes = nfMesAtual(), n = nfEmitidasDoMes(mes).length;
+  if (!n) return toast('Nenhuma nota emitida neste mês.');
+  nfEntregarArquivo(new Blob([nfCsvMes(mes)], { type: 'text/csv;charset=utf-8' }), 'notas-emitidas-' + mes + '.csv');
 }
 function nfLinhaItemHtml(it, reg){
   var st = reg ? (reg.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(reg.numero || '—') + '</span>' : '<span class="nf-tag disp">Dispensada</span>') : '<span class="nf-tag falta">Sem nota</span>';
@@ -220,27 +248,41 @@ function nfLinhaItemHtml(it, reg){
     '<div class="nf-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(it.rk) + '">' + (reg ? 'Abrir' : 'Preparar nota') + '</button>' +
     (reg ? '' : '<button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(it.rk) + '">Dispensar</button>') + '</div></div>';
 }
+function nfAvulsaCardHtml(r){
+  var tag = r.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(r.numero || '—') + '</span>' : (r.status === 'teste' ? '<span class="nf-tag disp">TESTE nº ' + escapeHtml(r.numero || '—') + ' (não vale)</span>' : '<span class="nf-tag falta">Sem nota</span>');
+  return '<div class="esq-card nf-card"><div style="min-width:0"><b>' + escapeHtml(nfNomeDe(r) || 'Nota avulsa') + '</b><small>' + nfDataBr(r.emissao || r.data) + ' · ' + escapeHtml(r.tag || 'Avulsa') + ' · ' + nfMoeda(r.valor) + '</small>' + tag + '</div>' +
+    '<div class="nf-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(r.rk) + '">Abrir</button></div></div>';
+}
 function nfListaHtml(){
-  var itens = nfItens(true), h = '';
+  var itens = nfItens(true), h = nfAcoesTopoHtml();
   if (nfS.aba === 'pend'){
     var l = nfPendentes();
     h += '<div class="saldo-data" style="margin-bottom:8px">Recebimentos desde ' + nfDataBr(nfS.cfg.desde) + ' sem nota registrada. Prepare a nota, registre a que já emitiu ou dispense (decisão e responsabilidade do advogado).</div>';
     h += l.length ? l.map(function(it){ return nfLinhaItemHtml(it, null); }).join('') : '<div class="financeiro-vazio">Nenhum recebimento sem nota. 🎉</div>';
-  } else if (nfS.aba === 'av'){
-    var av = nfAvulsas();
-    h += '<div class="saldo-data" style="margin-bottom:8px">Notas de outros serviços (consulta, serviço extrajudicial, notas para o Murilo…), que não vêm de um recebimento cadastrado.</div>' +
-      '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button></div>';
-    h += av.length ? av.map(function(r){
-      var tag = r.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(r.numero || '—') + '</span>' : (r.status === 'teste' ? '<span class="nf-tag disp">TESTE nº ' + escapeHtml(r.numero || '—') + ' (não vale)</span>' : '<span class="nf-tag falta">Rascunho</span>');
-      return '<div class="esq-card nf-card"><div style="min-width:0"><b>' + escapeHtml((r.tomador && r.tomador.nome) || r.cliente || 'Nota avulsa') + '</b><small>' + nfDataBr(r.emissao || r.data) + ' · ' + escapeHtml(r.tag || 'Avulsa') + ' · ' + nfMoeda(r.valor) + '</small>' + tag + '</div>' +
-        '<div class="nf-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(r.rk) + '">Abrir</button></div></div>';
-    }).join('') : '<div class="financeiro-vazio">Nenhuma nota avulsa ainda.</div>';
-  } else {
-    var st = nfS.aba === 'emit' ? 'emitida' : 'dispensada', regs = nfPorStatus(st);
-    h += regs.length ? regs.map(function(r){
+  } else if (nfS.aba === 'emit'){
+    var mes = nfMesAtual(), todas = nfEmitidasDoMes(mes), cad = todas.filter(function(d){ return !d.avulsa; }), nAv = todas.length - cad.length, tot = 0;
+    todas.forEach(function(d){ tot += Number(d.valor) || 0; });
+    h += '<div class="nf-mes"><button type="button" class="btn btn-ghost pb-b" data-nfa="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>' + nfMesRotulo(mes) + '</b><button type="button" class="btn btn-ghost pb-b" data-nfa="mes" data-v="1" aria-label="Próximo mês">›</button></div>' +
+      '<div class="esq-card nf-resumo"><div><b>' + todas.length + (todas.length === 1 ? ' nota emitida' : ' notas emitidas') + ' · ' + nfMoeda(tot) + '</b><small>' + cad.length + ' de recebimentos cadastrados e ' + nAv + (nAv === 1 ? ' avulsa' : ' avulsas') + ' (as avulsas ficam em Arquivadas)</small></div>' +
+      '<button type="button" class="btn btn-ghost pb-b" data-nfa="csv"' + (todas.length ? '' : ' disabled') + '>Relatório do mês para o contador</button></div>';
+    h += cad.length ? cad.map(function(r){
       var it = itens.filter(function(x){ return x.rk === r.rk; })[0] || { rk: r.rk, cliente: r.cliente, data: r.data, v: r.valor, tag: r.tag };
       return nfLinhaItemHtml(it, r);
-    }).join('') : '<div class="financeiro-vazio">' + (st === 'emitida' ? 'Nenhuma nota registrada ainda.' : 'Nenhum recebimento dispensado.') + '</div>';
+    }).join('') : '<div class="financeiro-vazio">Nenhuma nota de recebimento cadastrado emitida neste mês.</div>';
+  } else {
+    var av = nfAvulsas(), dp = nfPorStatus('dispensada'), f = nfS.sub === 'disp' ? 'disp' : 'av';
+    var chip = function(k, rot, n){ return '<button type="button" class="seg-btn' + (f === k ? ' active' : '') + '" data-nfa="sub" data-k="' + k + '">' + rot + ' (' + n + ')</button>'; };
+    h += '<div class="segmented nf-filtro">' + chip('av', 'Avulsas', av.length) + chip('disp', 'Dispensadas', dp.length) + '</div>';
+    if (f === 'av'){
+      h += '<div class="saldo-data" style="margin-bottom:8px">Notas de outros serviços (consulta, serviço extrajudicial, notas para o Murilo…), que não vêm de um recebimento cadastrado. Ficam guardadas aqui.</div>';
+      h += av.length ? av.map(nfAvulsaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota avulsa ainda.</div>';
+    } else {
+      h += '<div class="saldo-data" style="margin-bottom:8px">Recebimentos que o advogado decidiu não emitir nota (fica gravado quem, quando e por quê).</div>';
+      h += dp.length ? dp.map(function(r){
+        var it = itens.filter(function(x){ return x.rk === r.rk; })[0] || { rk: r.rk, cliente: r.cliente, data: r.data, v: r.valor, tag: r.tag };
+        return nfLinhaItemHtml(it, r);
+      }).join('') : '<div class="financeiro-vazio">Nenhum recebimento dispensado.</div>';
+    }
   }
   return h;
 }
@@ -340,21 +382,81 @@ function nfFichaHtml(){
   return h;
 }
 function nfDesenhar(){
-  var corpo = qs('overlayNfC'); if (!corpo || !corpo.closest('.overlay.show')) return;
+  var corpo = qs('nfWrap'); if (!corpo || (typeof activeTab !== 'undefined' && activeTab !== 'notasfiscais')) return;
   if (!nfS.ok){ corpo.innerHTML = nfS.erro ? '<div class="pb-aviso">Não consegui abrir: ' + escapeHtml(nfS.erro) + '</div>' : '<div class="saldo-data">Carregando…</div>'; return; }
-  if (nfS.ficha){ corpo.innerHTML = nfFichaHtml(); return; }
+  if (nfS.ficha){ corpo.innerHTML = nfFichaHtml(); nfPreencherAvulsa(); return; }
   if (!nfAtivo() && nfS.aba !== 'cfg'){
     corpo.innerHTML = '<div class="f-sec"><div class="f-sec-t">Notas fiscais</div><div class="saldo-data">Aqui você prepara cada nota fiscal, registra a emitida e envia ao cliente. Para o Horus avisar os recebimentos sem nota, escolha a partir de que data controlar e preencha os seus dados.</div>' +
       '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="aba" data-k="cfg">Começar: preencher os dados</button></div></div>'; return;
   }
   corpo.innerHTML = nfTopoHtml() + (nfS.aba === 'cfg' ? nfDadosHtml() : nfListaHtml());
+  try{ mdRolarAtivas(); }catch(e){}
+}
+/* "Nova nota para este cliente": a ficha da nota avulsa já com os dados do cliente */
+function nfPreencherAvulsa(){
+  if (!nfS.avPre) return;
+  var id = nfS.avPre, sel = qs('nfv_cli'); nfS.avPre = '';
+  if (sel){ sel.value = id; nfAvEscolher(id); }
+}
+function nfTopoDaPagina(){ try{ window.scrollTo(0, 0); }catch(e){} }
+function nfTabLigar(){
+  var w = qs('nfWrap'); if (!w || w.getAttribute('data-nf-ok')) return;
+  w.setAttribute('data-nf-ok', '1'); w.addEventListener('click', nfCliqueFolha); w.addEventListener('input', nfEntrada);
+}
+function nfTabAbrir(){
+  if (!nfPode()){ nfDesenhar(); nfCarregar(); return; }
+  nfTabLigar(); nfDesenhar(); nfCarregar(!nfS.ok); nfEmiCarregar(false);
 }
 function nfAbrir(aba, rk, modo){
   if (!nfPode()) return;
-  var ov = sgMontar('overlayNf', 'Notas fiscais');
-  if (!ov.getAttribute('data-nf-ok')){ ov.setAttribute('data-nf-ok', '1'); ov.addEventListener('click', nfCliqueFolha); ov.addEventListener('input', nfEntrada); }
-  nfS.aba = aba || nfS.aba || 'pend'; nfS.ficha = rk || ''; nfS.modo = modo || ''; nfS.msg = '';
-  ov.classList.add('show'); nfDesenhar(); nfCarregar(!nfS.ok); nfEmiCarregar(false);
+  nfS.aba = nfAbaValida(aba || nfS.aba || 'pend'); nfS.ficha = rk || ''; nfS.modo = modo || ''; nfS.msg = '';
+  try{ fecharPerfil(); }catch(e){}
+  if (activeTab !== 'notasfiscais') setActiveTab('notasfiscais'); else nfTabAbrir();
+}
+/* nota avulsa já com o tomador de um cliente cadastrado (ficha do cliente › Notas fiscais) */
+function nfAbrirAvulsaDoCliente(cid){
+  nfS.avPre = cid || '';
+  nfAbrir('arq', 'av|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  nfS.av = null; nfS.cepAnt = {}; nfS.emi.res = null; nfS.avId = nfS.ficha; nfDesenhar();
+}
+/* a ficha do cliente (aba Notas fiscais): o que está sem nota, as notas dele e o botão de emitir */
+function nfDoCliente(c){
+  var cid = String(c.id), nome = String(c.nome || '').trim().toLowerCase(), doc = nfDigitos(c.tipoPessoa === 'pj' ? (c.pj && c.pj.cnpj) : (c.qual && c.qual.cpf));
+  var itens = nfItens(true), porRk = {}; itens.forEach(function(it){ porRk[it.rk] = it; });
+  var dele = function(it, d){
+    if (it && (it.clienteIds || []).map(String).indexOf(cid) >= 0) return true;
+    var n = String((d && nfNomeDe(d)) || (it && it.cliente) || '').trim().toLowerCase();
+    if (n && n === nome) return true;
+    var dd = d && d.tomador ? nfDigitos(d.tomador.doc) : '';
+    return !!(doc && dd && dd === doc);
+  };
+  var pend = nfPendentes().filter(function(it){ return dele(it, null); });
+  var regs = Object.keys(nfS.docs).map(function(k){ return nfS.docs[k]; }).filter(function(d){ return d && d.rk && ['emitida', 'teste', 'dispensada'].indexOf(d.status) >= 0 && dele(d.avulsa ? null : porRk[d.rk], d); })
+    .sort(function(a, b){ return String(b.emissao || b.data || '').localeCompare(String(a.emissao || a.data || '')); });
+  return { pend: pend, regs: regs };
+}
+function nfClienteContagem(c){ try{ if (!nfPode() || !nfS.ok) return 0; var x = nfDoCliente(c); return x.pend.length + x.regs.length; }catch(e){ return 0; } }
+function nfClienteHtml(c){
+  if (!nfPode()) return '';
+  if (!nfS.ok){ nfCarregar(); return '<div class="saldo-data">Carregando as notas…</div>'; }
+  var x = nfDoCliente(c), h = '<div class="pf-st" style="margin-top:0">Notas fiscais deste cliente</div>';
+  h += '<div class="lc-acts"><button type="button" class="btn btn-primary" data-nf="avcliente" data-cid="' + escapeHtml(c.id) + '">Emitir nova nota para este cliente</button></div>';
+  if (!nfAtivo()) h += '<div class="saldo-data">As notas só aparecem aqui depois de preencher os dados na aba Notas fiscais › Dados.</div>';
+  h += x.pend.map(function(it){
+    return '<div class="cli-item"><div class="t"><span>' + nfDataBr(it.data) + ' · ' + escapeHtml(it.tag || '') + '</span><span>' + nfMoeda(it.v) + '</span></div><div class="s"><span class="nf-tag falta">Sem nota</span></div>' +
+      '<div class="bt"><button type="button" data-nf="abrir" data-rk="' + escapeHtml(it.rk) + '">Emitir nota ›</button></div></div>';
+  }).join('');
+  h += x.regs.map(function(r){
+    var tag = r.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(r.numero || '—') + '</span>' : (r.status === 'teste' ? '<span class="nf-tag disp">TESTE nº ' + escapeHtml(r.numero || '—') + ' (não vale)</span>' : '<span class="nf-tag disp">Dispensada</span>');
+    return '<div class="cli-item"><div class="t"><span>' + nfDataBr(r.emissao || r.data) + ' · ' + escapeHtml(r.avulsa ? 'Avulsa' : (r.tag || '')) + '</span><span>' + nfMoeda(r.valor) + '</span></div><div class="s">' + tag + '</div>' +
+      '<div class="bt"><button type="button" data-nf="abrir" data-rk="' + escapeHtml(r.rk) + '">Ver ›</button></div></div>';
+  }).join('');
+  if (!x.pend.length && !x.regs.length) h += '<div class="saldo-data" style="margin-top:6px">Nenhuma nota para este cliente ainda.</div>';
+  h += '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-nf="lista" data-aba="emit">Ver todas as notas fiscais ›</button></div>';
+  return h;
+}
+function nfRefazerFichaCliente(){
+  try{ if (typeof perfilClienteId !== 'undefined' && perfilClienteId && qs('overlayClientePerfil') && qs('overlayClientePerfil').classList.contains('show')) renderPerfil(); }catch(e){}
 }
 function nfLer(id){ var e = qs(id); return e ? String(e.value || '').trim() : ''; }
 function nfCfgDoForm(){
@@ -462,25 +564,30 @@ function nfCompartilhar(){
     return navigator.share(dados).then(function(){ nfRegistrarEnvio(reg, 'Compartilhar'); });
   }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui compartilhar o PDF.'); });
 }
-function nfBaixarXml(id, numero){   // busca o XML e entrega como arquivo (no celular, abre a folha de compartilhar/salvar em Arquivos; em página nova ele aparecia em branco)
+function nfEntregarArquivo(b, nome){   // no celular abre a folha de compartilhar/salvar em Arquivos; no computador baixa (em página nova o arquivo aparecia em branco)
+  var f = new File([b], nome, { type: b.type || 'application/octet-stream' });
+  if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: nome }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui entregar o arquivo: ' + (e.message || 'erro')); });
+  var u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = nome; document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
+}
+function nfBaixarXml(id, numero){
   var nome = 'nfse-' + (numero || id) + '.xml';
   fetch('/api/nfse/xml/' + encodeURIComponent(id), { credentials: 'same-origin' }).then(function(r){
     if (!r.ok) throw new Error(r.status === 404 ? 'esta nota não tem XML guardado' : 'erro ' + r.status);
     return r.blob();
-  }).then(function(b){
-    var f = new File([b], nome, { type: 'application/xml' });
-    if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: nome });
-    var u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = nome; document.body.appendChild(l); l.click(); l.remove();
-    setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
-  }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui baixar o XML: ' + (e.message || 'erro')); });
+  }).then(function(b){ return nfEntregarArquivo(new Blob([b], { type: 'application/xml' }), nome); })
+  .catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui baixar o XML: ' + (e.message || 'erro')); });
 }
 function nfCliqueFolha(ev){
   var b = ev.target.closest ? ev.target.closest('[data-nfa]') : null; if (!b) return;
   var a = b.getAttribute('data-nfa'), rk = b.getAttribute('data-rk') || nfS.ficha;
-  if (a === 'aba'){ nfS.aba = b.getAttribute('data-k'); nfS.ficha = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
+  if (a === 'aba'){ nfS.aba = nfAbaValida(b.getAttribute('data-k')); nfS.ficha = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
+  else if (a === 'sub'){ nfS.sub = b.getAttribute('data-k') === 'disp' ? 'disp' : 'av'; nfDesenhar(); }
+  else if (a === 'mes'){ nfS.mes = nfMesSomar(nfMesAtual(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
+  else if (a === 'csv') nfRelatorioMes();
   else if (a === 'voltar' || a === 'cancelar'){ if (a === 'voltar') nfS.ficha = ''; nfS.modo = ''; nfDesenhar(); }
-  else if (a === 'abrir'){ nfS.ficha = rk; nfS.modo = ''; nfDesenhar(); }
-  else if (a === 'disp'){ nfS.ficha = rk; nfS.modo = 'disp'; nfDesenhar(); }
+  else if (a === 'abrir'){ nfS.ficha = rk; nfS.modo = ''; nfDesenhar(); nfTopoDaPagina(); }
+  else if (a === 'disp'){ nfS.ficha = rk; nfS.modo = 'disp'; nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'editar'){ nfS.modo = 'edit'; nfS.cepAnt = {}; nfDesenhar(); }
   else if (a === 'editsalvar') nfSalvarAjuste(nfS.ficha);
   else if (a === 'editlimpar'){ nfApagar(nfDocId(nfS.ficha)).then(function(){ nfS.modo = ''; toast('Voltou aos dados do cadastro.'); nfDesenhar(); }).catch(function(e){ toast('Não consegui: ' + (e.message || 'erro')); }); }
@@ -505,7 +612,7 @@ function nfCliqueFolha(ev){
   else if (a === 'emitirconf'){ nfS.modo = 'emitir'; nfS.emi.res = null; nfEmiCarregar(true); nfDesenhar(); }
   else if (a === 'emitirok') nfEmitirAgora();
   else if (a === 'xml'){ var rx = nfS.docs[nfDocId(nfS.ficha)]; if (rx) nfBaixarXml(rx.id || nfDocId(nfS.ficha), rx.numero); }
-  else if (a === 'avnova'){ nfS.avId = 'av|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); nfS.av = null; nfS.ficha = nfS.avId; nfS.modo = ''; nfS.cepAnt = {}; nfS.emi.res = null; nfDesenhar(); }
+  else if (a === 'avnova'){ nfS.avPre = ''; nfS.avId = 'av|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); nfS.av = null; nfS.ficha = nfS.avId; nfS.modo = ''; nfS.cepAnt = {}; nfS.emi.res = null; nfDesenhar(); }
   else if (a === 'avconf') nfAvConferir();
   else if (a === 'avvoltar'){ nfS.modo = ''; nfDesenhar(); }
   else if (a === 'usaraliq'){ var x = nfAliqIV(Number(String(nfS.rbt || '').replace(/\./g, '').replace(',', '.')) || 0); if (x && qs('nfc_pal')) qs('nfc_pal').value = String(x.efetiva).replace('.', ','); }
@@ -679,6 +786,7 @@ if (typeof document !== 'undefined') document.addEventListener('click', function
   ev.preventDefault(); ev.stopPropagation();
   var k = b.getAttribute('data-nf');
   if (k === 'abrir') nfAbrir('pend', b.getAttribute('data-rk'));
+  else if (k === 'avcliente') nfAbrirAvulsaDoCliente(b.getAttribute('data-cid'));
   else if (k === 'lista') nfAbrir(b.getAttribute('data-aba') || 'pend');
 }, true);
 if (typeof window !== 'undefined') window.addEventListener('horus-eu', function(){ try{ if (nfPode()) nfCarregar(); }catch(e){} });
@@ -687,7 +795,9 @@ if (typeof document !== 'undefined') (function(){
   st.textContent = '.nf-bt{border:1px solid var(--line,#D8DDE3);background:var(--surface,#fff);color:var(--ink-soft,#5B6670);border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.3;min-height:28px;cursor:pointer;flex:0 0 auto}' +
     '.nf-bt.falta{border-color:#E0A526;color:#946000;background:#FDF0D8}.nf-bt.ok{border-color:#17703C;color:#17703C;background:#E6F4EA}.nf-bt.disp{color:#6B7580}' +
     '.nf-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px}.nf-tag.falta{background:#FDF0D8;color:#946000}.nf-tag.ok{background:#E6F4EA;color:#17703C}.nf-tag.disp{background:#EEF0F2;color:#5B6670}' +
-    '.nf-card{flex-wrap:wrap;gap:8px}.nf-acts{display:flex;gap:6px;flex-wrap:wrap}.nf-abas{margin-bottom:10px;flex-wrap:wrap}' +
+    '.nf-card{flex-wrap:wrap;gap:8px}.nf-acts{display:flex;gap:6px;flex-wrap:wrap}.nf-filtro{margin-bottom:10px;flex-wrap:wrap}' +
+    '.nf-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.nf-mes b{min-width:72px;text-align:center}.nf-resumo{flex-wrap:wrap;gap:8px;margin-bottom:10px}.nf-resumo small{display:block}' +
+    '.papel-advogado #drawer .nf-menu,.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu{display:none!important}' +
     '.nf-lin{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#E6E9ED)}.nf-lin-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.nf-lin-t span{font-size:12px;color:var(--ink-soft,#5B6670)}.nf-lin-t b{overflow-wrap:anywhere;font-weight:600}.nf-lin-t em{color:#B3261E;font-weight:400}' +
     '.nf-cp{border:1px solid var(--line,#D8DDE3);background:transparent;color:inherit;border-radius:8px;padding:6px 10px;font-size:13px;min-height:34px;flex:0 0 auto}.nf-ajuda{margin:6px 0 10px;padding:8px 10px;border:1px dashed var(--line,#D8DDE3);border-radius:10px;font-size:13px}';
   document.head.appendChild(st);

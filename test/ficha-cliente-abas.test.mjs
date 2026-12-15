@@ -30,7 +30,7 @@ await api('POST', '/api/atendimentos', { titulo: 'TESTE-FA Consulta sobre o cont
 
 const br = await chromium.launch(); const erros = [];
 const VIEWS = [['celular', 390, 844, true], ['tablet', 768, 1024, false], ['desktop', 1280, 900, false]];
-const ABAS = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos'], ['doc', 'Documentos'], ['atend', 'Atendimentos'], ['cobr', 'Cobrança'], ['dados', 'Dados'], ['hist', 'Histórico']];
+const ABAS = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['notas', 'Notas fiscais'], ['proc', 'Processos'], ['doc', 'Documentos'], ['atend', 'Atendimentos'], ['cobr', 'Cobrança'], ['dados', 'Dados']];   // sem a aba Histórico: a linha do tempo mora no Resumo
 for (const [vn, w, h, cel] of VIEWS) {
   console.log('\n══ ' + vn + ' ══');
   const ctx = await br.newContext({ viewport: { width: w, height: h }, hasTouch: cel, isMobile: cel, timezoneId: 'America/Sao_Paulo' });
@@ -51,7 +51,7 @@ for (const [vn, w, h, cel] of VIEWS) {
     const dd = dia(30).slice(8, 10) + '/' + dia(30).slice(5, 7);
     check(/R\$\s?8\.000,00/.test(kp) && /R\$\s?2\.000,00 há 12 dias/.test(kp) && kp.includes(dd), 'a receber R$ 8.000,00 (inclui o contrato), em atraso R$ 2.000,00 há 12 dias e o próximo vencimento é ' + dd + ': ' + kp);
     const abas = await p.locator('#pfAbas [role=tab]').allInnerTexts();
-    check(abas.length === 8 && ABAS.every((a, i) => abas[i].replace(/\s+/g, ' ').startsWith(a[1])), 'a barra tem as 8 abas na ordem combinada: ' + abas.map(x => x.replace(/\s+/g, ' ')).join(' | '));
+    check(abas.length === 8 && !abas.some(x => /Hist/i.test(x)) && ABAS.every((a, i) => abas[i].replace(/\s+/g, ' ').startsWith(a[1])), 'a barra tem as 8 abas na ordem combinada (sem Histórico, com Notas fiscais): ' + abas.map(x => x.replace(/\s+/g, ' ')).join(' | '));
     check(await p.locator('#perfilBody .prp.on').count() === 1 && await p.locator('#perfilBody .prp.on[data-pn="resumo"]').count() === 1, 'abre na aba Resumo, com um painel só à vista');
     const res = await txt('#perfilBody .prp.on');
     check(/Precisa de atenção/.test(res) && /em atraso/.test(res) && /promessa de pagamento vencida/.test(res) && /sem os honorários cadastrados/.test(res), 'Resumo: "Precisa de atenção" lista o atraso, a promessa vencida e o contrato sem honorários cadastrados');
@@ -65,10 +65,12 @@ for (const [vn, w, h, cel] of VIEWS) {
     await confere('atend', 'Atendimentos', /Atendimentos \(1\)/);
     await confere('cobr', 'Cobrança', /pix até sexta/); check(/WhatsApp/.test(await txt('#perfilBody .prp.on')), 'Cobrança: histórico de cobranças (WhatsApp)');
     await confere('dados', 'Dados', /CPF/); check(/529\.982\.247-25/.test(await txt('#perfilBody .prp.on')) && await p.locator('#perfilBody .prp.on [data-pf="editar"]').count() >= 1, 'Dados: a qualificação e "Editar cadastro"');
-    await confere('hist', 'Histórico', /Anotações/); check(await p.locator('#perfilBody .prp.on [data-pf="linha"]').count() === 1 && /Ligou dizendo que paga na sexta/.test(await txt('#perfilBody .prp.on')), 'Histórico: linha do tempo completa e as anotações');
+    await confere('notas', 'Notas fiscais', /Notas fiscais deste cliente/i); check(await p.locator('#perfilBody .prp.on [data-nf="avcliente"]').count() === 1 && /Emitir nova nota para este cliente/i.test(await txt('#perfilBody .prp.on')), 'Notas fiscais: botão "Emitir nova nota para este cliente"');
+    await p.click('#perfilBody [data-pf="aba"][data-v="resumo"]'); await p.waitForTimeout(300);
+    check(await p.locator('#perfilBody .prp.on [data-pf="linha"]').count() === 1 && /Expandir a linha do tempo/i.test(await txt('#perfilBody .prp.on')) && /Anotações/i.test(await txt('#perfilBody .prp.on')) && /Ligou dizendo que paga na sexta/.test(await txt('#perfilBody .prp.on')), 'Resumo: linha do tempo recolhida com "Expandir a linha do tempo" e as anotações no fim');
     // gravar algo mantém a aba
     await p.fill('#pfNota', 'Anotação feita pelo teste'); await p.click('#perfilBody [data-pf="nota-add"]'); await p.waitForTimeout(1500);
-    check(await p.locator('#perfilBody .prp.on[data-pn="hist"]').count() === 1 && /Anotação feita pelo teste/.test(await txt('#perfilBody .prp.on')), 'adicionar uma anotação mantém a aba Histórico aberta');
+    check(await p.locator('#perfilBody .prp.on[data-pn="resumo"]').count() === 1 && /Anotação feita pelo teste/.test(await txt('#perfilBody .prp.on')), 'adicionar uma anotação mantém a aba Resumo aberta');
     // menu ⋯
     await p.click('#perfilBody .pf-mais summary'); await p.waitForTimeout(300);
     const mn = await txt('#perfilBody .pf-menu');

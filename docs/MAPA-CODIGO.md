@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42905 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (43026 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -24,7 +24,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | calendario.js | 42 | cl | AUDIÊNCIAS NO CALENDÁRIO DO IPHONE |
 | catalogo.js | 443 | cat | CATÁLOGO ÚNICO DE CATEGORIAS DE DESPESA |
 | categorias.js | 308 |  | CATEGORIAS: ícones e cores, lançamentos dentro de cada categoria (Análises) |
-| cliente-ficha.js | 284 |  | Ficha ampliada do cliente: a seção "Qualificação para procurações e contratos" no cadastro do cliente (sexo, n |
+| cliente-ficha.js | 286 |  | Ficha ampliada do cliente: a seção "Qualificação para procurações e contratos" no cadastro do cliente (sexo, n |
 | cliente-pj.js | 96 |  | Cliente PESSOA JURÍDICA no cadastro (dentro de "Qualificação para procurações e contratos"): escolher Pessoa f |
 | conferencia.js | 186 | cx | CONFERIR COM O EXTRATO — o caminho de VOLTA da leitura de extratos. |
 | configuracoes.js | 54 | cf | CONFIGURAÇÕES: aba nova que concentra o que é de administração. |
@@ -63,13 +63,13 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | modulo-financeiro.js | 488 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
-| notas-fiscais.js | 694 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
+| notas-fiscais.js | 804 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
 | padrao-visual.js | 38 |  | Padrão visual: chave liga/desliga igual à do iPhone + três reparos de layout vistos no celular (20/11). |
 | pagamento-direto.js | 250 | pd | PAGAMENTO SEPARADO — processos em que o pagador (ex.: o Murilo) paga a parte de cada advogado, direto a cada u |
-| papel.js | 145 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |
+| papel.js | 146 | pp | O APLICATIVO POR PAPEL — Fase 5, etapa 5.7. |
 | pdf-simples.js | 54 |  | PDF SIMPLES (sem biblioteca): páginas A4 com texto pesquisável (Helvetica e Helvetica-Negrito, codificação Win |
 | pendencias.js | 56 | pd | PENDÊNCIAS — Onda 2 da auditoria |
 | pergunte.js | 438 |  | PERGUNTE AO APP + ajustes de uso (alertas, metas com plano, busca ampliada, atalhos dinâmicos, desfazer) |

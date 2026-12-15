@@ -219,7 +219,7 @@ function honUsarContratoAtualizar(){
 
 /* ---------- a ficha do cliente em abas (como a ficha do processo): cabeçalho com os números, barra de abas e um assunto por aba ---------- */
 function pfKpi(t, v, sub, cls){ return '<div class="pr-kpi"><span>' + t + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
-function pfResumoHtml(c, r, us, hoje){
+function pfResumoHtml(c, r, us, hoje, P){
   var e = escapeHtml, aten = [];
   var verTot = (typeof ppVerTotais !== 'function' || ppVerTotais());
   if (r.atrasado > 0.004) aten.push('<button type="button" class="pf-lk" data-pf="aba" data-v="hon">' + (verTot ? fmtMoeda(r.atrasado) + ' em atraso' + (r.diasAtraso ? ' (há ' + r.diasAtraso + (r.diasAtraso === 1 ? ' dia' : ' dias') + ')' : '') : 'Há parcela em atraso') + ' ›</button>');
@@ -230,12 +230,12 @@ function pfResumoHtml(c, r, us, hoje){
   var proximos = us.filter(function(u){ return restanteUn(u) > 0.004 && u.data; }).map(function(u){ return { data: u.data, txt: '<b>' + e(u.label || 'Pagamento') + '</b>' + (u.acao ? ' · ' + e(u.acao) : '') + ' · ' + fmtMoeda(restanteUn(u)), atr: u.data < hoje }; })
     .concat(promessasAbertas(c).filter(function(p){ return p.data; }).map(function(p){ return { data: p.data, txt: '<b>Promessa de pagamento</b>' + (p.obs ? ' · ' + e(p.obs) : ''), atr: p.data < hoje }; }))
     .sort(function(a, b){ return String(a.data).localeCompare(String(b.data)); }).slice(0, 5);
-  var ev = []; try{ prComMemo(function(){ ev = lcEventos(c.id).filter(function(x){ return x.data <= hoje; }).sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); }).slice(0, 4); }); }catch(x){}
+  var ev = [], evN = 0; try{ prComMemo(function(){ var todos = lcEventos(c.id); evN = todos.length; ev = todos.filter(function(x){ return x.data <= hoje; }).sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); }).slice(0, 4); }); }catch(x){}
   var ln = function(d, html, cor){ return '<div class="pf-ln"><span class="pf-d">' + e(fmtData(d).slice(0, 5)) + '</span><span>' + (cor ? '<i class="pf-dot" style="background:' + cor + '"></i>' : '') + html + '</span></div>'; };
   return '<div class="pf-aten"><b>Precisa de atenção</b>' + (aten.length ? aten.join('') : '<div class="saldo-data" style="margin-top:4px">Nada pendente por aqui.</div>') + '</div>' +
     '<div class="cli-box"><div class="pf-st" style="margin-top:0">Próximos passos</div>' + (proximos.length ? proximos.map(function(p){ return ln(p.data, p.txt + (p.atr ? ' <span class="cq-pill hn-atr">vencido</span>' : '')); }).join('') : '<div class="saldo-data">Nenhum vencimento nem promessa em aberto.</div>') + '</div>' +
     '<div class="cli-box"><div class="pf-st" style="margin-top:0">Linha do tempo recente</div>' + (ev.length ? ev.map(function(x){ var t = (typeof LC_TIPOS !== 'undefined' && LC_TIPOS[x.tipo]) || ['', '#8A93AD']; return ln(x.data, e(x.titulo || t[0]) + (x.sub ? ' <span class="s">' + e(x.sub) + '</span>' : ''), t[1]); }).join('') : '<div class="saldo-data">Nada registrado ainda.</div>') +
-    '<button type="button" class="pf-lk" data-pf="aba" data-v="hist" style="text-decoration:none">Ver tudo no Histórico ›</button></div>';
+    '<button type="button" class="lc-abrir" data-pf="linha"><span><b>Expandir a linha do tempo</b><small>' + evN + (evN === 1 ? ' acontecimento' : ' acontecimentos') + ' · publicações, prazos, audiências, dinheiro e contatos</small></span><span aria-hidden="true">›</span></button></div>' + (P && P.hist ? P.hist : '');
 }
 function pfMontarFicha(c, r, us, docs, P, aba, hoje){
   var e = escapeHtml, murilo = c.pagador === 'murilo';
@@ -251,12 +251,14 @@ function pfMontarFicha(c, r, us, docs, P, aba, hoje){
   var nMin = 0, nAt = 0, nCobr = promessasAbertas(c).length;
   try{ if (mnT.ok) nMin = mnDocsDoCliente(c.id).length; }catch(x){}
   try{ if (atL.itens) nAt = atDoCliente(c.id).length; }catch(x){}
-  var abas = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos', nProc || ''], ['doc', 'Documentos', (typeof dkContagem === 'function' ? dkContagem(dkEscCli(c.id)) : 0) || ''], ['atend', 'Atendimentos', nAt || ''], ['cobr', 'Cobrança', nCobr || ''], ['dados', 'Dados'], ['hist', 'Histórico']];
+  var abas = [['resumo', 'Resumo'], ['hon', 'Honorários'], ['proc', 'Processos', nProc || ''], ['doc', 'Documentos', (typeof dkContagem === 'function' ? dkContagem(dkEscCli(c.id)) : 0) || ''], ['atend', 'Atendimentos', nAt || ''], ['cobr', 'Cobrança', nCobr || ''], ['dados', 'Dados']];
+  var nNf = 0, comNf = false; try{ comNf = typeof nfPode === 'function' && nfPode(); if (comNf) nNf = nfClienteContagem(c); }catch(x){}
+  if (comNf) abas.splice(2, 0, ['notas', 'Notas fiscais', nNf || '']);
   if (!abas.some(function(a){ return a[0] === aba; })) aba = 'resumo';
   var pane = function(k, html){ return '<div class="prp' + (aba === k ? ' on' : '') + '" data-pn="' + k + '">' + html + '</div>'; };
   return '<div class="pr-cab pf-cab">' + meta + '</div>' + acoes + kpis + '<div id="pfAbas">' + mdBarraHtml(abas, aba, function(k){ return 'data-pf="aba" data-v="' + k + '"'; }) + '</div>' +
-    pane('resumo', pfResumoHtml(c, r, us, hoje)) + pane('hon', P.hon) + pane('proc', P.proc + P.calc) + pane('doc', (typeof dkAreaHtml === 'function' ? dkAreaHtml(dkEscCli(c.id)) : '') + (P.min ? '<div class="pf-st">Gerados pelo Horus</div>' + P.min : '')) + pane('atend', P.atend) + pane('cobr', P.cobr) +
-    pane('dados', P.dados + '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-pf="editar">Editar cadastro</button></div>') + pane('hist', P.hist);
+    pane('resumo', pfResumoHtml(c, r, us, hoje, P)) + pane('hon', P.hon) + (comNf ? pane('notas', nfClienteHtml(c)) : '') + pane('proc', P.proc + P.calc) + pane('doc', (typeof dkAreaHtml === 'function' ? dkAreaHtml(dkEscCli(c.id)) : '') + (P.min ? '<div class="pf-st">Gerados pelo Horus</div>' + P.min : '')) + pane('atend', P.atend) + pane('cobr', P.cobr) +
+    pane('dados', P.dados + '<div class="lc-acts"><button type="button" class="btn btn-ghost" data-pf="editar">Editar cadastro</button></div>') ;
 }
 (function(){
   var st = document.createElement('style');
