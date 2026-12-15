@@ -1,6 +1,7 @@
 // Minutas ↔ Iniciais (financeiro): (1) "Gerar minuta" no cartão da Inicial traz cliente, ação e honorários para a minuta; (2) o contrato gerado em Minutas pode ser lançado em Iniciais
 // (abre o formulário já preenchido, a Inicial guarda o número da minuta e não duplica); (3) a procuração aceita "Objeto / ação".
 // Grupo 'principal' (renderizador de teste ligado):  node test/rodar.mjs minutas-iniciais
+import { autoDescartar } from './_descartar.mjs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const B = process.env.BASE || 'http://127.0.0.1:8812', SENHA = 'senha-de-teste-123';
@@ -36,6 +37,7 @@ check(!!caso0, 'Inicial de teste criada (3 parcelas de R$ 2.000,00)');
 const br = await chromium.launch(); const erros = [];
 const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/Sao_Paulo' });
 const page = await ctx.newPage(); page.on('pageerror', (e) => erros.push(e.message)); await page.route(/fonts\.|viacep|brasilapi|awesomeapi/, x => x.abort());
+await autoDescartar(page);
 await page.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); } catch (e) { } });
 await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await page.click('button[type=submit]'); await page.waitForTimeout(3500);
 const T = () => page.evaluate(() => window.__horusTeste.mnS());

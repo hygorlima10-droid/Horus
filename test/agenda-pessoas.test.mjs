@@ -1,6 +1,7 @@
 // Testa as telas da Agenda por pessoa (Fase 5, etapa 5.5): Minha agenda | Escritório, responsáveis no formulário (sugeridos pelo processo),
 // visibilidade da tarefa, duplicidade, conflitos, carga por pessoa e revisão em lote sem responsável.
 // Servidor individual com banco semeado (grupo 'permissoes'):  node test/rodar.mjs agenda-pessoas
+import { autoDescartar } from './_descartar.mjs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const B = process.env.BASE || 'http://127.0.0.1:8816', TOK = 'tok-dono-0000000000000000000000000001';
@@ -22,6 +23,7 @@ await ag('m8', { titulo: 'Contestação', processo: N1, resp: ['11111/GO'], cria
 const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
 await ctx.addCookies([{ name: 'sessao', value: TOK, url: B }]);
 const page = await ctx.newPage(), erros = [];
+await autoDescartar(page);
 page.on('pageerror', (e) => erros.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.|Failed to load resource/.test(m.text())) erros.push('console: ' + m.text()); });
 await page.route(/fonts\./, (x) => x.abort());
 await page.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); if (!sessionStorage.getItem('t55')) { sessionStorage.setItem('t55', '1'); localStorage.removeItem('horus.agendaEscopo'); localStorage.removeItem('horus.subaba.v1'); } } catch (e) { } });
