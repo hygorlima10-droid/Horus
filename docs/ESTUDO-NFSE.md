@@ -49,3 +49,22 @@ Limite da pesquisa: nesta sessão não consegui abrir os PDFs oficiais do gov.br
 3. O contador já define o ISS (fixo ou sobre receita) e a retenção? Pode informar o código usado hoje?
 4. Quantas notas por mês, e quantas são parcelas do mesmo cliente?
 5. Aceita mensalidade de intermediário (~R$ 100/mês) para ganhar tempo?
+
+---
+## 8. Atualização 15/12 — conferido nos documentos oficiais (www.gov.br/nfse) e respostas do dono
+
+**Respostas do dono:** 4 advogados, cada um com o seu CNPJ (sem sociedade; parceria entre os profissionais). Notas dos honorários pagos por clientes e, no caso de 3 advogados, dos honorários pagos pelo Murilo. Todos têm certificado A1 do CNPJ e A3 de pessoa física (OAB). ISS sobre a receita (Simples); código de serviço desconhecido. Volume: 10 a 15 notas por mês no total. **Não quer mensalidade → caminho A (API oficial, grátis).**
+
+**Lido nas fontes oficiais** (manuais de 03/2025 a 12/2026; arquivos baixados só no scratchpad, não no repositório):
+- Emissão: `POST /nfse` na Sefin Nacional, **síncrona**: recebe a DPS (XML) e devolve o XML da NFS-e ou o motivo da rejeição. Substituição de nota = mandar nova DPS com a chave da antiga (gera evento de cancelamento por substituição). Cancelamento = `POST /nfse/{chave}/eventos` (pedido de evento em JSON, com XML assinado). Consultas: `GET /nfse/{chave}`, `GET/HEAD /dps/{id}`, eventos. Parâmetros do município: `GET /parametros_municipais/{município}/{serviço}` (alíquotas, regimes, retenções).
+- Esquemas XSD v1.02 (08/12/2026) e leiaute (Anexo I v1.02, 10/12/2026): obrigatórios no prestador `opSimpNac` (3 = ME/EPP), `regApTribSN` (1 = ISS apurado pelo Simples), `regEspTrib`; no serviço `cTribNac` (6 dígitos), `xDescServ`, `cLocPrestacao`; valores `vServ`, `tribISSQN` (1 = tributável), `tpRetISSQN` (1 = não retido), `pTotTribSN` (alíquota do Simples) etc.
+- **Código do serviço de advocacia: `171401` ("Advocacia")** na tabela oficial (aba MUN.INCID_INFO.SERV). O código municipal (`cTribMun`, 3 dígitos, opcional) depende da prefeitura.
+- **Regime especial:** a lista oficial tem "6 – Sociedade de Profissionais". Mas, para optante ME/EPP que apura o ISS pelo Simples (`regApTribSN = 1`), a regra E0175 **obriga `regEspTrib = 0` (Nenhum)**. Como cada advogado tem CNPJ próprio e paga ISS sobre a receita pelo Simples, o caso deles é o simples: Nenhum. A dúvida do ISS fixo só vale para sociedade; conferir com o contador.
+- **Assinatura:** o XML da DPS tem de ser assinado (XMLDSig) com certificado ICP-Brasil e a conexão usa certificado digital. Regra E0718: a assinatura vale se for do próprio CNPJ do emitente; ou PF que é o **responsável do CNPJ** no cadastro da Receita; ou quem tiver **procuração** ativa. CNPJ diferente (base diferente) exige procuração, cadastrada pelo outorgante no portal da Receita (Alternância de perfis e procurações).
+- **CBS/IBS:** para optantes do Simples, o grupo só é obrigatório a partir de 2027 (nota do próprio leiaute).
+- O Swagger do ambiente de testes (`adn.producaorestrita.nfse.gov.br/contribuintes/docs`) não abriu pela rede da sessão; o endereço exato do servidor de emissão (Sefin) e o formato do envelope JSON (`dpsXmlGZipB64`: DPS em GZip + Base64) vêm de fontes secundárias e **precisam ser confirmados no Swagger** na fase de teste. O leiaute muda (v1.01 → v1.02 em dezembro/2026): codar sempre contra o XSD vigente.
+
+**Impacto para o Horus:** com 10–15 notas/mês e 4 CNPJs, só vale o caminho A. A parte difícil é técnica e de segurança: montar o XML, assinar (RSA/XMLDSig, canonicalização) e conectar com certificado dentro do Worker da Cloudflare, e **guardar com segurança 4 certificados A1** (quem tem o certificado emite como o CNPJ). Alternativa para reduzir risco: procuração eletrônica na Receita (um certificado emitindo pelos outros), a decidir com o contador.
+
+**Fases revisadas:** 1) Preparar nota (sem certificado): ficha com tudo pronto + registro da nota emitida + PDF em Documentos + alerta "recebido sem nota"; 2) protótipo isolado no ambiente de testes com um certificado de teste (nada em produção, nada no app); 3) emissão no Horus com cofre de certificados, permissões (cada advogado só emite o seu CNPJ) e auditoria; 4) cancelamento, relatório mensal ao contador, 2027 (CBS/IBS).
+**Perguntas novas ao dono/contador:** (a) Murilo é pessoa física ou CNPJ? (b) município de cada CNPJ e se a prefeitura já está no sistema nacional; (c) alíquota do Simples de cada advogado (a nota informa); (d) topa deixar os certificados A1 no Horus ou prefere procuração?
