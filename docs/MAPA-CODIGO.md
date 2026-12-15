@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42492 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42185 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -10,8 +10,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | Arquivo | Linhas | Prefixo | Assunto |
 |---|---|---|---|
 | agenda-detalhe.js | 330 | agd | AGENDA: DETALHES AO TOCAR, ATALHOS DE STATUS, COPIAR O NÚMERO E MENSAGENS DE WHATSAPP |
-| agenda-importar.js | 329 | agi | IMPORTAR COMPROMISSOS DA AGENDA POR ARQUIVO |
-| agenda.js | 1368 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
+| agenda.js | 1367 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
 | aplicacoes.js | 261 | ap | APLICAÇÕES NOS EXTRATOS — Conferir com o extrato, etapa 2. |
 | arquivar-iniciais.js | 103 |  | Arquivar só a inicial, em lote, a partir das colunas do quadro das Iniciais, e sub-abas na tela Arquivados. |
@@ -79,7 +78,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | processos.js | 1186 |  | PROCESSOS: cadastro dos processos (com ou sem honorários) em uma lista única |
 | proximos-passos.js | 334 |  | Aba PRÓXIMOS PASSOS (menu lateral): o que fazer em cada processo, escrito pela equipe e CONFERIDO por advogado |
 | publicacoes.js | 1011 |  | PUBLICAÇÕES DO DIÁRIO OFICIAL (DJEN) + PRAZOS PROCESSUAIS |
-| quadros.js | 109 | qd | QUADROS E BOAS-VINDAS |
+| quadros.js | 135 | qd | QUADROS E BOAS-VINDAS |
 | qualificacao.js | 304 |  | Qualificação do cliente para procurações, declarações e contratos (parte pura, sem tela: testada em Node). |
 | redistribuir.js | 163 |  | Redistribuir saldo — parcelas dos honorários (ficha da Inicial) e do Acordo. |
 | relatorios.js | 238 |  | RELATÓRIOS PARA IMPRIMIR (ou salvar em PDF) |

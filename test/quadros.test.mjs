@@ -106,7 +106,20 @@ await page.evaluate(() => document.querySelector('#drawer [data-tab="inicio"]') 
 check(/^(Bom dia|Boa tarde|Boa noite), Hygor/.test(await t(page, '#iniSauda')) && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: a boas-vindas aparece e a tela não rola para o lado');
 await aba(page, 'peticoes', 'Quadro').catch(() => { });
 check(!(await page.locator('#headPeticoes .q-amplo-btn').isVisible()), 'celular: o botão "Ampliar quadro" não aparece');
+check(await page.evaluate(() => { const w = document.getElementById('kanbanPeticoes'), cs = [...w.querySelectorAll('.kanban-col')]; return w.scrollWidth <= w.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1 && cs.filter((c) => getComputedStyle(c).display !== 'none').length === 1; }), 'celular: Iniciais mostra uma coluna só, sem rolar para o lado');
+const qAbas = async (id) => page.evaluate((id) => { const b = document.getElementById(id + 'Abas'); if (!b) return null; const r = b.getBoundingClientRect(); return { n: b.querySelectorAll('.ag-qaba').length, vis: r.height > 30 && getComputedStyle(b).display !== 'none', total: Number([...b.querySelectorAll('.ag-qaba em')].reduce((a, e) => a + Number(e.textContent), 0)), cards: document.querySelectorAll('#' + id + ' .kanban-card').length, on: b.querySelectorAll('.ag-qaba.on').length }; }, id);
+const qi = await qAbas('kanbanPeticoes'); check(qi && qi.vis && qi.n >= 3 && qi.on === 1 && qi.total === qi.cards && qi.cards >= 4, 'celular: fileira de abas das colunas de Iniciais, com a contagem de cada uma (' + JSON.stringify(qi) + ')');
+const colAntes = await page.evaluate(() => document.querySelector('#kanbanPeticoes .kanban-col.qativa').getAttribute('data-pcol'));
+await page.evaluate((a) => { const b = [...document.querySelectorAll('#kanbanPeticoesAbas .ag-qaba')].find((x) => x.getAttribute('data-qd-aba') !== a); b.click(); }, colAntes); await page.waitForTimeout(300);
+check(await page.evaluate((a) => { const c = document.querySelector('#kanbanPeticoes .kanban-col.qativa'); return c && c.getAttribute('data-pcol') !== a && getComputedStyle(c).display !== 'none' && document.querySelectorAll('#kanbanPeticoes .kanban-col.qativa').length === 1; }, colAntes), 'celular: tocar numa aba troca a coluna mostrada');
+const vazios = await page.evaluate(() => [...document.querySelectorAll('#kanbanPeticoesAbas .ag-qaba')].every((b) => b.getBoundingClientRect().height >= 40));
+check(vazios, 'celular: as abas são tocáveis (altura ≥ 40)');
+await aba(page, 'alvaras', 'Fases').catch(() => { });
+const qa = await qAbas('kanbanAlvaras'); check(qa && qa.vis && qa.n >= 3 && qa.on === 1 && qa.total === qa.cards && await page.evaluate(() => { const w = document.getElementById('kanbanAlvaras'); return w.scrollWidth <= w.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), 'celular: Alvarás › Fases com as mesmas abas e sem rolar para o lado (' + JSON.stringify(qa) + ')');
 if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/q-celular.png' });
+await page.close();
+page = await abrir(1440, 900); await aba(page, 'peticoes', 'Quadro');
+check(await page.evaluate(() => { const b = document.getElementById('kanbanPeticoesAbas'); return (!b || getComputedStyle(b).display === 'none') && [...document.querySelectorAll('#kanbanPeticoes .kanban-col')].every((c) => getComputedStyle(c).display !== 'none'); }), 'computador: sem fileira de abas e com todas as colunas lado a lado');
 await page.close();
 if (process.env.FOTOS) { const pg = await abrir(1366, 768); await aba(pg, 'agenda'); await pg.evaluate(() => { const b = document.querySelector('[data-ag="vista"][data-v="quadro"]'); b && b.click(); }); await pg.waitForTimeout(800); await pg.screenshot({ path: process.env.FOTOS + '/q-agenda.png' }); await pg.close(); }
 await br.close();

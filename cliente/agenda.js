@@ -322,7 +322,6 @@ function agMontarTela(){
     else if (a === 'busca'){ var ab = !(agS.buscaAb === undefined ? !!agS.busca : agS.buscaAb); agS.buscaAb = ab; if (!ab) agS.busca = ''; agRender(); if (ab){ var ib = qs('agBusca'); if (ib) ib.focus(); } }
     else if (a === 'filtros'){ var nf0 = agdFiltrosAtivos(); var vf = agS.filtrosAb === undefined ? (agS.filtro !== 'tudo' || nf0 > 0) : agS.filtrosAb; agS.filtrosAb = !vf; agRender(); }
     else if (a === 'kcmais'){ var cd = b.closest('[data-agcard]'), mm = cd && cd.querySelector('.kc-mais'); if (mm){ var ab2 = mm.hasAttribute('hidden'); if (ab2) mm.removeAttribute('hidden'); else mm.setAttribute('hidden', ''); b.setAttribute('aria-expanded', String(ab2)); } }
-    else if (a === 'importar'){ agS.menu = false; agiAbrir(); }
     else if (a === 'calc'){ agS.menu = false; pzAbrir({}); }
     else if (a === 'selmodo'){ agS.menu = false; ltAtivar(!ltS.on); }
     else if (a === 'flt') agdFiltrosAbrir();
@@ -399,14 +398,14 @@ function agRenderIn(){
   if (agS.vista !== 'quadro' && agS.filtro === 'alvara') agS.filtro = 'tudo';
   var nf = lista ? agdFiltrosAtivos() : 0, filtrando = lista && (agS.filtro !== 'tudo' || nf > 0);
   var verBusca = lista && (agS.buscaAb === undefined ? !!agS.busca : agS.buscaAb), verFiltros = lista && (agS.filtrosAb === undefined ? filtrando : agS.filtrosAb);
-  /* uma barra só: vistas à esquerda; à direita buscar, filtros, + Novo e ⋯ (Selecionar, Relatório, Importar, Calculadora de prazos) */
+  /* uma barra só: vistas à esquerda; à direita buscar, filtros, + Novo e ⋯ (Selecionar, Relatório, Calculadora de prazos) */
   var h = '<div class="ag-barra"><div id="agSeg">' + mdBarraHtml([['resumo', 'Resumo'], ['meudia', 'Meu dia'], ['cal', 'Calendário'], ['lista', 'Lista']], agAbaTopo(), function(k){ return 'data-ag="vista" data-v="' + (k === 'cal' ? (agS.ultCal || 'mes') : (k === 'lista' ? (agS.ultLista || 'lista') : k)) + '"'; }) + '</div>' +
     '<div class="ag-bar-ic">' +
     (lista ? '<button type="button" class="ag-ic' + (verBusca ? ' on' : '') + '" data-ag="busca" aria-label="Buscar" aria-pressed="' + verBusca + '">' + AG_IC.busca + '</button>' +
       '<button type="button" class="ag-ic' + (verFiltros ? ' on' : '') + (filtrando ? ' tem' : '') + '" data-ag="filtros" aria-label="Filtros' + (filtrando ? ' (ativos)' : '') + '" aria-pressed="' + verFiltros + '">' + AG_IC.funil + '</button>' : '') +
     '<button type="button" class="ag-ic ag-novo" data-ag="novo" aria-label="Novo compromisso"><span>Novo</span></button>' +
     '<button type="button" class="ag-ic' + (agS.menu ? ' on' : '') + '" data-ag="menu" aria-label="Mais ações" aria-expanded="' + !!agS.menu + '">' + AG_IC.pontos + '</button></div></div>';
-  if (agS.menu) h += '<div class="ag-menu">' + (agS.vista === 'resumo' || agS.vista === 'quadro' ? '' : '<button type="button" class="ag-f" data-ag="selmodo">' + ico('check') + (ltS.on ? 'Cancelar seleção' : 'Selecionar') + '</button>') + '<button type="button" class="ag-f" data-ag="rel">' + ico('printer') + 'Relatório</button><button type="button" class="ag-f" data-ag="importar">' + ico('download') + 'Importar do Control Jus</button><button type="button" class="ag-f" data-ag="calc">' + ico('calculator') + 'Calculadora de prazos</button></div>';
+  if (agS.menu) h += '<div class="ag-menu">' + (agS.vista === 'resumo' || agS.vista === 'quadro' ? '' : '<button type="button" class="ag-f" data-ag="selmodo">' + ico('check') + (ltS.on ? 'Cancelar seleção' : 'Selecionar') + '</button>') + '<button type="button" class="ag-f" data-ag="rel">' + ico('printer') + 'Relatório</button><button type="button" class="ag-f" data-ag="calc">' + ico('calculator') + 'Calculadora de prazos</button></div>';
   if (!lista){ w.innerHTML = h + '<div id="agCorpo">' + agCorpo() + '</div>'; if (agS.vista === 'resumo') agCarregarCarga(); return; }
   if (verBusca) h += '<input type="search" id="agBusca" class="ag-busca" placeholder="Buscar compromisso, processo ou cliente" autocomplete="off" value="' + escapeHtml(agS.busca || '') + '" style="margin-top:8px">';
   if (verFiltros) h += '<div class="ag-filtros" style="margin-top:8px">' + [['tudo', 'Tudo'], ['prazo', 'Prazos'], ['audiencia', 'Audiências'], ['tarefa', 'Tarefas'], ['inicial', 'Iniciais']].concat(agS.vista === 'quadro' ? [['alvara', 'Alvarás']] : []).map(function(f){ return '<button type="button" class="ag-f' + (agS.filtro === f[0] ? ' on' : '') + '" data-ag="filtro" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') +

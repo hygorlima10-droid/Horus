@@ -44,7 +44,7 @@ for (const larg of [1280, 390]) {
   await page.click('[data-ag="filtro"][data-v="tudo"]'); await page.click('[data-ag="filtros"]'); await page.waitForTimeout(200);
   await page.click('[data-ag="menu"]'); await page.waitForTimeout(250); await foto('menu');
   const menu = await page.evaluate(() => document.querySelector('.ag-menu') ? document.querySelector('.ag-menu').innerText : '');
-  check(/Selecionar/.test(menu) && /Relatório/.test(menu) && /Importar/.test(menu) && /Calculadora de prazos/.test(menu), larg + ': o ⋯ guarda Selecionar, Relatório, Importar e Calculadora de prazos');
+  check(/Selecionar/.test(menu) && /Relatório/.test(menu) && !/Importar/.test(menu) && /Calculadora de prazos/.test(menu), larg + ': o ⋯ guarda Selecionar, Relatório e Calculadora (sem Importar do Control Jus) de prazos');
   await page.click('[data-ag="menu"]'); await page.waitForTimeout(200);
   /* --- título --- */
   const tt = await page.evaluate(() => { const t = document.getElementById('esTitulo'); return t ? { v: !!t.offsetParent, txt: [...t.querySelectorAll('option')].map(o => o.textContent).join(' ') + ' ' + (t.querySelector('select') || {}).value, sub: document.getElementById('subtitle').offsetParent !== null } : null; });

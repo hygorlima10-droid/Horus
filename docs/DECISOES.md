@@ -960,3 +960,8 @@ O dono mandou 22 prints + texto. Conferido no código e gravado em `docs/PLANO-A
 - Construção: barra de 5 botões (Gasto principal; Aporte, Liberação, Devolver, Saldo secundários, todos com ícone; 3+2 no celular).
 - Testes: `botoes-padrao` (sem "＋", `#atencaoMais` sem quebra, `#relMuriloWa`), `obra-layout` (barra da Construção). Ajustes de teste: `revisoes-tela` conta só ícones visíveis do menu (Entradas e Recebi R$ repetiam `hand-coins`, o segundo escondido), `configuracoes` e `minutas-aba` aceitam a pergunta "Descartar o que você digitou?".
 - Rodados e ok: botoes-padrao obra-layout revisoes-tela minutas-aba minutas-tela atualizacao-tela layout-atualizacao cliente-ficha delegada-agenda escritorio-tela cobranca-texto configuracoes layout-minutas relatorios conversa-processo. `cliente-pj`: falha antiga.
+
+## 15/12 — PARTE 12: quadros no celular + importação do Control Jus retirada
+- Iniciais e Alvarás › Fases no celular (≤ 700 px): uma coluna por vez, com a fileira de abas e a contagem iguais às da Agenda (`qdAbas` em `cliente/quadros.js`, reaproveita as classes `ag-qabas/ag-qaba` do `agenda.js`; escolha guardada por coluna `data-pcol`/`data-kcol`). No computador a fileira some e as colunas continuam lado a lado. Sem rolagem lateral.
+- Importar do Control Jus: apagados `cliente/agenda-importar.js`, `test/agenda-importar.test.mjs`, o item do menu ⋯ e a rota `importar` da Agenda; `montar.py` não injeta mais o bloco AGI. Dados já importados ficam (rodapé "Importado do Control Jus" em `agenda-detalhe.js`). Sem rota no servidor.
+- Testes: `quadros` (celular e computador), `agenda-enxuta` (menu sem Importar), `agenda` (conta só as abas da Agenda), + agenda-detalhe, delegada-agenda, largura-kanban, modulo-resumo, processos, botoes-padrao ok.

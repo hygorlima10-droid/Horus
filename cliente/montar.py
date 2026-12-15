@@ -154,13 +154,8 @@ if '/*PP-INICIO*/' in s:
 else:
     assert s.count('/*RC-FIM*/\n') == 1
     s = s.replace('/*RC-FIM*/\n', '/*RC-FIM*/\n' + bloco_pp)
-agi = open(R + 'cliente/agenda-importar.js', encoding='utf-8').read()
-bloco_agi = '/*AGI-INICIO*/\n' + agi + '\n/*AGI-FIM*/\n'
-if '/*AGI-INICIO*/' in s:
-    s = re.sub(r'/\*AGI-INICIO\*/.*?/\*AGI-FIM\*/\n', lambda m: bloco_agi, s, flags=re.S)
-else:
-    assert s.count('/*RC-FIM*/\n') == 1
-    s = s.replace('/*RC-FIM*/\n', '/*RC-FIM*/\n' + bloco_agi)
+# importação do Control Jus retirada (15/12): se o bloco AGI ainda estiver na fonte, sai aqui
+s = re.sub(r'/\*AGI-INICIO\*/.*?/\*AGI-FIM\*/\n', '', s, flags=re.S)
 agd = open(R + 'cliente/agenda-detalhe.js', encoding='utf-8').read()
 agd = agd + '\n' + open(R + 'cliente/prazos.js', encoding='utf-8').read()
 agd = agd + '\n' + open(R + 'cliente/repetir.js', encoding='utf-8').read()

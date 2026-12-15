@@ -38,6 +38,28 @@ function qdTrilhos(){
     });
   });
 }
+/* Celular: Iniciais e Alvarás mostram UMA coluna por vez, com a mesma fileira de abas da Agenda (classes ag-qabas/ag-qaba, estilo em agenda.js).
+   No computador a fileira fica escondida e as colunas continuam lado a lado. O que escolhe a coluna é só a classe qativa (CSS abaixo, ≤ 700 px). */
+var QD_ABA = {};
+function qdAbas(id){
+  var w = document.getElementById(id); if (!w || !w.parentNode) return;
+  var cols = Array.prototype.filter.call(w.children, function(c){ return c.classList.contains('kanban-col'); });
+  var bar = w.previousElementSibling && w.previousElementSibling.classList.contains('qd-abas') ? w.previousElementSibling : null;
+  if (!cols.length){ if (bar) bar.parentNode.removeChild(bar); return; }
+  if (!bar){ bar = document.createElement('div'); bar.className = 'ag-qabas qd-abas'; bar.id = id + 'Abas'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Colunas do quadro'); w.parentNode.insertBefore(bar, w); }
+  var chave = function(c, i){ return c.getAttribute('data-pcol') || c.getAttribute('data-kcol') || ('i' + i); };
+  var info = cols.map(function(c, i){
+    var h = c.querySelector('h4'), t = '', n = c.querySelectorAll('.kanban-card').length;
+    if (h){ var cl = h.cloneNode(true); Array.prototype.forEach.call(cl.querySelectorAll('.fv-chip,.ct-ic,svg'), function(x){ x.parentNode.removeChild(x); }); t = (cl.textContent || '').replace(/\s+/g, ' ').trim(); }
+    return { k: chave(c, i), t: t || ('Coluna ' + (i + 1)), n: n, el: c };
+  });
+  var ativa = QD_ABA[id];
+  if (!info.some(function(x){ return x.k === ativa; })) ativa = (info.filter(function(x){ return x.n; })[0] || info[0]).k;
+  QD_ABA[id] = ativa;
+  info.forEach(function(x){ x.el.classList.toggle('qativa', x.k === ativa); });
+  var h = info.map(function(x){ return '<button type="button" role="tab" class="ag-qaba' + (x.k === ativa ? ' on' : '') + '" aria-selected="' + (x.k === ativa) + '" data-qd-aba="' + escapeHtml(x.k) + '">' + escapeHtml(x.t) + ' <em>' + x.n + '</em></button>'; }).join('');
+  if (bar.getAttribute('data-h') !== h){ bar.innerHTML = h; bar.setAttribute('data-h', h); }
+}
 function qdAmploLer(){ try{ return localStorage.getItem(QD_AMPLO) === '1'; }catch(e){ return false; } }
 function qdAmploAplicar(){
   var on = qdAmploLer(); document.body.classList.toggle('q-amplo', on);
@@ -69,6 +91,9 @@ function qdCss(){
     '.kanban-card .kc-acoes>button svg{width:14px;height:14px}.kanban-card .kc-acoes .kc-mais{margin-left:auto}.kanban-card .kc-acoes .kc-mais summary{width:36px;padding:0!important;font-size:15px!important}' +
     '.kc-menu .kc-del{color:var(--danger)!important;background:rgba(217,59,59,.1)!important;border-color:rgba(217,59,59,.32)!important}' +
     '@media(min-width:1000px){.kanban-card .kc-acoes>button,.kanban-card .kc-acoes>a.q-b,.kanban-card .kc-acoes .kc-mais summary{height:28px;min-height:0!important;min-width:0!important}.kanban-card .kc-acoes .kc-mais summary{width:28px}}@media(pointer:coarse){.kanban-card .kc-acoes>button,.kanban-card .kc-acoes>a.q-b,.kanban-card .kc-acoes .kc-mais summary{height:36px}.kanban-card .kc-acoes .kc-mais summary{width:36px}}' +   /* 28 px no computador com mouse; 36 px no celular e em telas de toque */
+    /* celular: uma coluna por vez, escolhida pela fileira de abas (igual à Agenda) */
+    '@media(max-width:700px){#kanbanPeticoes,#kanbanAlvaras{overflow-x:visible;display:block}#kanbanPeticoes .kanban-col,#kanbanAlvaras .kanban-col{display:none;width:auto;max-width:none;min-width:0}#kanbanPeticoes .kanban-col.qativa,#kanbanAlvaras .kanban-col.qativa{display:flex}#kanbanPeticoes .kanban-add,#kanbanAlvaras .kanban-add{display:flex;width:auto;margin-top:10px}}' +
+    '.qd-abas:has(+ .kanban-wrap[style*="display: none"]),[data-md="resumo"] > .qd-abas,[data-md="receb"] > .qd-abas{display:none!important}' +
     /* quadros no computador */
     '@media(min-width:1000px){' +
     '.kanban-wrap{gap:10px}#kanbanPeticoes .kanban-col:not(.q-vazia),#kanbanAlvaras .kanban-col:not(.q-vazia){flex:1 1 0;min-width:236px}.kanban-wrap .kanban-col{padding:10px;gap:8px}' +
@@ -99,8 +124,9 @@ function qdCss(){
   document.head.appendChild(st);
 }
 function qdIniciar(){
-  qdCss(); qdBarra(); qdTrilhos(); qdSaudacao();
-  ['kanbanPeticoes', 'kanbanAlvaras'].forEach(function(id){ var w = document.getElementById(id); if (w && window.MutationObserver) new MutationObserver(function(){ qdTrilhos(); }).observe(w, { childList: true }); });
+  qdCss(); qdBarra(); qdTrilhos(); qdAbas('kanbanPeticoes'); qdAbas('kanbanAlvaras'); qdSaudacao();
+  ['kanbanPeticoes', 'kanbanAlvaras'].forEach(function(id){ var w = document.getElementById(id); if (w && window.MutationObserver) new MutationObserver(function(){ qdTrilhos(); qdAbas(id); }).observe(w, { childList: true }); });
+  document.addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-qd-aba]') : null; if (!b) return; var bar = b.parentNode; QD_ABA[bar.id.replace(/Abas$/, '')] = b.getAttribute('data-qd-aba'); qdAbas(bar.id.replace(/Abas$/, '')); });
   document.addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('.q-amplo-btn') : null; if (!b) return; try{ localStorage.setItem(QD_AMPLO, qdAmploLer() ? '0' : '1'); }catch(x){} qdAmploAplicar(); });
   window.addEventListener('horus-eu', qdSaudacao);
   setInterval(qdSaudacao, 30000); setTimeout(qdSaudacao, 1500); setTimeout(qdSaudacao, 4500);
