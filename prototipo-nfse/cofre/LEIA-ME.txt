@@ -1,0 +1,13 @@
+ENVIAR O CERTIFICADO AO COFRE DA CLOUDFLARE (so uma vez por certificado; o A1 vale 1 ano, entao repete na renovacao)
+
+1. Extraia este .zip numa pasta NOVA (clique direito > Extrair tudo).
+2. Copie o arquivo do certificado A1 do CNPJ (.pfx) para dentro dessa pasta.
+3. De dois cliques em ENVIAR-CERTIFICADO-AO-COFRE.
+   - Na primeira vez ele pede para instalar o Node.js (gratuito) e prepara sozinho.
+   - Digite a senha do certificado (ela nao aparece na tela).
+   - Se o navegador abrir pedindo login, entre na conta da Cloudflare e volte para a janela preta.
+4. No fim ele mostra um CODIGO (letras e numeros com tracos). Me mande SO esse codigo; ele nao e segredo.
+5. Apague o .pfx dessa pasta.
+
+NAO mande o certificado, a senha nem a pasta inteira.
+Os arquivos temporarios que o programa cria (.pem) sao apagados sozinhos no fim.

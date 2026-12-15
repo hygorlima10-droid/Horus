@@ -1040,3 +1040,10 @@ Resultado v5: o governo passou do E0207 (aceitou o CNPJ digitado) e recusou o CE
 - Erros resolvidos ao longo da Fase 2: E1229 (UTF-8), E0121 (prestador com tpEmit=1 só CNPJ), E0207 (CNPJ do tomador real), E0240 (endereço do tomador de exemplo; opcional, retirado).
 - `enviar.mjs` corta o corpo da resposta em 6000 caracteres (nota devolvida chega incompleta no relatório); na Fase 3 gravar a resposta inteira.
 - Ainda a confirmar: `cTribMun`, alíquota/Anexo IV com o contador, retenção do ISS com tomador PJ, se Morrinhos usa o Emissor Nacional em produção.
+
+## 15/12 — Fase 3 NFS-e: emissão pelo Horus (opção B: A1 no Horus)
+- Dono escolheu B (certificado A1 guardado no Horus) e pediu: tomador vindo da ficha, notas avulsas (consulta, extrajudicial, Murilo…) e, na Fase 4, uma aba única de Notas fiscais (ferramentas) vinculada a processos/clientes como as Minutas.
+- Servidor: `src/nfse/{dps,xmldsig,cofre,emitir}.js` + `src/nfse.js` (rotas `/api/nfse/status|certificado|ambiente|emitir|xml/<id>`, só proprietário). DPS copiada do protótipo (teste confere igualdade); assinatura XMLDSig por WebCrypto (digest e valor da assinatura idênticos aos do xml-crypto); cofre AES-GCM/PBKDF2 em `_nfse` (fora do backup); contador de nDPS atômico por ambiente; trava contra toque duplo; ambiente de testes por padrão e produção só com `PRODUCAO`.
+- Limite da plataforma: mTLS do Worker só por *binding* de certificado da Cloudflare (`NFSE_CERT`), então há 2 passos manuais por certificado: segredo `NFSE_CHAVE_MESTRA` e atalho `prototipo-nfse/cofre` (docs/NFSE-COFRE.md).
+- Cliente: aba Dados › "Emitir pelo Horus" (checklist, upload do .pfx, ambiente), botão na ficha do recebimento (conferência → emitir), aba **Avulsas** (nota para cliente/Murilo/digitado), nota de teste não tira o aviso, nota em produção sem "Desfazer". Endereço do tomador vai ao governo só com CEP resolvido pelo ViaCEP (IBGE) e rua+bairro; senão segue sem endereço.
+- Testes: `nfse-emissao` (unitários, 25), `notas-fiscais-permissoes` (rotas, cofre, fake governo, toque duplo), `entradas-tela` bloco 7 (telas, 390 px).

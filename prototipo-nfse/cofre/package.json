@@ -1,0 +1,7 @@
+{
+  "name": "horus-cofre-certificado",
+  "private": true,
+  "type": "module",
+  "description": "Envia o certificado A1 ao cofre da Cloudflare (mTLS), para o Horus falar com o governo. Roda no computador do dono; o certificado nao passa pelo chat.",
+  "dependencies": { "node-forge": "^1.3.1" }
+}

@@ -17,6 +17,10 @@
        { "binding": "ARQUIVOS_COPIA", "bucket_name": "horus-documentos-copia" }
        Sem o bucket criado, o deploy falha; por isso a ligação fica desligada até o bucket existir. O código já funciona com ou sem ela. */
   ],
+  /* Notas fiscais (NFS-e), emissão pelo Horus: para falar com o governo o Worker precisa apresentar o certificado A1 na conexão (mTLS).
+     Depois de enviar o certificado ao cofre da Cloudflare com o atalho de prototipo-nfse/cofre (docs/NFSE-COFRE.md), acrescente aqui, com o código que o atalho mostrou:
+       "mtls_certificates": [ { "binding": "NFSE_CERT", "certificate_id": "<código>" } ],
+     Também é preciso o segredo NFSE_CHAVE_MESTRA (painel da Cloudflare › Variables and Secrets) para guardar o certificado cifrado. Sem eles o Horus só prepara a nota. */
   "triggers": { "crons": ["0 11 * * 1", "0 13 * * *", "0 15,17,19,21 * * *"] },
   "observability": { "enabled": true }
 }

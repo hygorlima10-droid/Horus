@@ -158,6 +158,88 @@ check(await semNota() === antes - 2, 'Notas: a nota registrada também sai do al
 await page.click('#overlayNfC [data-nfa="aba"][data-k="emit"]'); await page.waitForTimeout(400);
 check(/Nota nº 15/.test(await tx('#overlayNfC')), 'Notas: aba Emitidas lista a nota nº 15');
 check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .modal'); return m.scrollWidth <= m.clientWidth + 1; }), 'Notas: a folha cabe em 390 px, sem barra de lado');
+
+// 7) Notas fiscais (fase 3): emitir pelo Horus (governo de mentira), certificado no cofre, nota avulsa, teste × produção
+{
+  const { default: forge } = await import('node-forge'); const { createServer } = await import('node:http'); const zlib = await import('node:zlib');
+  let conta = 0; const gov = createServer((rq, rs) => { let t = ''; rq.on('data', c => t += c); rq.on('end', () => { conta++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + conta + '</nNFSe></infNFSe></NFSe>';
+    rs.setHeader('content-type', 'application/json'); rs.statusCode = 201; rs.end(JSON.stringify({ chaveAcesso: 'NFS' + String(conta).padStart(50, '5'), nfseXmlGZipB64: zlib.gzipSync(Buffer.from(nfse)).toString('base64') })); }); });
+  await new Promise(ok => gov.listen(18818, '127.0.0.1', ok));
+  const kp = forge.pki.rsa.generateKeyPair(2048), ct = forge.pki.createCertificate(); ct.publicKey = kp.publicKey; ct.serialNumber = '01'; ct.validity.notBefore = new Date('2026-01-10T00:00:00Z'); ct.validity.notAfter = new Date('2027-12-10T00:00:00Z');
+  const at = [{ name: 'commonName', value: 'ADVOGADO DE TESTE ME:11222333000181' }]; ct.setSubject(at); ct.setIssuer(at); ct.sign(kp.privateKey, forge.md.sha256.create());
+  const pfx = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(kp.privateKey, [ct], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary');
+  await page.route(/viacep\.com\.br/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ logradouro: 'Rua de Teste', bairro: 'Centro', localidade: 'Morrinhos', uf: 'GO', ibge: '5213806' }) }));
+  await page.click('#overlayNfC [data-nfa="voltar"]').catch(() => {}); await page.waitForTimeout(200);
+  await page.click('#overlayNfC [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(900);
+  let d7 = await tx('#overlayNfC');
+  check(/Emitir pelo Horus/.test(d7) && /✓ Segredo de segurança/.test(d7) && /✗ Certificado A1/.test(d7) && /✓ Conexão com o governo/.test(d7), 'Emissão: aba Dados mostra o que está pronto (segredo e conexão) e o que falta (certificado)');
+  check(/Testes \(a nota não vale\)/.test(d7) && await page.evaluate(() => document.querySelector('#overlayNfC [data-nfa="amb2"]').classList.contains('active')), 'Emissão: o ambiente começa em TESTES');
+  await page.click('#overlayNfC [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
+  await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(500);
+  check(!(await vis('#overlayNfC [data-nfa="emitirconf"]')) && /falta enviar o certificado A1/.test(await tx('#overlayNfC')), 'Emissão: sem certificado a ficha não oferece emitir e explica o que falta');
+  await page.click('#overlayNfC [data-nfa="voltar"]'); await page.click('#overlayNfC [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(400);
+  await page.setInputFiles('#nfx_pfx', { name: 'certificado.pfx', mimeType: 'application/x-pkcs12', buffer: pfx }); await page.fill('#nfx_senha', 'errada');
+  await page.click('#overlayNfC [data-nfa="certenviar"]'); await page.waitForTimeout(1500);
+  check(/Senha do certificado errada/.test(await tx('#overlayNfC')), 'Emissão: senha errada é recusada com texto simples');
+  await page.setInputFiles('#nfx_pfx', { name: 'certificado.pfx', mimeType: 'application/x-pkcs12', buffer: pfx }); await page.fill('#nfx_senha', 'senha-falsa');
+  await page.click('#overlayNfC [data-nfa="certenviar"]'); await page.waitForTimeout(1800);
+  d7 = await tx('#overlayNfC');
+  check(/✓ Certificado A1/.test(d7) && /ADVOGADO DE TESTE ME/.test(d7) && /11222333000181/.test(d7) && !(await vis('#nfx_senha')), 'Emissão: certificado guardado; mostra titular e CNPJ e some o campo da senha');
+  check(!d7.includes('senha-falsa') && !(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Emissão: a senha não fica na página');
+  // recebimento: emitir de teste
+  await page.click('#overlayNfC [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
+  const pend0 = await semNota();
+  await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(600);
+  check(await vis('#overlayNfC [data-nfa="emitirconf"]') && /\(teste\)/.test(await tx('#overlayNfC [data-nfa="emitirconf"]')), 'Emissão: com tudo pronto a ficha oferece "Emitir pelo Horus (teste)"');
+  await page.click('#overlayNfC [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
+  if (/Falta o CPF ou CNPJ do tomador/.test(await tx('#overlayNfC'))) {   // o tomador deste recebimento não tem CPF no cadastro: o botão de emitir fica travado até editar
+    check(await page.evaluate(() => document.querySelector('#overlayNfC [data-nfa="emitirok"]').disabled), 'Emissão: sem CPF/CNPJ do tomador o botão de emitir fica travado');
+    await page.click('#overlayNfC .pb-aviso [data-nfa="editar"]'); await page.waitForTimeout(300); await page.fill('#nfe_doc', '52998224725'); await page.click('#overlayNfC [data-nfa="editsalvar"]'); await page.waitForTimeout(900);
+    await page.click('#overlayNfC [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
+  }
+  const cf = await tx('#overlayNfC');
+  check(/conferir e emitir/i.test(cf) && /TESTES/.test(cf) && /Morrinhos/.test(cf) && await vis('#overlayNfC [data-nfa="emitirok"]'), 'Emissão: tela de conferência mostra TESTES, prestador, tomador, serviço e valor');
+  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  const aposT = await tx('#overlayNfC');
+  check(/nota de TESTE \(nº 1, não vale\)/i.test(aposT) && /continua .sem nota./.test(aposT), 'Emissão: nota de teste nº 1 emitida e o recebimento continua "sem nota"');
+  await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
+  check(await semNota() === pend0, 'Emissão: nota de teste não tira o recebimento do alerta (' + await semNota() + ' sem nota)');
+  // avulsa
+  await page.click('#overlayNfC [data-nfa="aba"][data-k="av"]'); await page.waitForTimeout(300);
+  check(/Nenhuma nota avulsa/.test(await tx('#overlayNfC')) && await vis('#overlayNfC [data-nfa="avnova"]'), 'Avulsa: aba Avulsas começa vazia com o botão "Nova nota avulsa"');
+  await page.click('#overlayNfC [data-nfa="avnova"]'); await page.waitForTimeout(400);
+  await page.selectOption('#nfv_cli', 'murilo'); await page.waitForTimeout(300);
+  check(await page.inputValue('#nfv_nome') === 'Escritório de Teste Ltda' && await page.inputValue('#nfv_doc') !== '', 'Avulsa: escolher "Murilo" preenche o tomador com o cadastro das notas');
+  await page.fill('#nfv_doc', '123'); await page.fill('#nfv_val', '350,00'); await page.fill('#nfv_desc', 'Consulta jurídica');
+  await page.click('#overlayNfC [data-nfa="avconf"]'); await page.waitForTimeout(300);
+  check(/CPF tem 11 números|CNPJ, 14/.test(await tx('#nfv_msg')), 'Avulsa: documento incompleto é recusado antes de emitir');
+  await page.fill('#nfv_doc', '11444777000161'); await page.dispatchEvent('#nfv_doc', 'input');
+  await page.click('#overlayNfC [data-nfa="avconf"]'); await page.waitForTimeout(500);
+  check(/conferir e emitir/i.test(await tx('#overlayNfC')) && /Consulta jurídica/.test(await tx('#overlayNfC')) && /350,00/.test(await tx('#overlayNfC')), 'Avulsa: conferência mostra serviço e valor');
+  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  check(/nota de teste emitida/i.test(await tx('#overlayNfC')), 'Avulsa: nota de teste emitida');
+  await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
+  check(/TESTE nº 2/.test(await tx('#overlayNfC')), 'Avulsa: aparece na lista de Avulsas como TESTE nº 2');
+  // produção
+  await page.click('#overlayNfC [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(500);
+  await page.click('#overlayNfC [data-nfa="amb1"]'); await page.waitForTimeout(300);
+  check(/digite PRODUCAO/.test(await tx('#overlayNfC')), 'Produção: pede para digitar PRODUCAO');
+  await page.fill('#nfx_conf', 'errado'); await page.click('#overlayNfC [data-nfa="amb1ok"]'); await page.waitForTimeout(800);
+  check(/PRODUCAO/.test(await tx('#overlayNfC')) && await page.evaluate(() => document.querySelector('#overlayNfC [data-nfa="amb2"]').classList.contains('active')), 'Produção: confirmação errada não muda nada');
+  await page.fill('#nfx_conf', 'PRODUCAO'); await page.click('#overlayNfC [data-nfa="amb1ok"]'); await page.waitForTimeout(1200);
+  check(await page.evaluate(() => document.querySelector('#overlayNfC [data-nfa="amb1"]').classList.contains('active')), 'Produção: com a confirmação certa o ambiente passa a "Valendo de verdade"');
+  await page.click('#overlayNfC [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
+  await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(500);
+  await page.click('#overlayNfC [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
+  check(/VALE DE VERDADE/.test(await tx('#overlayNfC')) && /Emitir a nota que vale/.test(await tx('#overlayNfC')), 'Produção: a conferência avisa em vermelho que a nota vale');
+  await page.click('#overlayNfC [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
+  const aposP = await tx('#overlayNfC');
+  check(/nota emitida/i.test(aposP) && /Número da NFS-e\s*3/.test(aposP) && await vis('#overlayNfC [data-nfa="zap"]') && await vis('#overlayNfC [data-nfa="xml"]') && !(await vis('#overlayNfC [data-nfa="desfazer"]')), 'Produção: nota nº 3 emitida; oferece WhatsApp, e-mail e XML; sem "Desfazer"');
+  await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
+  check(await semNota() === pend0 - 1, 'Produção: a nota que vale tira o recebimento do alerta (' + await semNota() + ' sem nota)');
+  check(await page.evaluate(() => { const m = document.querySelector('#overlayNf .modal'); return m.scrollWidth <= m.clientWidth + 1; }), 'Emissão: a folha continua cabendo em 390 px');
+  await new Promise(ok => gov.close(ok));
+}
 await fecha();
 check(erros.length === 0, 'sem erros de script' + (erros.length ? ': ' + erros.join(' | ') : ''));
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);
