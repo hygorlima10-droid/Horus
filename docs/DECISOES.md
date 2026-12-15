@@ -1068,3 +1068,8 @@ Resultado v5: o governo passou do E0207 (aceitou o CNPJ digitado) e recusou o CE
 ## 2026-12-15 — NFS-e: nota de teste nº 2 autorizada; botão "Baixar o XML" no celular
 - 1ª nota de teste real do Sefin (ambiente 2): HTTP 201, cStat 100, nNFSe 2, XML conferido (emitente, tomador, serviço 171401, valor 1500,00, Simples Nacional, assinaturas da DPS e da NFS-e presentes). Pontos a confirmar com o contador: pTotTribSN 4,50 e tpRetISSQN 1 (ISS não retido).
 - `cliente/notas-fiscais.js` `nfBaixarXml`: busca o XML com fetch e entrega como arquivo (folha de compartilhar no celular; download por link no computador). Antes `window.open` do anexo ficava em branco no iPhone. Teste: `test/entradas-tela.test.mjs` bloco 7 (download nfse-3.xml).
+
+## 15/12 ESTUDO ISS (retenção) + ESBOÇO DA FASE 4 DAS NOTAS FISCAIS (só documentos; nenhum código mexido)
+- Pedido do dono: estudo sobre retenção do ISS na advocacia (federal + Código Tributário de Morrinhos) e esboço com prints da aba única "Notas fiscais" em Ferramentas.
+- `docs/ESTUDO-ISS-RETENCAO.md`: pela LC 116 art. 6º §2º II a advocacia (17.14) não tem retenção obrigatória; LC 123 art. 21 §4º confirma que o ISS do Simples só é retido respeitando o art. 3º; texto de Morrinhos NÃO lido (pedir PDF/contador). Padrão no Horus: "ISS retido? Não".
+- Esboços (dados fictícios): `docs/esboco-notas-fiscais-celular-1.png`, `-celular-2.png`, `-computador.png`. Proposta: item "Notas fiscais" no grupo Ferramentas; sub-abas Sem nota / Emitidas / Arquivadas (avulsas e dispensadas) / Dados; ficha do cliente ganha aba "Notas fiscais"; Entradas só mostra o estado da nota (Emitir/Ver) sem sub-aba. Aguardando aprovação do dono antes de implementar.
