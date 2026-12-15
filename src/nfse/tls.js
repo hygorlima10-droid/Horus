@@ -24,7 +24,7 @@ const ASSIN = {   // assinaturas aceitas (TLS 1.2, certificado RSA)
   0x0401: { n: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, 0x0501: { n: 'RSASSA-PKCS1-v1_5', hash: 'SHA-384' }, 0x0601: { n: 'RSASSA-PKCS1-v1_5', hash: 'SHA-512' },
   0x0804: { n: 'RSA-PSS', hash: 'SHA-256', sal: 32 }, 0x0805: { n: 'RSA-PSS', hash: 'SHA-384', sal: 48 }, 0x0806: { n: 'RSA-PSS', hash: 'SHA-512', sal: 64 },
 };
-const ALERTAS = { 40: 'o servidor não aceitou a forma de conversa (handshake_failure)', 42: 'o servidor não aceitou o certificado (bad_certificate)', 43: 'certificado não suportado', 44: 'certificado revogado', 45: 'certificado vencido', 46: 'certificado inválido', 48: 'o servidor não reconhece quem emitiu o certificado (unknown_ca)', 49: 'acesso negado (access_denied)', 70: 'versão do TLS não aceita (protocol_version)', 71: 'segurança insuficiente (insufficient_security)', 116: 'o servidor exige certificado de cliente (certificate_required)' };
+const ALERTAS = { 40: 'o servidor não aceitou a forma de conversa (handshake_failure)', 42: 'o servidor não aceitou o certificado (bad_certificate)', 43: 'certificado não suportado', 44: 'certificado revogado', 45: 'certificado vencido', 46: 'certificado inválido', 48: 'o servidor não reconhece quem emitiu o certificado (unknown_ca)', 49: 'acesso negado (access_denied)', 70: 'versão do TLS não aceita (protocol_version)', 71: 'segurança insuficiente (insufficient_security)', 100: 'o servidor recusou renegociar (no_renegotiation)', 116: 'o servidor exige certificado de cliente (certificate_required)' };
 const falha = (m) => Object.assign(new Error(m), { tls: true });
 
 const comTempo = (p, ms, msg) => new Promise((res, rej) => { const t = setTimeout(() => rej(falha(msg)), ms); p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
@@ -103,17 +103,21 @@ async function conferirServidor(ders, host, { agora, pinGet, pinSet }) {
 
 /* ---------- a conversa ---------- */
 async function apertoDeMao(socket, host, cl, op) {
-  const ch = canal(socket, op.tempoMs || 30000), hs = [], marca = (t) => { if (op.passos && op.passos.length < 40) op.passos.push(t); };
-  const enviarReg = (tipo, dado) => ch.escrever(cat(Uint8Array.of(tipo, 3, 3), v16(dado)));
+  const ch = canal(socket, op.tempoMs || 30000), marca = (t) => { if (op.passos && op.passos.length < 60) op.passos.push(t); };
   const msg = (tipo, corpo) => cat(Uint8Array.of(tipo), v24(corpo));
-  const est = { cifra: null, seqR: 0, seqE: 0 };   // estado dos registros cifrados
-  let hsbuf = new Uint8Array(0);
-
+  /* estado dos registros: r = como decifrar o que chega; e = como cifrar o que sai; vC/vS = "verify_data" do último aperto de mão (para renegociar) */
+  const est = { r: null, e: null, seqR: 0, seqE: 0, vC: null, vS: null, renego: false };
+  const adiado = [];   // dados da resposta que chegaram no meio de uma renegociação
+  let hs = [], hsbuf = new Uint8Array(0), folha = null, folhaDer = null;
+  const enviarReg = async (tipo, dado) => {
+    const corpo = est.e ? await aead(est.e.chaveC, est.e.ivC, est.seqE++, tipo, dado, false) : dado;
+    await ch.escrever(cat(Uint8Array.of(tipo, 3, 3), v16(corpo)));
+  };
   const lerRegistro = async () => {
     const cab = await ch.exatos(5), tipo = cab[0], n = (cab[3] << 8) | cab[4];
     if (n > 18432) throw falha('Registro grande demais.');
     let d = await ch.exatos(n);
-    if (est.cifra && tipo !== 20) { d = await aead(est.cifra.chaveS, est.cifra.ivS, est.seqR++, tipo, d, true); }
+    if (est.r) { d = await aead(est.r.chaveS, est.r.ivS, est.seqR++, tipo, d, true); }
     return { tipo, d };
   };
   const alerta = (d) => falha('O governo encerrou a conversa: ' + (ALERTAS[d[1]] || 'alerta ' + d[1]) + '.');
@@ -122,111 +126,131 @@ async function apertoDeMao(socket, host, cl, op) {
       if (hsbuf.length >= 4) { const n = (hsbuf[1] << 16) | (hsbuf[2] << 8) | hsbuf[3]; if (hsbuf.length >= 4 + n) { const raw = hsbuf.slice(0, 4 + n); hsbuf = hsbuf.slice(4 + n); return { tipo: raw[0], corpo: raw.slice(4), raw }; } }
       const r = await lerRegistro();
       if (r.tipo === 21) throw alerta(r.d);
+      if (r.tipo === 23 && est.renego) { adiado.push(r.d); continue; }
       if (r.tipo !== 22) throw falha('Resposta inesperada do governo durante a conexão.');
       hsbuf = cat(hsbuf, r.d);
     }
   };
-
-  /* ClientHello */
-  const cr = crypto.getRandomValues(new Uint8Array(32));
   const ext = (t, d) => cat(u16(t), v16(d));
-  const sniHost = te.encode(host);
-  const exts = cat(
-    ext(0x0000, v16(cat(Uint8Array.of(0), v16(sniHost)))),
-    ext(0x000a, v16(u16(0x0017))), ext(0x000b, v8(Uint8Array.of(0))),
-    ext(0x000d, v16(cat(...Object.keys(ASSIN).map((k) => u16(Number(k)))))),
-    ext(0xff01, v8(new Uint8Array(0))));
-  const hello = msg(1, cat(Uint8Array.of(3, 3), cr, Uint8Array.of(0), v16(cat(...Object.keys(SUITES).map((k) => u16(Number(k))))), Uint8Array.of(1, 0), v16(exts)));
-  hs.push(hello);
-  await ch.escrever(cat(Uint8Array.of(22, 3, 1), v16(hello)));
-  marca('ClientHello enviado');
 
-  /* ServerHello ... ServerHelloDone */
-  let sr, suite, ders = [], ske = null, pedido = null;
-  while (true) {
-    const m = await lerMsg();
-    if (m.tipo === 14) { hs.push(m.raw); break; }
-    hs.push(m.raw);
-    if (m.tipo === 2) {
-      const c = m.corpo; if (c[0] !== 3 || c[1] !== 3) throw falha('O governo não aceitou TLS 1.2 (respondeu outra versão).');
-      sr = c.slice(2, 34); const sl = c[34], p = 35 + sl; suite = (c[p] << 8) | c[p + 1];
-      if (!SUITES[suite]) throw falha('O governo escolheu uma forma de criptografia que o Horus não conhece (0x' + suite.toString(16) + ').');
-    } else if (m.tipo === 11) {
-      const c = m.corpo; let p = 3; while (p < c.length) { const n = (c[p] << 16) | (c[p + 1] << 8) | c[p + 2]; ders.push(c.slice(p + 3, p + 3 + n)); p += 3 + n; }
-    } else if (m.tipo === 12) { ske = m.corpo; }
-    else if (m.tipo === 13) {
-      const c = m.corpo, nt = c[0]; let p = 1 + nt; const ns = (c[p] << 8) | c[p + 1]; p += 2; const algs = [];
-      for (let i = 0; i < ns; i += 2) algs.push((c[p + i] << 8) | c[p + i + 1]);
-      pedido = { algs };
+  /* Um aperto de mão completo. O servidor do governo não pede o certificado de cliente no primeiro: manda um "HelloRequest" depois de receber o
+     pedido e exige uma segunda conversa (renegociação) já cifrada, agora com o certificado. As duas usam este mesmo trecho. */
+  const negociar = async (renego) => {
+    est.renego = renego; hs = []; hsbuf = new Uint8Array(0);
+    const tag = renego ? 'renegociação: ' : '';
+    const cr = crypto.getRandomValues(new Uint8Array(32));
+    const sniHost = te.encode(host);
+    const exts = cat(
+      ext(0x0000, v16(cat(Uint8Array.of(0), v16(sniHost)))),
+      ext(0x000a, v16(u16(0x0017))), ext(0x000b, v8(Uint8Array.of(0))),
+      ext(0x000d, v16(cat(...Object.keys(ASSIN).map((k) => u16(Number(k)))))),
+      ext(0xff01, v8(renego ? est.vC : new Uint8Array(0))));
+    const hello = msg(1, cat(Uint8Array.of(3, 3), cr, Uint8Array.of(0), v16(cat(...Object.keys(SUITES).map((k) => u16(Number(k))))), Uint8Array.of(1, 0), v16(exts)));
+    hs.push(hello);
+    if (renego) await enviarReg(22, hello); else await ch.escrever(cat(Uint8Array.of(22, 3, 1), v16(hello)));
+    marca(tag + 'ClientHello enviado');
+
+    /* ServerHello ... ServerHelloDone */
+    let sr, suite, ders = [], ske = null, pedido = null, seguro = null;
+    while (true) {
+      const m = await lerMsg();
+      if (m.tipo === 14) { hs.push(m.raw); break; }
+      hs.push(m.raw);
+      if (m.tipo === 2) {
+        const c = m.corpo; if (c[0] !== 3 || c[1] !== 3) throw falha('O governo não aceitou TLS 1.2 (respondeu outra versão).');
+        sr = c.slice(2, 34); const sl = c[34], p = 35 + sl; suite = (c[p] << 8) | c[p + 1];
+        if (!SUITES[suite]) throw falha('O governo escolheu uma forma de criptografia que o Horus não conhece (0x' + suite.toString(16) + ').');
+        if (c.length > p + 5) {   // extensões do ServerHello: só interessa a da renegociação segura
+          let q = p + 5; const fimE = Math.min(c.length, q + ((c[p + 3] << 8) | c[p + 4]));
+          while (q + 4 <= fimE) { const t = (c[q] << 8) | c[q + 1], n = (c[q + 2] << 8) | c[q + 3]; if (t === 0xff01) seguro = c.slice(q + 5, q + 4 + n); q += 4 + n; }
+        }
+      } else if (m.tipo === 11) {
+        const c = m.corpo; let p = 3; while (p < c.length) { const n = (c[p] << 16) | (c[p + 1] << 8) | c[p + 2]; ders.push(c.slice(p + 3, p + 3 + n)); p += 3 + n; }
+      } else if (m.tipo === 12) { ske = m.corpo; }
+      else if (m.tipo === 13) {
+        const c = m.corpo, nt = c[0]; let p = 1 + nt; const ns = (c[p] << 8) | c[p + 1]; p += 2; const algs = [];
+        for (let i = 0; i < ns; i += 2) algs.push((c[p + i] << 8) | c[p + i + 1]);
+        pedido = { algs };
+      }
     }
-  }
-  marca('ServerHelloDone (cifra 0x' + suite.toString(16) + ', ' + ders.length + ' certificados, pedido de certificado: ' + (pedido ? 'sim, algs ' + pedido.algs.map((a) => a.toString(16)).join('/') : 'NÃO') + ')');
-  if (!sr || !ske) throw falha('A conversa com o governo veio incompleta.');
-  const folha = await conferirServidor(ders, host, op);
-  marca('certificado do servidor conferido');
+    marca(tag + 'ServerHelloDone (cifra 0x' + suite.toString(16) + ', ' + ders.length + ' certificados, pedido de certificado: ' + (pedido ? 'sim, algs ' + pedido.algs.map((a) => a.toString(16)).join('/') : 'NÃO') + ')');
+    if (!sr || !ske || !ders.length) throw falha('A conversa com o governo veio incompleta.');
+    if (renego) {
+      if (!seguro || hex(seguro) !== hex(cat(est.vC, est.vS))) throw falha('O governo não confirmou a renegociação segura. Por segurança, parei.');
+      if (hex(ders[0]) !== hex(folhaDer)) throw falha('O governo trocou de certificado no meio da conversa. Por segurança, parei.');
+    } else {
+      folha = await conferirServidor(ders, host, op); folhaDer = ders[0];
+    }
+    marca(tag + 'certificado do servidor conferido');
 
-  /* ServerKeyExchange: curva, ponto do servidor e assinatura (confere que quem tem a chave do certificado participou) */
-  if (ske[0] !== 3 || ((ske[1] << 8) | ske[2]) !== 0x0017) throw falha('O governo usou uma curva que o Horus não conhece.');
-  const pn = ske[3], ponto = ske.slice(4, 4 + pn), cabParams = ske.slice(0, 4 + pn);
-  const alg = (ske[4 + pn] << 8) | ske[5 + pn], sa = ASSIN[alg];
-  if (!sa) throw falha('O governo usou um tipo de assinatura que o Horus não conhece (0x' + alg.toString(16) + ').');
-  const sn = (ske[6 + pn] << 8) | ske[7 + pn], assinatura = ske.slice(8 + pn, 8 + pn + sn);
-  const spki = deBin(forge.asn1.toDer(forge.pki.publicKeyToAsn1(folha.publicKey)).getBytes());
-  const kPub = await crypto.subtle.importKey('spki', spki, { name: sa.n, hash: sa.hash }, false, ['verify']);
-  const okAss = await crypto.subtle.verify(sa.sal ? { name: sa.n, saltLength: sa.sal } : sa.n, kPub, assinatura, cat(cr, sr, cabParams));
-  if (!okAss) throw falha('A assinatura do governo na troca de chaves não confere. Por segurança, não enviei nada.');
+    /* ServerKeyExchange: curva, ponto do servidor e assinatura (confere que quem tem a chave do certificado participou) */
+    if (ske[0] !== 3 || ((ske[1] << 8) | ske[2]) !== 0x0017) throw falha('O governo usou uma curva que o Horus não conhece.');
+    const pn = ske[3], ponto = ske.slice(4, 4 + pn), cabParams = ske.slice(0, 4 + pn);
+    const alg = (ske[4 + pn] << 8) | ske[5 + pn], sa = ASSIN[alg];
+    if (!sa) throw falha('O governo usou um tipo de assinatura que o Horus não conhece (0x' + alg.toString(16) + ').');
+    const sn = (ske[6 + pn] << 8) | ske[7 + pn], assinatura = ske.slice(8 + pn, 8 + pn + sn);
+    const spki = deBin(forge.asn1.toDer(forge.pki.publicKeyToAsn1(folha.publicKey)).getBytes());
+    const kPub = await crypto.subtle.importKey('spki', spki, { name: sa.n, hash: sa.hash }, false, ['verify']);
+    const okAss = await crypto.subtle.verify(sa.sal ? { name: sa.n, saltLength: sa.sal } : sa.n, kPub, assinatura, cat(cr, sr, cabParams));
+    if (!okAss) throw falha('A assinatura do governo na troca de chaves não confere. Por segurança, não enviei nada.');
 
-  /* chaves */
-  const par = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const meuPonto = new Uint8Array(await crypto.subtle.exportKey('raw', par.publicKey));
-  const dele = await crypto.subtle.importKey('raw', ponto, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-  const pms = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: dele }, par.privateKey, 256));
-  const S = SUITES[suite];
-  const mestre = await prf(S.hash, pms, 'master secret', cat(cr, sr), 48);
-  const bloco = await prf(S.hash, mestre, 'key expansion', cat(sr, cr), 2 * S.chave + 8);
-  const cifra = { chaveC: bloco.slice(0, S.chave), chaveS: bloco.slice(S.chave, 2 * S.chave), ivC: bloco.slice(2 * S.chave, 2 * S.chave + 4), ivS: bloco.slice(2 * S.chave + 4, 2 * S.chave + 8) };
+    /* chaves */
+    const par = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const meuPonto = new Uint8Array(await crypto.subtle.exportKey('raw', par.publicKey));
+    const dele = await crypto.subtle.importKey('raw', ponto, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const pms = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: dele }, par.privateKey, 256));
+    const S = SUITES[suite];
+    const mestre = await prf(S.hash, pms, 'master secret', cat(cr, sr), 48);
+    const bloco = await prf(S.hash, mestre, 'key expansion', cat(sr, cr), 2 * S.chave + 8);
+    const cifra = { chaveC: bloco.slice(0, S.chave), chaveS: bloco.slice(S.chave, 2 * S.chave), ivC: bloco.slice(2 * S.chave, 2 * S.chave + 4), ivS: bloco.slice(2 * S.chave + 4, 2 * S.chave + 8) };
 
-  /* Certificate (se o servidor pediu) + ClientKeyExchange + CertificateVerify */
-  const saida = [];
-  let assinouComCertificado = false;
-  if (pedido) {
-    if (!cl || !cl.certDer || !cl.pkcs8) throw falha('O governo pediu o certificado, mas ele não foi informado.');
-    const mCert = msg(11, v24(v24(cl.certDer))); hs.push(mCert); saida.push(mCert);
-    assinouComCertificado = true;
-  }
-  const mCke = msg(16, v8(meuPonto)); hs.push(mCke); saida.push(mCke);
-  if (assinouComCertificado) {
-    const escolha = [0x0401, 0x0501, 0x0601, 0x0804, 0x0805, 0x0806].find((a) => pedido.algs.includes(a));
-    if (!escolha) throw falha('O governo pediu um tipo de assinatura de certificado que o Horus não conhece.');
-    const a = ASSIN[escolha];
-    const k = await crypto.subtle.importKey('pkcs8', cl.pkcs8, { name: a.n, hash: a.hash }, false, ['sign']);
-    const sig = new Uint8Array(await crypto.subtle.sign(a.sal ? { name: a.n, saltLength: a.sal } : a.n, k, cat(...hs)));
-    const mCv = msg(15, cat(u16(escolha), v16(sig))); hs.push(mCv); saida.push(mCv);
-  }
-  await enviarReg(22, cat(...saida));
-  marca('certificado de cliente' + (assinouComCertificado ? ' e prova' : ' NÃO') + ' enviados');
-  await ch.escrever(cat(Uint8Array.of(20, 3, 3), v16(Uint8Array.of(1))));   // ChangeCipherSpec
+    /* Certificate (se o servidor pediu) + ClientKeyExchange + CertificateVerify */
+    const saida = [];
+    let assinouComCertificado = false;
+    if (pedido) {
+      if (!cl || !cl.certDer || !cl.pkcs8) throw falha('O governo pediu o certificado, mas ele não foi informado.');
+      const mCert = msg(11, v24(v24(cl.certDer))); hs.push(mCert); saida.push(mCert);
+      assinouComCertificado = true;
+    }
+    const mCke = msg(16, v8(meuPonto)); hs.push(mCke); saida.push(mCke);
+    if (assinouComCertificado) {
+      const escolha = [0x0401, 0x0501, 0x0601, 0x0804, 0x0805, 0x0806].find((a) => pedido.algs.includes(a));
+      if (!escolha) throw falha('O governo pediu um tipo de assinatura de certificado que o Horus não conhece.');
+      const a = ASSIN[escolha];
+      const k = await crypto.subtle.importKey('pkcs8', cl.pkcs8, { name: a.n, hash: a.hash }, false, ['sign']);
+      const sig = new Uint8Array(await crypto.subtle.sign(a.sal ? { name: a.n, saltLength: a.sal } : a.n, k, cat(...hs)));
+      const mCv = msg(15, cat(u16(escolha), v16(sig))); hs.push(mCv); saida.push(mCv);
+    }
+    await enviarReg(22, cat(...saida));
+    marca(tag + 'certificado de cliente' + (assinouComCertificado ? ' e prova' : ' NÃO') + ' enviados');
+    await enviarReg(20, Uint8Array.of(1));   // ChangeCipherSpec (na renegociação também vai cifrado, com as chaves antigas)
+    est.e = cifra; est.seqE = 0;
 
-  /* Finished (cifrado) */
-  const meuFim = (await prf(S.hash, mestre, 'client finished', await digest(S.hash, cat(...hs)), 12));
-  const mFim = msg(20, meuFim);
-  await enviarReg(22, await aead(cifra.chaveC, cifra.ivC, est.seqE++, 22, mFim, false));
-  hs.push(mFim); marca('Finished enviado');
+    /* Finished (cifrado com as chaves novas) */
+    const meuFim = (await prf(S.hash, mestre, 'client finished', await digest(S.hash, cat(...hs)), 12));
+    const mFim = msg(20, meuFim);
+    await enviarReg(22, mFim);
+    hs.push(mFim); marca(tag + 'Finished enviado');
 
-  /* o servidor responde ChangeCipherSpec + Finished */
-  const esperado = await prf(S.hash, mestre, 'server finished', await digest(S.hash, cat(...hs)), 12);
-  while (true) {
-    const r = await lerRegistro();
-    if (r.tipo === 21) throw alerta(r.d);
-    if (r.tipo === 20) { est.cifra = cifra; est.seqR = 0; marca('ChangeCipherSpec do servidor'); break; }
-    throw falha('Resposta inesperada do governo (esperava a confirmação da conexão).');
-  }
-  const f = await lerMsg();
-  if (f.tipo !== 20 || f.corpo.length !== 12 || hex(f.corpo) !== hex(esperado)) throw falha('A confirmação final do governo não confere. Por segurança, parei.');
-  marca('Finished do servidor conferido');
+    /* o servidor responde ChangeCipherSpec + Finished */
+    const esperado = await prf(S.hash, mestre, 'server finished', await digest(S.hash, cat(...hs)), 12);
+    while (true) {
+      const r = await lerRegistro();
+      if (r.tipo === 21) throw alerta(r.d);
+      if (r.tipo === 20) { est.r = cifra; est.seqR = 0; marca(tag + 'ChangeCipherSpec do servidor'); break; }
+      if (r.tipo === 23 && renego) { adiado.push(r.d); continue; }
+      throw falha('Resposta inesperada do governo (esperava a confirmação da conexão).');
+    }
+    const f = await lerMsg();
+    if (f.tipo !== 20 || f.corpo.length !== 12 || hex(f.corpo) !== hex(esperado)) throw falha('A confirmação final do governo não confere. Por segurança, parei.');
+    est.vC = meuFim; est.vS = f.corpo; est.renego = false;
+    marca(tag + 'Finished do servidor conferido');
+  };
+
+  await negociar(false);
 
   return {
-    async enviar(dado) { marca('enviando a requisição (' + dado.length + ' bytes)'); for (let i = 0; i < dado.length || i === 0; i += 16000) { await enviarReg(23, await aead(cifra.chaveC, cifra.ivC, est.seqE++, 23, dado.slice(i, i + 16000), false)); } },
+    async enviar(dado) { marca('enviando a requisição (' + dado.length + ' bytes)'); for (let i = 0; i < dado.length || i === 0; i += 16000) { await enviarReg(23, dado.slice(i, i + 16000)); } },
     async receber() {
       const partes = [];
       try {
@@ -234,6 +258,7 @@ async function apertoDeMao(socket, host, cl, op) {
           const r = await lerRegistro();
           marca('registro tipo ' + r.tipo + (r.tipo === 22 ? '/msg ' + r.d[0] : r.tipo === 21 ? '/alerta ' + r.d[1] : '') + ' (' + r.d.length + ' bytes)');
           if (r.tipo === 23) partes.push(r.d);
+          else if (r.tipo === 22 && r.d[0] === 0) { await negociar(true); partes.push(...adiado.splice(0)); }   // HelloRequest: o governo quer o certificado de cliente agora
           else if (r.tipo === 21) { if (r.d[1] === 0 || r.d[0] === 1) break; throw alerta(r.d); }
           if (op.completo && op.completo(cat(...partes))) break;
         }

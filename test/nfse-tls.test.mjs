@@ -91,5 +91,32 @@ const abrir3 = async () => { const s = net.connect(mudo.address().port, '127.0.0
 m = await erroDe(() => postHttps('https://localhost/x', { ...init, body: '{}' }, { pkcs8, certDer: cli.der }, { ...op, abrirSocket: abrir3, tempoMs: 1500, pinGet: async () => null }));
 check(/demorou demais/.test(m) && /passos:.*Finished do servidor conferido.*enviando a requisição/.test(m), 'silêncio do servidor: erro claro com os passos (' + m.slice(m.indexOf('[passos')).slice(0, 160) + ')');
 mudo.close();
+console.log('\n— servidor que pede o certificado SÓ DEPOIS do pedido (renegociação, como o do governo)');
+let recReneg = null;
+const reneg = tls.createServer({ key: srv.chave, cert: srv.pem, requestCert: false, minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2', ciphers: 'ECDHE-RSA-AES128-GCM-SHA256' }, (s) => {
+  let dados = Buffer.alloc(0), feito = false;
+  s.on('data', (d) => {
+    dados = Buffer.concat([dados, d]);
+    const i = dados.indexOf('\r\n\r\n'); if (i < 0 || feito) return;
+    const m = /content-length: (\d+)/i.exec(dados.slice(0, i).toString()), n = m ? Number(m[1]) : 0;
+    if (dados.length < i + 4 + n) return;
+    feito = true;
+    s.renegotiate({ requestCert: true, rejectUnauthorized: false }, (err) => {
+      if (err) { s.destroy(); return; }
+      const pc = s.getPeerCertificate(); recReneg = { cert: pc && pc.raw ? Uint8Array.from(pc.raw) : null, corpo: dados.slice(i + 4).toString('utf8') };
+      const t = '{"chaveAcesso":"NFS-RENEG"}';
+      s.end('HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: ' + t.length + '\r\nConnection: close\r\n\r\n' + t);
+    });
+  });
+  s.on('error', () => {});
+});
+reneg.listen(0, '127.0.0.1'); await once(reneg, 'listening');
+const abrir4 = async () => { const s = net.connect(reneg.address().port, '127.0.0.1'); await once(s, 'connect'); return { readable: Readable.toWeb(s), writable: Writable.toWeb(s), close() { s.destroy(); } }; };
+const corpoR = JSON.stringify({ dpsXmlGZipB64: 'BBBB' + 'y'.repeat(5000) });
+r = await postHttps('https://localhost/SefinNacional/nfse', { ...init, body: corpoR }, { pkcs8, certDer: cli.der }, { ...op, abrirSocket: abrir4, pinGet: async () => null });
+check(r.status === 201 && /NFS-RENEG/.test(await r.text()), 'resposta 201 depois da renegociação');
+check(recReneg && recReneg.cert && Buffer.from(recReneg.cert).equals(Buffer.from(cli.der)), 'o servidor recebeu o certificado do cliente na renegociação');
+check(recReneg && recReneg.corpo === corpoR, 'o pedido enviado antes da renegociação chegou inteiro');
+reneg.close();
 servidor.close();
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);
