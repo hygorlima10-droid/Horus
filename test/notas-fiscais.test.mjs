@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const ql = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8');
 const src = readFileSync(new URL('../cliente/notas-fiscais.js', import.meta.url), 'utf8');
-const N = new Function(ql + ';' + src + ';return { nfAliqIV, nfHash, nfRkSistema, nfRkReceita, nfDocId, nfChaveOk, nfChaveMascara, nfDescricao, nfTextoEnvio, nfTomadorDe, nfMotivoRotulo, nfDataBr, NF_COD_ADVOCACIA, NF_IBGE };')();
+const N = new Function(ql + ';' + src + ';return { nfAliqIV, nfHash, nfRkSistema, nfRkReceita, nfDocId, nfChaveOk, nfChaveMascara, nfDescricao, nfTextoEnvio, nfTomadorDe, nfMotivoRotulo, nfDataBr, nfMesclarTomador, nfCepMascara, nfEndTexto, NF_COD_ADVOCACIA, NF_IBGE };')();
 
 console.log('\n— alíquota do Simples (Anexo IV, advocacia)');
 let a = N.nfAliqIV(100000); check(a.faixa === 1 && a.nominal === 4.5 && a.efetiva === 4.5, 'até R$ 180 mil: 4,5%');
@@ -53,4 +53,15 @@ check(t.nome === 'Murilo Exemplo Ltda' && t.doc === '22.333.444/0001-55' && /Mor
 t = N.nfTomadorDe({ cliente: 'Joana Pereira Lima', clienteIds: ['k1'], origem: 'murilo' }, cli, {});
 check(t.doc === '529.982.247-25', 'origem Murilo, mas ele ainda não foi cadastrado: usa o cliente');
 
+console.log('\n— edição do tomador e CEP');
+check(N.nfCepMascara('74000000') === '74000-000' && N.nfCepMascara('740') === '740' && N.nfCepMascara('74000-000x9') === '74000-000', 'máscara do CEP');
+check(N.nfEndTexto({ logradouro: 'Rua A', numero: '5', bairro: 'Centro', cidade: 'Goiânia', uf: 'GO', cep: '74000-000' }) === 'Rua A, 5, Centro, Goiânia-GO, CEP 74000-000', 'endereço em uma linha');
+const base = N.nfTomadorDe({ cliente: 'Fulano Sem Cadastro', clienteIds: [], origem: 'proprio' }, [], {});
+check(base.falta.length === 2, 'sem cadastro faltam CPF/CNPJ e endereço');
+const ed = N.nfMesclarTomador(base, { nome: 'Fulano Editado', doc: '529.982.247-25', logradouro: 'Rua B', cidade: 'Morrinhos', uf: 'GO' });
+check(ed.nome === 'Fulano Editado' && ed.doc === '529.982.247-25' && /Rua B, Morrinhos-GO/.test(ed.end) && ed.falta.length === 0, 'edição preenche o que faltava e zera os avisos');
+const t2 = N.nfTomadorDe({ cliente: 'Joana Pereira Lima', clienteIds: ['k1'], origem: 'proprio' }, cli, {});
+const ed2 = N.nfMesclarTomador(t2, { numero: '99', email: '' });
+check(ed2.c.numero === '99' && ed2.c.logradouro === 'Rua Exemplo' && ed2.email === 'joana@exemplo.com' && ed2.nome === 'Joana Pereira Lima', 'campo vazio mantém o cadastro; só o preenchido muda');
+check(N.nfMesclarTomador(t2, null) === t2, 'sem edição devolve o mesmo tomador');
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

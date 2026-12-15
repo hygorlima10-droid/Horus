@@ -74,3 +74,8 @@ Limite da pesquisa: nesta sessão não consegui abrir os PDFs oficiais do gov.br
 - Respostas do dono: Murilo tem CNPJ; município Morrinhos-GO (IBGE 5213806); assinatura A1 do CNPJ ou A3 da pessoa física responsável, sem procuração (cada advogado emite as suas).
 - Alíquota: Anexo IV do Simples (advocacia), faixas nominais 4,5 / 9 / 10,2 / 14 / 22 / 33 %; efetiva = (RBT12 × nominal − dedução) ÷ RBT12; INSS patronal (CPP) é pago à parte. Ajuda de cálculo na aba Dados; **o contador confirma a alíquota de cada advogado** (depende da receita dos últimos 12 meses de cada CNPJ).
 - Próximo: Fase 2 (protótipo no ambiente de testes do governo; precisa de certificado de teste entregue fora do chat) e Fase 3 (emissão no Horus).
+
+## 10. Fase 2 (15/12): protótipo isolado em `prototipo-nfse/`
+- Provado offline: DPS 1.02 válida no XSD oficial (tomador CPF, CNPJ e sem endereço); assinatura XMLDSig confere e acusa adulteração; leitura de `.pfx` na memória; envio POST com mTLS contra servidor falso local.
+- Falta provar com o governo: (a) certificado (o A1 do CNPJ serve no ambiente de produção restrita, com dados fictícios) entregue **fora do chat**, e a rede liberar o host da Sefin de testes; (b) confirmar no Swagger oficial o endereço, o envelope JSON, os algoritmos de assinatura exigidos, o `cTribMun` de Morrinhos e a retenção do ISS quando o tomador é o Murilo (PJ).
+- Decisão para a Fase 3: o Worker não consegue ler `.pfx` nem assinar com A3 (token físico). Caminhos: A1 guardado cifrado no Cloudflare (segredo) + mTLS do Worker, ou um pequeno programa local do advogado que assina e envia. A decidir com o dono depois do teste real.

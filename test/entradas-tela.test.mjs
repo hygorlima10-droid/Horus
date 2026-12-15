@@ -103,6 +103,10 @@ check(/Começar: preencher os dados/.test(await tx('#overlayNfC')), 'Notas: prim
 await page.click('#overlayNfC [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(300);
 const dados = await tx('#overlayNfC');
 check(/Murilo/.test(dados) && /Morrinhos/.test(dados) && /A3/.test(dados) && /A1/.test(dados), 'Notas: aba Dados mostra o Murilo como tomador, Morrinhos-GO e a escolha de assinatura A1/A3');
+await page.route(/viacep\.com\.br/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ logradouro: 'Rua de Teste', bairro: 'Centro', localidade: 'Goiânia', uf: 'GO' }) }));
+await page.fill('#nfc_pcep', '74000000'); await page.waitForTimeout(900);
+check(await page.inputValue('#nfc_pcep') === '74000-000' && await page.inputValue('#nfp_log') === 'Rua de Teste' && await page.inputValue('#nfp_bai') === 'Centro' && await page.inputValue('#nfp_cid') === 'Goiânia', 'Notas: digitar o CEP do prestador preenche rua, bairro e cidade sozinho (e põe o hífen)');
+await page.fill('#nfc_pcep', '75650000'); await page.fill('#nfp_cid', 'Morrinhos');
 await page.fill('#nfc_pn', 'Advogado de Teste'); await page.fill('#nfc_pc', '11222333000181'); await page.fill('#nfc_desde', mes0 + '-01');
 await page.fill('#nfc_rbt', '340000'); await page.dispatchEvent('#nfc_rbt', 'input'); await page.waitForTimeout(300);
 check(/Faixa 2/.test(await tx('#nfc_rbtr')) && /6,62/.test(await tx('#nfc_rbtr')), 'Notas: ajuda de alíquota do Simples (Anexo IV) calcula 6,62% para R$ 340 mil');
@@ -118,6 +122,22 @@ check(await semNota() === antes && await vis('#overlayNfC [data-nfa="abrir"]'), 
 await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(500);
 const ficha = await tx('#overlayNfC');
 check(/Copiar tudo/.test(ficha) && /171401|Advocacia/.test(ficha) && /Morrinhos/.test(ficha) && /Murilo|Advogado de Teste/.test(ficha), 'Notas: ficha "Preparar nota" traz serviço (advocacia 171401), município, prestador e botão Copiar tudo');
+// editar tomador e serviço da nota
+await page.click('#overlayNfC [data-nfa="editar"]'); await page.waitForTimeout(300);
+check(await vis('#nfe_nome') && await vis('#nfe_doc') && await vis('#nfe_desc') && await vis('#nfe_val') && await vis('#nfe_comp'), 'Notas: dá para editar tomador, endereço, descrição, data e valor da nota');
+await page.fill('#nfe_nome', 'Tomador Editado Ltda'); await page.fill('#nfe_doc', '52998224725'); await page.fill('#nfe_cep', '74000000'); await page.waitForTimeout(900); await page.fill('#nfe_num', '77');
+check(await page.inputValue('#nfe_log') === 'Rua de Teste' && await page.inputValue('#nfe_cid') === 'Goiânia', 'Notas: o CEP do tomador também preenche o endereço');
+await page.fill('#nfe_doc', '11111111111'); await page.click('#overlayNfC [data-nfa="editsalvar"]'); await page.waitForTimeout(300);
+check(/CPF não confere/.test(await tx('#nfe_msg')), 'Notas: CPF inválido é recusado na edição');
+await page.fill('#nfe_doc', '52998224725'); await page.fill('#nfe_desc', 'Honorários de êxito — descrição editada'); await page.fill('#nfe_val', '900,50');
+await page.click('#overlayNfC [data-nfa="editsalvar"]'); await page.waitForTimeout(1000);
+const fe = await tx('#overlayNfC');
+check(/Tomador Editado Ltda/.test(fe) && /529\.982\.247-25/.test(fe) && /Rua de Teste/.test(fe) && /descrição editada/.test(fe) && /R\$\s*900,50/.test(fe) && /editada à mão/.test(fe), 'Notas: a ficha passa a mostrar os dados editados e marca "editada à mão"');
+check(!/falta preencher/.test(fe) || !/CPF\/CNPJ do tomador\s*falta/.test(fe), 'Notas: com o CPF informado à mão, some o aviso de CPF faltando');
+await page.click('#overlayNfC [data-nfa="voltar"]'); await page.waitForTimeout(400);
+check(await semNota() === antes, 'Notas: editar não tira o recebimento do alerta (continua sem nota)');
+await page.click('#overlayNfC [data-nfa="abrir"]'); await page.waitForTimeout(400);
+check(/Tomador Editado Ltda/.test(await tx('#overlayNfC')), 'Notas: ao reabrir a nota, os dados editados continuam lá');
 await page.click('#overlayNfC [data-nfa="disp"]'); await page.waitForTimeout(300);
 check(/responsabilidade do advogado/.test(await tx('#overlayNfC')), 'Notas: dispensar avisa que é decisão e responsabilidade do advogado');
 await page.click('#overlayNfC [data-nfa="dispsalvar"]'); await page.waitForTimeout(1000);

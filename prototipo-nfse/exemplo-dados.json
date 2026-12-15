@@ -1,0 +1,9 @@
+{
+  "serie": 1,
+  "nDPS": "1",
+  "prestador": { "cnpj": "11.222.333/0001-81", "im": "", "nome": "Advogado de Teste Sociedade Individual", "fone": "(64) 99999-0000", "email": "teste@exemplo.com.br", "aliqSimples": 6.62,
+    "endereco": { "cep": "75650-000", "logradouro": "Rua Exemplo", "numero": "100", "bairro": "Centro", "cMun": "5213806" } },
+  "tomador": { "doc": "529.982.247-25", "nome": "Joana Pereira Lima", "email": "joana@exemplo.com.br",
+    "endereco": { "cep": "74000-000", "logradouro": "Av. Teste", "numero": "77", "bairro": "Setor Central", "cMun": "5208707" } },
+  "servico": { "descricao": "Prestação de serviços advocatícios — exemplo de teste", "valor": 100, "competencia": "2026-12-10" }
+}

@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42619 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42699 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -60,10 +60,10 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | lote-agenda.js | 202 | lt | AÇÕES EM VÁRIOS ITENS DA AGENDA |
 | minutas-aba.js | 223 |  | Aba MINUTAS (menu lateral): as minutas geradas ou guardadas como rascunho, com busca e filtro por modelo, e o  |
 | minutas.js | 508 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
-| modulo-financeiro.js | 489 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
+| modulo-financeiro.js | 488 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
-| notas-fiscais.js | 407 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
+| notas-fiscais.js | 488 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |

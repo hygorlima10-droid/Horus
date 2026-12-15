@@ -1,0 +1,8 @@
+{
+  "name": "prototipo-nfse",
+  "private": true,
+  "type": "module",
+  "description": "Fase 2 das notas fiscais: protótipo ISOLADO (não faz parte do app). Monta a DPS, valida no esquema oficial, assina e (com certificado) envia ao ambiente de testes do governo.",
+  "scripts": { "teste": "node teste-offline.mjs" },
+  "dependencies": { "xml-crypto": "^6.0.0", "@xmldom/xmldom": "^0.8.10" }
+}

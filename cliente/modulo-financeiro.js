@@ -58,7 +58,7 @@ function mfBarra(atual){
     h += '<div class="mf-volta"><button type="button" data-mf-aba="mais">‹ Mais</button><b>' + MF_MAIS_NOME[atual] + '</b></div>';
   return h;
 }
-/* lista da aba "Mais": Orçamento, Patrimônio e metas, Análises, Fechamento do mês, Relatório do Murilo */
+/* lista da aba "Mais": Orçamento, Patrimônio e metas, Análises, Relatório do Murilo (o Fechamento do mês saiu: a sub-aba Entradas o substitui) */
 function mfMaisHtml(){
   function liberado(id){   /* o botão do menu pode estar escondido pelo papel da pessoa; o que escondo aqui é só a repetição no menu */
     var b = document.getElementById(id); if (!b) return false;
@@ -66,7 +66,6 @@ function mfMaisHtml(){
     var ok = getComputedStyle(b).display !== 'none'; if (fora) b.classList.add('mf-fora'); return ok;
   }
   var it = [['orcamento', 'Orçamento', 'limite × gasto por categoria', 'target'], ['patrimonio', 'Patrimônio e metas', 'o que você tem e o que quer guardar', 'trending-up'], ['analises', 'Análises', 'último mês, histórico, semanas, simulador, futuro', 'chart-line']];
-  if (liberado('abrirFechamentoBtn')) it.push(['fechamento', 'Fechamento do mês', 'resumo do mês para conferir e copiar', 'calendar-check']);
   if (liberado('abrirRelMuriloBtn')) it.push(['murilo', 'Relatório do Murilo', 'o que enviar ao Murilo no mês', 'send']);
   return '<div class="md-card mf-lista">' + it.map(function(x){ return '<button type="button" class="mf-item" data-mf-ir="' + x[0] + '"><span class="mf-item-t"><b>' + x[1] + '</b><small>' + x[2] + '</small></span><span aria-hidden="true">›</span></button>'; }).join('') + '</div>';
 }

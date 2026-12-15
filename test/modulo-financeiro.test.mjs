@@ -49,7 +49,7 @@ check(await visivel('#colunaFinanceiroPj') && /Despesas do mês/.test(await t('#
 await page.click('#headFinanceiro [data-mf-aba="despesas"]'); await page.waitForTimeout(700);
 check(await visivel('#finDespesas') && /Aluguel/.test(await t('#finDespesas')), 'sub-aba Despesas mostra as despesas lançadas (Aluguel)');
 await page.click('#headFinanceiro [data-mf-aba="mais"]'); await page.waitForTimeout(500);
-check(await visivel('#finMais') && /Orçamento[\s\S]*Patrimônio e metas[\s\S]*Análises[\s\S]*Fechamento do mês/.test(await t('#finMais')), 'a aba Mais lista Orçamento, Patrimônio e metas, Análises e Fechamento do mês');
+check(await visivel('#finMais') && /Orçamento[\s\S]*Patrimônio e metas[\s\S]*Análises/.test(await t('#finMais')) && !/Fechamento do mês/.test(await t('#finMais')), 'a aba Mais lista Orçamento, Patrimônio e metas e Análises (sem o Fechamento do mês, que a aba Entradas substitui)');
 await page.click('#finMais [data-mf-ir="analises"]'); await page.waitForTimeout(900);
 check(await visivel('#anWrap') && await on('#mfAbasAn') === 'Mais', 'Mais › Análises abre a tela de Análises, com a mesma barra');
 await page.click('#mfAbasAn [data-mf-aba="resumo"]'); await page.waitForTimeout(900);
