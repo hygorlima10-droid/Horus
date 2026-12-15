@@ -68,3 +68,9 @@ Limite da pesquisa: nesta sessão não consegui abrir os PDFs oficiais do gov.br
 
 **Fases revisadas:** 1) Preparar nota (sem certificado): ficha com tudo pronto + registro da nota emitida + PDF em Documentos + alerta "recebido sem nota"; 2) protótipo isolado no ambiente de testes com um certificado de teste (nada em produção, nada no app); 3) emissão no Horus com cofre de certificados, permissões (cada advogado só emite o seu CNPJ) e auditoria; 4) cancelamento, relatório mensal ao contador, 2027 (CBS/IBS).
 **Perguntas novas ao dono/contador:** (a) Murilo é pessoa física ou CNPJ? (b) município de cada CNPJ e se a prefeitura já está no sistema nacional; (c) alíquota do Simples de cada advogado (a nota informa); (d) topa deixar os certificados A1 no Horus ou prefere procuração?
+
+## 9. Fase 1 entregue (15/12)
+- No Horus (só proprietário): botão em cada recebimento, aviso na Central, ficha "Preparar nota", registro da nota emitida (PDF em Documentos), dispensar com motivo, envio por WhatsApp/e-mail/Compartilhar. Detalhes em `docs/DECISOES.md` (entrada "Notas fiscais, Fase 1").
+- Respostas do dono: Murilo tem CNPJ; município Morrinhos-GO (IBGE 5213806); assinatura A1 do CNPJ ou A3 da pessoa física responsável, sem procuração (cada advogado emite as suas).
+- Alíquota: Anexo IV do Simples (advocacia), faixas nominais 4,5 / 9 / 10,2 / 14 / 22 / 33 %; efetiva = (RBT12 × nominal − dedução) ÷ RBT12; INSS patronal (CPP) é pago à parte. Ajuda de cálculo na aba Dados; **o contador confirma a alíquota de cada advogado** (depende da receita dos últimos 12 meses de cada CNPJ).
+- Próximo: Fase 2 (protótipo no ambiente de testes do governo; precisa de certificado de teste entregue fora do chat) e Fase 3 (emissão no Horus).

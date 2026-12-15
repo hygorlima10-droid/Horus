@@ -18,7 +18,7 @@ import { registrar, autorDe, DIAS_LIXEIRA } from './auditoria.js';
 export const COL = '_documentos', ID_CFG = '_cfg';
 export const CATEGORIAS_PADRAO = [
   { id: 'procuracao', nome: 'Procuração' }, { id: 'contrato', nome: 'Contrato de honorários' }, { id: 'pessoais', nome: 'Documentos pessoais' },
-  { id: 'provas', nome: 'Provas' }, { id: 'pecas', nome: 'Peças e decisões' }, { id: 'comprovantes', nome: 'Comprovantes' }, { id: 'outros', nome: 'Outros' },
+  { id: 'provas', nome: 'Provas' }, { id: 'pecas', nome: 'Peças e decisões' }, { id: 'comprovantes', nome: 'Comprovantes' }, { id: 'notas', nome: 'Notas fiscais' }, { id: 'outros', nome: 'Outros' },
 ];
 const MAX_CATEGORIAS = 20, MAX_LISTA = 1000;
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });

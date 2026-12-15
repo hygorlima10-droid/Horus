@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (42196 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (42619 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -38,7 +38,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | despesas.js | 110 | dsp | SUB-ABA "DESPESAS" — Finanças › Despesas (depois da PF; no familiar, depois de "Salário e fixos") |
 | documentos.js | 299 | dcm | DOCUMENTOS — "Enviar documentos": além do extrato, o app lê boleto, Pix "copia e cola" e comprovante de pagame |
 | duplicidade.js | 82 | dup | TAREFA OU PRAZO JÁ EXISTENTE — antes de cadastrar, o app olha o MESMO PROCESSO e avisa se já há algo parecido: |
-| entradas.js | 118 | ent | SUB-ABA "ENTRADAS" — Finanças › Entradas (depois de Despesas; o familiar não tem) |
+| entradas.js | 131 | ent | SUB-ABA "ENTRADAS" — Finanças › Entradas (depois de Despesas; o familiar não tem) |
 | escritorio.js | 218 |  | Configurações › Advogados e escritório (só o proprietário muda): a qualificação de cada advogado para as procu |
 | extrator-pessoa.js | 219 |  | Extrator de dados pessoais a partir do texto lido de um documento (RG/CIN, CNH, CPF, comprovante de residência |
 | extratos-contas.js | 180 | exc | EXTRATOS: CONTAS COM LOGO E RECONHECIMENTO EM 3 NÍVEIS — Fase 3, etapa 3.9 |
@@ -63,6 +63,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | modulo-financeiro.js | 489 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
+| notas-fiscais.js | 407 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |

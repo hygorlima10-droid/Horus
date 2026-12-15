@@ -17,7 +17,7 @@ function entLinhasSistema(){
     recebimentosUn(u).forEach(function(x){
       if (String(x.data).slice(0, 7) !== mesSelecionado) return;
       var v = meuValor(u, x.valor); if (!(v > 0.004)) return;
-      out.push({ data: String(x.data).slice(0, 10), v: v, cliente: u.cliente || 'Sem nome', rot: u.label || '', parte: u.fator < 1, docTipo: u.docTipo, docId: u.docId,
+      out.push({ rk: (typeof nfRkSistema === 'function' ? nfRkSistema(u.chave, String(x.data).slice(0, 10), x.valor) : ''), data: String(x.data).slice(0, 10), v: v, cliente: u.cliente || 'Sem nome', rot: u.label || '', parte: u.fator < 1, docTipo: u.docTipo, docId: u.docId,
         tag: u.docTipo === 'acordo' ? 'Acordo' : (u.docTipo === 'alvara' ? 'Alvará' : (u.grupo === 'processo' ? 'Processo' : 'Inicial')) });
     });
   });
@@ -33,7 +33,7 @@ function entTopoHtml(){
   var t = entTotais();
   var chip = function(g, k, rot, atual){ return '<button type="button" class="seg-btn' + (atual === k ? ' active' : '') + '" data-ent-f="' + g + '" data-v="' + k + '">' + rot + '</button>'; };
   var kv = function(v, rot, cls){ return '<div' + (cls ? ' class="' + cls + '"' : '') + '><b>' + fmtMoeda(v) + '</b><span class="dsp-rot">' + rot + '</span></div>'; };
-  return '<div class="financeiro-bloco"><div class="financeiro-secao-head dsp-head"><h4>Entradas · ' + escapeHtml(mesCurto(mesSelecionado)) + '</h4><button type="button" class="btn btn-primary" data-ent="nova">Lançar receita</button></div>' +
+  return '<div class="financeiro-bloco"><div class="financeiro-secao-head dsp-head"><h4>Entradas · ' + escapeHtml(mesCurto(mesSelecionado)) + '</h4><span class="ent-btns">' + (typeof nfPode === 'function' && nfPode() ? '<button type="button" class="btn btn-ghost" data-nf="lista" data-aba="pend">Notas fiscais</button>' : '') + '<button type="button" class="btn btn-primary" data-ent="nova">Lançar receita</button></span></div>' +
     '<div class="dsp-kv">' + kv(t.pjIn, 'entrou na ' + escapeHtml(ppNomePj())) + kv(t.pfIn, 'entrou na PF (fora transferências)') + kv(t.daPJ, 'da PJ para a PF') + (t.daPF > 0.004 ? kv(t.daPF, 'da PF para a PJ') : '') + '</div>' +
     '<div class="saldo-data" style="margin:-4px 0 12px;">Transferências entre a PJ e a PF (pró-labore, lucros, aportes) não contam como receita: aparecem na lista só para conferência.</div>' +
     '<div class="dsp-grupo"><span class="dsp-rot">Origem</span><div class="segmented">' + chip('origem', 'tudo', 'Tudo', entS.origem) + chip('origem', 'avulso', 'Avulso', entS.origem) + chip('origem', 'cad', 'Cadastrado', entS.origem) + chip('origem', 'transf', 'Transferência', entS.origem) + '</div></div>' +
@@ -49,7 +49,7 @@ function entLinhasHtml(){
     '<div class="financeiro-totais">Total recebido no mês: <span class="v">' + fmtMoeda(entSoma(l)) + '</span> <small class="ent-sub" style="display:inline">(a sua parte)</small></div><div class="ent-sub" style="margin-bottom:6px;">Iniciais, processos, acordos e alvarás marcados como recebidos. Toque numa linha para abrir a origem.</div>' +
     (l.length ? l.slice(0, 200).map(function(x){
       return '<div class="ct-ja ent-lk" role="button" tabindex="0" data-ent-abrir="' + tipoNav(x.docTipo) + '|' + escapeHtml(x.docId) + '">' + fvIc('doc', '#1F8A4C') +
-        '<div class="ct-ja-t"><b>' + escapeHtml(x.cliente) + '</b><span class="ent-sub">' + fmtData(x.data) + ' · PJ · <span class="dsp-tag ent-g-' + (x.tag === 'Acordo' ? 'a' : (x.tag === 'Alvará' ? 'l' : 'p')) + '">' + x.tag + '</span> ' + escapeHtml(String(x.rot).replace(/^Alvar[aá] · /, '')) + (x.parte ? ' · sua parte' : '') + '</span></div>' +
+        '<div class="ct-ja-t"><b>' + escapeHtml(x.cliente) + '</b><span class="ent-sub">' + fmtData(x.data) + ' · PJ · <span class="dsp-tag ent-g-' + (x.tag === 'Acordo' ? 'a' : (x.tag === 'Alvará' ? 'l' : 'p')) + '">' + x.tag + '</span> ' + escapeHtml(String(x.rot).replace(/^Alvar[aá] · /, '')) + (x.parte ? ' · sua parte' : '') + '</span>' + (typeof nfBotaoHtml === 'function' ? '<span class="ent-sub">' + nfBotaoHtml(x.rk) + '</span>' : '') + '</div>' +
         '<div class="ct-ja-v">' + fmtMoeda(x.v) + '</div><span class="ent-seta" aria-hidden="true">›</span></div>';
     }).join('') : '<div class="financeiro-vazio">Nenhum honorário cadastrado foi marcado como recebido neste mês.</div>') +
     (l.length > 200 ? '<div class="saldo-data">Mostrando 200 de ' + l.length + '. Use a busca.</div>' : '') + '</div>';
@@ -91,12 +91,25 @@ function entAplicar(){
   });
   var vis = finTab === 'entradas' && activeTab === 'financeiro'; sec.style.display = vis ? '' : 'none';
   if (!vis) return;
-  qs('entTopo').innerHTML = entTopoHtml(); qs('entLin').innerHTML = entLinhasHtml(); entFiltrar();
+  qs('entTopo').innerHTML = entTopoHtml(); qs('entLin').innerHTML = entLinhasHtml(); entFiltrar(); entNotasAvulsas();
+}
+/* notas fiscais: botão de status em cada receita avulsa da PJ (o item não traz o id; ele vem do botão ⋯ do próprio item) */
+function entNotasAvulsas(){
+  if (typeof nfBotaoHtml !== 'function' || typeof nfPode !== 'function' || !nfPode()) return;
+  Array.prototype.forEach.call(document.querySelectorAll('#entRec_pj .financeiro-item[data-ent-o="avulso"]'), function(it){
+    if (it.querySelector('[data-nf]')) return;
+    var tg = it.querySelector('[data-menu-toggle]'), rid = tg && tg.getAttribute('data-menu-toggle'); if (!rid) return;
+    var r = receitasManuais.filter(function(x){ return x.id === rid; })[0]; if (!r) return;
+    if (r.recorrente){ var g = (r.recebimentos || {})[mesSelecionado]; if (!g || !g.recebido) return; }
+    var alvo = it.querySelector('.financeiro-item-actions'); if (!alvo) return;
+    var tmp = document.createElement('span'); tmp.innerHTML = nfBotaoHtml(nfRkReceita(rid, r.recorrente ? mesSelecionado : (r.mesReferencia || mesSelecionado)));
+    if (tmp.firstChild) alvo.insertBefore(tmp.firstChild, alvo.firstChild);
+  });
 }
 (function(){
   var st = document.createElement('style');
   st.textContent = '#finEntradas .financeiro-bloco{margin-bottom:14px}#finEntradas [data-nova-receita]{display:none!important}#finEntradas .ct-busca{width:100%;box-sizing:border-box}' +
-    '.ent-sub{display:block;font-size:var(--t2);color:var(--ink-soft);margin-top:2px;overflow-wrap:anywhere}.ent-lk{cursor:pointer}.ent-seta{color:var(--ink-soft);font-size:20px;line-height:1;padding:0 2px 0 6px;flex:0 0 auto}' +
+    '.ent-sub{display:block;font-size:var(--t2);color:var(--ink-soft);margin-top:2px;overflow-wrap:anywhere}.ent-lk{cursor:pointer}.ent-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.ent-seta{color:var(--ink-soft);font-size:20px;line-height:1;padding:0 2px 0 6px;flex:0 0 auto}' +
     '.dsp-tag.ent-g-p{background:#E3F0FB;color:#1B5F93}.dsp-tag.ent-g-a{background:#E6F4EA;color:#17703C}.dsp-tag.ent-g-l{background:#FDF0D8;color:#946000}' +
     '.papel-familiar #drawer .dr-it[data-tab="financeiro"][data-fin="entradas"],.papel-familiar.fam-fin #drawer .dr-it[data-tab="financeiro"][data-fin="entradas"],html .papel-familiar #drawer .dr-it[data-fin="entradas"]{display:none!important}';
   document.head.appendChild(st);

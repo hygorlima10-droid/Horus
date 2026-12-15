@@ -5,7 +5,7 @@
    Coleções que começam com _ nunca passam por aqui (o nome é recusado antes). */
 export const NIVEL = {
   repasses: 'juridico', recebimentos: 'juridico', casos: 'juridico', termosAcordo: 'juridico', alvaras: 'juridico', clientes: 'juridico', processos: 'juridico', agenda: 'juridico', pecasAprendidas: 'juridico', calculos: 'juridico', delegadas: 'juridico', prazosPub: 'juridico', diasSemExpediente: 'juridico', escritorio: 'juridico', minutas: 'juridico', proximosPassos: 'juridico', conversas: 'juridico', visitas: 'juridico', relatoriosVisitas: 'juridico', config: 'juridico',
-  despesas: 'dono', receitasManuais: 'dono', saldos: 'dono', metas: 'dono', extratos: 'dono', obraMov: 'dono', configDono: 'dono',
+  despesas: 'dono', receitasManuais: 'dono', notasFiscais: 'dono', saldos: 'dono', metas: 'dono', extratos: 'dono', obraMov: 'dono', configDono: 'dono',
 };
 /* documentos de `config` que são do proprietário: ficam na coleção configDono. O endereço antigo (/api/db/config/<id>) continua valendo
    para o aplicativo já aberto em outro aparelho: o servidor leva a leitura e a gravação para configDono. */
