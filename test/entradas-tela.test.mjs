@@ -91,7 +91,7 @@ check(await page.evaluate(() => [...document.querySelectorAll('.md-abas button')
 // 6) Notas fiscais (fase 1, só o proprietário): botão em cada recebimento, aviso na Central, dispensar, registrar a nota emitida
 const ir = async () => { await aba('pj'); await page.click('#colunaFinanceiroPj [data-ent="ir"]'); await page.waitForTimeout(900); };
 const fecha = () => page.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
-const semNota = async () => { const t = await tx('#nfWrap .md-abas'); const m = t.match(/Sem nota\s*(\d+)/i); return m ? +m[1] : 0; };
+const semNota = async () => { const t = await tx('#nfWrap .md-abas'); const m = t.match(/Emissão\s*(\d+)/i); return m ? +m[1] : 0; };
 const fotoNf = async (n) => { if (!process.env.FOTOS) return; await page.screenshot({ path: process.env.FOTOS + '/nf-celular-' + n + '.png' }); await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(500); await page.screenshot({ path: process.env.FOTOS + '/nf-desktop-' + n + '.png' }); if (n === 'emitidas') { await page.locator('#drawer .nf-menu').scrollIntoViewIfNeeded(); await page.locator('#drawer').screenshot({ path: process.env.FOTOS + '/nf-desktop-menu.png' }); } await page.setViewportSize({ width: 390, height: 900 }); await page.waitForTimeout(300); };
 const abreNotas = async () => { await page.evaluate(() => document.querySelector('#drawer .dr-it[data-tab="notasfiscais"]').click()); await page.waitForTimeout(900); };
 const arq = async (sub) => { await page.click('#nfWrap [data-nfa="aba"][data-k="arq"]'); await page.waitForTimeout(300); await page.click('#nfWrap [data-nfa="sub"][data-k="' + sub + '"]'); await page.waitForTimeout(300); };
@@ -178,7 +178,7 @@ await page.click('#nfWrap [data-nfa="mes"][data-v="-1"]'); await page.waitForTim
 check(/Nenhuma nota de recebimento cadastrado emitida neste mês/i.test(await tx('#nfWrap')), 'Notas: o botão ‹ volta um mês (sem notas nesse mês)');
 await page.click('#nfWrap [data-nfa="mes"][data-v="1"]'); await page.waitForTimeout(300);
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Notas: a aba cabe em 390 px, sem barra de lado');
-check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-abas'); return !!b && b.getAttribute('role') === 'tablist' && b.querySelectorAll('button[role="tab"]').length === 4; }), 'Notas: sub-abas no mesmo desenho das outras abas (Sem nota, Emitidas, Arquivadas, Dados)');
+check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-abas'); return !!b && b.getAttribute('role') === 'tablist' && b.querySelectorAll('button[role="tab"]').length === 4; }), 'Notas: sub-abas no mesmo desenho das outras abas (Emissão, Emitidas, Arquivadas, Dados)');
 
 // 7) Notas fiscais (fase 3): emitir pelo Horus (governo de mentira), certificado no cofre, nota avulsa, teste × produção
 {

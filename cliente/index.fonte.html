@@ -27848,7 +27848,7 @@ function nfLinha(rot, valor, copia){
 function nfAbaValida(k){ if (k === 'av' || k === 'disp' || k === 'canc'){ nfS.sub = k; return 'arq'; } return ['pend', 'emit', 'arq', 'cfg'].indexOf(k) >= 0 ? k : 'pend'; }
 function nfTopoHtml(){
   var pn = nfPendentes().length;
-  return mdBarraHtml([['pend', 'Sem nota', pn || ''], ['emit', 'Emitidas'], ['arq', 'Arquivadas'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
+  return mdBarraHtml([['pend', 'Emissão', pn || ''], ['emit', 'Emitidas'], ['arq', 'Arquivadas'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
 }
 function nfAcoesTopoHtml(){ return '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button></div>'; }
 function nfBadge(){ try{ var e = qs('menuNNotas'); if (!e) return; var n = nfPode() && nfS.ok && nfAtivo() ? nfPendentes().length : 0; e.textContent = n > 0 ? String(n) : ''; }catch(x){} }
@@ -28582,6 +28582,7 @@ if (typeof document !== 'undefined') (function(){
   st.textContent = '.nf-bt{border:1px solid var(--line,#D8DDE3);background:var(--surface,#fff);color:var(--ink-soft,#5B6670);border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.3;min-height:28px;cursor:pointer;flex:0 0 auto}' +
     '.nf-bt.falta{border-color:#E0A526;color:#946000;background:#FDF0D8}.nf-bt.ok{border-color:#17703C;color:#17703C;background:#E6F4EA}.nf-bt.disp{color:#6B7580}' +
     '.nf-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px}.nf-tag.falta{background:#FDF0D8;color:#946000}.nf-tag.ok{background:#E6F4EA;color:#17703C}.nf-tag.disp{background:#EEF0F2;color:#5B6670}' +
+    '#nfWrap select,#nfWrap input,#nfWrap textarea{max-width:100%;box-sizing:border-box}#nfWrap .field{min-width:0}#nfWrap .f-sec{overflow-wrap:anywhere}' +
     '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-filtro{margin-bottom:10px;flex-wrap:wrap}' +
     '.nf-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.nf-mes b{min-width:72px;text-align:center}.nf-resumo{flex-wrap:wrap;gap:8px;margin-bottom:10px}.nf-resumo small{display:block}' +
     '.papel-advogado #drawer .nf-menu,.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu{display:none!important}' +
