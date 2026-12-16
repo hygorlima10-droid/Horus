@@ -99,7 +99,7 @@ await page.evaluate(() => document.querySelector('#drawer .dr-it[data-tab="inici
 check(!(await vis('#atencaoLista .nf-central')), 'Notas: sem data de início escolhida, a Central não acusa nada (não alarma o histórico)');
 await ir();
 check(!(await vis('#finEntradas [data-nf="lista"]')), 'Notas: Entradas não tem mais a sub-aba/botão de notas (só o estado em cada recebimento)');
-check(await vis('#drawer .dr-it[data-tab="notasfiscais"]') && await page.evaluate(() => !!document.querySelector('#drawer .dr-it[data-tab="notasfiscais"] use[href="#ic-leao"]')), 'Notas: o menu Ferramentas tem o item "Notas fiscais" com o ícone do leão');
+check(await vis('#drawer .dr-it[data-tab="notasfiscais"]') && await page.evaluate(() => !!document.querySelector('#drawer .dr-it[data-tab="notasfiscais"] use[href="#ic-notas"]')), 'Notas: o menu Ferramentas tem o item "Notas fiscais" com o ícone de prancheta com por cento');
 const nBot = await page.evaluate(() => document.querySelectorAll('#finEntradas [data-nf="abrir"]').length);
 check(nBot >= 4, 'Notas: botão "Nota" em cada honorário cadastrado e na receita avulsa da PJ (' + nBot + ' botões)');
 await abreNotas();
