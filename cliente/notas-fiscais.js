@@ -300,13 +300,10 @@ function nfListaHtml(){
   } else {
     var av = nfAvulsas(), dp = nfPorStatus('dispensada'), cn = nfCanceladas(), f = nfFiltroAtual();
     if (f === 'av'){
-      h += '<div class="saldo-data" style="margin-bottom:8px">Notas de outros serviços (consulta, serviço extrajudicial, notas para o Murilo…), que não vêm de um recebimento cadastrado. Ficam guardadas aqui.</div>';
       h += av.length ? av.map(nfAvulsaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota avulsa ainda.</div>';
     } else if (f === 'canc'){
-      h += '<div class="saldo-data" style="margin-bottom:8px">Notas canceladas ou substituídas. O governo já foi avisado; o recebimento correspondente voltou para “Sem nota”.</div>';
       h += cn.length ? cn.map(nfCanceladaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota cancelada.</div>';
     } else {
-      h += '<div class="saldo-data" style="margin-bottom:8px">Recebimentos que o advogado decidiu não emitir nota (fica gravado quem, quando e por quê).</div>';
       h += dp.length ? dp.map(function(r){
         var it = itens.filter(function(x){ return x.rk === r.rk; })[0] || { rk: r.rk, cliente: r.cliente, data: r.data, v: r.valor, tag: r.tag };
         return nfLinhaItemHtml(it, r);
