@@ -108,7 +108,7 @@ function nfNotaCancelavel(d){ return !!(d && d.emitidaPeloHorus && nfChaveOk(d.c
 function nfCanceladaTexto(d){ return d && d.substituidaPor ? 'Substituída pela nota nº ' + (d.substituidaPor.numero || '—') : 'Cancelada: ' + ((d && d.cancelamento && d.cancelamento.motivo) || 'sem motivo'); }
 
 /* ---------- estado e dados ---------- */
-var nfS = { ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '' };
+var nfS = { ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '', filtro: false };
 /* só o proprietário, e só depois de o servidor confirmar o papel (antes disso o app presume proprietário e faria um pedido que o servidor recusa) */
 function nfPode(){ try{ var e = window.__horusEu; return !!(e && e.pronto && e.papel === 'proprietario') && ppDono(); }catch(x){ return false; } }
 function nfCfg(){ return nfS.cfg || {}; }
@@ -237,7 +237,17 @@ function nfTopoHtml(){
   var pn = nfPendentes().length;
   return mdBarraHtml([['pend', 'Emissão', pn || ''], ['emit', 'Emitidas'], ['arq', 'Arquivadas'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
 }
-function nfAcoesTopoHtml(){ return '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button></div>'; }
+function nfFiltroAtual(){ return nfS.sub === 'disp' || nfS.sub === 'canc' ? nfS.sub : 'av'; }
+/* botão "Nova nota avulsa" em todas as sub-abas; em Arquivadas ganha ao lado o funil que reúne os filtros Avulsas / Dispensadas / Canceladas */
+function nfAcoesTopoHtml(){
+  var b = '<button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button>';
+  if (nfS.aba !== 'arq') return '<div class="pb-acts">' + b + '</div>';
+  var f = nfFiltroAtual(), ab = !!nfS.filtro, ro = { av: 'Avulsas', disp: 'Dispensadas', canc: 'Canceladas' }, n = { av: nfAvulsas().length, disp: nfPorStatus('dispensada').length, canc: nfCanceladas().length };
+  var h = '<div class="pb-acts nf-topo">' + b + '<button type="button" class="btn btn-ghost pb-b nf-filt-b' + (ab ? ' active' : '') + '" data-nfa="filtro" aria-label="Filtrar as notas arquivadas" aria-expanded="' + (ab ? 'true' : 'false') + '" title="Filtrar"><svg aria-hidden="true"><use href="#ic-funil"/></svg>' + (f !== 'av' ? '<i class="nf-filt-dot"></i>' : '') + '</button></div>' +
+    '<div class="nf-mostrando">Mostrando: <b>' + ro[f] + ' (' + n[f] + ')</b></div>';
+  if (ab) h += '<div class="nf-filt-menu" role="radiogroup" aria-label="Filtrar">' + ['av', 'disp', 'canc'].map(function(k){ return '<button type="button" class="nf-filt-op' + (f === k ? ' active' : '') + '" role="radio" aria-checked="' + (f === k ? 'true' : 'false') + '" data-nfa="sub" data-k="' + k + '">' + ro[k] + ' (' + n[k] + ')</button>'; }).join('') + '</div>';
+  return h;
+}
 function nfBadge(){ try{ var e = qs('menuNNotas'); if (!e) return; var n = nfPode() && nfS.ok && nfAtivo() ? nfPendentes().length : 0; e.textContent = n > 0 ? String(n) : ''; }catch(x){} }
 /* mês das Emitidas e o relatório para o contador */
 function nfMesAtual(){ return /^\d{4}-\d{2}$/.test(nfS.mes) ? nfS.mes : todayISO().slice(0, 7); }
@@ -288,9 +298,7 @@ function nfListaHtml(){
       return nfLinhaItemHtml(it, r);
     }).join('') : '<div class="financeiro-vazio">Nenhuma nota de recebimento cadastrado emitida neste mês.</div>';
   } else {
-    var av = nfAvulsas(), dp = nfPorStatus('dispensada'), cn = nfCanceladas(), f = nfS.sub === 'disp' || nfS.sub === 'canc' ? nfS.sub : 'av';
-    var chip = function(k, rot, n){ return '<button type="button" class="seg-btn' + (f === k ? ' active' : '') + '" data-nfa="sub" data-k="' + k + '">' + rot + ' (' + n + ')</button>'; };
-    h += '<div class="segmented nf-filtro">' + chip('av', 'Avulsas', av.length) + chip('disp', 'Dispensadas', dp.length) + chip('canc', 'Canceladas', cn.length) + '</div>';
+    var av = nfAvulsas(), dp = nfPorStatus('dispensada'), cn = nfCanceladas(), f = nfFiltroAtual();
     if (f === 'av'){
       h += '<div class="saldo-data" style="margin-bottom:8px">Notas de outros serviços (consulta, serviço extrajudicial, notas para o Murilo…), que não vêm de um recebimento cadastrado. Ficam guardadas aqui.</div>';
       h += av.length ? av.map(nfAvulsaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota avulsa ainda.</div>';
@@ -607,8 +615,9 @@ function nfBaixarXml(id, numero){
 function nfCliqueFolha(ev){
   var b = ev.target.closest ? ev.target.closest('[data-nfa]') : null; if (!b) return;
   var a = b.getAttribute('data-nfa'), rk = b.getAttribute('data-rk') || nfS.ficha;
-  if (a === 'aba'){ nfS.aba = nfAbaValida(b.getAttribute('data-k')); nfS.ficha = ''; nfS.fichaC = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
-  else if (a === 'sub'){ var kk = b.getAttribute('data-k'); nfS.sub = kk === 'disp' || kk === 'canc' ? kk : 'av'; nfDesenhar(); }
+  if (a === 'aba'){ nfS.aba = nfAbaValida(b.getAttribute('data-k')); nfS.filtro = false; nfS.ficha = ''; nfS.fichaC = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
+  else if (a === 'filtro'){ nfS.filtro = !nfS.filtro; nfDesenhar(); }
+  else if (a === 'sub'){ var kk = b.getAttribute('data-k'); nfS.sub = kk === 'disp' || kk === 'canc' ? kk : 'av'; nfS.filtro = false; nfDesenhar(); }
   else if (a === 'mes'){ nfS.mes = nfMesSomar(nfMesAtual(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
   else if (a === 'csv') nfRelatorioMes();
   else if (a === 'voltar' || a === 'cancelar'){ if (a === 'voltar'){ nfS.ficha = ''; nfS.fichaC = ''; } nfS.modo = ''; nfS.cc.res = null; nfDesenhar(); }
@@ -970,7 +979,7 @@ if (typeof document !== 'undefined') (function(){
     '.nf-bt.falta{border-color:#E0A526;color:#946000;background:#FDF0D8}.nf-bt.ok{border-color:#17703C;color:#17703C;background:#E6F4EA}.nf-bt.disp{color:#6B7580}' +
     '.nf-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px}.nf-tag.falta{background:#FDF0D8;color:#946000}.nf-tag.ok{background:#E6F4EA;color:#17703C}.nf-tag.disp{background:#EEF0F2;color:#5B6670}' +
     '#nfWrap select,#nfWrap input,#nfWrap textarea{max-width:100%;box-sizing:border-box}#nfWrap .field{min-width:0}#nfWrap .f-sec{overflow-wrap:anywhere}' +
-    '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-filtro{margin-bottom:10px;flex-wrap:wrap}' +
+    '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-topo{align-items:center}.nf-filt-b{position:relative;min-width:42px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px}.nf-filt-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nf-filt-b.active{border-color:var(--accent,currentColor)}.nf-filt-dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--accent,#c0392b)}.nf-mostrando{margin:8px 0 10px;font-size:var(--t3)}.nf-filt-menu{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,transparent)}.nf-filt-op{text-align:left;padding:10px 12px;min-height:40px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.nf-filt-op.active{font-weight:700;background:rgba(127,127,127,.15)}' +
     '.nf-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.nf-mes b{min-width:72px;text-align:center}.nf-resumo{flex-wrap:wrap;gap:8px;margin-bottom:10px}.nf-resumo small{display:block}' +
     '.papel-advogado #drawer .nf-menu,.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu{display:none!important}' +
     '.nf-lin{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#E6E9ED)}.nf-lin-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.nf-lin-t span{font-size:12px;color:var(--ink-soft,#5B6670)}.nf-lin-t b{overflow-wrap:anywhere;font-weight:600}.nf-lin-t em{color:#B3261E;font-weight:400}' +

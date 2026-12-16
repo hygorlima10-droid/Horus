@@ -94,7 +94,7 @@ const fecha = () => page.evaluate(() => document.querySelectorAll('.overlay.show
 const semNota = async () => { const t = await tx('#nfWrap .md-abas'); const m = t.match(/Emissão\s*(\d+)/i); return m ? +m[1] : 0; };
 const fotoNf = async (n) => { if (!process.env.FOTOS) return; await page.screenshot({ path: process.env.FOTOS + '/nf-celular-' + n + '.png' }); await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(500); await page.screenshot({ path: process.env.FOTOS + '/nf-desktop-' + n + '.png' }); if (n === 'emitidas') { await page.locator('#drawer .nf-menu').scrollIntoViewIfNeeded(); await page.locator('#drawer').screenshot({ path: process.env.FOTOS + '/nf-desktop-menu.png' }); } await page.setViewportSize({ width: 390, height: 900 }); await page.waitForTimeout(300); };
 const abreNotas = async () => { await page.evaluate(() => document.querySelector('#drawer .dr-it[data-tab="notasfiscais"]').click()); await page.waitForTimeout(900); };
-const arq = async (sub) => { await page.click('#nfWrap [data-nfa="aba"][data-k="arq"]'); await page.waitForTimeout(300); await page.click('#nfWrap [data-nfa="sub"][data-k="' + sub + '"]'); await page.waitForTimeout(300); };
+const arq = async (sub) => { await page.click('#nfWrap [data-nfa="aba"][data-k="arq"]'); await page.waitForTimeout(300); await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200); await page.click('#nfWrap [data-nfa="sub"][data-k="' + sub + '"]'); await page.waitForTimeout(300); };
 await page.evaluate(() => document.querySelector('#drawer .dr-it[data-tab="inicio"]').click()); await page.waitForTimeout(900);
 check(!(await vis('#atencaoLista .nf-central')), 'Notas: sem data de início escolhida, a Central não acusa nada (não alarma o histórico)');
 await ir();
@@ -241,6 +241,13 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   // avulsa
   await arq('av');
   check(/Nenhuma nota avulsa/.test(await tx('#nfWrap')) && await vis('#nfWrap [data-nfa="avnova"]'), 'Avulsa: Arquivadas › Avulsas começa vazia com o botão "Nova nota avulsa"');
+  check(await page.locator('#nfWrap .segmented.nf-filtro').count() === 0 && await vis('#nfWrap .nf-topo [data-nfa="filtro"]') && !(await vis('#nfWrap .nf-filt-menu')), 'Filtro: os 3 botões saíram; só o funil aparece ao lado de "Nova nota avulsa", com o menu fechado');
+  const fx = await page.evaluate(() => { const a = document.querySelector('#nfWrap [data-nfa="avnova"]').getBoundingClientRect(), f = document.querySelector('#nfWrap [data-nfa="filtro"]').getBoundingClientRect(); return { mesmaLinha: Math.abs(a.top - f.top) < 12, largura: f.width, altura: f.height, dentro: f.right <= window.innerWidth }; });
+  check(fx.mesmaLinha && fx.largura >= 38 && fx.altura >= 38 && fx.dentro, 'Filtro: o funil fica na mesma linha do botão, tocável e dentro da tela (' + Math.round(fx.largura) + '×' + Math.round(fx.altura) + ')');
+  await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200);
+  check(/Avulsas \(0\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Dispensadas \(\d+\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Canceladas \(0\)/.test(await tx('#nfWrap .nf-filt-menu')), 'Filtro: o menu do funil tem Avulsas, Dispensadas e Canceladas com as contagens');
+  await page.click('#nfWrap [data-nfa="sub"][data-k="av"]'); await page.waitForTimeout(200);
+  check(!(await vis('#nfWrap .nf-filt-menu')) && /Mostrando: Avulsas/.test(await tx('#nfWrap')), 'Filtro: escolher uma opção fecha o menu e mostra qual filtro está valendo');
   await page.click('#nfWrap [data-nfa="avnova"]'); await page.waitForTimeout(400);
   await page.selectOption('#nfv_cli', 'murilo'); await page.waitForTimeout(300);
   check(await page.inputValue('#nfv_nome') === 'Escritório de Teste Ltda' && await page.inputValue('#nfv_doc') !== '', 'Avulsa: escolher "Murilo" preenche o tomador com o cadastro das notas');
@@ -273,7 +280,9 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   await page.fill('#nfc_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(2800);
   const c1 = await tx('#nfWrap');
   check(/Canceladas \(1\)/.test(c1) && /Nota nº 2/.test(c1) && /TESTE/.test(c1) && /Serviço não prestado/.test(c1) && !(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Cancelar: nota cancelada vai para Arquivadas › Canceladas (com o motivo e a marca de TESTE) e a senha não fica na página');
-  check(/Avulsas \(0\)/.test(c1), 'Cancelar: a avulsa cancelada sai da lista de Avulsas');
+  await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200);
+  check(/Avulsas \(0\)/.test(await tx('#nfWrap')), 'Cancelar: a avulsa cancelada sai da lista de Avulsas');
+  await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200);
   await fotoNf('canceladas');
   await page.click('#nfWrap [data-nfa="abrirc"]'); await page.waitForTimeout(400);
   const c2 = await tx('#nfWrap');

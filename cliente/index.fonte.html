@@ -1573,6 +1573,7 @@ setTimeout(fechar,20000);})();
 <symbol id="ic-revisoes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M13 3l5 5v2"/><path d="M13 3v5h5"/><path d="M8 12h2"/><circle cx="15.5" cy="16" r="4"/><path d="m14 16 1.1 1.2 2-2.3"/><path d="m18.5 19 2.7 2.7"/></symbol>
 <symbol id="ic-conversas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></symbol>
 <symbol id="ic-passos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.2 5.2 1.5 1.5 2.8-3"/><path d="M11 5h8"/><path d="m16.8 2.8 2.4 2.2-2.4 2.2"/><path d="m3.2 12.2 1.5 1.5 2.8-3"/><path d="M11 12h8"/><path d="m16.8 9.8 2.4 2.2-2.4 2.2"/><path d="m3.2 19.2 1.5 1.5 2.8-3"/><path d="M11 19h8"/><path d="m16.8 16.8 2.4 2.2-2.4 2.2"/></symbol>
+<symbol id="ic-funil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></symbol>
 <symbol id="ic-notas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><circle cx="9" cy="8.6" r="1.7"/><circle cx="15" cy="14" r="1.7"/><path d="M15.5 7.6L8.5 15"/><path d="M8 19h1.5"/><path d="M12 19h4"/></symbol>
 <symbol id="ic-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></symbol>
 <symbol id="ic-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
@@ -27721,7 +27722,7 @@ function nfNotaCancelavel(d){ return !!(d && d.emitidaPeloHorus && nfChaveOk(d.c
 function nfCanceladaTexto(d){ return d && d.substituidaPor ? 'Substituída pela nota nº ' + (d.substituidaPor.numero || '—') : 'Cancelada: ' + ((d && d.cancelamento && d.cancelamento.motivo) || 'sem motivo'); }
 
 /* ---------- estado e dados ---------- */
-var nfS = { ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '' };
+var nfS = { ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '', filtro: false };
 /* só o proprietário, e só depois de o servidor confirmar o papel (antes disso o app presume proprietário e faria um pedido que o servidor recusa) */
 function nfPode(){ try{ var e = window.__horusEu; return !!(e && e.pronto && e.papel === 'proprietario') && ppDono(); }catch(x){ return false; } }
 function nfCfg(){ return nfS.cfg || {}; }
@@ -27850,7 +27851,17 @@ function nfTopoHtml(){
   var pn = nfPendentes().length;
   return mdBarraHtml([['pend', 'Emissão', pn || ''], ['emit', 'Emitidas'], ['arq', 'Arquivadas'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
 }
-function nfAcoesTopoHtml(){ return '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button></div>'; }
+function nfFiltroAtual(){ return nfS.sub === 'disp' || nfS.sub === 'canc' ? nfS.sub : 'av'; }
+/* botão "Nova nota avulsa" em todas as sub-abas; em Arquivadas ganha ao lado o funil que reúne os filtros Avulsas / Dispensadas / Canceladas */
+function nfAcoesTopoHtml(){
+  var b = '<button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button>';
+  if (nfS.aba !== 'arq') return '<div class="pb-acts">' + b + '</div>';
+  var f = nfFiltroAtual(), ab = !!nfS.filtro, ro = { av: 'Avulsas', disp: 'Dispensadas', canc: 'Canceladas' }, n = { av: nfAvulsas().length, disp: nfPorStatus('dispensada').length, canc: nfCanceladas().length };
+  var h = '<div class="pb-acts nf-topo">' + b + '<button type="button" class="btn btn-ghost pb-b nf-filt-b' + (ab ? ' active' : '') + '" data-nfa="filtro" aria-label="Filtrar as notas arquivadas" aria-expanded="' + (ab ? 'true' : 'false') + '" title="Filtrar"><svg aria-hidden="true"><use href="#ic-funil"/></svg>' + (f !== 'av' ? '<i class="nf-filt-dot"></i>' : '') + '</button></div>' +
+    '<div class="nf-mostrando">Mostrando: <b>' + ro[f] + ' (' + n[f] + ')</b></div>';
+  if (ab) h += '<div class="nf-filt-menu" role="radiogroup" aria-label="Filtrar">' + ['av', 'disp', 'canc'].map(function(k){ return '<button type="button" class="nf-filt-op' + (f === k ? ' active' : '') + '" role="radio" aria-checked="' + (f === k ? 'true' : 'false') + '" data-nfa="sub" data-k="' + k + '">' + ro[k] + ' (' + n[k] + ')</button>'; }).join('') + '</div>';
+  return h;
+}
 function nfBadge(){ try{ var e = qs('menuNNotas'); if (!e) return; var n = nfPode() && nfS.ok && nfAtivo() ? nfPendentes().length : 0; e.textContent = n > 0 ? String(n) : ''; }catch(x){} }
 /* mês das Emitidas e o relatório para o contador */
 function nfMesAtual(){ return /^\d{4}-\d{2}$/.test(nfS.mes) ? nfS.mes : todayISO().slice(0, 7); }
@@ -27901,9 +27912,7 @@ function nfListaHtml(){
       return nfLinhaItemHtml(it, r);
     }).join('') : '<div class="financeiro-vazio">Nenhuma nota de recebimento cadastrado emitida neste mês.</div>';
   } else {
-    var av = nfAvulsas(), dp = nfPorStatus('dispensada'), cn = nfCanceladas(), f = nfS.sub === 'disp' || nfS.sub === 'canc' ? nfS.sub : 'av';
-    var chip = function(k, rot, n){ return '<button type="button" class="seg-btn' + (f === k ? ' active' : '') + '" data-nfa="sub" data-k="' + k + '">' + rot + ' (' + n + ')</button>'; };
-    h += '<div class="segmented nf-filtro">' + chip('av', 'Avulsas', av.length) + chip('disp', 'Dispensadas', dp.length) + chip('canc', 'Canceladas', cn.length) + '</div>';
+    var av = nfAvulsas(), dp = nfPorStatus('dispensada'), cn = nfCanceladas(), f = nfFiltroAtual();
     if (f === 'av'){
       h += '<div class="saldo-data" style="margin-bottom:8px">Notas de outros serviços (consulta, serviço extrajudicial, notas para o Murilo…), que não vêm de um recebimento cadastrado. Ficam guardadas aqui.</div>';
       h += av.length ? av.map(nfAvulsaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota avulsa ainda.</div>';
@@ -28220,8 +28229,9 @@ function nfBaixarXml(id, numero){
 function nfCliqueFolha(ev){
   var b = ev.target.closest ? ev.target.closest('[data-nfa]') : null; if (!b) return;
   var a = b.getAttribute('data-nfa'), rk = b.getAttribute('data-rk') || nfS.ficha;
-  if (a === 'aba'){ nfS.aba = nfAbaValida(b.getAttribute('data-k')); nfS.ficha = ''; nfS.fichaC = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
-  else if (a === 'sub'){ var kk = b.getAttribute('data-k'); nfS.sub = kk === 'disp' || kk === 'canc' ? kk : 'av'; nfDesenhar(); }
+  if (a === 'aba'){ nfS.aba = nfAbaValida(b.getAttribute('data-k')); nfS.filtro = false; nfS.ficha = ''; nfS.fichaC = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
+  else if (a === 'filtro'){ nfS.filtro = !nfS.filtro; nfDesenhar(); }
+  else if (a === 'sub'){ var kk = b.getAttribute('data-k'); nfS.sub = kk === 'disp' || kk === 'canc' ? kk : 'av'; nfS.filtro = false; nfDesenhar(); }
   else if (a === 'mes'){ nfS.mes = nfMesSomar(nfMesAtual(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
   else if (a === 'csv') nfRelatorioMes();
   else if (a === 'voltar' || a === 'cancelar'){ if (a === 'voltar'){ nfS.ficha = ''; nfS.fichaC = ''; } nfS.modo = ''; nfS.cc.res = null; nfDesenhar(); }
@@ -28583,7 +28593,7 @@ if (typeof document !== 'undefined') (function(){
     '.nf-bt.falta{border-color:#E0A526;color:#946000;background:#FDF0D8}.nf-bt.ok{border-color:#17703C;color:#17703C;background:#E6F4EA}.nf-bt.disp{color:#6B7580}' +
     '.nf-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px}.nf-tag.falta{background:#FDF0D8;color:#946000}.nf-tag.ok{background:#E6F4EA;color:#17703C}.nf-tag.disp{background:#EEF0F2;color:#5B6670}' +
     '#nfWrap select,#nfWrap input,#nfWrap textarea{max-width:100%;box-sizing:border-box}#nfWrap .field{min-width:0}#nfWrap .f-sec{overflow-wrap:anywhere}' +
-    '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-filtro{margin-bottom:10px;flex-wrap:wrap}' +
+    '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-topo{align-items:center}.nf-filt-b{position:relative;min-width:42px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px}.nf-filt-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nf-filt-b.active{border-color:var(--accent,currentColor)}.nf-filt-dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--accent,#c0392b)}.nf-mostrando{margin:8px 0 10px;font-size:var(--t3)}.nf-filt-menu{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,transparent)}.nf-filt-op{text-align:left;padding:10px 12px;min-height:40px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.nf-filt-op.active{font-weight:700;background:rgba(127,127,127,.15)}' +
     '.nf-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.nf-mes b{min-width:72px;text-align:center}.nf-resumo{flex-wrap:wrap;gap:8px;margin-bottom:10px}.nf-resumo small{display:block}' +
     '.papel-advogado #drawer .nf-menu,.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu{display:none!important}' +
     '.nf-lin{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#E6E9ED)}.nf-lin-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.nf-lin-t span{font-size:12px;color:var(--ink-soft,#5B6670)}.nf-lin-t b{overflow-wrap:anywhere;font-weight:600}.nf-lin-t em{color:#B3261E;font-weight:400}' +
