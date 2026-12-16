@@ -27877,8 +27877,8 @@ function nfRelatorioMes(){
 function nfLinhaItemHtml(it, reg){
   var st = reg ? (reg.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(reg.numero || '—') + '</span>' : '<span class="nf-tag disp">Dispensada</span>') : '<span class="nf-tag falta">Sem nota</span>';
   return '<div class="esq-card nf-card"><div style="min-width:0"><b>' + escapeHtml(it.cliente) + '</b><small>' + nfDataBr(it.data) + ' · ' + escapeHtml(it.tag || '') + ' · ' + nfMoeda(it.v) + '</small>' + st + '</div>' +
-    '<div class="nf-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(it.rk) + '">' + (reg ? 'Abrir' : 'Preparar nota') + '</button>' +
-    (reg ? '' : '<button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(it.rk) + '">Dispensar</button>') + '</div></div>';
+    '<div class="nf-acts">' + (reg ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(it.rk) + '">Abrir</button>' :
+      '<button type="button" class="btn btn-primary pb-b" data-nfa="abrir" data-rk="' + escapeHtml(it.rk) + '">Emitir nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(it.rk) + '">Dispensar</button>') + '</div></div>';
 }
 function nfAvulsaCardHtml(r){
   var tag = r.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(r.numero || '—') + '</span>' : (r.status === 'teste' ? '<span class="nf-tag disp">TESTE nº ' + escapeHtml(r.numero || '—') + ' (não vale)</span>' : '<span class="nf-tag falta">Sem nota</span>');
@@ -27889,7 +27889,6 @@ function nfListaHtml(){
   var itens = nfItens(true), h = nfAcoesTopoHtml();
   if (nfS.aba === 'pend'){
     var l = nfPendentes();
-    h += '<div class="saldo-data" style="margin-bottom:8px">Recebimentos desde ' + nfDataBr(nfS.cfg.desde) + ' sem nota registrada. Prepare a nota, registre a que já emitiu ou dispense (decisão e responsabilidade do advogado).</div>';
     h += l.length ? l.map(function(it){ return nfLinhaItemHtml(it, null); }).join('') : '<div class="financeiro-vazio">Nenhum recebimento sem nota. 🎉</div>';
   } else if (nfS.aba === 'emit'){
     var mes = nfMesAtual(), todas = nfEmitidasDoMes(mes), cad = todas.filter(function(d){ return !d.avulsa; }), nAv = todas.length - cad.length, tot = 0;
@@ -27923,14 +27922,12 @@ function nfListaHtml(){
 }
 function nfDadosHtml(){
   var c = nfCfg(), p = c.prest || {}, m = c.murilo || {}, a = nfAliqIV(Number(String(nfS.rbt || '').replace(',', '.')) || 0);
-  var segA = function(v, rot){ return '<button type="button" class="seg-btn' + ((p.assinatura || 'A1') === v ? ' active' : '') + '" data-nfa="ass" data-v="' + v + '">' + rot + '</button>'; };
   return '<div class="f-sec"><div class="f-sec-t">Quem emite (prestador)</div>' +
     nfCampo('nfc_pn', 'Nome ou razão social', p.nome, 'maxlength="150"') + '<div class="pb-dois">' + nfCampo('nfc_pc', 'CNPJ', p.cnpj, 'inputmode="numeric" maxlength="18"') + nfCampo('nfc_pi', 'Inscrição municipal (se tiver)', p.im, 'maxlength="15"') + '</div>' +
     '<div class="pb-dois">' + nfCampo('nfc_pe', 'E-mail', p.email, 'maxlength="80"') + nfCampo('nfc_pf', 'Telefone', p.fone, 'maxlength="20"') + '</div>' +
     '<div class="pb-dois">' + nfCampo('nfc_pcep', 'CEP (preenche o endereço)', p.cep, 'inputmode="numeric" maxlength="9"') + nfCampo('nfc_pnum', 'Número', p.numero, 'maxlength="20"') + '</div><div class="saldo-data" id="nfp_cep_msg"></div>' +
     nfCampo('nfp_log', 'Rua / logradouro', p.logradouro, 'maxlength="120"') + nfCampo('nfp_bai', 'Bairro', p.bairro, 'maxlength="60"') + '<div class="pb-dois">' + nfCampo('nfp_cid', 'Cidade', p.cidade || 'Morrinhos', 'maxlength="60"') + nfCampo('nfp_uf', 'UF', p.uf || 'GO', 'maxlength="2"') + '</div>' +
     '<div class="saldo-data" style="margin:-2px 0 8px">Município: ' + NF_MUNICIPIO + ' (código IBGE ' + NF_IBGE + '). Regime: Simples Nacional (ME/EPP), ISS pelo Simples, sem regime especial. Código do serviço: ' + NF_COD_ROTULO + '.</div>' +
-    '<div class="field"><label class="field-label">Assinatura digital (para a emissão automática, Fase 3)</label><div class="segmented">' + segA('A1', 'Certificado A1 do CNPJ') + segA('A3', 'Certificado A3 da pessoa física (OAB)') + '</div></div>' +
     nfCampo('nfc_pal', 'Alíquota do Simples Nacional na nota (%)', p.aliq == null ? '' : String(p.aliq).replace('.', ','), 'inputmode="decimal" maxlength="6" placeholder="Ex.: 6,5"') +
     '<div class="nf-ajuda"><b>Ajuda para a alíquota</b> (advocacia = Anexo IV do Simples, que já inclui o ISS; a contribuição patronal fica fora do DAS). Receita bruta dos últimos 12 meses:' +
     '<div class="pb-dois"><input type="text" id="nfc_rbt" inputmode="decimal" placeholder="Ex.: 250000" value="' + escapeHtml(nfS.rbt || '') + '" data-nfa-in="rbt">' +
@@ -27998,8 +27995,13 @@ function nfFichaHtml(){
       nfCampo('nfe_val', 'Valor da nota (R$)', String(valorNota == null ? '' : valorNota).replace('.', ','), 'inputmode="decimal" maxlength="14"') + '</div>' +
       '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="editsalvar">Salvar</button><button type="button" class="btn btn-ghost pb-b" data-nfa="cancelar">Cancelar</button>' + (ef.editado ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="editlimpar">Voltar ao cadastro</button>' : '') + '</div><div class="saldo-data" id="nfe_msg"></div></div>';
   }
-  if (nfS.modo === 'emitir') return h + nfConfHtml({ prest: p, t: t, desc: desc, valor: valorNota, comp: comp, local: ef.local });
-  /* preparar: tudo pronto para copiar no Emissor Nacional */
+  if (nfS.modo !== 'manual'){
+    /* padrão: conferir e emitir pelo Horus; o Emissor Nacional fica como caminho secundário */
+    return h + nfEmitirBlocoHtml(rk) + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="editar">Editar dados da nota</button>' + (ef.editado ? '<span class="nf-tag ok" style="align-self:center">editada à mão</span>' : '') + '</div>' +
+      nfConfHtml({ prest: p, t: t, desc: desc, valor: valorNota, comp: comp, local: ef.local }) +
+      '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(rk) + '">Dispensar</button><button type="button" class="btn btn-ghost pb-b" data-nfa="manual">Emitir pelo Emissor Nacional (manual)</button></div>';
+  }
+  /* manual: tudo pronto para copiar no Emissor Nacional */
   var falta = [];
   if (!p.cnpj) falta.push('o CNPJ de quem emite (aba Dados)');
   if (t.falta.length) falta.push(t.falta.join(' e ') + ' do ' + (it.origem === 'murilo' ? 'Murilo (aba Dados)' : 'tomador (use “Editar dados da nota”)'));
@@ -28007,14 +28009,13 @@ function nfFichaHtml(){
     'Código do serviço: ' + ef.cod, 'Descrição: ' + desc, 'Competência: ' + nfDataBr(comp), 'Valor: ' + nfMoeda(valorNota), 'ISS: operação tributável, não retido (Simples Nacional)', 'Alíquota do Simples: ' + (p.aliq == null ? '—' : String(p.aliq).replace('.', ',') + '%')].join('\n');
   h += (falta.length ? '<div class="pb-aviso">Falta ' + escapeHtml(falta.join('; ')) + '.</div>' : '') +
     '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="editar">Editar dados da nota</button>' + (ef.editado ? '<span class="nf-tag ok" style="align-self:center">editada à mão</span>' : '') + '</div>' +
-    nfEmitirBlocoHtml(rk) +
     '<div class="f-sec"><div class="f-sec-t">1 · Pessoas</div>' + nfLinha('Prestador (quem emite)', (p.nome || '') + (p.cnpj ? ' — CNPJ ' + p.cnpj : ''), false) +
     nfLinha('Tomador', t.nome) + nfLinha('CPF/CNPJ do tomador', t.doc) + nfLinha('Endereço do tomador', t.end) + (t.email ? nfLinha('E-mail do tomador', t.email) : '') + (t.fone ? nfLinha('Telefone do tomador', t.fone) : '') + '</div>' +
     '<div class="f-sec"><div class="f-sec-t">2 · Serviço</div>' + nfLinha('Local da prestação', ef.local) + nfLinha('Código do serviço', ef.cod) + nfLinha('Descrição', desc) + nfLinha('Competência (data do serviço)', nfDataBr(comp)) + '</div>' +
     '<div class="f-sec"><div class="f-sec-t">3 · Valores</div>' + nfLinha('Valor do serviço', nfMoeda(valorNota).replace(/\s/g, ' ')) + nfLinha('ISS', 'Operação tributável · não retido · apurado pelo Simples Nacional', false) +
     nfLinha('Alíquota do Simples (informativa)', p.aliq == null ? '' : String(p.aliq).replace('.', ',') + '%') + '</div>' +
     '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="copiar" data-v="' + escapeHtml(tudo) + '">Copiar tudo</button><a class="btn btn-primary pb-b" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener">Abrir o Emissor Nacional</a></div>' +
-    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="regform">Já emiti: registrar a nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(rk) + '">Dispensar</button></div>' +
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="regform">Já emiti: registrar a nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(rk) + '">Dispensar</button><button type="button" class="btn btn-ghost pb-b" data-nfa="cancelar">Voltar a emitir pelo Horus</button></div>' +
     '<div class="saldo-data">No Emissor Nacional os passos são: Pessoas → Serviço → Valores → Emitir. Depois de emitir, volte aqui e registre o número e o PDF.</div>';
   return h;
 }
@@ -28103,7 +28104,7 @@ function nfCfgDoForm(){
   if (mc && !qlCnpjValido(mc)) return { erro: 'O CNPJ do Murilo não confere.' };
   if (aliq && !(Number(aliq) >= 0 && Number(aliq) < 34)) return { erro: 'A alíquota do Simples parece errada.' };
   return { doc: { prest: { nome: nfLer('nfc_pn'), cnpj: cnpj ? qlCnpjMascara(cnpj) : '', im: nfLer('nfc_pi'), email: nfLer('nfc_pe'), fone: nfLer('nfc_pf'), cep: nfCepMascara(nfLer('nfc_pcep')), numero: nfLer('nfc_pnum'), logradouro: nfLer('nfp_log'), bairro: nfLer('nfp_bai'), cidade: nfLer('nfp_cid'), uf: nfLer('nfp_uf').toUpperCase(),
-      aliq: aliq === '' ? null : Number(aliq), assinatura: (antes.prest && antes.prest.assinatura) || nfS.ass || 'A1' },
+      aliq: aliq === '' ? null : Number(aliq), assinatura: 'A1' },
     murilo: { nome: nfLer('nfc_mn'), cnpj: mc ? qlCnpjMascara(mc) : '', fone: nfLer('nfc_mf'), email: nfLer('nfc_me'), cep: nfCepMascara(nfLer('nfc_mcep')), numero: nfLer('nfc_mnum'), logradouro: nfLer('nfm_log'), bairro: nfLer('nfm_bai'), cidade: nfLer('nfm_cid'), uf: nfLer('nfm_uf').toUpperCase() },
     desde: nfLer('nfc_desde') || antes.desde || '' } };
 }
@@ -28224,7 +28225,7 @@ function nfCliqueFolha(ev){
   else if (a === 'mes'){ nfS.mes = nfMesSomar(nfMesAtual(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
   else if (a === 'csv') nfRelatorioMes();
   else if (a === 'voltar' || a === 'cancelar'){ if (a === 'voltar'){ nfS.ficha = ''; nfS.fichaC = ''; } nfS.modo = ''; nfS.cc.res = null; nfDesenhar(); }
-  else if (a === 'abrir'){ nfS.ficha = rk; nfS.modo = ''; nfDesenhar(); nfTopoDaPagina(); }
+  else if (a === 'abrir'){ nfS.ficha = rk; nfS.modo = ''; nfS.emi.res = null; nfEmiCarregar(false); nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'disp'){ nfS.ficha = rk; nfS.modo = 'disp'; nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'editar'){ nfS.modo = 'edit'; nfS.cepAnt = {}; nfDesenhar(); }
   else if (a === 'editsalvar') nfSalvarAjuste(nfS.ficha);
@@ -28238,16 +28239,12 @@ function nfCliqueFolha(ev){
   else if (a === 'zap') nfEnviar('WhatsApp');
   else if (a === 'mail') nfEnviar('E-mail');
   else if (a === 'share') nfCompartilhar();
-  else if (a === 'ass'){ nfS.ass = b.getAttribute('data-v'); var c0 = nfCfgDoForm(); if (c0.doc){ c0.doc.prest.assinatura = nfS.ass; nfS.cfg = Object.assign({}, nfCfg(), c0.doc); } nfDesenhar(); }
   else if (a === 'emistatus') nfEmiCarregar(true);
   else if (a === 'certenviar') nfCertEnviar();
   else if (a === 'certapagar'){ if (window.confirm('Apagar o certificado guardado? Para emitir de novo será preciso enviá-lo outra vez.')) pbApi('/api/nfse/certificado', 'DELETE').then(function(){ toast('Certificado apagado do cofre.'); nfEmiCarregar(true); }).catch(function(e){ toast('Não consegui: ' + (e.message || 'erro')); }); }
   else if (a === 'identapagar'){ if (window.confirm('Esquecer a identidade do site do governo? Use só se o governo trocou o certificado do site dele; na próxima nota ela é guardada de novo.')) pbApi('/api/nfse/identidade', 'DELETE').then(function(){ toast('Identidade esquecida.'); nfEmiCarregar(true); }).catch(function(x){ nfS.emi.msg = x.message || 'Não consegui.'; nfDesenhar(); }); }
-  else if (a === 'amb2') nfAmbiente(2, '');
-  else if (a === 'amb1'){ nfS.emi.prod = true; nfDesenhar(); }
-  else if (a === 'amb1ok') nfAmbiente(1, nfLer('nfx_conf'));
-  else if (a === 'ambcancelar'){ nfS.emi.prod = false; nfDesenhar(); }
-  else if (a === 'emitirconf'){ nfS.modo = 'emitir'; nfS.emi.res = null; nfEmiCarregar(true); nfDesenhar(); }
+  else if (a === 'verificar') nfVerificar();
+  else if (a === 'manual'){ nfS.modo = 'manual'; nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'emitirok') nfEmitirAgora();
   else if (a === 'xml'){ var rx = nfS.docs[nfDocId(nfS.ficha)]; if (rx) nfBaixarXml(rx.id || nfDocId(nfS.ficha), rx.numero); }
   else if (a === 'canc'){ nfS.modo = 'canc'; nfS.cc = { enviando: false, res: null, mot: '', txt: '' }; nfDesenhar(); nfTopoDaPagina(); }
@@ -28270,7 +28267,8 @@ function nfCliqueFolha(ev){
 
 /* ============================================================
    EMISSÃO PELO HORUS (Fase 3) — o servidor (src/nfse.js) assina com o certificado A1 do cofre e envia ao governo.
-   Por padrão fala com o ambiente de TESTES (a nota não vale); "valer de verdade" só depois de digitar PRODUCAO.
+   No app de verdade a nota é sempre real (produção): não há ambiente de testes nem palavra de confirmação; a senha do certificado digitada já confirma.
+   O botão "Verificar" (Dados) confere certificado, CNPJ e a conversa com o governo sem emitir nada.
    ============================================================ */
 var NF_FALTAS = { certificado: 'enviar o certificado A1', 'dados-prestador': 'o CNPJ e a alíquota (aba Dados)' };
 var NF_DICAS = { E0240: 'O CEP do tomador não confere com a cidade. Corrija em “Editar dados da nota” ou apague o CEP.', E0207: 'O CPF/CNPJ do tomador não existe na Receita. Confira os números.', E0121: 'O prestador não pode informar nome ou endereço quando é ele quem emite.' };
@@ -28296,53 +28294,61 @@ function nfCertEnviar(){
     e.st = r.status; e.msg = 'Certificado guardado ✓'; toast('Certificado guardado.'); nfDesenhar();
   }).catch(function(x){ e.msg = x.message || 'Não consegui guardar o certificado.'; nfDesenhar(); });
 }
-function nfAmbiente(amb, conf){
-  var e = nfS.emi;
-  pbApi('/api/nfse/ambiente', 'PUT', amb === 1 ? { ambiente: 1, confirmar: conf } : { ambiente: 2 }).then(function(){ e.prod = false; e.msg = amb === 1 ? 'Agora as notas VALEM de verdade.' : 'Voltou ao ambiente de testes.'; nfEmiCarregar(true); })
-    .catch(function(x){ e.msg = x.message || 'Não consegui mudar.'; nfDesenhar(); });
+function nfVerificar(){
+  var e = nfS.emi, sn = qs('nfx_vsen') ? qs('nfx_vsen').value : '';
+  if (e.verificando) return;
+  if (!sn){ e.ver = { ok: false, itens: [{ ok: false, texto: 'Digite a senha do certificado para verificar.' }] }; nfDesenhar(); return; }
+  if (qs('nfx_vsen')) qs('nfx_vsen').value = '';
+  e.verificando = true; e.ver = null; nfDesenhar();
+  pbApi('/api/nfse/verificar', 'POST', { senha: sn }).then(function(r){
+    e.verificando = false;
+    e.ver = r && r.itens ? r : { ok: false, itens: (r && r.erros || [{ descricao: 'Não consegui verificar.' }]).map(function(x){ return { ok: false, texto: x.descricao || 'Não consegui verificar.' }; }) };
+    nfDesenhar();
+  }).catch(function(x){ e.verificando = false; e.ver = { ok: false, itens: [{ ok: false, texto: x.message || 'Não consegui verificar.' }] }; nfDesenhar(); });
 }
 function nfEmiDadosHtml(){
   var e = nfS.emi, st = e.st;
-  var h = '<div class="f-sec"><div class="f-sec-t">Emitir pelo Horus (certificado A1 do CNPJ)</div>';
+  var h = '<div class="f-sec"><div class="f-sec-t">Emissão de notas (certificado A1 do CNPJ)</div>';
   if (e.erro) return h + '<div class="pb-aviso">Não consegui consultar: ' + escapeHtml(e.erro) + '</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="emistatus">Tentar de novo</button></div></div>';
   if (!st) return h + '<div class="saldo-data">Verificando…</div></div>';
   var lin = function(ok, t, extra){ return '<div class="nf-lin"><div class="nf-lin-t"><b>' + (ok ? '✓ ' : '✗ ') + t + '</b>' + (extra ? '<span>' + extra + '</span>' : '') + '</div></div>'; };
   var cert = st.certificado;
-  h += '<div class="saldo-data" style="margin-bottom:6px">Com tudo pronto, o botão “Emitir pelo Horus” aparece em cada recebimento e na aba Avulsas. O arquivo do certificado fica guardado, protegido pela própria senha dele; a senha NÃO é guardada: você digita a cada nota.</div>' +
+  h += '<div class="saldo-data" style="margin-bottom:6px">Com tudo pronto, o botão “Emitir nota” funciona em cada recebimento e na aba Avulsas. O arquivo do certificado fica guardado, protegido pela própria senha dele; a senha NÃO é guardada: você digita a cada nota.</div>' +
     lin(!!cert, 'Certificado A1 do CNPJ', cert ? escapeHtml(cert.nome) + ' — CNPJ ' + escapeHtml(cert.doc) + ' — vale até ' + nfDataBr(cert.validoAte) : 'Escolha o arquivo .pfx abaixo.') +
     lin(st.falta.indexOf('dados-prestador') < 0, 'CNPJ e alíquota do prestador', 'Os campos “Quem emite” e “Alíquota do Simples” acima, salvos.');
   if (!cert) h += '<div class="field"><label class="field-label" for="nfx_pfx">Arquivo do certificado A1 (.pfx ou .p12)</label><input type="file" id="nfx_pfx" accept=".pfx,.p12,application/x-pkcs12"></div>' +
     '<div class="field"><label class="field-label" for="nfx_senha">Senha do certificado</label><input type="password" id="nfx_senha" autocomplete="off"></div>' +
     '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="certenviar">Guardar o certificado</button></div>';
   if (cert) h += '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="certapagar">Apagar o certificado guardado</button>' + (st.identidadeGoverno ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="identapagar">Esquecer a identidade do governo</button>' : '') + '</div>';
-  h += '<div class="field"><label class="field-label">Ambiente</label><div class="segmented"><button type="button" class="seg-btn' + (st.ambiente === 2 ? ' active' : '') + '" data-nfa="amb2">Testes (a nota não vale)</button><button type="button" class="seg-btn' + (st.ambiente === 1 ? ' active' : '') + '" data-nfa="amb1">Valendo de verdade</button></div></div>';
-  if (e.prod && st.ambiente !== 1) h += '<div class="pb-aviso">Notas emitidas em produção valem perante a Receita e só se cancelam pelo Emissor Nacional. Para continuar, digite <b>PRODUCAO</b>:</div>' + nfCampo('nfx_conf', 'Confirmação', '', 'maxlength="12" autocapitalize="characters"') +
-    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="amb1ok">Passar para produção</button><button type="button" class="btn btn-ghost pb-b" data-nfa="ambcancelar">Cancelar</button></div>';
-  h += (e.msg ? '<div class="saldo-data">' + escapeHtml(e.msg) + '</div>' : '') + '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="emistatus">Verificar de novo</button></div></div>';
+  h += '<div class="f-sec-t" style="margin-top:10px">Verificar a conexão com o governo</div><div class="saldo-data" style="margin-bottom:6px">Confere a senha, a validade e o CNPJ do certificado e se o governo aceita o Horus. Não emite nenhuma nota.</div>' +
+    '<div class="field"><label class="field-label" for="nfx_vsen">Senha do certificado (não fica guardada)</label><input type="password" id="nfx_vsen" autocomplete="off"' + (e.verificando || !cert ? ' disabled' : '') + '></div>' +
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="verificar"' + (e.verificando || !cert ? ' disabled' : '') + '>' + (e.verificando ? 'Verificando…' : 'Verificar') + '</button></div>';
+  if (e.ver){
+    h += '<div id="nfx_ver">' + e.ver.itens.map(function(i){ return lin(!!i.ok, escapeHtml(i.texto)); }).join('') + '</div>' +
+      (e.ver.ok ? '<div class="pb-aviso" style="border-color:#1B7F3B;color:#1B7F3B"><b>Tudo certo.</b> O Horus está pronto para emitir suas notas.</div>' : '<div class="pb-aviso">Algo precisa de atenção (veja os itens com ✗ acima).</div>');
+  }
+  h += (e.msg ? '<div class="saldo-data">' + escapeHtml(e.msg) + '</div>' : '') + '</div>';
   return h;
 }
-/* bloco na ficha do recebimento: botão de emitir (ou o que falta) e, se houver, a nota de teste já emitida */
+/* na ficha do recebimento: se já existe uma nota de TESTE antiga (feita quando havia ambiente de testes), o aviso e os botões dela */
 function nfEmitirBlocoHtml(rk){
-  var st = nfS.emi.st, t = nfTeste(rk), h = '';
-  if (t) h += '<div class="pb-aviso">Já existe uma nota de TESTE (nº ' + escapeHtml(t.numero || '—') + ', não vale). O recebimento continua “sem nota”.' + (t.emitidaPeloHorus ? ' <button type="button" class="btn-text" data-nfa="xml">Baixar o XML</button>' : '') + '</div>' + (nfNotaCancelavel(t) ? nfAcoesNotaHtml(t) : '');
-  if (!st) return h;
-  if (st.pronto) return h + '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="emitirconf">Emitir pelo Horus' + (st.ambiente === 2 ? ' (teste)' : '') + '</button></div>';
-  return h + '<div class="saldo-data">Para emitir direto pelo Horus falta ' + st.falta.map(function(f){ return NF_FALTAS[f] || f; }).join('; ') + ' (aba Dados).</div>';
+  var t = nfTeste(rk); if (!t) return '';
+  return '<div class="pb-aviso">Existe uma nota de TESTE antiga (nº ' + escapeHtml(t.numero || '—') + ', não vale). O recebimento continua “sem nota”.' + (t.emitidaPeloHorus ? ' <button type="button" class="btn-text" data-nfa="xml">Baixar o XML</button>' : '') + '</div>' + (nfNotaCancelavel(t) ? nfAcoesNotaHtml(t) : '');
 }
 /* tela de conferência antes de emitir (recebimento e avulsa usam a mesma) */
 function nfConfHtml(m){
-  var st = nfS.emi.st, e = nfS.emi, t = m.t, p = m.prest || {}, valendo = !!(st && st.ambiente === 1);
+  var st = nfS.emi.st, e = nfS.emi, t = m.t, p = m.prest || {};
   var av = String(nfS.ficha).indexOf('av|') === 0;
   var h = '<div class="f-sec"><div class="f-sec-t">Conferir e emitir</div>' +
-    (valendo ? '<div class="pb-aviso" style="border-color:#B3261E;color:#B3261E"><b>VALE DE VERDADE.</b> A nota será emitida na Receita Federal e só se cancela pelo Emissor Nacional.</div>' : '<div class="pb-aviso">Ambiente de <b>TESTES</b>: a nota é só um ensaio, sem valor. Para valer, mude em Dados › Ambiente.</div>') +
     nfLinha('Prestador', (p.nome || '') + (p.cnpj ? ' — CNPJ ' + p.cnpj : ''), false) + nfLinha('Tomador', t.nome, false) + nfLinha('CPF/CNPJ do tomador', t.doc, false) +
     nfLinha('Endereço do tomador', t.end || nfEndTexto(t.c || {}), false) + nfLinha('Serviço', m.desc, false) + nfLinha('Competência', nfDataBr(m.comp), false) + nfLinha('Valor', nfMoeda(m.valor).replace(/\s/g, ' '), false) +
     nfLinha('ISS', 'Simples Nacional · município Morrinhos-GO · ' + NF_COD_ROTULO, false) + '</div>';
-  if (!nfDigitos(t.doc)) h += '<div class="pb-aviso">Falta o CPF ou CNPJ do tomador.' + (av ? ' Volte e preencha.' : ' <button type="button" class="btn-text" data-nfa="editar">Editar dados da nota</button>') + '</div>';
+  if (st && !st.pronto) h += '<div class="pb-aviso">Para emitir pelo Horus falta ' + st.falta.map(function(f){ return NF_FALTAS[f] || f; }).join('; ') + ' (aba Dados).</div>';
+  if (!nfDigitos(t.doc)) h += '<div class="pb-aviso">Falta o CPF ou CNPJ do tomador.' + (av ? ' Volte e preencha.' : ' Use “Editar dados da nota”.') + '</div>';
   if (e.res && e.res.ok === false) h += '<div class="pb-aviso"><b>O governo não aceitou:</b><br>' + (e.res.erros || []).map(function(x){ return escapeHtml((x.codigo ? x.codigo + ' — ' : '') + x.descricao) + (NF_DICAS[x.codigo] ? '<br><i>' + escapeHtml(NF_DICAS[x.codigo]) + '</i>' : ''); }).join('<br>') + '</div>';
   h += '<div class="field"><label class="field-label" for="nfx_sen">Senha do certificado (digite a cada nota; não fica guardada)</label><input type="password" id="nfx_sen" autocomplete="off"' + (e.enviando ? ' disabled' : '') + '></div>' +
-    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="emitirok"' + (e.enviando || !st || !st.pronto || !nfDigitos(t.doc) ? ' disabled' : '') + '>' + (e.enviando ? 'Emitindo…' : (valendo ? 'Emitir a nota que vale' : 'Emitir a nota de teste')) + '</button>' +
-    '<button type="button" class="btn btn-ghost pb-b" data-nfa="' + (av ? 'avvoltar' : 'cancelar') + '"' + (e.enviando ? ' disabled' : '') + '>Voltar</button></div>';
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="emitirok"' + (e.enviando || !st || !st.pronto || !nfDigitos(t.doc) ? ' disabled' : '') + '>' + (e.enviando ? 'Emitindo…' : 'Emitir nota') + '</button>' +
+    '<button type="button" class="btn btn-ghost pb-b" data-nfa="' + (av ? 'avvoltar' : 'voltar') + '"' + (e.enviando ? ' disabled' : '') + '>Voltar</button></div>';
   return h;
 }
 /* os dados da nota que está na ficha (recebimento ou avulsa), no formato único usado para emitir */
@@ -28370,7 +28376,7 @@ function nfEmitirAgora(){
     var doc = r.doc; doc.id = id; nfS.docs[id] = doc;
     var fim = function(){
       nfS.modo = ''; e.res = null;
-      toast(doc.status === 'emitida' ? 'Nota nº ' + doc.numero + ' emitida.' : 'Nota de TESTE nº ' + doc.numero + ' emitida (não vale).');
+      toast(doc.status === 'teste' ? 'Nota de TESTE nº ' + doc.numero + ' emitida (não vale).' : 'Nota nº ' + doc.numero + ' emitida.');
       try{ if (typeof renderPainelAtencao === 'function') renderPainelAtencao(); }catch(x){}
       nfDesenhar();
     };
@@ -28576,7 +28582,7 @@ if (typeof document !== 'undefined') (function(){
   st.textContent = '.nf-bt{border:1px solid var(--line,#D8DDE3);background:var(--surface,#fff);color:var(--ink-soft,#5B6670);border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.3;min-height:28px;cursor:pointer;flex:0 0 auto}' +
     '.nf-bt.falta{border-color:#E0A526;color:#946000;background:#FDF0D8}.nf-bt.ok{border-color:#17703C;color:#17703C;background:#E6F4EA}.nf-bt.disp{color:#6B7580}' +
     '.nf-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px}.nf-tag.falta{background:#FDF0D8;color:#946000}.nf-tag.ok{background:#E6F4EA;color:#17703C}.nf-tag.disp{background:#EEF0F2;color:#5B6670}' +
-    '.nf-card{flex-wrap:wrap;gap:8px}.nf-acts{display:flex;gap:6px;flex-wrap:wrap}.nf-filtro{margin-bottom:10px;flex-wrap:wrap}' +
+    '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-filtro{margin-bottom:10px;flex-wrap:wrap}' +
     '.nf-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.nf-mes b{min-width:72px;text-align:center}.nf-resumo{flex-wrap:wrap;gap:8px;margin-bottom:10px}.nf-resumo small{display:block}' +
     '.papel-advogado #drawer .nf-menu,.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu{display:none!important}' +
     '.nf-lin{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#E6E9ED)}.nf-lin-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.nf-lin-t span{font-size:12px;color:var(--ink-soft,#5B6670)}.nf-lin-t b{overflow-wrap:anywhere;font-weight:600}.nf-lin-t em{color:#B3261E;font-weight:400}' +

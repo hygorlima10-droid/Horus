@@ -4,7 +4,8 @@
      DELETE /api/nfse/certificado            apaga o certificado guardado
      GET    /api/nfse/tentativas             as últimas 20 tentativas de emissão (resultado, erros do governo, DPS enviada), para diagnóstico; nunca contém senha
      DELETE /api/nfse/identidade             esquece a identidade do site do governo guardada (usar se o governo trocar o certificado do site)
-     PUT    /api/nfse/ambiente               { ambiente: 1|2, confirmar?: 'PRODUCAO' }   2 = testes (padrão), 1 = valendo
+     POST   /api/nfse/verificar              { senha } confere certificado, CNPJ e a conversa com o governo, sem emitir nada
+     PUT    /api/nfse/ambiente               só nos testes automáticos (AMBIENTE=teste): { ambiente: 1|2, confirmar?: 'PRODUCAO' }. No app de verdade o ambiente é sempre PRODUÇÃO (1).
      POST   /api/nfse/emitir                 { docId, rk, senha, tomador, servico, base }  (senha do certificado, a cada nota) emite, e grava o resultado em notasFiscais/<docId>
      POST   /api/nfse/cancelar               { docId, senha, cMotivo (1|2|9), xMotivo (15 a 255 letras) } cancela a nota no governo (evento e101101) e a leva para as canceladas
      POST   /api/nfse/emitir  + substitui    { substitui: { docId, cMotivo ('01'…'99'), xMotivo? } } emite a nota nova apontando a antiga; o governo cancela a antiga sozinho
@@ -15,7 +16,7 @@ import { postHttps } from './nfse/tls.js';
 import { emitirNota, gzip, gunzip, URLS } from './nfse/emitir.js';
 import { paraB64, deB64 } from './nfse/xmldsig.js';
 import { cancelarNota, MOTIVOS_CANC } from './nfse/evento.js';
-import { MOTIVOS_SUBST, CHAVE_OK } from './nfse/dps.js';
+import { MOTIVOS_SUBST, CHAVE_OK, idDps } from './nfse/dps.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const erro = (status, code, message) => json({ error: { code, message } }, status);
@@ -85,11 +86,14 @@ async function arquivarCancelada(env, velho, velhoId, extra, manterOrigem) {
 }
 const quemFez = (auth) => String((auth && auth.usuario && auth.usuario.nome) || 'Proprietário').slice(0, 80);
 
+/* no app de verdade a nota é sempre PRODUÇÃO (1); só o servidor dos testes automáticos (AMBIENTE=teste) escolhe entre 1 e 2 */
+const ambienteDe = (env, config) => (env.AMBIENTE === 'teste' ? (config && config.ambiente === 1 ? 1 : 2) : 1);
+
 export async function statusNfse(env) {
   const cofre = await ler(env, 'cofre'), config = await ler(env, 'config', {}), pins = await ler(env, 'pins', {});
   const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
   let prest = {}; try { prest = (JSON.parse(cfgNota ? cfgNota.dados : '{}').prest) || {}; } catch (e) { /* sem dados do prestador */ }
-  const ambiente = config.ambiente === 1 ? 1 : 2;
+  const ambiente = ambienteDe(env, config);
   const falta = [];
   if (!cofre) falta.push('certificado');
   if (!dig(prest.cnpj) || prest.aliq == null || prest.aliq === '') falta.push('dados-prestador');
@@ -132,6 +136,7 @@ export async function nfseRotas(request, env, partes, auth) {
   }
 
   if (sub === 'ambiente') {
+    if (env.AMBIENTE !== 'teste') return erro(404, 'not_found', 'Não encontrado.');
     if (met !== 'PUT') return erro(405, 'method', 'Método não permitido.');
     let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
     const amb = Number(b && b.ambiente);
@@ -147,6 +152,34 @@ export async function nfseRotas(request, env, partes, auth) {
     let d = null; try { d = r && JSON.parse(r.dados); } catch (e) { /* ilegível */ }
     if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
     return new Response(await gunzip(deB64(d.xmlGz)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': 'attachment; filename="nfse-' + (d.numero || id) + '.xml"', 'cache-control': 'no-store' } });
+  }
+
+  if (sub === 'verificar') {
+    if (met !== 'POST') return erro(405, 'method', 'Método não permitido.');
+    let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
+    const st = await statusNfse(env);
+    if (!st.certificado) return json({ ok: false, itens: [{ ok: false, texto: 'Ainda não há certificado A1 guardado. Envie o arquivo em Notas fiscais › Dados.' }] });
+    const ab = await abrirCofreComSenha(env, b && b.senha, 'verificar', 'verificacao'); if (ab.resp) return ab.resp;
+    const t = ab.cofre.titular, itens = [{ ok: true, texto: 'Senha correta. Certificado de ' + t.nome + ' (CNPJ ' + t.doc + ').' }];
+    const dias = Math.round((Date.parse(t.validoAte + 'T12:00:00Z') - Date.parse(hojeBR() + 'T12:00:00Z')) / 86400000);
+    itens.push({ ok: dias >= 0, texto: 'Certificado vale até ' + t.validoAte.split('-').reverse().join('/') + (dias <= 45 ? ' (faltam ' + dias + ' dias: providencie o novo A1)' : '') + '.' });
+    const prest = st.prestador, cfgRow = await lerNota(env, 'cfg'), cnpjCfg = dig(((cfgRow || {}).prest || {}).cnpj);
+    itens.push({ ok: prest && cnpjCfg === dig(t.doc), texto: prest ? (cnpjCfg === dig(t.doc) ? 'O CNPJ cadastrado em Dados é o do certificado.' : 'O CNPJ cadastrado em Dados não é o do certificado.') : 'Falta o CNPJ e a alíquota em Dados.' });
+    /* conversa de verdade com o governo: consulta de uma DPS que não existe (não emite nada, não gasta número); qualquer resposta do governo prova a conexão e o certificado */
+    let conversa = { ok: false, texto: '' }, httpStatus = 0;
+    try {
+      const enviar = enviador(env, ab.cofre);
+      const id = idDps({ cLocEmi: '5213806', cnpj: t.doc, serie: 1, nDPS: '999999999999999' });
+      const r = await enviar(URLS[st.ambiente].replace(/\/nfse$/, '') + '/dps/' + id, { method: 'GET', headers: { accept: 'application/json' } });
+      httpStatus = r.status; await r.text();
+      if (r.status === 401 || r.status === 403) conversa = { ok: false, texto: 'O governo recusou o certificado (HTTP ' + r.status + '). Confira se é o A1 do CNPJ certo e se não foi revogado.' };
+      else if (r.status >= 500) conversa = { ok: false, texto: 'O governo está instável agora (HTTP ' + r.status + '). Tente de novo em alguns minutos.' };
+      else conversa = { ok: true, texto: 'O Horus falou com o governo e o certificado foi aceito.' };
+    } catch (e) { conversa = { ok: false, texto: 'Não consegui falar com o governo: ' + String(e && e.message || e).slice(0, 300) }; }
+    itens.push(conversa);
+    const ok = itens.every((i) => i.ok);
+    await registrar(env, { tipo: 'verificacao', docId: '', ambiente: st.ambiente, ok, etapa: ok ? 'ok' : 'falhou', httpStatus, erros: itens.filter((i) => !i.ok).map((i) => ({ codigo: '', descricao: i.texto })) });
+    return json({ ok, itens });
   }
 
   if (sub === 'cancelar') {

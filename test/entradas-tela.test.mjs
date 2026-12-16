@@ -106,7 +106,7 @@ await abreNotas();
 check(/Começar: preencher os dados/.test(await tx('#nfWrap')), 'Notas: primeira abertura explica e convida a preencher os dados');
 await page.click('#nfWrap [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(300);
 const dados = await tx('#nfWrap');
-check(/Murilo/.test(dados) && /Morrinhos/.test(dados) && /A3/.test(dados) && /A1/.test(dados), 'Notas: aba Dados mostra o Murilo como tomador, Morrinhos-GO e a escolha de assinatura A1/A3');
+check(/Murilo/.test(dados) && /Morrinhos/.test(dados) && /A1/.test(dados) && !/A3|OAB/.test(dados) && !(await vis('#nfWrap [data-nfa="ass"]')), 'Notas: aba Dados mostra o Murilo como tomador, Morrinhos-GO e só o certificado A1 (sem escolha de A3)');
 await page.route(/viacep\.com\.br/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ logradouro: 'Rua de Teste', bairro: 'Centro', localidade: 'Goiânia', uf: 'GO' }) }));
 await page.fill('#nfc_pcep', '74000000'); await page.waitForTimeout(900);
 check(await page.inputValue('#nfc_pcep') === '74000-000' && await page.inputValue('#nfp_log') === 'Rua de Teste' && await page.inputValue('#nfp_bai') === 'Centro' && await page.inputValue('#nfp_cid') === 'Goiânia', 'Notas: digitar o CEP do prestador preenche rua, bairro e cidade sozinho (e põe o hífen)');
@@ -123,10 +123,16 @@ const chip = await tx('#atencaoLista .nf-central');
 check(/recebimentos sem nota fiscal/.test(chip) && chip.includes(String(antes)), 'Notas: depois de reabrir o Horus, a Central avisa "' + antes + ' recebimentos sem nota fiscal"');
 await page.click('#atencaoLista .nf-central'); await page.waitForTimeout(700);
 check(await semNota() === antes && await vis('#nfWrap [data-nfa="abrir"]'), 'Notas: o aviso da Central abre a lista "Sem nota", um botão por recebimento');
+check(!/Prepare a nota|Recebimentos desde/i.test(await tx('#nfWrap')) && !/Preparar nota/i.test(await tx('#nfWrap')) && /Emitir nota/i.test(await tx('#nfWrap [data-nfa="abrir"]')) && await vis('#nfWrap [data-nfa="disp"]'), 'Notas: "Sem nota" não tem legenda explicativa; o cartão tem só "Emitir nota" e "Dispensar"');
+{ const al = await page.evaluate(() => { const cs = [...document.querySelectorAll('#nfWrap .nf-card')]; const bx = cs.map(c => { const a = c.querySelector('[data-nfa="abrir"]'); const r = a && a.getBoundingClientRect(), q = c.getBoundingClientRect(); return r ? { dir: Math.round(q.right - r.right), larg: Math.round(r.width) } : null; }).filter(Boolean); return bx; });
+  check(al.length >= 2 && al.every(x => Math.abs(x.dir - al[0].dir) <= 1 && Math.abs(x.larg - al[0].larg) <= 1), 'Notas: os botões de todos os cartões ficam no mesmo alinhamento (' + JSON.stringify(al.slice(0, 3)) + ')'); }
 await fotoNf('sem-nota');
 await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(500);
 const ficha = await tx('#nfWrap');
-check(/Copiar tudo/.test(ficha) && /171401|Advocacia/.test(ficha) && /Morrinhos/.test(ficha) && /Murilo|Advogado de Teste/.test(ficha), 'Notas: ficha "Preparar nota" traz serviço (advocacia 171401), município, prestador e botão Copiar tudo');
+check(/conferir e emitir/i.test(ficha) && /171401|Advocacia/.test(ficha) && /Morrinhos/.test(ficha) && /Murilo|Advogado de Teste/.test(ficha) && /Emitir nota/i.test(ficha) && !/Copiar tudo/.test(ficha) && !/Preparar nota/i.test(ficha), 'Notas: a ficha já abre na conferência para emitir pelo Horus (serviço 171401, município, prestador), sem o caminho manual à vista');
+check(await vis('#nfWrap [data-nfa="manual"]') && /Emissor Nacional/.test(ficha), 'Notas: o Emissor Nacional fica como opção secundária dentro da ficha');
+await page.click('#nfWrap [data-nfa="manual"]'); await page.waitForTimeout(300);
+check(/Copiar tudo/.test(await tx('#nfWrap')) && await vis('#nfWrap [data-nfa="regform"]') && await vis('#nfWrap [data-nfa="cancelar"]'), 'Notas: o caminho manual traz Copiar tudo, Abrir o Emissor Nacional e "Já emiti: registrar a nota"');
 // editar tomador e serviço da nota
 await page.click('#nfWrap [data-nfa="editar"]'); await page.waitForTimeout(300);
 check(await vis('#nfe_nome') && await vis('#nfe_doc') && await vis('#nfe_desc') && await vis('#nfe_val') && await vis('#nfe_comp'), 'Notas: dá para editar tomador, endereço, descrição, data e valor da nota');
@@ -153,6 +159,7 @@ check(/Dispensada/.test(await tx('#nfWrap')) && await vis('#nfWrap [data-nfa="ab
 await fotoNf('arquivadas');
 await page.click('#nfWrap [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(400);
 await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(400);
+await page.click('#nfWrap [data-nfa="manual"]'); await page.waitForTimeout(300);
 await page.click('#nfWrap [data-nfa="regform"]'); await page.waitForTimeout(300);
 await page.fill('#nfr_n', '15'); await page.fill('#nfr_k', '12345678901234567890123456789012345678901234567890');
 await page.click('#nfWrap [data-nfa="regsalvar"]'); await page.waitForTimeout(1500);
@@ -176,7 +183,7 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
 // 7) Notas fiscais (fase 3): emitir pelo Horus (governo de mentira), certificado no cofre, nota avulsa, teste × produção
 {
   const { default: forge } = await import('node-forge'); const { createServer } = await import('node:http'); const zlib = await import('node:zlib');
-  let conta = 0; const gov = createServer((rq, rs) => { let t = ''; rq.on('data', c => t += c); rq.on('end', () => { if (/pedidoRegistroEventoXmlGZipB64/.test(t)) { rs.setHeader('content-type', 'application/json'); rs.statusCode = 200; rs.end(JSON.stringify({ tipoAmbiente: 1 })); return; } conta++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + conta + '</nNFSe></infNFSe></NFSe>';
+  let conta = 0; const gov = createServer((rq, rs) => { let t = ''; rq.on('data', c => t += c); rq.on('end', () => { if (/pedidoRegistroEventoXmlGZipB64/.test(t)) { rs.setHeader('content-type', 'application/json'); rs.statusCode = 200; rs.end(JSON.stringify({ tipoAmbiente: 1 })); return; } if (rq.method === 'GET') { rs.statusCode = 404; rs.end('{}'); return; } conta++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + conta + '</nNFSe></infNFSe></NFSe>';
     rs.setHeader('content-type', 'application/json'); rs.statusCode = 201; rs.end(JSON.stringify({ chaveAcesso: 'NFS' + String(conta).padStart(50, '5'), nfseXmlGZipB64: zlib.gzipSync(Buffer.from(nfse)).toString('base64') })); }); });
   await new Promise(ok => gov.listen(18818, '127.0.0.1', ok));
   const kp = forge.pki.rsa.generateKeyPair(2048), ct = forge.pki.createCertificate(); ct.publicKey = kp.publicKey; ct.serialNumber = '01'; ct.validity.notBefore = new Date('2026-01-10T00:00:00Z'); ct.validity.notAfter = new Date('2027-12-10T00:00:00Z');
@@ -186,11 +193,11 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   await page.click('#nfWrap [data-nfa="voltar"]').catch(() => {}); await page.waitForTimeout(200);
   await page.click('#nfWrap [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(900);
   let d7 = await tx('#nfWrap');
-  check(/Emitir pelo Horus/.test(d7) && /✗ Certificado A1/.test(d7) && !/segredo|cofre da cloudflare/i.test(d7), 'Emissão: aba Dados mostra o que falta (só o certificado), sem pedir segredo nem cofre da Cloudflare');
-  check(/Testes \(a nota não vale\)/.test(d7) && await page.evaluate(() => document.querySelector('#nfWrap [data-nfa="amb2"]').classList.contains('active')), 'Emissão: o ambiente começa em TESTES');
+  check(/Emissão de notas/i.test(d7) && /✗ Certificado A1/.test(d7) && !/segredo|cofre da cloudflare/i.test(d7), 'Emissão: aba Dados mostra o que falta (só o certificado), sem pedir segredo nem cofre da Cloudflare');
+  check(!/Testes \(a nota|Valendo de verdade|PRODUCAO|Ambiente/.test(d7) && !(await vis('#nfWrap [data-nfa="amb1"]')) && !(await vis('#nfWrap [data-nfa="amb2"]')) && await vis('#nfWrap [data-nfa="verificar"]'), 'Emissão: não há escolha de ambiente (nada de testes/valendo); existe o botão Verificar');
   await page.click('#nfWrap [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
   await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(500);
-  check(!(await vis('#nfWrap [data-nfa="emitirconf"]')) && /falta enviar o certificado A1/.test(await tx('#nfWrap')), 'Emissão: sem certificado a ficha não oferece emitir e explica o que falta');
+  check(/falta enviar o certificado A1/.test(await tx('#nfWrap')) && await page.evaluate(() => document.querySelector('#nfWrap [data-nfa="emitirok"]').disabled), 'Emissão: sem certificado a ficha trava o botão de emitir e explica o que falta');
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.click('#nfWrap [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(400);
   await page.setInputFiles('#nfx_pfx', { name: 'certificado.pfx', mimeType: 'application/x-pkcs12', buffer: pfx }); await page.fill('#nfx_senha', 'errada');
   await page.click('#nfWrap [data-nfa="certenviar"]'); await page.waitForTimeout(1500);
@@ -200,19 +207,26 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   d7 = await tx('#nfWrap');
   check(/✓ Certificado A1/.test(d7) && /ADVOGADO DE TESTE ME/.test(d7) && /11222333000181/.test(d7) && !(await vis('#nfx_senha')), 'Emissão: certificado guardado; mostra titular e CNPJ e some o campo da senha');
   check(!d7.includes('senha-falsa') && !(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Emissão: a senha não fica na página');
+  // botão Verificar: confere certificado, CNPJ e a conversa com o governo, sem emitir nada
+  await page.click('#nfWrap [data-nfa="verificar"]'); await page.waitForTimeout(400);
+  check(/Digite a senha do certificado/.test(await tx('#nfWrap')), 'Verificar: sem senha, avisa');
+  await page.fill('#nfx_vsen', 'senha-errada'); await page.click('#nfWrap [data-nfa="verificar"]'); await page.waitForTimeout(1500);
+  check(/Senha do certificado errada/i.test(await tx('#nfWrap')) && !/Tudo certo/.test(await tx('#nfWrap')) && await page.inputValue('#nfx_vsen') === '', 'Verificar: senha errada é recusada e o campo fica limpo');
+  await page.fill('#nfx_vsen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="verificar"]'); await page.waitForTimeout(2500);
+  const vv = await tx('#nfWrap');
+  check(/Tudo certo/i.test(vv) && /Senha correta/.test(vv) && /Certificado vale até/.test(vv) && /CNPJ cadastrado em Dados é o do certificado/.test(vv) && /falou com o governo/.test(vv), 'Verificar: com a senha certa mostra os itens conferidos e a mensagem "Tudo certo"');
+  check(!(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Verificar: a senha não fica na página');
   // recebimento: emitir de teste
   await page.click('#nfWrap [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
   const pend0 = await semNota();
   await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(600);
-  check(await vis('#nfWrap [data-nfa="emitirconf"]') && /\(teste\)/.test(await tx('#nfWrap [data-nfa="emitirconf"]')), 'Emissão: com tudo pronto a ficha oferece "Emitir pelo Horus (teste)"');
-  await page.click('#nfWrap [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
+  check(await vis('#nfWrap [data-nfa="emitirok"]') && /^Emitir nota$/i.test((await tx('#nfWrap [data-nfa="emitirok"]')).trim()) && !(await vis('#nfWrap [data-nfa="emitirconf"]')), 'Emissão: com tudo pronto a ficha mostra um só botão, "Emitir nota"');
   if (/Falta o CPF ou CNPJ do tomador/.test(await tx('#nfWrap'))) {   // o tomador deste recebimento não tem CPF no cadastro: o botão de emitir fica travado até editar
     check(await page.evaluate(() => document.querySelector('#nfWrap [data-nfa="emitirok"]').disabled), 'Emissão: sem CPF/CNPJ do tomador o botão de emitir fica travado');
-    await page.click('#nfWrap .pb-aviso [data-nfa="editar"]'); await page.waitForTimeout(300); await page.fill('#nfe_doc', '52998224725'); await page.click('#nfWrap [data-nfa="editsalvar"]'); await page.waitForTimeout(900);
-    await page.click('#nfWrap [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
+    await page.click('#nfWrap [data-nfa="editar"]'); await page.waitForTimeout(300); await page.fill('#nfe_doc', '52998224725'); await page.click('#nfWrap [data-nfa="editsalvar"]'); await page.waitForTimeout(900);
   }
   const cf = await tx('#nfWrap');
-  check(/conferir e emitir/i.test(cf) && /TESTES/.test(cf) && /Morrinhos/.test(cf) && await vis('#nfWrap [data-nfa="emitirok"]'), 'Emissão: tela de conferência mostra TESTES, prestador, tomador, serviço e valor');
+  check(/conferir e emitir/i.test(cf) && !/TESTES|VALE DE VERDADE/.test(cf) && /Morrinhos/.test(cf) && await vis('#nfWrap [data-nfa="emitirok"]'), 'Emissão: tela de conferência mostra prestador, tomador, serviço e valor, sem aviso de ambiente');
   check(await vis('#nfx_sen'), 'Emissão: a conferência pede a senha do certificado');
   await page.click('#nfWrap [data-nfa="emitirok"]'); await page.waitForTimeout(500);
   check(/Digite a senha do certificado/.test(await tx('#nfWrap')), 'Emissão: sem senha, avisa e não emite');
@@ -221,7 +235,7 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
   check(!(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Emissão: depois de emitir, a senha não fica na página');
   const aposT = await tx('#nfWrap');
-  check(/nota de TESTE \(nº 1, não vale\)/i.test(aposT) && /continua .sem nota./.test(aposT), 'Emissão: nota de teste nº 1 emitida e o recebimento continua "sem nota"');
+  check(/nota de TESTE antiga \(nº 1, não vale\)/i.test(aposT) && /continua .sem nota./.test(aposT), 'Emissão: nota de teste nº 1 emitida e o recebimento continua "sem nota"');
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(await semNota() === pend0, 'Emissão: nota de teste não tira o recebimento do alerta (' + await semNota() + ' sem nota)');
   // avulsa
@@ -268,17 +282,12 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   await arq('canc');
   check(/Canceladas \(0\)/.test(await tx('#nfWrap')) && /Nenhuma nota cancelada/.test(await tx('#nfWrap')), 'Apagar teste: a nota de teste cancelada some do Horus depois da confirmação');
   // produção
-  await page.click('#nfWrap [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(500);
-  await page.click('#nfWrap [data-nfa="amb1"]'); await page.waitForTimeout(300);
-  check(/digite PRODUCAO/.test(await tx('#nfWrap')), 'Produção: pede para digitar PRODUCAO');
-  await page.fill('#nfx_conf', 'errado'); await page.click('#nfWrap [data-nfa="amb1ok"]'); await page.waitForTimeout(800);
-  check(/PRODUCAO/.test(await tx('#nfWrap')) && await page.evaluate(() => document.querySelector('#nfWrap [data-nfa="amb2"]').classList.contains('active')), 'Produção: confirmação errada não muda nada');
-  await page.fill('#nfx_conf', 'PRODUCAO'); await page.click('#nfWrap [data-nfa="amb1ok"]'); await page.waitForTimeout(1200);
-  check(await page.evaluate(() => document.querySelector('#nfWrap [data-nfa="amb1"]').classList.contains('active')), 'Produção: com a confirmação certa o ambiente passa a "Valendo de verdade"');
+  // (no app de verdade o ambiente é sempre produção: aqui o servidor de testes é virado para produção por API, sem tela e sem palavra de confirmação)
+  { const rr = await page.evaluate(() => fetch('/api/nfse/ambiente', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ambiente: 1, confirmar: 'PRODUCAO' }) }).then(r => r.ok ? 'ok' : 'erro ' + r.status)); check(rr === 'ok', 'Produção: o servidor de testes passa para produção pela API (' + rr + ')'); }
+  await fecha(); await page.reload(); await page.waitForTimeout(3800); await abreNotas();
   await page.click('#nfWrap [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
   await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(500);
-  await page.click('#nfWrap [data-nfa="emitirconf"]'); await page.waitForTimeout(500);
-  check(/VALE DE VERDADE/.test(await tx('#nfWrap')) && /Emitir a nota que vale/.test(await tx('#nfWrap')), 'Produção: a conferência avisa em vermelho que a nota vale');
+  check(!/VALE DE VERDADE|TESTES|PRODUCAO/.test(await tx('#nfWrap')) && /^Emitir nota$/i.test((await tx('#nfWrap [data-nfa="emitirok"]')).trim()) && !(await vis('#nfx_conf')), 'Produção: a conferência é a mesma (um só botão "Emitir nota"), sem palavra de confirmação; a senha confirma');
   await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="emitirok"]'); await page.waitForTimeout(2500);
   const aposP = await tx('#nfWrap');
   check(/nota emitida/i.test(aposP) && /Número da NFS-e\s*3/.test(aposP) && await vis('#nfWrap [data-nfa="zap"]') && await vis('#nfWrap [data-nfa="xml"]') && !(await vis('#nfWrap [data-nfa="desfazer"]')), 'Produção: nota nº 3 emitida; oferece WhatsApp, e-mail e XML; sem "Desfazer"');

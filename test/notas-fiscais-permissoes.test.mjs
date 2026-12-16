@@ -35,9 +35,10 @@ console.log('\n— emissão pelo Horus (Fase 3): só o proprietário; certificad
 const { default: forge } = await import('node-forge');
 const { createServer } = await import('node:http');
 const zlib = await import('node:zlib');
-let modoGov = 'ok', recebidos = [], eventos = [], contaNota = 0;
+let modoGov = 'ok', recebidos = [], eventos = [], consultas = [], contaNota = 0;
 const gov = createServer((req, res) => {
   let t = ''; req.on('data', (c) => t += c); req.on('end', () => {
+    if (req.method === 'GET') { consultas.push(req.url); res.setHeader('content-type', 'application/json'); res.statusCode = modoGov === 'proibido' ? 403 : (modoGov === 'fora' ? 503 : 404); res.end(JSON.stringify({ erros: [{ codigo: 'E404', descricao: 'DPS não encontrada.' }] })); return; }
     const env = JSON.parse(t), ehEvento = !!env.pedidoRegistroEventoXmlGZipB64, xml = zlib.gunzipSync(Buffer.from(ehEvento ? env.pedidoRegistroEventoXmlGZipB64 : env.dpsXmlGZipB64, 'base64')).toString('utf8'); (ehEvento ? eventos : recebidos).push(xml);
     res.setHeader('content-type', 'application/json');
     if (ehEvento) {   // pedido de cancelamento
@@ -56,7 +57,7 @@ const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cn
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
 for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
-  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['POST', '/api/nfse/verificar'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
 let st = await dono('GET', '/api/nfse/status');
@@ -91,6 +92,21 @@ check((await dono('DELETE', '/api/nfse/identidade')).s === 200, 'a identidade do
 const diario = (await dono('GET', '/api/nfse/tentativas')).j.lista || [];
 check(diario.length >= 2 && diario[0].etapa === 'senha' && diario.some((t) => t.ok && t.numero === '1' && t.nDPS === 1), 'o diário guarda cada tentativa (senha errada e nota emitida)');
 check(!JSON.stringify(diario).includes('senha-falsa') && !JSON.stringify(diario).includes('errada"'), 'o diário nunca guarda a senha');
+console.log('\n— botão Verificar: confere senha, certificado, CNPJ e a conversa com o governo, sem emitir nada');
+let vf = await dono('POST', '/api/nfse/verificar', { senha: 'errada' });
+check(vf.s === 200 && vf.j.ok === false && vf.j.etapa === 'senha' && consultas.length === 0, 'verificar com senha errada: avisa e nem fala com o governo');
+const nEmitidas = recebidos.length;
+vf = await dono('POST', '/api/nfse/verificar', { senha: 'senha-falsa' });
+check(vf.s === 200 && vf.j.ok === true && vf.j.itens.length === 4 && vf.j.itens.every((i) => i.ok) && /governo falou|falou com o governo/i.test(vf.j.itens[3].texto), 'verificar com tudo certo: 4 conferências ok e a mensagem de que o governo aceitou o certificado');
+check(consultas.length === 1 && recebidos.length === nEmitidas, 'a verificação é só uma consulta (GET) de uma DPS inexistente: nada é emitido');
+modoGov = 'proibido'; vf = await dono('POST', '/api/nfse/verificar', { senha: 'senha-falsa' });
+check(vf.j.ok === false && /recusou o certificado/.test(vf.j.itens[3].texto), 'governo recusa o certificado: a verificação explica');
+modoGov = 'fora'; vf = await dono('POST', '/api/nfse/verificar', { senha: 'senha-falsa' });
+check(vf.j.ok === false && /inst[aá]vel/.test(vf.j.itens[3].texto), 'governo fora do ar: a verificação diz para tentar de novo');
+modoGov = 'ok';
+const dv = ((await dono('GET', '/api/nfse/tentativas')).j.lista || [])[0];
+check(dv && dv.tipo === 'verificacao' && !JSON.stringify(dv).includes('senha-falsa'), 'a verificação fica no diário, sem senha');
+
 modoGov = 'erro';
 em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2'));
 check(em.s === 200 && em.j.ok === false && em.j.erros[0].codigo === 'E0240', 'recusa do governo: o app recebe o código e o texto');

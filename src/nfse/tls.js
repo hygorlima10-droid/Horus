@@ -295,15 +295,16 @@ const respostaCompleta = (u8) => {
   return false;
 };
 
-/* POST https com certificado de cliente.
+/* POST (ou GET, nas consultas sem corpo) https com certificado de cliente.
    cliente: { pkcs8: Uint8Array (DER), certDer: Uint8Array }; op: { abrirSocket(host, porta) → { readable, writable, close() }, pinGet(host), pinSet(host, hex), agora?, tempoMs? }
    Devolve uma Response comum (status + texto), para encaixar no mesmo código do envio por binding. */
 export async function postHttps(url, init, cliente, op) {
   const u = new URL(url); if (u.protocol !== 'https:') throw falha('Só HTTPS.');
   const host = u.hostname, porta = Number(u.port) || 443;
-  const corpo = te.encode(String(init.body || ''));
+  const met = String(init.method || 'POST').toUpperCase() === 'GET' ? 'GET' : 'POST';
+  const corpo = te.encode(met === 'GET' ? '' : String(init.body || ''));
   const cab = { Host: host, 'Content-Type': (init.headers || {})['content-type'] || 'application/json', Accept: (init.headers || {}).accept || 'application/json', 'Content-Length': String(corpo.length), Connection: 'close', 'User-Agent': 'Horus' };
-  const pedido = cat(te.encode('POST ' + u.pathname + u.search + ' HTTP/1.1\r\n' + Object.entries(cab).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n\r\n'), corpo);
+  const pedido = cat(te.encode(met + ' ' + u.pathname + u.search + ' HTTP/1.1\r\n' + Object.entries(cab).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n\r\n'), corpo);
   const socket = await comTempo(Promise.resolve(op.abrirSocket(host, porta)), op.tempoMs || 30000, 'Não consegui abrir a conexão com o governo.');
   let sessao; const passos = [];
   try {
