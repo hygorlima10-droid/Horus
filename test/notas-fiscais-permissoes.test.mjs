@@ -35,11 +35,15 @@ console.log('\n— emissão pelo Horus (Fase 3): só o proprietário; certificad
 const { default: forge } = await import('node-forge');
 const { createServer } = await import('node:http');
 const zlib = await import('node:zlib');
-let modoGov = 'ok', recebidos = [], contaNota = 0;
+let modoGov = 'ok', recebidos = [], eventos = [], contaNota = 0;
 const gov = createServer((req, res) => {
   let t = ''; req.on('data', (c) => t += c); req.on('end', () => {
-    const env = JSON.parse(t), xml = zlib.gunzipSync(Buffer.from(env.dpsXmlGZipB64, 'base64')).toString('utf8'); recebidos.push(xml);
+    const env = JSON.parse(t), ehEvento = !!env.pedidoRegistroEventoXmlGZipB64, xml = zlib.gunzipSync(Buffer.from(ehEvento ? env.pedidoRegistroEventoXmlGZipB64 : env.dpsXmlGZipB64, 'base64')).toString('utf8'); (ehEvento ? eventos : recebidos).push(xml);
     res.setHeader('content-type', 'application/json');
+    if (ehEvento) {   // pedido de cancelamento
+      if (modoGov === 'erro') { res.statusCode = 400; res.end(JSON.stringify({ erro: [{ codigo: 'E0822', descricao: 'O prazo para cancelar esta nota já passou.' }] })); return; }
+      res.statusCode = 200; res.end(JSON.stringify({ tipoAmbiente: 1, dataHoraProcessamento: '2026-12-16T10:00:00-03:00', eventoXmlGZipB64: zlib.gzipSync(Buffer.from('<evento><infEvento><nSeqEvento>1</nSeqEvento></infEvento></evento>')).toString('base64') })); return;
+    }
     if (modoGov === 'erro') { res.statusCode = 400; res.end(JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })); return; }
     contaNota++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + contaNota + '</nNFSe></infNFSe></NFSe>';
     res.statusCode = 201; res.end(JSON.stringify({ tipoAmbiente: 2, idDps: 'x', chaveAcesso: 'NFS' + String(contaNota).padStart(50, '7'), dataHoraProcessamento: '2026-12-15T10:00:00-03:00', nfseXmlGZipB64: zlib.gzipSync(Buffer.from(nfse)).toString('base64') }));
@@ -52,7 +56,7 @@ const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cn
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
 for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
-  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
 let st = await dono('GET', '/api/nfse/status');
@@ -102,6 +106,43 @@ em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1'));
 check(em.s === 409 && em.j.error.code === 'ja_emitida', 'não emite duas vezes a mesma nota');
 const dupla = await Promise.all([dono('POST', '/api/nfse/emitir', pedido('r-emissao3')), dono('POST', '/api/nfse/emitir', pedido('r-emissao3'))]);
 check(dupla.filter((r) => r.j && r.j.ok).length === 1 && dupla.some((r) => r.s === 409), 'dois toques ao mesmo tempo: só uma nota sai');
+
+console.log('\n— cancelar e substituir (Fase 5): evento oficial, arquivo de canceladas, recebimento volta para "sem nota"');
+const notas = async () => (await dono('GET', '/api/db/notasFiscais')).j.docs;
+const chave3 = (await notas()).find((d) => d.id === 'r-emissao3').data.chave, chave1 = (await notas()).find((d) => d.id === 'r-emissao1').data.chave;
+const canc = (docId, extra = {}) => dono('POST', '/api/nfse/cancelar', { docId, senha: 'senha-falsa', cMotivo: 2, xMotivo: 'O serviço combinado não foi prestado.', ...extra });
+const antesEv = eventos.length;
+let cn = await canc('r-emissao3', { senha: 'errada' });
+check(cn.s === 200 && cn.j.ok === false && cn.j.etapa === 'senha' && eventos.length === antesEv, 'cancelar com senha errada: avisa e nada vai ao governo');
+check((await canc('r-emissao3', { xMotivo: 'curto' })).s === 400 && (await canc('r-emissao3', { cMotivo: 5 })).s === 400 && eventos.length === antesEv, 'explicação curta demais ou motivo inventado: recusa antes de falar com o governo');
+check((await canc('r-inexistente')).s === 409, 'nota que não existe não se cancela');
+modoGov = 'erro';
+cn = await canc('r-emissao1');
+check(cn.s === 200 && cn.j.ok === false && cn.j.erros[0].codigo === 'E0822' && (await notas()).find((d) => d.id === 'r-emissao1').data.status === 'emitida' && !(await notas()).some((d) => d.id === 'c-' + chave1), 'o governo recusa (fora do prazo): a nota continua emitida e nada vai para as canceladas');
+const dc = ((await dono('GET', '/api/nfse/tentativas')).j.lista || [])[0];
+check(dc && dc.tipo === 'cancelamento' && dc.ok === false && dc.erros[0].codigo === 'E0822' && !JSON.stringify(dc).includes('senha-falsa'), 'a recusa do cancelamento fica no diário, sem senha');
+modoGov = 'ok';
+cn = await canc('r-emissao3');
+const ev = eventos[eventos.length - 1] || '';
+check(cn.s === 200 && cn.j.ok && cn.j.doc.status === 'cancelada' && cn.j.doc.id === 'c-' + chave3 && cn.j.doc.cancelamento.motivo === 'Serviço não prestado', 'cancelado no governo: a nota vai para o arquivo de canceladas (c-<chave>)');
+check(ev.startsWith('<?xml version="1.0" encoding="UTF-8"?><pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infPedReg Id="PRE' + chave3 + '101101">') && ev.includes('<tpAmb>1</tpAmb>') && ev.includes('<CNPJAutor>11222333000181</CNPJAutor>') && ev.includes('<chNFSe>' + chave3 + '</chNFSe>') &&
+  ev.includes('<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>2</cMotivo><xMotivo>O serviço combinado não foi prestado.</xMotivo></e101101>') && /<\/infPedReg><Signature/.test(ev), 'o governo recebeu o evento e101101 assinado, com o Id, o autor, a chave e o motivo no leiaute oficial');
+const depois = await notas();
+check(!depois.some((d) => d.id === 'r-emissao3') && depois.some((d) => d.id === 'c-' + chave3 && d.data.status === 'cancelada' && d.data.docIdOrigem === 'r-emissao3' && d.data.eventoXmlGz), 'o recebimento voltou para "sem nota" (registro de origem saiu) e o evento ficou guardado');
+check((await canc('r-emissao3')).s === 409 && (await canc('c-' + chave3)).s === 409, 'nota já cancelada não se cancela de novo');
+const sub = (docId, u, extra = {}) => dono('POST', '/api/nfse/emitir', { ...pedido(docId), substitui: { docId: 'r-emissao1', cMotivo: '99', xMotivo: 'Troca do tomador a pedido do cliente.', ...u }, ...extra });
+check((await sub('r-emissao1', { cMotivo: '77' })).s === 400 && (await sub('r-emissao1', { xMotivo: 'curta' })).s === 400 && (await sub('r-emissao1', { docId: 'r-inexistente' })).s === 409, 'substituir: motivo inventado, explicação curta ou nota inexistente são recusados');
+const nDps0 = recebidos.length;
+let sb = await sub('r-emissao1', {});
+check(sb.s === 200 && sb.j.ok && sb.j.doc.status === 'emitida' && sb.j.doc.substituiu.chave === chave1 && sb.j.arquivada && sb.j.arquivada.id === 'c-' + chave1, 'substituir: a nota nova sai apontando a antiga e a antiga vai para as canceladas');
+const dpsSub = recebidos[recebidos.length - 1] || '';
+check(recebidos.length === nDps0 + 1 && dpsSub.includes('<subst><chSubstda>' + chave1 + '</chSubstda><cMotivo>99</cMotivo><xMotivo>Troca do tomador a pedido do cliente.</xMotivo></subst><prest>'), 'a DPS da nota nova leva o bloco <subst> com a chave da antiga, o motivo e a explicação');
+const dep2 = await notas(), novo1 = dep2.find((d) => d.id === 'r-emissao1').data;
+check(novo1.status === 'emitida' && novo1.chave !== chave1 && !novo1.arquivoId && (novo1.envios || []).length === 0 && dep2.find((d) => d.id === 'c-' + chave1).data.substituidaPor.chave === novo1.chave && dep2.find((d) => d.id === 'c-' + chave1).data.cancelamento.tipo === 'substituicao', 'a nota nova ocupou o lugar da antiga (sem PDF nem envios dela) e a antiga ficou como "substituída por"');
+check(await dono('PUT', '/api/nfse/ambiente', { ambiente: 2 }).then((r) => r.s === 200), 'volta ao ambiente de testes');
+const sb2 = await sub('r-emissao6', { docId: 'r-emissao1' });
+check(sb2.s === 409 && sb2.j.error.code === 'ambiente_diferente', 'não substitui no ambiente de testes uma nota que vale (ambientes diferentes)');
+for (const id of ['c-' + chave3, 'c-' + chave1, 'r-emissao6']) await dono('DELETE', '/api/db/notasFiscais/' + id);
 await dono('PUT', '/api/nfse/ambiente', { ambiente: 2 });
 em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao4', { tomador: { doc: '123', nome: '' } }));
 check(em.s === 200 && em.j.ok === false && em.j.etapa === 'conferir', 'dados incompletos: avisa antes de falar com o governo');

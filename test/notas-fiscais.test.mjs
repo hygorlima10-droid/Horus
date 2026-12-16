@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const ql = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8');
 const src = readFileSync(new URL('../cliente/notas-fiscais.js', import.meta.url), 'utf8');
-const N = new Function(ql + ';' + src + ';return { nfAliqIV, nfHash, nfRkSistema, nfRkReceita, nfDocId, nfChaveOk, nfChaveMascara, nfDescricao, nfTextoEnvio, nfTomadorDe, nfMotivoRotulo, nfDataBr, nfMesclarTomador, nfCepMascara, nfEndTexto, NF_COD_ADVOCACIA, NF_IBGE };')();
+const N = new Function(ql + ';' + src + ';return { nfAliqIV, nfHash, nfRkSistema, nfRkReceita, nfDocId, nfChaveOk, nfChaveMascara, nfDescricao, nfTextoEnvio, nfTomadorDe, nfMotivoRotulo, nfDataBr, nfMesclarTomador, nfCepMascara, nfEndTexto, NF_COD_ADVOCACIA, NF_IBGE , nfCancErro, nfSubstErro, nfExplicacaoErro, nfNotaCancelavel, nfCanceladaTexto, nfMotivoRotulo2, NF_MOT_CANC, NF_MOT_SUBST };')();
 
 console.log('\n— alíquota do Simples (Anexo IV, advocacia)');
 let a = N.nfAliqIV(100000); check(a.faixa === 1 && a.nominal === 4.5 && a.efetiva === 4.5, 'até R$ 180 mil: 4,5%');
@@ -64,4 +64,15 @@ const t2 = N.nfTomadorDe({ cliente: 'Joana Pereira Lima', clienteIds: ['k1'], or
 const ed2 = N.nfMesclarTomador(t2, { numero: '99', email: '' });
 check(ed2.c.numero === '99' && ed2.c.logradouro === 'Rua Exemplo' && ed2.email === 'joana@exemplo.com' && ed2.nome === 'Joana Pereira Lima', 'campo vazio mantém o cadastro; só o preenchido muda');
 check(N.nfMesclarTomador(t2, null) === t2, 'sem edição devolve o mesmo tomador');
+
+console.log('\n— cancelar e substituir (Fase 5): conferências antes de ir ao governo');
+check(N.nfCancErro('', 'x'.repeat(20)) !== '' && N.nfCancErro('5', 'x'.repeat(20)) !== '' && N.nfCancErro('2', '') !== '' && N.nfCancErro('2', 'curto') !== '' && N.nfCancErro('2', 'x'.repeat(256)) !== '', 'cancelar: sem motivo, motivo inventado, explicação vazia/curta/longa demais: recusa');
+check(N.nfCancErro('1', 'x'.repeat(15)) === '' && N.nfCancErro('2', 'x'.repeat(255)) === '' && N.nfCancErro(9, '  ' + 'y'.repeat(15) + '  ') === '', 'cancelar: motivos 1, 2 e 9 com 15 a 255 letras passam (espaços das pontas não contam)');
+check(N.nfSubstErro('99', '') === '' && N.nfSubstErro('01', 'x'.repeat(15)) === '' && N.nfSubstErro('77', '') !== '' && N.nfSubstErro('99', 'curta') !== '', 'substituir: a explicação é opcional, mas se vier precisa ter 15 a 255 letras; motivo tem que ser da lista oficial');
+check(N.NF_MOT_CANC.map((m) => m[0]).join() === '1,2,9' && N.NF_MOT_SUBST.map((m) => m[0]).sort().join() === '01,02,03,04,05,99', 'os códigos de motivo são os do XSD oficial');
+const ch50 = '5'.repeat(50);
+check(N.nfNotaCancelavel({ emitidaPeloHorus: true, chave: ch50, status: 'emitida' }) && N.nfNotaCancelavel({ emitidaPeloHorus: true, chave: ch50, status: 'teste' }), 'só nota emitida pelo Horus, válida (emitida ou teste) e com chave de 50 números se cancela por aqui');
+check(!N.nfNotaCancelavel({ emitidaPeloHorus: false, chave: ch50, status: 'emitida' }) && !N.nfNotaCancelavel({ emitidaPeloHorus: true, chave: '123', status: 'emitida' }) && !N.nfNotaCancelavel({ emitidaPeloHorus: true, chave: ch50, status: 'cancelada' }) && !N.nfNotaCancelavel(null), 'registro feito à mão, sem chave, já cancelada ou vazio: não');
+check(N.nfCanceladaTexto({ substituidaPor: { numero: '9' } }) === 'Substituída pela nota nº 9' && N.nfCanceladaTexto({ cancelamento: { motivo: 'Serviço não prestado' } }) === 'Cancelada: Serviço não prestado', 'texto da nota cancelada ou substituída');
+
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

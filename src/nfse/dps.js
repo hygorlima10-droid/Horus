@@ -3,6 +3,8 @@
 // Os dados de entrada têm o mesmo formato que o Horus já guarda (prestador, tomador, serviço, valor).
 export const NS = 'http://www.sped.fazenda.gov.br/nfse';
 export const COD_ADVOCACIA = '171401', MORRINHOS = '5213806';
+export const CHAVE_OK = /^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/;   // chave de acesso (50): confere com o XSD oficial
+export const MOTIVOS_SUBST = ['01', '02', '03', '04', '05', '99'];   // 01 desenquadramento do Simples · 02 enquadramento · 03 inclusão e 04 exclusão retroativa de imunidade/isenção · 05 rejeição pelo tomador · 99 outros
 
 const dig = (s) => String(s == null ? '' : s).replace(/\D/g, '');
 const esc = (s) => String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');   // CR vira LF e controles somem: o leitor de XML faria o mesmo e a assinatura deixaria de conferir
@@ -48,6 +50,8 @@ export function montarDps(x) {
     `<DPS xmlns="${NS}" versao="1.02"><infDPS Id="${id}">` +
     `<tpAmb>${x.ambiente || 2}</tpAmb><dhEmi>${x.dhEmi || dhBrasilia()}</dhEmi><verAplic>${esc(x.verAplic || 'Horus-proto-1')}</verAplic>` +
     `<serie>${serie}</serie><nDPS>${nDPS}</nDPS><dCompet>${esc(sv.competencia)}</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${cLocEmi}</cLocEmi>` +
+    /* substituição: a DPS nova aponta a nota antiga; o governo cancela a antiga sozinho (evento e105102) */
+    (x.substituicao ? `<subst><chSubstda>${esc(x.substituicao.chave)}</chSubstda><cMotivo>${esc(x.substituicao.cMotivo)}</cMotivo>${tag('xMotivo', cortar(x.substituicao.xMotivo, 255))}</subst>` : '') +
     `<prest><CNPJ>${dig(p.cnpj)}</CNPJ>${tag('IM', cortar(p.im, 15))}` +
       /* quando o emitente é o próprio prestador (tpEmit 1) o governo recusa nome, endereço, fone e e-mail (E0121): ele usa o cadastro da Receita */
       `<regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest>` +
@@ -69,5 +73,11 @@ export function conferir(x) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.competencia || '')) falta.push('data de competência');
   if (!String(s.descricao || '').trim()) falta.push('descrição do serviço');
   if (!x.nDPS || !/^[1-9]\d{0,14}$/.test(String(x.nDPS))) falta.push('número da DPS');
+  if (x.substituicao) {
+    const u = x.substituicao;
+    if (!CHAVE_OK.test(String(u.chave || ''))) falta.push('chave da nota que será substituída');
+    if (!MOTIVOS_SUBST.includes(String(u.cMotivo))) falta.push('motivo da substituição');
+    if (u.xMotivo && (String(u.xMotivo).trim().length < 15 || String(u.xMotivo).length > 255)) falta.push('explicação da substituição (de 15 a 255 letras)');
+  }
   return falta;
 }

@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (43026 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (43195 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -63,7 +63,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | modulo-financeiro.js | 488 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
-| notas-fiscais.js | 804 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
+| notas-fiscais.js | 973 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
@@ -122,7 +122,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
 | src/migracao.js | 21 | Migrações de dados que rodam sozinhas, uma vez, na primeira requisição depois da atualização. Cada uma é uma ú |
 | src/minutas.js | 278 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
-| src/nfse.js | 179 | Rotas da emissão de NFS-e pelo Horus (Fase 3). SÓ O PROPRIETÁRIO (a tabela de rotas de src/index.js já barra o |
+| src/nfse.js | 262 | Rotas da emissão de NFS-e pelo Horus (Fase 3). SÓ O PROPRIETÁRIO (a tabela de rotas de src/index.js já barra o |
 | src/paginas.js | 90 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |

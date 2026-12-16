@@ -176,7 +176,7 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
 // 7) Notas fiscais (fase 3): emitir pelo Horus (governo de mentira), certificado no cofre, nota avulsa, teste × produção
 {
   const { default: forge } = await import('node-forge'); const { createServer } = await import('node:http'); const zlib = await import('node:zlib');
-  let conta = 0; const gov = createServer((rq, rs) => { let t = ''; rq.on('data', c => t += c); rq.on('end', () => { conta++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + conta + '</nNFSe></infNFSe></NFSe>';
+  let conta = 0; const gov = createServer((rq, rs) => { let t = ''; rq.on('data', c => t += c); rq.on('end', () => { if (/pedidoRegistroEventoXmlGZipB64/.test(t)) { rs.setHeader('content-type', 'application/json'); rs.statusCode = 200; rs.end(JSON.stringify({ tipoAmbiente: 1 })); return; } conta++; const nfse = '<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>' + conta + '</nNFSe></infNFSe></NFSe>';
     rs.setHeader('content-type', 'application/json'); rs.statusCode = 201; rs.end(JSON.stringify({ chaveAcesso: 'NFS' + String(conta).padStart(50, '5'), nfseXmlGZipB64: zlib.gzipSync(Buffer.from(nfse)).toString('base64') })); }); });
   await new Promise(ok => gov.listen(18818, '127.0.0.1', ok));
   const kp = forge.pki.rsa.generateKeyPair(2048), ct = forge.pki.createCertificate(); ct.publicKey = kp.publicKey; ct.serialNumber = '01'; ct.validity.notBefore = new Date('2026-01-10T00:00:00Z'); ct.validity.notAfter = new Date('2027-12-10T00:00:00Z');
@@ -240,6 +240,33 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   check(/nota de teste emitida/i.test(await tx('#nfWrap')), 'Avulsa: nota de teste emitida');
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(/TESTE nº 2/.test(await tx('#nfWrap')), 'Avulsa: aparece na lista de Avulsas como TESTE nº 2');
+  // Fase 5: cancelar o teste e apagar (a senha do certificado é a confirmação; nada de digitar a palavra CANCELAR)
+  await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(400);
+  check(await vis('#nfWrap [data-nfa="canc"]') && await vis('#nfWrap [data-nfa="subst"]') && await vis('#nfWrap [data-nfa="apagarteste"]') && /Cancelar o teste/.test(await tx('#nfWrap')), 'Cancelar: a nota de teste oferece Cancelar o teste, Substituir nota e Apagar teste');
+  await page.click('#nfWrap [data-nfa="canc"]'); await page.waitForTimeout(400);
+  const c0 = await tx('#nfWrap');
+  check(/Tem certeza que quer cancelar esta nota\?/i.test(c0) && await vis('#nfc_sen') && !/digite\s+CANCELAR/i.test(c0) && await page.evaluate(() => !document.querySelector('#nfWrap input[type="text"]')), 'Cancelar: só pergunta "tem certeza?" e pede a senha do certificado (sem palavra de confirmação)');
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Cancelar: a tela cabe em 390 px');
+  await fotoNf('cancelar');
+  await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(300);
+  check(/Escolha o motivo do cancelamento/.test(await tx('#nfWrap')), 'Cancelar: sem motivo, avisa e não envia');
+  await page.selectOption('#nfc_mot', '2'); await page.fill('#nfc_txt', 'curto'); await page.fill('#nfc_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(300);
+  check(/pelo menos 15 letras/.test(await tx('#nfWrap')) && await page.inputValue('#nfc_mot') === '2' && await page.inputValue('#nfc_txt') === 'curto', 'Cancelar: explicação curta é recusada e o que foi digitado não se perde');
+  await page.fill('#nfc_txt', 'O serviço combinado não foi prestado.'); await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(300);
+  check(/Digite a senha do certificado/.test(await tx('#nfWrap')), 'Cancelar: sem senha, avisa e não envia');
+  await page.fill('#nfc_sen', 'senha-errada'); await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(2000);
+  check(/Senha do certificado errada/.test(await tx('#nfWrap')) && await page.inputValue('#nfc_sen') === '' && await page.inputValue('#nfc_txt') === 'O serviço combinado não foi prestado.', 'Cancelar: senha errada é recusada, o campo da senha fica limpo e a explicação continua');
+  await page.fill('#nfc_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(2800);
+  const c1 = await tx('#nfWrap');
+  check(/Canceladas \(1\)/.test(c1) && /Nota nº 2/.test(c1) && /TESTE/.test(c1) && /Serviço não prestado/.test(c1) && !(await page.evaluate(() => document.documentElement.innerHTML.includes('senha-falsa'))), 'Cancelar: nota cancelada vai para Arquivadas › Canceladas (com o motivo e a marca de TESTE) e a senha não fica na página');
+  check(/Avulsas \(0\)/.test(c1), 'Cancelar: a avulsa cancelada sai da lista de Avulsas');
+  await fotoNf('canceladas');
+  await page.click('#nfWrap [data-nfa="abrirc"]'); await page.waitForTimeout(400);
+  const c2 = await tx('#nfWrap');
+  check(/Cancelada em/.test(c2) && /Serviço não prestado — O serviço combinado/.test(c2) && /Chave de acesso/.test(c2) && await vis('#nfWrap [data-nfa="apagarteste"]'), 'Cancelar: a ficha da nota cancelada mostra data, motivo, explicação e chave');
+  page.once('dialog', dlg => dlg.accept()); await page.click('#nfWrap [data-nfa="apagarteste"]'); await page.waitForTimeout(1200);
+  await arq('canc');
+  check(/Canceladas \(0\)/.test(await tx('#nfWrap')) && /Nenhuma nota cancelada/.test(await tx('#nfWrap')), 'Apagar teste: a nota de teste cancelada some do Horus depois da confirmação');
   // produção
   await page.click('#nfWrap [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(500);
   await page.click('#nfWrap [data-nfa="amb1"]'); await page.waitForTimeout(300);
@@ -259,6 +286,34 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
     check(!!dl && /^nfse-3\.xml$/.test(dl.suggestedFilename()), 'XML: o botão entrega o arquivo nfse-3.xml (sem abrir página em branco no celular)'); }
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(await semNota() === pend0 - 1, 'Produção: a nota que vale tira o recebimento do alerta (' + await semNota() + ' sem nota)');
+  // Fase 5: nota que vale — substituir (a antiga vira "substituída") e cancelar (o recebimento volta para "sem nota")
+  const abreNota = async (n) => { await page.click('#nfWrap [data-nfa="aba"][data-k="emit"]'); await page.waitForTimeout(400); await page.locator('#nfWrap .nf-card', { hasText: new RegExp('Nota nº ' + n + '(?!\\d)', 'i') }).first().locator('[data-nfa="abrir"]').click(); await page.waitForTimeout(500); };
+  await abreNota(3);
+  check(await vis('#nfWrap [data-nfa="canc"]') && await vis('#nfWrap [data-nfa="subst"]') && /Cancelar nota/.test(await tx('#nfWrap')) && !(await vis('#nfWrap [data-nfa="apagarteste"]')), 'Substituir: a nota que vale oferece Cancelar nota e Substituir nota (sem Apagar teste)');
+  await page.click('#nfWrap [data-nfa="subst"]'); await page.waitForTimeout(400);
+  const s0 = await tx('#nfWrap');
+  check(/Tem certeza que quer substituir esta nota\?/i.test(s0) && /Nota atual/i.test(s0) && /Nota nova/i.test(s0) && await vis('#nfs_val') && await vis('#nfs_mot') && await vis('#nfs_sen'), 'Substituir: mostra a nota atual e a nova, o motivo, a pergunta "tem certeza?" e a senha');
+  await fotoNf('substituir');
+  await page.fill('#nfs_val', '0'); await page.fill('#nfs_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="substok"]'); await page.waitForTimeout(300);
+  check(/Informe o valor da nota/.test(await tx('#nfWrap')), 'Substituir: valor zerado é recusado antes de ir ao governo');
+  await page.fill('#nfs_val', '777,00'); await page.fill('#nfs_txt', 'curta'); await page.fill('#nfs_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="substok"]'); await page.waitForTimeout(300);
+  check(/pelo menos 15 letras/.test(await tx('#nfWrap')), 'Substituir: explicação curta (quando escrita) é recusada');
+  await page.fill('#nfs_txt', 'Valor corrigido a pedido do cliente.'); await page.fill('#nfs_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="substok"]'); await page.waitForTimeout(2800);
+  const s1 = await tx('#nfWrap');
+  check(/Nota emitida/i.test(s1) && /Número da NFS-e\s*4/.test(s1) && await vis('#nfWrap [data-nfa="canc"]'), 'Substituir: a nota nova (nº 4) fica no lugar da antiga');
+  await page.click('#nfWrap [data-nfa="voltar"]'); await arq('canc');
+  const s2 = await tx('#nfWrap');
+  check(/Canceladas \(1\)/.test(s2) && /Nota nº 3/.test(s2) && /Substituída pela nota nº 4/.test(s2), 'Substituir: a nota nº 3 foi para Arquivadas › Canceladas como "substituída pela nota nº 4"');
+  check(await semNota() === pend0 - 1, 'Substituir: o recebimento continua com nota (a nova) (' + await semNota() + ' sem nota)');
+  await abreNota(4);
+  await page.click('#nfWrap [data-nfa="canc"]'); await page.waitForTimeout(400);
+  check(/O cancelamento vai para a Receita e não tem volta/i.test(await tx('#nfWrap')) && /volta para .sem nota./i.test(await tx('#nfWrap')), 'Cancelar: a nota que vale avisa que não tem volta e que o recebimento volta para "sem nota"');
+  await page.selectOption('#nfc_mot', '1'); await page.fill('#nfc_txt', 'Valor digitado errado na emissão.'); await page.fill('#nfc_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="cancok"]'); await page.waitForTimeout(2800);
+  const s3 = await tx('#nfWrap');
+  check(/Canceladas \(2\)/.test(s3) && /Nota nº 4/.test(s3) && /Erro na emissão/.test(s3), 'Cancelar: a nota nº 4 também vai para as Canceladas, com o motivo');
+  check(await semNota() === pend0, 'Cancelar: o recebimento voltou para "sem nota" (' + await semNota() + ' sem nota)');
+  await page.click('#nfWrap [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(400);
+  check(await vis('#nfWrap [data-nfa="abrir"]') && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Cancelar: o recebimento aparece de novo em "Sem nota" e a tela cabe em 390 px');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Emissão: a aba continua cabendo em 390 px');
   await new Promise(ok => gov.close(ok));
 }

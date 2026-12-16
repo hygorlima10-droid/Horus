@@ -16,12 +16,13 @@ export const paraB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i +=
 export const deB64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 const sha256b64 = async (txt) => paraB64(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(txt))));
 
-/* pkcs8Der: chave privada RSA em PKCS#8 (DER); certB64: certificado do titular em DER/base64 (sem cabeçalho) */
-export async function assinarDps(xml, pkcs8Der, certB64) {
-  const m = xml.match(/<infDPS Id="([^"]+)">[\s\S]*<\/infDPS>/);
-  if (!m || (xml.match(/<infDPS[\s>]/g) || []).length !== 1) throw new Error('DPS sem um único infDPS com Id');
+/* assina o elemento `tag` (com atributo Id) de um XML montado sem espaços entre as marcas: serve à DPS (infDPS) e ao pedido de evento (infPedReg).
+   pkcs8Der: chave privada RSA em PKCS#8 (DER); certB64: certificado do titular em DER/base64 (sem cabeçalho) */
+async function assinarElemento(xml, tag, pkcs8Der, certB64) {
+  const m = xml.match(new RegExp('<' + tag + ' Id="([^"]+)">[\\s\\S]*</' + tag + '>'));
+  if (!m || (xml.match(new RegExp('<' + tag + '[\\s>]', 'g')) || []).length !== 1) throw new Error('XML sem um único ' + tag + ' com Id');
   const id = m[1];
-  const canonInf = m[0].replace('<infDPS Id=', '<infDPS xmlns="' + NS + '" Id=');   // C14N: o xmlns herdado da <DPS> aparece no elemento assinado
+  const canonInf = m[0].replace('<' + tag + ' Id=', '<' + tag + ' xmlns="' + NS + '" Id=');   // C14N: o xmlns herdado do pai aparece no elemento assinado
   const digest = await sha256b64(canonInf);
   const infoComum = '<CanonicalizationMethod Algorithm="' + C14N + '"></CanonicalizationMethod><SignatureMethod Algorithm="' + RSA_SHA256 + '"></SignatureMethod>' +
     '<Reference URI="#' + id + '"><Transforms><Transform Algorithm="' + ENV + '"></Transform><Transform Algorithm="' + C14N + '"></Transform></Transforms>' +
@@ -31,5 +32,7 @@ export async function assinarDps(xml, pkcs8Der, certB64) {
   const sig = paraB64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', chave, enc.encode(canonInfo))));
   const assinatura = '<Signature xmlns="' + DSIG + '"><SignedInfo>' + infoComum + '</SignedInfo><SignatureValue>' + sig + '</SignatureValue>' +
     '<KeyInfo><X509Data><X509Certificate>' + certB64 + '</X509Certificate></X509Data></KeyInfo></Signature>';
-  return xml.replace('</infDPS>', '</infDPS>' + assinatura);
+  return xml.replace('</' + tag + '>', '</' + tag + '>' + assinatura);
 }
+export const assinarDps = (xml, pkcs8Der, certB64) => assinarElemento(xml, 'infDPS', pkcs8Der, certB64);
+export const assinarEvento = (xml, pkcs8Der, certB64) => assinarElemento(xml, 'infPedReg', pkcs8Der, certB64);

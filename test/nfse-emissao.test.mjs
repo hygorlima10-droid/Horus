@@ -5,7 +5,8 @@ import { SignedXml } from 'xml-crypto';
 import { DOMParser } from '@xmldom/xmldom';
 import { montarDps as montarDpsProto } from '../prototipo-nfse/dps.mjs';
 import { montarDps, conferir } from '../src/nfse/dps.js';
-import { assinarDps, paraB64, deB64 } from '../src/nfse/xmldsig.js';
+import { assinarDps, assinarEvento, paraB64, deB64 } from '../src/nfse/xmldsig.js';
+import { montarEvento, conferirCancelamento, cancelarNota } from '../src/nfse/evento.js';
 import { abrirPfx } from '../src/nfse/cofre.js';
 import { emitirNota, erosDoGoverno, gzip, gunzip, URLS } from '../src/nfse/emitir.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
@@ -94,5 +95,40 @@ check(!r.ok && r.etapa === 'rede' && /rede caiu/.test(r.erros[0].descricao), 're
 r = await emitirNota({ dados: { ...dados, tomador: { doc: '123', nome: '' } }, cofre: aberto, enviar: falso(201, respOk), agora: dados.dhEmi });
 check(!r.ok && r.etapa === 'conferir' && /tomador/.test(r.erros[0].descricao), 'dados incompletos nem chegam ao governo');
 check(erosDoGoverno(JSON.stringify({ errors: { a: [{ Codigo: 'E1', Descricao: 'x' }] } }))[0].codigo === 'E1', 'achei o erro mesmo em formato aninhado');
+
+console.log('\n— cancelamento (evento e101101) e substituição (Fase 5)');
+const ch50 = '521380612' + '11222333000181' + '1'.repeat(22) + '0001' + '7';   // 9 + 14 + 22 + 4 + 1 = 50
+check(ch50.length === 50, 'chave de teste com 50 caracteres');
+const ev0 = montarEvento({ ambiente: 2, cnpj: '11.222.333/0001-81', chave: ch50, cMotivo: 1, xMotivo: 'Valor digitado errado na emissão.', dhEvento: '2026-12-16T10:00:00-03:00' });
+check(ev0.id === 'PRE' + ch50 + '101101' && ev0.id.length === 59, 'Id do pedido = PRE + chave (50) + 101101 (59 caracteres, como o XSD exige)');
+check(ev0.xml === '<pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infPedReg Id="' + ev0.id + '"><tpAmb>2</tpAmb><verAplic>Horus-1</verAplic><dhEvento>2026-12-16T10:00:00-03:00</dhEvento><CNPJAutor>11222333000181</CNPJAutor><chNFSe>' + ch50 + '</chNFSe><e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo><xMotivo>Valor digitado errado na emissão.</xMotivo></e101101></infPedReg></pedRegEvento>', 'o XML do pedido segue a ordem do XSD oficial (tpAmb, verAplic, dhEvento, CNPJAutor, chNFSe, e101101)');
+const evAss = await assinarEvento(ev0.xml, deB64(ab.pkcs8), ab.cert);
+const sigE = new DOMParser().parseFromString(evAss, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature');
+const vE = new SignedXml({ publicCert: certPem }); vE.loadSignature(sigE[0]);
+check(sigE.length === 1 && vE.checkSignature(evAss) === true && /<\/infPedReg><Signature/.test(evAss), 'a assinatura do pedido confere no xml-crypto e fica logo depois do infPedReg');
+const evAcento = await assinarEvento(montarEvento({ ambiente: 1, cnpj: '11222333000181', chave: ch50, cMotivo: 9, xMotivo: 'Ação “errada” & <teste> de acentuação', dhEvento: '2026-12-16T10:00:00-03:00' }).xml, deB64(ab.pkcs8), ab.cert);
+const vA = new SignedXml({ publicCert: certPem }); vA.loadSignature(new DOMParser().parseFromString(evAcento, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')[0]);
+check(vA.checkSignature(evAcento) === true && evAcento.includes('&amp;') && evAcento.includes('&lt;teste&gt;'), 'com acento, aspas curvas, & e < > no motivo a assinatura também confere');
+check(conferirCancelamento({ chave: ch50, cnpj: '11222333000181', cMotivo: 2, xMotivo: 'x'.repeat(15) }).length === 0 &&
+  conferirCancelamento({ chave: 'curta', cnpj: '1', cMotivo: 7, xMotivo: 'curto' }).length === 4 && conferirCancelamento({ chave: ch50, cnpj: '11222333000181', cMotivo: 2, xMotivo: 'x'.repeat(256) }).length === 1, 'conferência: motivo 1/2/9, explicação de 15 a 255 letras, chave de 50, CNPJ de 14');
+let vistoEv = null;
+const falsoEv = (status, corpo) => async (url, init) => { vistoEv = { url, init }; return new Response(corpo, { status }); };
+let rc = await cancelarNota({ dados: { ambiente: 2, cnpj: '11222333000181', chave: ch50, cMotivo: 1, xMotivo: 'Valor digitado errado na emissão.' }, cofre: aberto, enviar: falsoEv(200, JSON.stringify({ tipoAmbiente: 2, dataHoraProcessamento: '2026-12-16T10:00:01-03:00', eventoXmlGZipB64: paraB64(await gzip(new TextEncoder().encode('<evento/>'))) })), agora: '2026-12-16T10:00:00-03:00' });
+const corpoEv = JSON.parse(vistoEv.init.body);
+check(rc.ok && vistoEv.url === URLS[2] + '/' + ch50 + '/eventos' && vistoEv.init.method === 'POST' && Object.keys(corpoEv).join() === 'pedidoRegistroEventoXmlGZipB64', 'foi para <endereço do ambiente>/<chave>/eventos, por POST, com o pedido compactado');
+check(new TextDecoder().decode(await gunzip(deB64(corpoEv.pedidoRegistroEventoXmlGZipB64))).includes('<Signature') && rc.eventoXml === '<evento/>', 'o pedido enviado está assinado e o XML do evento devolvido foi lido');
+rc = await cancelarNota({ dados: { ambiente: 1, cnpj: '11222333000181', chave: ch50, cMotivo: 9, xMotivo: 'Cancelamento a pedido do cliente.' }, cofre: aberto, enviar: falsoEv(200, '{}') });
+check(rc.ok && vistoEv.url === URLS[1] + '/' + ch50 + '/eventos', 'ambiente 1 vai para o endereço de produção');
+rc = await cancelarNota({ dados: { ambiente: 2, cnpj: '11222333000181', chave: ch50, cMotivo: 1, xMotivo: 'Valor digitado errado na emissão.' }, cofre: aberto, enviar: falsoEv(400, JSON.stringify({ erro: [{ codigo: 'E0822', descricao: 'Prazo vencido.' }] })) });
+check(!rc.ok && rc.etapa === 'governo' && rc.erros[0].codigo === 'E0822', 'recusa do governo (prazo): o código e o texto voltam');
+rc = await cancelarNota({ dados: { ambiente: 2, cnpj: '11222333000181', chave: ch50, cMotivo: 1, xMotivo: 'Valor digitado errado na emissão.' }, cofre: aberto, enviar: async () => { throw new Error('rede caiu'); } });
+check(!rc.ok && rc.etapa === 'rede', 'rede fora: erro claro');
+rc = await cancelarNota({ dados: { ambiente: 2, cnpj: '11222333000181', chave: ch50, cMotivo: 1, xMotivo: 'curto' }, cofre: aberto, enviar: falsoEv(200, '{}') });
+check(!rc.ok && rc.etapa === 'conferir', 'explicação curta nem chega ao governo');
+const dSub = { ...dados, substituicao: { chave: ch50, cMotivo: '99', xMotivo: 'Troca do tomador a pedido do cliente.' } };
+check(montarDps(dSub).xml.includes('<cLocEmi>5213806</cLocEmi><subst><chSubstda>' + ch50 + '</chSubstda><cMotivo>99</cMotivo><xMotivo>Troca do tomador a pedido do cliente.</xMotivo></subst><prest>') && !montarDps(dados).xml.includes('<subst>'), 'DPS de substituição leva <subst> entre cLocEmi e prest (ordem do XSD); a normal não leva');
+check(conferir(dSub).length === 0 && conferir({ ...dSub, substituicao: { chave: '12', cMotivo: '77', xMotivo: 'curta' } }).length === 3, 'conferência da substituição: chave, motivo e explicação');
+const vS = new SignedXml({ publicCert: certPem }), assS = await assinarDps(montarDps(dSub).xml, deB64(ab.pkcs8), ab.cert); vS.loadSignature(new DOMParser().parseFromString(assS, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')[0]);
+check(vS.checkSignature(assS) === true, 'a DPS de substituição também assina e confere');
 
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);
