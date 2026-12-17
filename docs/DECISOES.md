@@ -1145,3 +1145,8 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 - Diário (SELECT em `docs` `_nfse/tentativas`): 13:52Z o governo respondeu (E1235) com o mesmo cliente TLS; 14:05Z e 14:10Z "Stream was cancelled [ClientHello enviado]" em /v2 e no antigo → o problema é do host/rede do governo (instabilidade ou bloqueio passageiro), não do caminho.
 - `src/nfse/emitir.js` `emitirNota`: função `tentar` insiste até 3 rodadas (novo, antigo) com pausa de 1,5 s e 3 s (`pausaMs`) enquanto a conexão cair ANTES de enviar a nota; "demorou demais" e queda depois do envio não repetem (evita nota duplicada). Erro final diz quantas vezes cada endereço falhou.
 - Testes: `nfse-emissao` (+2 checks); `verificar:rapido` 27 de 27.
+
+## 17/12 — Nota real: 6 quedas seguidas (3 rodadas x 2 endereços)
+- Insistir não resolveu: queda firme, não passageira. `src/nfse/tls.js` `canal.exatos`: erro de leitura agora diz "derrubada pelo governo após N ms; M bytes recebidos" (separa reset imediato de espera; "demorou demais" segue igual).
+- Causa ainda desconhecida (host do governo muda de comportamento entre 13:52Z e 14:05Z). Hipóteses: bloqueio do IP/impressão digital do handshake próprio; plano B = binding mTLS da Cloudflare (`NFSE_CERT`, `wrangler.jsonc`), que exige o dono subir o certificado A1 para a Cloudflare (nunca pelo chat).
+- Teste: `verificar:rapido` 27 de 27.

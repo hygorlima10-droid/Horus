@@ -46,10 +46,15 @@ const digest = async (hash, d) => new Uint8Array(await crypto.subtle.digest(hash
 /* ---------- leitura e escrita de registros TLS ---------- */
 function canal(socket, ms) {
   const leitor = socket.readable.getReader(), escritor = socket.writable.getWriter();
-  let buf = new Uint8Array(0);
+  let buf = new Uint8Array(0), recebidos = 0; const t0 = Date.now();
   const exatos = async (n) => {
     while (buf.length < n) {
-      const { value, done } = await comTempo(leitor.read(), ms, 'O governo demorou demais para responder.');
+      let r; try { r = await comTempo(leitor.read(), ms, 'O governo demorou demais para responder.'); } catch (e) {
+        if (/demorou demais/.test(String(e && e.message))) throw e;   // queda de verdade: diz quando e quanto chegou antes (ajuda a achar a causa)
+        throw Object.assign(new Error(String(e && e.message || e) + ' (derrubada pelo governo após ' + (Date.now() - t0) + ' ms; ' + recebidos + ' bytes recebidos)'), { tls: true });
+      }
+      const { value, done } = r;
+      if (value) recebidos += value.length;
       if (done) throw Object.assign(falha('A conexão com o governo foi fechada antes do fim.'), { fim: true });
       buf = cat(buf, value);
     }
