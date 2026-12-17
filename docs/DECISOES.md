@@ -1140,3 +1140,8 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 - Sintoma (tentativa das 14:05, lida por SELECT em `_nfse/tentativas`): `etapa: rede`, conexão derrubada pelo governo antes do ServerHello. Não dá para saber qual endereço (/v2 ou antigo) caiu, nem testar daqui (sefin.nfse.gov.br dá 403 ao container).
 - `src/nfse/emitir.js`: se o 1º endereço cai ANTES de a nota seguir (sem "enviando a requisição" nos passos), tenta o outro; se os dois caem, a mensagem lista qual endereço falhou e por quê. Se caiu depois de enviar, não repete (evita nota em duplicidade).
 - `test/nfse-emissao.test.mjs`: 3 checks novos (cai→tenta outro; os dois caem→mensagem por endereço; caiu após enviar→não repete). `verificar:rapido` 27/27.
+
+## 17/12 — Nota real: governo derrubou a conexão nos DOIS endereços (14:10Z)
+- Diário (SELECT em `docs` `_nfse/tentativas`): 13:52Z o governo respondeu (E1235) com o mesmo cliente TLS; 14:05Z e 14:10Z "Stream was cancelled [ClientHello enviado]" em /v2 e no antigo → o problema é do host/rede do governo (instabilidade ou bloqueio passageiro), não do caminho.
+- `src/nfse/emitir.js` `emitirNota`: função `tentar` insiste até 3 rodadas (novo, antigo) com pausa de 1,5 s e 3 s (`pausaMs`) enquanto a conexão cair ANTES de enviar a nota; "demorou demais" e queda depois do envio não repetem (evita nota duplicada). Erro final diz quantas vezes cada endereço falhou.
+- Testes: `nfse-emissao` (+2 checks); `verificar:rapido` 27 de 27.

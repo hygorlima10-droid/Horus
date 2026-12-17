@@ -40,7 +40,7 @@ export function erosDoGoverno(texto) {
 
 /* dados: { prestador, tomador, servico, nDPS, serie?, retencao?, ambiente (1|2) }; cofre: { pkcs8, cert } (já aberto);
    enviar(url, init) → Response (o binding de certificado, ou um falso nos testes) */
-export async function emitirNota({ dados, cofre, enviar, agora }) {
+export async function emitirNota({ dados, cofre, enviar, agora, pausaMs = 1500 }) {
   const falta = conferir(dados);
   if (falta.length) return { ok: false, etapa: 'conferir', erros: [{ codigo: '', descricao: 'Falta ou está errado: ' + falta.join(', ') + '.' }] };
   const amb = Number(dados.ambiente) === 1 ? 1 : 2;
@@ -52,19 +52,33 @@ export async function emitirNota({ dados, cofre, enviar, agora }) {
   const quem = (u) => (/\/v2\//.test(u) ? 'endereço novo (/v2)' : 'endereço antigo');
   /* a conexão caiu ANTES de a nota seguir (nada foi enviado ao governo): é seguro tentar o outro endereço */
   const caiuAntes = (e) => !/enviando a requisição|requisição enviada/.test(String(e && e.message));
-  const falhas = [];
-  try {
-    try { [r, texto] = await post(URLS[amb]); } catch (e) {
-      if (!URLS_ALT[amb] || !caiuAntes(e)) throw e;
-      falhas.push(quem(URLS[amb]) + ': ' + String(e.message || e).slice(0, 300));
-      [r, texto] = await post(URLS_ALT[amb]);   // se este também cair, o erro sai no catch de fora
+  const falhas = [];   // [endereço, mensagem] de cada conexão que caiu antes do envio
+  /* Insiste até 3 rodadas (novo, antigo; pausa de 1,5 s e 3 s entre rodadas) enquanto a conexão cair ANTES de a nota seguir. O governo às vezes
+     derruba o aperto de mão (17/12 14:05 e 14:10 "Stream was cancelled") e atende minutos depois. "Demorou demais" não repete (seria lento). */
+  const tentar = async () => {
+    const urls = [URLS[amb], URLS_ALT[amb]].filter(Boolean); let parar = false;
+    for (let ro = 0; ro < 3 && !parar; ro++) {
+      if (ro) await new Promise((ok) => setTimeout(ok, pausaMs * ro));
+      for (const u of urls) {
+        try { return await post(u); } catch (e) {
+          if (!caiuAntes(e)) throw e;
+          falhas.push([quem(u), String(e.message || e).slice(0, 300)]);
+          if (/demorou demais/.test(String(e.message))) parar = true;
+        }
+      }
     }
+    return null;
+  };
+  try {
+    const feito = await tentar();
+    if (!feito) { const ult = new Map(falhas); throw new Error([...ult].map(([q, m]) => q + ' (' + falhas.filter((f) => f[0] === q).length + 'x): ' + m).join(' | ')); }
+    [r, texto] = feito;
     const outroEndereco = !falhas.length && (r.status === 404 || (r.status >= 400 && /'versao' attribute is invalid|E1235/.test(texto) && /versao/.test(texto)));
     if (outroEndereco && URLS_ALT[amb]) {
       try { const [r2, t2] = await post(URLS_ALT[amb]); if (r2.status !== 404) { r = r2; texto = t2; } }
       catch (e) { if (!caiuAntes(e)) throw e; /* o 2º não abriu: fica a resposta do 1º */ }
     }
-  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + (falhas.length ? falhas.join(' | ') + ' | ' + quem(URLS_ALT[amb]) + ': ' : '') + String(e.message || e).slice(0, 900) }] }; }
+  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 900) }] }; }
   let j = null; try { j = JSON.parse(texto); } catch (e) { /* segue com o texto */ }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
     let nfseXml = '';
