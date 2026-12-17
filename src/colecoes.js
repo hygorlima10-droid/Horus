@@ -27,6 +27,8 @@ export const ehProprietario = (auth) => !auth || !auth.usuario || auth.usuario.p
    (nem o proprietário pelo app) e o cofre fica de fora do backup, da lixeira e do registro de ações do proprietário. Construção (obraMov) continua só do proprietário;
    estagiários não têm cofre. */
 export const PESSOAL = new Set(['despesas', 'receitasManuais', 'saldos', 'metas', 'extratos', 'configDono']);
+/* o advogado tem também o cofre das próprias notas fiscais (`notasFiscais@<id>`, caixa `notas.emitir`); o familiar nunca (por isso fora de PESSOAL) */
+export const COFRE_ADVOGADO = new Set([...PESSOAL, 'notasFiscais']);
 export const ehAdvogadoAuth = (auth) => !!(auth && auth.usuario && auth.usuario.papel === 'advogado');
 export const ehCofre = (colecao) => String(colecao).includes('@');
 export const baseDoCofre = (colecao) => String(colecao).split('@')[0];
@@ -45,7 +47,7 @@ export function colecoesDoFamiliar(auth) {
 export const familiarPodeUsar = (colecao, auth) => colecoesDoFamiliar(auth).has(String(colecao).split('@')[0]);
 export const ehCofreAuth = (auth) => ehAdvogadoAuth(auth) || ehFamiliarAuth(auth);
 export const doCofre = (colecao, auth) => {
-  if (ehAdvogadoAuth(auth) && PESSOAL.has(colecao)) return colecao + '@' + auth.usuario.id;
+  if (ehAdvogadoAuth(auth) && COFRE_ADVOGADO.has(colecao)) return colecao + '@' + auth.usuario.id;
   if (ehFamiliarAuth(auth) && familiarPodeUsar(colecao, auth)) return colecao + '@' + auth.usuario.id;
   return colecao;
 };

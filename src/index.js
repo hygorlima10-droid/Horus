@@ -6,8 +6,8 @@ import { gerarChavesVapid, enviarPush } from './push.js';
 import { djenRotas, lerDjen, relerSePreciso, pubsParaAvisar, pubsDaPessoa, pubsDoProprietario, marcarAvisadas } from './djen.js';
 import { datajudRotas } from './datajud.js';
 import { loteRotas } from './lote.js';
-import { checarColecao, resolverColecao, ehProprietario, doCofre, ehCofre, baseDoCofre, ehAdvogadoAuth, ehFamiliarAuth, familiarPodeUsar, PESSOAL } from './colecoes.js';
-import { checarRotaDjen, checarAcessoColecao, linhasVisiveis, autorizarGravacao, autorizarExclusao, normalizarUsuario, ehDono, carimbarAutor, escopoDoAdvogado } from './politica.js';
+import { checarColecao, resolverColecao, ehProprietario, doCofre, ehCofre, baseDoCofre, ehAdvogadoAuth, ehFamiliarAuth, familiarPodeUsar, PESSOAL, COFRE_ADVOGADO } from './colecoes.js';
+import { checarRotaDjen, checarAcessoColecao, linhasVisiveis, autorizarGravacao, autorizarExclusao, normalizarUsuario, ehDono, carimbarAutor, escopoDoAdvogado, podeNotas } from './politica.js';
 import { idsDeCapacidade } from './capacidades.js';
 import { garantirMigracoes } from './migracao.js';
 import { nfseRotas } from './nfse.js';
@@ -555,6 +555,7 @@ async function api(request, env, partes, auth) {
   if (id !== undefined && !NOME.test(id)) return erro(400, 'invalid', 'Identificador inválido.');
   const pedida = resolverColecao(partes[1], id);   // config/<documento do proprietário> vai para configDono (compatível com o app já aberto)
   if (ehFamiliarAuth(auth) && !familiarPodeUsar(pedida, auth)) return erro(403, 'forbidden', 'Esta área não está liberada para o seu acesso.');
+  if (pedida === 'notasFiscais' && ehAdvogadoAuth(auth) && !podeNotas(auth)) return erro(403, 'forbidden', 'As notas fiscais não estão liberadas para o seu acesso.');
   const colecao = doCofre(pedida, auth);   // advogado e familiar: os dados deles ficam no cofre próprio (despesas@<id>)
   const recusa = ehCofre(colecao) ? null : (checarColecao(colecao, auth) || checarAcessoColecao(colecao, auth)); if (recusa) return recusa;
   if (colecao === 'config' && !ehDono(auth) && id && metodo !== 'GET') { const rc = await autorizarGravacao(env, colecao, id, null, {}, auth); if (rc) return rc; }
@@ -625,7 +626,7 @@ async function api(request, env, partes, auth) {
     }
     /* NFS-e: o XML da nota (e o do cancelamento) fica só no servidor; o app nunca o recebe. Quando o app regrava o registro (ex.: ao marcar "enviado por WhatsApp") ele vai
        sem esses campos e a regravação apagava o XML (17/12, nota nº 1). Aqui o servidor devolve ao registro o que já estava guardado. */
-    if (colecao === 'notasFiscais' && id !== 'cfg' && dados && (dados.xmlGz === undefined || dados.eventoXmlGz === undefined)) {
+    if (baseDoCofre(colecao) === 'notasFiscais' && id !== 'cfg' && dados && (dados.xmlGz === undefined || dados.eventoXmlGz === undefined)) {
       const atualX = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(colecao, id).first();
       let oX = null; try { oX = atualX ? JSON.parse(atualX.dados) : null; } catch (e) { oX = null; }
       if (oX) for (const k of ['xmlGz', 'eventoXmlGz']) if (oX[k] && dados[k] === undefined) dados[k] = oX[k];
@@ -733,14 +734,14 @@ const ROTAS = {
   db: ['sessao', (r, e, p, au) => api(r, e, p, au)],
   sync: ['sessao', (r, e, p, au) => sincronizar(r, e, au)],
   saude: ['sessao', (r, e, p, au) => saudeRotas(r, e, au)],
-  lote: ['sessao', (r, e, p, au) => loteRotas(r, e, p, au, { stmtGravar, NOME, MAX_DOC, checarColecao: (c, a) => checarColecao(c, a) || checarAcessoColecao(c, a), resolverColecao, doCofre, ehAdvogadoAuth, ehFamiliarAuth, familiarPodeUsar, PESSOAL, autorizarGravacao, autorizarExclusao, atividade: (env2, f) => avisarAtividade(env2, enviarAviso, f), CONFLITO })],
+  lote: ['sessao', (r, e, p, au) => loteRotas(r, e, p, au, { stmtGravar, NOME, MAX_DOC, checarColecao: (c, a) => checarColecao(c, a) || checarAcessoColecao(c, a), resolverColecao, doCofre, ehAdvogadoAuth, ehFamiliarAuth, familiarPodeUsar, PESSOAL: COFRE_ADVOGADO, podeNotas, autorizarGravacao, autorizarExclusao, atividade: (env2, f) => avisarAtividade(env2, enviarAviso, f), CONFLITO })],
   backup: ['proprietario', (r, e, p, au) => api(r, e, p, au)], backups: ['proprietario', (r, e, p) => backups(r, e, p)], restaurar: ['proprietario', (r, e, p) => restauracaoRotas(r, e, p)],
   lixeira: ['proprietario', (r, e, p) => lixeiraRotas(r, e, p)], historico: ['sessao', async (r, e, p, a) => historicoRotas(r, e, p, a, a && a.usuario && a.usuario.papel === 'advogado' ? await escopoDoAdvogado(e, a) : null)], auditoria: ['proprietario', (r, e, p) => auditoriaRotas(r, e, p)],
   seguranca: ['sessao', (r, e, p, a) => segurancaRotas(r, e, p, a)], usuarios: ['proprietario', (r, e, p, a) => usuariosRotas(r, e, p, a)],
   indices: ['sessao', (r, e, p, a) => (ehDono(a) || ehFamiliarAuth(a) ? indicesRotas(r, e, p, a) : erro(403, 'forbidden', 'Só o proprietário pode usar isto.'))], calendario: ['sessao', (r, e, p, a) => calendarioRotas(r, e, p, a)], planilha: ['sessao', (r, e, p, a) => planilhaRotas(r, e, p, a)], equipe: ['sessao', (r, e) => equipeRotas(r, e)], agenda: ['sessao', (r, e, p, a) => agendaRotas(r, e, p, a)], 'sem-advogado': ['proprietario', (r, e, p, a) => semAdvogadoRotas(r, e, p, a)],
   peticoes: ['sessao', (r, e, p, a) => peticoesRotas(r, e, p, a, { enviarAviso, donoId })],
   conversa: ['sessao', (r, e, p, a) => conversaRotas(r, e, p, a, { enviarAviso })],   // conversa dentro de um passo ou de uma revisão (quem vê é conferido dentro)
-  nfse: ['proprietario', (r, e, p, a) => nfseRotas(r, e, p, a)],   // emissão de NFS-e (certificado A1 no cofre cifrado): só o proprietário
+  nfse: ['sessao', (r, e, p, a) => nfseRotas(r, e, p, a)],   // emissão de NFS-e (certificado A1 no cofre cifrado): o proprietário e o advogado com a caixa `notas.emitir`, cada um com o seu cofre; o resto é recusado dentro
   minutas: ['sessao', (r, e, p, a) => minutasRotas(r, e, p, a)],   // minutas em PDF (Browser Run); só o proprietário e os advogados (conferido dentro)
   atendimentos: ['sessao', (r, e, p, a) => atendimentosRotas(r, e, p, a, { enviarAviso, donoId })],
   documentos: ['sessao', (r, e, p, a) => documentosRotas(r, e, p, a, { enviarAviso, donoId })],   // arquivos dos clientes e processos no R2 (familiar não usa; escopo do advogado conferido dentro)

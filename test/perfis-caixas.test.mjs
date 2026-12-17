@@ -54,6 +54,17 @@ check(r.s === 200 && r.j.caps['clientes.editar'] === true && r.j.caps['excluir']
 r = await ana('PUT', '/api/db/clientes/pf-c1', { nome: 'TESTE-PF Cliente alterado' }); check(r.s === 200, 'com a caixa ligada a Ana edita clientes');
 r = await dono('GET', '/api/usuarios/perfis'); check(r.j.perfis.find((p) => p.id === pJ).caps['clientes.editar'] === false, 'o perfil continua com a caixa desligada (exceção é só da pessoa)');
 
+// ---- Notas fiscais (caixa notas.emitir): o advogado já vem com ela; desligada, o servidor recusa as notas e as rotas de emissão
+r = await ana('GET', '/api/eu'); check(r.j.caps['notas.emitir'] === true, 'advogado vem com a caixa "Notas fiscais" ligada');
+r = await dono('GET', '/api/usuarios/' + idAna); const capsAna = r.j.caps;
+r = await dono('PUT', '/api/usuarios/' + idAna, { caps: { ...capsAna, 'notas.emitir': false } }); check(r.s === 200 && r.j.caps['notas.emitir'] === false, 'desliga as notas fiscais só para a Ana');
+r = await ana('GET', '/api/db/notasFiscais'); check(r.s === 403, 'sem a caixa a Ana não abre as notas');
+r = await ana('PUT', '/api/db/notasFiscais/r-sem', { rk: 'x', status: 'dispensada' }); check(r.s === 403, 'sem a caixa a Ana não grava nota');
+r = await ana('POST', '/api/lote', { ops: [{ acao: 'gravar', colecao: 'notasFiscais', id: 'r-sem2', dados: { rk: 'x' } }] }); check(r.s === 403, 'sem a caixa a Ana não grava nota pelo lote');
+r = await ana('GET', '/api/nfse/status'); check(r.s === 403, 'sem a caixa a Ana não usa as rotas de emissão');
+r = await dono('PUT', '/api/usuarios/' + idAna, { caps: { ...capsAna, 'notas.emitir': true } }); check(r.s === 200 && r.j.caps['notas.emitir'] === true, 'liga de volta');
+r = await ana('GET', '/api/nfse/status'); check(r.s === 200, 'com a caixa ligada a Ana volta a usar a emissão');
+
 // ---- editar o perfil vale para quem o usa (sem exceção própria naquela caixa)
 r = await dono('PUT', '/api/usuarios/perfis/' + pJ, { caps: { 'recebimento.marcar': true, 'cobrar': false, 'excluir': false, 'repasses.usar': false, 'clientes.editar': false } });
 check(r.s === 200 && r.j.caps['recebimento.marcar'] === true && r.j.usuarios === 1, 'perfil editado (1 pessoa usa)');

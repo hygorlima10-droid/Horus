@@ -49,6 +49,8 @@ export function normalizarUsuario(u) {
 export const tem = (u, cap) => !!(u && u.caps && u.caps[cap]);
 export const ehDono = (auth) => !auth || !auth.usuario || auth.usuario.papel === 'proprietario';
 const usu = (auth) => normalizarUsuario(auth && auth.usuario);
+/* emissão de notas fiscais (NFS-e): o proprietário e o advogado com a caixa `notas.emitir`; cada um só mexe nas próprias notas (cofre `notasFiscais@<id>`) */
+export const podeNotas = (auth) => ehDono(auth) || (auth.usuario.papel === 'advogado' && tem(usu(auth), 'notas.emitir'));
 export const podeExcluir = (auth) => ehDono(auth) || usu(auth).permissoes.excluir === true;
 
 const erro = (status, code, message) => new Response(JSON.stringify({ error: { code, message } }), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });

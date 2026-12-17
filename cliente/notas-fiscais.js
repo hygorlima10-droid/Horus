@@ -1,9 +1,9 @@
 /* ============================================================
-   NOTAS FISCAIS (NFS-e Nacional) — Fase 1 (prefixo nf). SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar).
+   NOTAS FISCAIS (NFS-e Nacional) — Fase 1 (prefixo nf). O proprietário e cada advogado com a caixa "Notas fiscais" (notas.emitir) usam; cada um só vê as próprias notas.
    - O dono prepara a nota aqui (dados prontos para copiar no Emissor Nacional), registra a nota emitida (número, chave, PDF) e envia por WhatsApp/e-mail.
    - Todo recebimento (honorários cadastrados e receitas avulsas da PJ) depois da data de início do controle aparece como "sem nota" na Central de atenção,
      até ter nota registrada ou ser DISPENSADO pelo advogado (a critério e responsabilidade dele; fica gravado quem, quando e por quê).
-   - Coleção `notasFiscais` (só o proprietário: src/colecoes.js): documento `cfg` (prestador, tomador fixo "Murilo", data de início) e um documento `r-<hash>` por recebimento.
+   - Coleção `notasFiscais` (proprietário; cada advogado com a caixa notas.emitir tem a sua em `notasFiscais@<id>`, como as finanças: src/colecoes.js): documento `cfg` (prestador, tomador fixo "Murilo", data de início) e um documento `r-<hash>` por recebimento.
    - A emissão direta na Receita (API com certificado digital) é a Fase 3 (docs/ESTUDO-NFSE.md); aqui só se guarda o que já foi emitido.
    Parte pura no começo (testada em Node: test/notas-fiscais.test.mjs); telas abaixo.
    ============================================================ */
@@ -168,8 +168,9 @@ function nfCanceladaTexto(d){ return d && d.substituidaPor ? 'Substituída pela 
 
 /* ---------- estado e dados ---------- */
 var nfS = { semXml: {}, ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '', filtro: false };
-/* só o proprietário, e só depois de o servidor confirmar o papel (antes disso o app presume proprietário e faria um pedido que o servidor recusa) */
-function nfPode(){ try{ var e = window.__horusEu; return !!(e && e.pronto && e.papel === 'proprietario') && ppDono(); }catch(x){ return false; } }
+/* o proprietário e o advogado com a caixa "Notas fiscais" (notas.emitir), e só depois de o servidor confirmar o papel (antes disso o app presume proprietário e faria um pedido que o servidor recusa).
+   Cada um enxerga só as próprias notas: o servidor entrega o cofre da pessoa (notasFiscais@<id>) e o certificado dela. */
+function nfPode(){ try{ var e = window.__horusEu; return !!(e && e.pronto && (e.papel === 'proprietario' || e.papel === 'advogado')) && ppCap('notas.emitir'); }catch(x){ return false; } }
 function nfCfg(){ return nfS.cfg || {}; }
 function nfAtivo(){ return !!(nfS.cfg && nfS.cfg.desde); }
 function nfCarregar(forcar){
@@ -863,7 +864,7 @@ function nfEmitirAgora(){
 }
 
 /* ============================================================
-   CANCELAR E SUBSTITUIR (Fase 5) — só proprietário, como a emissão (até a ferramenta ficar completa; depois vale para todos os advogados).
+   CANCELAR E SUBSTITUIR (Fase 5) — vale para quem emite (proprietário e advogados com a caixa notas.emitir), sempre nas notas da própria pessoa.
    A senha do certificado digitada é a confirmação; a tela só pergunta "tem certeza?". Cancelar = evento oficial e101101 enviado pelo servidor
    (src/nfse/evento.js); substituir = nota nova que aponta a antiga (a Receita cancela a antiga sozinha). O recebimento sempre volta para "Sem nota".
    ============================================================ */
@@ -1277,7 +1278,7 @@ if (typeof document !== 'undefined') (function(){
     '#nfWrap select,#nfWrap input,#nfWrap textarea{max-width:100%;box-sizing:border-box}#nfWrap .field{min-width:0}#nfWrap .f-sec{overflow-wrap:anywhere}' +
     '.nf-card{flex-wrap:nowrap;align-items:center;gap:8px}.nf-card>div:first-child{flex:1 1 auto;min-width:0}.nf-acts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:stretch;min-width:104px}.nf-topo{align-items:center}.nf-filt-b{position:relative;min-width:42px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px}.nf-filt-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nf-filt-b.active{border-color:var(--accent,currentColor)}.nf-filt-dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--accent,#c0392b)}.nf-mostrando{margin:8px 0 10px;font-size:var(--t3)}.nf-filt-menu{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,transparent)}.nf-filt-op{text-align:left;padding:10px 12px;min-height:40px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.nf-filt-op.active{font-weight:700;background:rgba(127,127,127,.15)}' +
     '.nf-mes{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.nf-mes b{min-width:72px;text-align:center}.nf-resumo{flex-wrap:wrap;gap:8px;margin-bottom:10px}.nf-resumo small{display:block}' +
-    '.papel-advogado #drawer .nf-menu,.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu{display:none!important}' +
+    '.papel-estagiario #drawer .nf-menu,.papel-secretaria #drawer .nf-menu,.papel-familiar #drawer .nf-menu,.nc-notas-emitir #drawer .nf-menu{display:none!important}' +
     '.nf-lin{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#E6E9ED)}.nf-lin-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.nf-lin-t span{font-size:12px;color:var(--ink-soft,#5B6670)}.nf-lin-t b{overflow-wrap:anywhere;font-weight:600}.nf-lin-t em{color:#B3261E;font-weight:400}' +
     '.nf-perigo{background:#B3261E!important;border-color:#B3261E!important;color:#fff!important}.nf-dois{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}@media(max-width:760px){.nf-dois{grid-template-columns:1fr}}' +
     '.nf-segs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.nf-seg{border:1.5px solid var(--line,#D8DDE3);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:40px;cursor:pointer}.nf-seg.on{border-color:var(--accent,#4453D6);background:rgba(68,83,214,.10);font-weight:700}' +

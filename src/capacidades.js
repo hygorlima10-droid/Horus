@@ -36,6 +36,7 @@ export const CAPACIDADES = [
   c('delegadas.ver', 'abas', 'Delegadas', 'Abre a aba de tarefas delegadas da equipe.', 'AES', false),
   c('conversas.ver', 'abas', 'Conversas', 'Abre as conversas de que participa.', 'AES'),
   c('arquivados.ver', 'abas', 'Arquivados', 'Abre a aba Arquivados.', 'AE', false),
+  c('notas.emitir', 'abas', 'Notas fiscais (emitir NFS-e)', 'Abre a aba Notas fiscais e emite as notas da própria PJ da pessoa, com o certificado e os dados dela. Cada pessoa só vê as próprias notas.', 'A'),
   /* ---- editar ---- */
   c('clientes.editar', 'editar', 'Cadastrar e editar clientes', '', 'AES'),
   c('processos.editar', 'editar', 'Cadastrar e editar processos', '', 'AES'),

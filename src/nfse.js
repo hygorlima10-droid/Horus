@@ -1,4 +1,5 @@
-/* Rotas da emissão de NFS-e pelo Horus (Fase 3). SÓ O PROPRIETÁRIO (a tabela de rotas de src/index.js já barra os outros; aqui confere de novo).
+/* Rotas da emissão de NFS-e pelo Horus (Fase 3). O PROPRIETÁRIO e o ADVOGADO com a caixa `notas.emitir` (a tabela de rotas de src/index.js só exige login; aqui se confere a caixa).
+   Cada pessoa tem o próprio cofre: proprietário em `_nfse`/`notasFiscais`, advogado em `_nfse@<id>`/`notasFiscais@<id>` (certificado, contador de DPS, diário e notas); ninguém vê o do outro.
      GET    /api/nfse/status                 o que já está pronto e o que falta (certificado, dados do prestador, ambiente)
      POST   /api/nfse/certificado            { pfx (base64), senha }  confere a senha, guarda o arquivo A1 (protegido pela própria senha) e ESQUECE a senha
      DELETE /api/nfse/certificado            apaga o certificado guardado
@@ -18,30 +19,35 @@ import { paraB64, deB64 } from './nfse/xmldsig.js';
 import { cancelarNota, MOTIVOS_CANC } from './nfse/evento.js';
 import { MOTIVOS_SUBST, CHAVE_OK, idDps } from './nfse/dps.js';
 import { danfsePdf } from './nfse/danfse.js';
+import { podeNotas } from './politica.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const erro = (status, code, message) => json({ error: { code, message } }, status);
-const COL = '_nfse', ID_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, MAX_PFX = 64 * 1024, TRAVA_MS = 2 * 60 * 1000;
+const ID_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, MAX_PFX = 64 * 1024, TRAVA_MS = 2 * 60 * 1000;
 const MOTIVOS_SUBST_TXT = { '01': 'Desenquadramento do Simples Nacional', '02': 'Enquadramento no Simples Nacional', '03': 'Inclusão retroativa de imunidade ou isenção', '04': 'Exclusão retroativa de imunidade ou isenção', '05': 'Rejeição pelo tomador ou intermediário', '99': 'Outros' };
+/* cada pessoa tem o próprio cofre de notas e de certificado: proprietário `_nfse` e `notasFiscais`; advogado `_nfse@<id>` e `notasFiscais@<id>` (nunca vê o do outro).
+   Devolve um "env" que herda tudo do original e só acrescenta o nome das duas coleções; as funções abaixo leem `env._col` e `env._notas`. */
+const ehAdv = (auth) => !!(auth && auth.usuario && auth.usuario.papel === 'advogado');
+export const escopo = (env, auth) => { const e = Object.create(env); e._col = ehAdv(auth) ? '_nfse@' + auth.usuario.id : '_nfse'; e._notas = ehAdv(auth) ? 'notasFiscais@' + auth.usuario.id : 'notasFiscais'; return e; };
 const dig = (s) => String(s == null ? '' : s).replace(/\D/g, '');
 
 async function ler(env, id, padrao = null) {
-  const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(COL, id).first();
+  const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._col, id).first();
   try { return r ? JSON.parse(r.dados) : padrao; } catch (e) { return padrao; }
 }
 const gravar = (env, colecao, id, dados) => env.DB.prepare('INSERT INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?) ON CONFLICT(colecao,id) DO UPDATE SET dados=excluded.dados, atualizado=excluded.atualizado').bind(colecao, id, JSON.stringify(dados), Date.now()).run();
-const apagar = (env, id) => env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(COL, id).run();
+const apagar = (env, id) => env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(env._col, id).run();
 
 /* o envio ao governo. Ordem: (1) binding de certificado da Cloudflare, se o dono tiver criado (plano B); (2) só nos testes automáticos, um endereço falso (AMBIENTE=teste);
    (3) o jeito normal: conversa TLS própria (src/nfse/tls.js) com o certificado A1 aberto pela senha digitada nesta nota. */
 function enviador(env, cofre) {
-  if (env.NFSE_CERT && typeof env.NFSE_CERT.fetch === 'function') return (u, i) => env.NFSE_CERT.fetch(u, i);
+  if (env._col === '_nfse' && env.NFSE_CERT && typeof env.NFSE_CERT.fetch === 'function') return (u, i) => env.NFSE_CERT.fetch(u, i);   // o certificado do plano B (Cloudflare) é só o do proprietário; advogado usa o próprio A1
   if (env.AMBIENTE === 'teste' && env.NFSE_URL_FALSA) return (u, i) => fetch(env.NFSE_URL_FALSA, i);
   if (!cofre) return null;
   return (u, i) => postHttps(u, i, { pkcs8: deB64(cofre.pkcs8), certDer: deB64(cofre.cert) }, {
     abrirSocket: async (host, porta) => { const { connect } = await import('cloudflare:sockets'); return connect({ hostname: host, port: porta }); },
     pinGet: async (host) => ((await ler(env, 'pins', {}))[host]) || null,
-    pinSet: async (host, v) => { const p = await ler(env, 'pins', {}); p[host] = v; await gravar(env, COL, 'pins', p); },
+    pinSet: async (host, v) => { const p = await ler(env, 'pins', {}); p[host] = v; await gravar(env, env._col, 'pins', p); },
   });
 }
 /* diário das tentativas de emissão (as últimas 20): serve para entender o que o governo respondeu. Nunca guarda a senha nem a chave. Falhar aqui não pode atrapalhar a emissão. */
@@ -49,7 +55,7 @@ async function registrar(env, reg) {
   try {
     const d = await ler(env, 'tentativas', { lista: [] });
     d.lista = [{ em: new Date().toISOString(), ...reg }, ...(d.lista || [])].slice(0, 20);
-    await gravar(env, COL, 'tentativas', d);
+    await gravar(env, env._col, 'tentativas', d);
   } catch (e) { console.error('nfse: não consegui registrar a tentativa', e); }
 }
 const hojeBR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
@@ -57,8 +63,8 @@ const hojeBR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(
 /* próximo número de DPS (único por CNPJ e série): contador atômico por ambiente */
 async function proximoNDps(env, ambiente) {
   const id = 'contador-' + ambiente;
-  await env.DB.prepare("INSERT OR IGNORE INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?)").bind(COL, id, JSON.stringify({ prox: 0 }), Date.now()).run();
-  const r = await env.DB.prepare("UPDATE docs SET dados = json_set(dados, '$.prox', json_extract(dados, '$.prox') + 1), atualizado = ? WHERE colecao = ? AND id = ? RETURNING json_extract(dados, '$.prox') AS n").bind(Date.now(), COL, id).first();
+  await env.DB.prepare("INSERT OR IGNORE INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?)").bind(env._col, id, JSON.stringify({ prox: 0 }), Date.now()).run();
+  const r = await env.DB.prepare("UPDATE docs SET dados = json_set(dados, '$.prox', json_extract(dados, '$.prox') + 1), atualizado = ? WHERE colecao = ? AND id = ? RETURNING json_extract(dados, '$.prox') AS n").bind(Date.now(), env._col, id).first();
   return r ? Number(r.n) : 1;
 }
 
@@ -72,17 +78,17 @@ async function abrirCofreComSenha(env, senha, docId, tipo) {
   if (cofre.titular.validoAte < hojeBR()) return { resp: json({ ok: false, etapa: 'senha', erros: [{ codigo: '', descricao: 'Este certificado venceu em ' + cofre.titular.validoAte.split('-').reverse().join('/') + '. Envie o novo A1 em Notas fiscais › Dados.' }] }) };
   return { cofre, cofreReg };
 }
-const lerNota = async (env, id) => { const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', id).first(); try { return r ? JSON.parse(r.dados) : null; } catch (e) { return null; } };
-const apagarNota = (env, id) => env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', id).run();
+const lerNota = async (env, id) => { const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, id).first(); try { return r ? JSON.parse(r.dados) : null; } catch (e) { return null; } };
+const apagarNota = (env, id) => env.DB.prepare('DELETE FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, id).run();
 /* a nota (já cancelada no governo) vai para o arquivo de canceladas (id c-<chave>) e sai do lugar de origem: o recebimento volta para "sem nota".
    Se o registro de origem tinha ajustes de rascunho (tomador, descrição…), eles ficam para a próxima nota; nota avulsa não deixa nada. */
 async function arquivarCancelada(env, velho, velhoId, extra, manterOrigem) {
   const agora = new Date().toISOString();
   const arq = { ...velho, ...extra, id: 'c-' + velho.chave, status: 'cancelada', docIdOrigem: velhoId, canceladaEm: agora, atualizadoEm: agora, criadoEm: velho.criadoEm || agora };
-  await gravar(env, 'notasFiscais', arq.id, arq);
+  await gravar(env, env._notas, arq.id, arq);
   if (manterOrigem) return arq;
   if (velho.avulsa || !velho.aj) await apagarNota(env, velhoId);
-  else await gravar(env, 'notasFiscais', velhoId, { rk: velho.rk, status: 'rascunho', aj: velho.aj, valor: velho.valor, cliente: velho.cliente, data: velho.data, tag: velho.tag, id: velhoId, criadoEm: velho.criadoEm, atualizadoEm: agora });
+  else await gravar(env, env._notas, velhoId, { rk: velho.rk, status: 'rascunho', aj: velho.aj, valor: velho.valor, cliente: velho.cliente, data: velho.data, tag: velho.tag, id: velhoId, criadoEm: velho.criadoEm, atualizadoEm: agora });
   return arq;
 }
 const quemFez = (auth) => String((auth && auth.usuario && auth.usuario.nome) || 'Proprietário').slice(0, 80);
@@ -91,19 +97,21 @@ const quemFez = (auth) => String((auth && auth.usuario && auth.usuario.nome) || 
 const ambienteDe = (env, config) => (env.AMBIENTE === 'teste' ? (config && config.ambiente === 1 ? 1 : 2) : 1);
 
 export async function statusNfse(env) {
+  if (!env._col) env = escopo(env, null);
   const cofre = await ler(env, 'cofre'), config = await ler(env, 'config', {}), pins = await ler(env, 'pins', {});
-  const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
+  const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, 'cfg').first();
   let prest = {}; try { prest = (JSON.parse(cfgNota ? cfgNota.dados : '{}').prest) || {}; } catch (e) { /* sem dados do prestador */ }
   const ambiente = ambienteDe(env, config);
   const falta = [];
   if (!cofre) falta.push('certificado');
   if (!dig(prest.cnpj)) falta.push('dados-prestador');   // a alíquota não é mais obrigatória aqui: o app calcula por nota (Fase 6) e manda no pedido; a de Dados só vale se for ajuste à mão
-  const conexao = env.NFSE_CERT && typeof env.NFSE_CERT.fetch === 'function' ? 'cofre-cloudflare' : 'propria';
+  const conexao = env._col === '_nfse' && env.NFSE_CERT && typeof env.NFSE_CERT.fetch === 'function' ? 'cofre-cloudflare' : 'propria';
   return { certificado: cofre ? { ...cofre.titular, enviadoEm: cofre.enviadoEm } : null, conexao, identidadeGoverno: Object.keys(pins).length > 0, ambiente, prestador: !!dig(prest.cnpj), falta, pronto: falta.length === 0 };
 }
 
-export async function nfseRotas(request, env, partes, auth) {
-  if (auth && auth.usuario && auth.usuario.papel !== 'proprietario') return erro(403, 'forbidden', 'Só o proprietário pode usar isto.');
+export async function nfseRotas(request, env0, partes, auth) {
+  if (!podeNotas(auth)) return erro(403, 'forbidden', 'A emissão de notas fiscais não está liberada para o seu acesso.');
+  const env = escopo(env0, auth);   // o cofre de certificado e as notas são da pessoa que está logada
   const sub = partes[1], met = request.method;
 
   if (sub === 'status') { if (met !== 'GET') return erro(405, 'method', 'Método não permitido.'); return json(await statusNfse(env)); }
@@ -119,10 +127,10 @@ export async function nfseRotas(request, env, partes, auth) {
     const t = ab.titular, hoje = hojeBR();
     if (t.doc.length !== 14) return erro(400, 'bad_request', 'Este certificado não é de CNPJ (e-CNPJ). Use o A1 do CNPJ do escritório.');
     if (t.validoAte < hoje) return erro(400, 'bad_request', 'Este certificado venceu em ' + t.validoAte.split('-').reverse().join('/') + '.');
-    const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
+    const cfgNota = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, 'cfg').first();
     let cnpjCfg = ''; try { cnpjCfg = dig((JSON.parse(cfgNota ? cfgNota.dados : '{}').prest || {}).cnpj); } catch (e) { /* sem cadastro ainda */ }
     if (cnpjCfg && cnpjCfg !== t.doc) return erro(400, 'bad_request', 'O certificado é de outro CNPJ (' + t.doc + ') e não do cadastrado em Notas fiscais › Dados.');
-    await gravar(env, COL, 'cofre', { pfx: b.pfx.replace(/\s/g, ''), titular: t, enviadoEm: new Date().toISOString() });   // a senha NÃO é guardada
+    await gravar(env, env._col, 'cofre', { pfx: b.pfx.replace(/\s/g, ''), titular: t, enviadoEm: new Date().toISOString() });   // a senha NÃO é guardada
     return json({ ok: true, titular: t, status: await statusNfse(env) });
   }
 
@@ -143,13 +151,13 @@ export async function nfseRotas(request, env, partes, auth) {
     const amb = Number(b && b.ambiente);
     if (amb !== 1 && amb !== 2) return erro(400, 'bad_request', 'Ambiente inválido.');
     if (amb === 1 && b.confirmar !== 'PRODUCAO') return erro(400, 'bad_request', 'Para emitir valendo, confirme digitando PRODUCAO.');
-    await gravar(env, COL, 'config', { ambiente: amb, em: new Date().toISOString() });
+    await gravar(env, env._col, 'config', { ambiente: amb, em: new Date().toISOString() });
     return json({ ok: true, ambiente: amb });
   }
 
   if (sub === 'xml') {
     const id = partes[2]; if (met !== 'GET' || !id || !ID_OK.test(id)) return erro(400, 'bad_request', 'Pedido inválido.');
-    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', id).first();
+    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, id).first();
     let d = null; try { d = r && JSON.parse(r.dados); } catch (e) { /* ilegível */ }
     if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
     return new Response(await gunzip(deB64(d.xmlGz)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': 'attachment; filename="nfse-' + (d.numero || id) + '.xml"', 'cache-control': 'no-store' } });
@@ -157,7 +165,7 @@ export async function nfseRotas(request, env, partes, auth) {
 
   if (sub === 'danfse') {   // PDF da nota (DANFSe), montado do XML guardado
     const id = partes[2]; if (met !== 'GET' || !id || !ID_OK.test(id)) return erro(400, 'bad_request', 'Pedido inválido.');
-    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', id).first();
+    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, id).first();
     let d = null; try { d = r && JSON.parse(r.dados); } catch (e) { /* ilegível */ }
     if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
     let pdf; try { pdf = danfsePdf(new TextDecoder().decode(await gunzip(deB64(d.xmlGz)))); } catch (e) { console.error('danfse', e); return erro(500, 'internal', 'Não consegui montar o PDF desta nota. O XML continua disponível.'); }
@@ -176,7 +184,7 @@ export async function nfseRotas(request, env, partes, auth) {
     const chave = CHAVE_OK.test(String(nota.chave || '')) ? nota.chave : (CHAVE_OK.test(doId) ? doId : '');
     if (!chave) return erro(409, 'sem_chave', 'Não consegui descobrir a chave de acesso desta nota.');
     const chaveCorrigida = chave !== nota.chave;
-    if (chaveCorrigida) { nota.chave = chave; nota.atualizadoEm = new Date().toISOString(); await gravar(env, 'notasFiscais', b.docId, nota); }
+    if (chaveCorrigida) { nota.chave = chave; nota.atualizadoEm = new Date().toISOString(); await gravar(env, env._notas, b.docId, nota); }
     if (nota.xmlGz) return json({ ok: true, chaveCorrigida, xmlRecuperado: false, jaTinha: true });
     const ab = await abrirCofreComSenha(env, b.senha, b.docId, 'recuperar'); if (ab.resp) return ab.resp;
     const amb = Number(nota.ambiente) === 1 ? 1 : 2, enviar = enviador(env, ab.cofre), erros = [];
@@ -196,7 +204,7 @@ export async function nfseRotas(request, env, partes, auth) {
     await registrar(env, { tipo: 'recuperar', docId: b.docId, ambiente: amb, ok: !!xml, etapa: xml ? 'ok' : 'rede', erros: xml ? [] : erros });
     if (!xml) return json({ ok: false, etapa: 'governo', chaveCorrigida, erros: erros.length ? erros : [{ codigo: '', descricao: 'O governo não devolveu o XML desta nota.' }] });
     nota.xmlGz = paraB64(await gzip(new TextEncoder().encode(xml))); nota.atualizadoEm = new Date().toISOString();
-    await gravar(env, 'notasFiscais', b.docId, nota);
+    await gravar(env, env._notas, b.docId, nota);
     return json({ ok: true, chaveCorrigida, xmlRecuperado: true });
   }
 
@@ -240,7 +248,7 @@ export async function nfseRotas(request, env, partes, auth) {
     const ab = await abrirCofreComSenha(env, b.senha, b.docId, 'cancelamento'); if (ab.resp) return ab.resp;
     const trava = await ler(env, 'trava-' + b.docId);
     if (trava && Date.now() - trava.em < TRAVA_MS) return erro(409, 'em_andamento', 'Esta nota já está sendo processada. Aguarde um instante.');
-    await gravar(env, COL, 'trava-' + b.docId, { em: Date.now() });
+    await gravar(env, env._col, 'trava-' + b.docId, { em: Date.now() });
     try {
       const cnpjNota = String(velho.idDps || '').slice(11, 25);   // o CNPJ que emitiu está dentro do Id da DPS
       if (cnpjNota.length === 14 && cnpjNota !== dig(ab.cofre.titular.doc)) return erro(409, 'cnpj_diferente', 'O certificado guardado não é do CNPJ que emitiu esta nota.');
@@ -262,7 +270,7 @@ export async function nfseRotas(request, env, partes, auth) {
     if (!b || typeof b.docId !== 'string' || !ID_OK.test(b.docId) || typeof b.rk !== 'string' || !b.rk) return erro(400, 'bad_request', 'Pedido sem identificação da nota.');
     const st = await statusNfse(env);
     if (!st.pronto) return erro(409, 'nao_pronto', 'A emissão ainda não está pronta: falta ' + st.falta.map((f) => ({ certificado: 'enviar o certificado', 'dados-prestador': 'o CNPJ em Notas fiscais › Dados' }[f] || f)).join('; ') + '.');
-    const antes = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', b.docId).first();
+    const antes = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, b.docId).first();
     let ant = null; try { ant = antes ? JSON.parse(antes.dados) : null; } catch (e) { /* recomeça */ }
     /* substituição: a nota nova nasce apontando a antiga (mesmo ambiente, emitida pelo Horus); o governo cancela a antiga sozinho */
     let velhoSub = null, velhoSubId = '';
@@ -286,11 +294,11 @@ export async function nfseRotas(request, env, partes, auth) {
     if (velhoSub && velhoSubId !== b.docId) {
       const t2 = await ler(env, 'trava-' + velhoSubId);
       if (t2 && Date.now() - t2.em < TRAVA_MS) return erro(409, 'em_andamento', 'A nota antiga está sendo processada. Aguarde um instante.');
-      await gravar(env, COL, 'trava-' + velhoSubId, { em: Date.now() });
+      await gravar(env, env._col, 'trava-' + velhoSubId, { em: Date.now() });
     }
-    await gravar(env, COL, 'trava-' + b.docId, { em: Date.now() });
+    await gravar(env, env._col, 'trava-' + b.docId, { em: Date.now() });
     try {
-      const cfgRow = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
+      const cfgRow = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(env._notas, 'cfg').first();
       let cfg = {}; try { cfg = JSON.parse(cfgRow.dados); } catch (e) { /* já conferido em statusNfse */ }
       const p = cfg.prest || {};
       /* alíquota da nota (Fase 6): o app calcula pela receita dos 12 meses e manda; sem ela, vale a de Dados (ajuste à mão). 0 a 34% */
@@ -333,7 +341,7 @@ export async function nfseRotas(request, env, partes, auth) {
         }, velhoSubId === b.docId);
       }
       let gravou = true;
-      try { await gravar(env, 'notasFiscais', b.docId, doc); } catch (e) { gravou = false; console.error('nfse: nota emitida mas não gravada', e); }
+      try { await gravar(env, env._notas, b.docId, doc); } catch (e) { gravou = false; console.error('nfse: nota emitida mas não gravada', e); }
       return json({ ok: true, gravou, doc: gravou ? { ...doc, xmlGz: undefined } : doc, ambiente, arquivada: arq ? { ...arq, xmlGz: undefined, eventoXmlGz: undefined } : undefined });   // se não gravou, o app recebe tudo (inclusive o XML) para tentar de novo
     } catch (e) {
       await registrar(env, { docId: b.docId, ok: false, etapa: 'interno', erros: [{ codigo: '', descricao: String(e && e.message || e).slice(0, 400) }] });

@@ -1,6 +1,6 @@
 # Emissão de NFS-e pelo Horus — certificado A1, senha por nota e ambiente (Fase 3)
 
-Só o proprietário usa. Código: `src/nfse.js` (rotas `/api/nfse/*`), `src/nfse/` (`dps`, `xmldsig`, `cofre`, `emitir`, `tls`), tela em `cliente/notas-fiscais.js` (aba Dados › "Emitir pelo Horus", ficha do recebimento, aba Avulsas).
+Usam o proprietário e cada advogado com a caixa **Notas fiscais** (`notas.emitir`, já marcada por padrão nos advogados; o proprietário desmarca por pessoa em Configurações › Usuários). **Cada um tem o seu cofre**, como nas Finanças: certificado A1, contador de DPS, diário de tentativas e notas ficam em `_nfse@<id>` e `notasFiscais@<id>` (o do proprietário continua em `_nfse` e `notasFiscais`); ninguém lê o do outro, nem o proprietário pelo app, e os cofres ficam fora do backup. Cada advogado emite com o CNPJ e o A1 da PJ dele (Notas fiscais › Dados). O *binding* mTLS da Cloudflare (plano B) é só do proprietário. Código: `src/nfse.js` (rotas `/api/nfse/*`), `src/nfse/` (`dps`, `xmldsig`, `cofre`, `emitir`, `tls`), tela em `cliente/notas-fiscais.js` (aba Dados › "Emitir pelo Horus", ficha do recebimento, aba Avulsas).
 
 ## Como funciona (jeito A, decidido em 15/12)
 1. Em Notas fiscais › Dados o dono escolhe o `.pfx` (A1 do CNPJ) e digita a senha **uma vez**, só para o Horus conferir e ler o titular. O arquivo é guardado como veio (já é protegido pela própria senha, PKCS#12) na coleção reservada `_nfse` (fora do backup e de `/api/db`). **A senha nunca é guardada.**

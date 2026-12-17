@@ -1,9 +1,12 @@
-// Notas fiscais (fase 1): a coleção notasFiscais é só do proprietário. Advogado e estagiário recebem 403 em tudo.  node test/rodar.mjs notas-fiscais-permissoes
+// Notas fiscais: o proprietário tem a coleção notasFiscais; cada advogado tem a sua (cofre `notasFiscais@<id>`, como as finanças) e o seu certificado; estagiário recebe 403 em tudo.  node test/rodar.mjs notas-fiscais-permissoes
 const B = process.env.BASE || 'http://127.0.0.1:8816';
-const TOK = { dono: 'tok-dono-0000000000000000000000000001', ana: 'tok-adv-ana-00000000000000000000000002', caio: 'tok-est-caio-0000000000000000000000004' };
+const TOK = { dono: 'tok-dono-0000000000000000000000000001', ana: 'tok-adv-ana-00000000000000000000000002', bruno: 'tok-adv-bruno-000000000000000000000003', caio: 'tok-est-caio-0000000000000000000000004' };
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 const quem = (n) => async (m, p, b) => { const x = await fetch(B + p, { method: m, headers: { cookie: 'sessao=' + TOK[n], 'content-type': 'application/json' }, body: b !== undefined ? JSON.stringify(b) : undefined }); let j = null; try { j = await x.json(); } catch (e) {} return { s: x.status, j }; };
-const dono = quem('dono'), ana = quem('ana'), caio = quem('caio');
+const dono = quem('dono'), ana = quem('ana'), bruno = quem('bruno'), caio = quem('caio');
+const tem = async (u, id) => { const r = await u('GET', '/api/db/notasFiscais'); return !!(r.j && r.j.docs && r.j.docs.some((d) => d.id === id)); };
+const dado = async (u, id) => { const r = await u('GET', '/api/db/notasFiscais'); const d = r.j && r.j.docs && r.j.docs.find((x) => x.id === id); return d ? d.data : null; };
+const ids0 = (r) => (r.j && r.j.docs ? r.j.docs.map((d) => d.id).sort().join(',') : '?' + r.s);
 
 console.log('\n— o proprietário grava, lê e apaga');
 const doc = { rk: 'c1|parcela|1|2026-12-10|100000', status: 'emitida', numero: '15', valor: 1000, cliente: 'Cliente de Teste', data: '2026-12-10', envios: [] };
@@ -13,8 +16,8 @@ const l = await dono('GET', '/api/db/notasFiscais');
 check(l.s === 200 && l.j.docs.map((d) => d.id).sort().join(',') === 'cfg,r-teste1', 'proprietário lê as duas');
 check((await dono('PUT', '/api/db/notasFiscais/r-teste2', { ...doc, status: 'dispensada', motivo: 'sem-servico' })).s === 200, 'proprietário grava uma dispensa');
 
-console.log('\n— advogada e estagiário: tudo fechado (403)');
-for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
+console.log('\n— estagiário: tudo fechado (403)');
+for (const [nome, u] of [['estagiário', caio]]) {
   check((await u('GET', '/api/db/notasFiscais')).s === 403, nome + ' não lista as notas');
   check((await u('GET', '/api/db/notasFiscais/r-teste1')).s === 403, nome + ' não abre uma nota');
   check((await u('GET', '/api/db/notasFiscais/cfg')).s === 403, nome + ' não abre a configuração (CNPJ, assinatura)');
@@ -23,7 +26,16 @@ for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
   check((await u('DELETE', '/api/db/notasFiscais/r-teste1')).s === 403, nome + ' não apaga nota');
   check((await u('POST', '/api/lote', { ops: [{ acao: 'gravar', colecao: 'notasFiscais', id: 'r-y', dados: doc }] })).s === 403, nome + ' não grava nota pelo lote');
 }
-check((await dono('GET', '/api/db/notasFiscais')).j.docs.some((d) => d.id === 'r-teste1'), 'a nota continua lá depois das tentativas');
+console.log('\n— advogados: cada um tem o cofre de notas dele (isolado do proprietário e dos outros)');
+check(ids0(await ana('GET', '/api/db/notasFiscais')) === '' , 'a Ana abre as notas e o cofre dela está vazio (não vê as do proprietário)');
+check(!(await tem(ana, 'r-teste1')) && !(await tem(ana, 'cfg')), 'a Ana não vê a nota nem a configuração do proprietário');
+check((await ana('PUT', '/api/db/notasFiscais/r-teste1', { ...doc, cliente: 'Da Ana' })).s === 200 && (await dado(dono, 'r-teste1')).cliente === 'Cliente de Teste', 'gravar com o mesmo id no cofre da Ana não mexe na nota do proprietário');
+check((await ana('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'PJ da Ana', cnpj: '45.723.174/0001-10', aliq: 4.5 } })).s === 200, 'a Ana grava a configuração dela (o CNPJ da PJ dela)');
+check(ids0(await bruno('GET', '/api/db/notasFiscais')) === '', 'o Bruno não vê nada da Ana nem do proprietário');
+check((await dado(dono, 'cfg')).prest.nome === 'Advogado de Teste', 'a configuração do proprietário continua a dele');
+check((await ana('POST', '/api/lote', { ops: [{ acao: 'gravar', colecao: 'notasFiscais', id: 'r-lote', dados: doc }] })).s === 200 && (await tem(ana, 'r-lote')) && !(await tem(dono, 'r-lote')) && !(await tem(bruno, 'r-lote')), 'o lote da Ana também vai para o cofre dela');
+await ana('DELETE', '/api/db/notasFiscais/r-lote'); await ana('DELETE', '/api/db/notasFiscais/r-teste1');
+check((await dono('GET', '/api/db/notasFiscais')).j.docs.some((d) => d.id === 'r-teste1'), 'a nota do proprietário continua lá depois das tentativas');
 
 console.log('\n— backup e rótulo');
 const bk = await dono('GET', '/api/backup');
@@ -57,7 +69,7 @@ cert.publicKey = par.publicKey; cert.serialNumber = '01'; cert.validity.notBefor
 const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cnpj }, { name: 'countryName', value: 'BR' }];
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
-for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
+for (const [nome, u] of [['estagiário', caio]]) {
   for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['POST', '/api/nfse/verificar'], ['GET', '/api/nfse/xml/r-x'], ['GET', '/api/nfse/danfse/r-x'], ['POST', '/api/nfse/recuperar']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
@@ -191,6 +203,39 @@ check((await dono('DELETE', '/api/nfse/certificado')).s === 200 && (await dono('
 em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao5'));
 check(em.s === 409 && em.j.error.code === 'nao_pronto', 'sem certificado a emissão explica o que falta');
 for (const id of ['r-emissao1', 'r-emissao3']) await dono('DELETE', '/api/db/notasFiscais/' + id);
+
+console.log('\n— advogados emitem com o certificado e o contador deles, no cofre deles');
+modoGov = 'ok';
+const par2 = forge.pki.rsa.generateKeyPair(2048), cert2 = forge.pki.createCertificate();
+cert2.publicKey = par2.publicKey; cert2.serialNumber = '02'; cert2.validity.notBefore = new Date('2026-01-10T00:00:00Z'); cert2.validity.notAfter = new Date('2027-01-10T00:00:00Z');
+cert2.setSubject(at('45723174000110')); cert2.setIssuer(at('45723174000110')); cert2.sign(par2.privateKey, forge.md.sha256.create());
+const pfx2B64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par2.privateKey, [cert2], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
+await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
+check((await dono('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'senha-falsa' })).s === 200, 'o proprietário volta a guardar o certificado dele');
+let sa = await ana('GET', '/api/nfse/status');
+check(sa.s === 200 && sa.j.certificado === null && sa.j.falta.join() === 'certificado', 'a Ana não tem certificado: o do proprietário não vale para ela');
+check((await ana('POST', '/api/nfse/certificado', { pfx: pfxB64, senha: 'senha-falsa' })).s === 400, 'a Ana não consegue guardar o certificado do CNPJ do proprietário (não é o CNPJ dela)');
+up = await ana('POST', '/api/nfse/certificado', { pfx: pfx2B64, senha: 'senha-falsa' });
+check(up.s === 200 && up.j.titular.doc === '45723174000110' && up.j.status.pronto === true, 'a Ana guarda o certificado do CNPJ dela e a emissão fica pronta');
+check((await dono('GET', '/api/nfse/status')).j.certificado.doc === '11222333000181' && (await bruno('GET', '/api/nfse/status')).j.certificado === null, 'o certificado do proprietário não mudou e o Bruno continua sem certificado');
+let ea = await ana('POST', '/api/nfse/emitir', pedido('r-ana1'));
+check(ea.s === 200 && ea.j.ok && ea.j.doc.status === 'teste' && ea.j.doc.nDPS === 1 && String(recebidos[recebidos.length - 1]).includes('45723174000110'), 'a Ana emite com o CNPJ dela e o contador de DPS dela começa no 1');
+check((await tem(ana, 'r-ana1')) && !(await tem(dono, 'r-ana1')) && !(await tem(bruno, 'r-ana1')), 'a nota fica só no cofre da Ana');
+check((await ana('GET', '/api/nfse/xml/r-ana1')).s === 200, 'a Ana baixa o XML da nota dela');
+for (const [nome, u] of [['o Bruno', bruno], ['o proprietário', dono]]) {
+  check((await u('GET', '/api/nfse/xml/r-ana1')).s === 404 && (await u('GET', '/api/nfse/danfse/r-ana1')).s === 404, nome + ' não baixa o XML nem o PDF da nota da Ana');
+  check((await u('POST', '/api/nfse/cancelar', { docId: 'r-ana1', senha: 'senha-falsa', cMotivo: 1, xMotivo: 'Teste de cancelamento indevido por outro' })).s === 409, nome + ' não cancela a nota da Ana');
+  check((await u('POST', '/api/nfse/recuperar', { docId: 'r-ana1', senha: 'senha-falsa' })).s === 409, nome + ' não mexe na nota da Ana pela recuperação');
+}
+check((await ana('GET', '/api/nfse/tentativas')).j.lista[0].docId === 'r-ana1' && !JSON.stringify((await dono('GET', '/api/nfse/tentativas')).j).includes('r-ana1') && (await bruno('GET', '/api/nfse/tentativas')).j.lista.length === 0, 'o diário de tentativas é de cada um');
+em = await bruno('POST', '/api/nfse/emitir', pedido('r-bruno1'));
+check(em.s === 409 && em.j.error.code === 'nao_pronto', 'o Bruno, sem certificado nem CNPJ, não emite: o servidor explica o que falta');
+check((await ana('POST', '/api/nfse/emitir', pedido('r-ana2', { rk: 'outra|chave|1' }))).j.doc.nDPS === 2, 'a segunda nota da Ana tem o número de DPS 2 (contador dela)');
+const bkA = await dono('GET', '/api/backup');
+check(bkA.s === 200 && !JSON.stringify(bkA.j).includes('r-ana1') && !JSON.stringify(bkA.j).includes('PJ da Ana') && !JSON.stringify(bkA.j).includes('45723174000110'), 'o backup do proprietário não leva as notas, a configuração nem o certificado da Ana');
+for (const id of ['r-ana1', 'r-ana2', 'cfg']) await ana('DELETE', '/api/db/notasFiscais/' + id);
+check((await ana('DELETE', '/api/nfse/certificado')).s === 200 && (await ana('GET', '/api/nfse/status')).j.certificado === null && (await dono('GET', '/api/nfse/status')).j.certificado !== null, 'a Ana apaga o certificado dela e o do proprietário continua guardado');
+await dono('DELETE', '/api/nfse/certificado');
 await new Promise((ok) => gov.close(ok));
 
 console.log('\n— limpeza');
