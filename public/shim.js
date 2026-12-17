@@ -33,8 +33,26 @@
       if (ok) return fetchOrig(entrada, opcoes);
       return Promise.resolve(new Response(JSON.stringify({ error: { code: 'forbidden', message: 'Esta área não está liberada para o seu acesso.' } }), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8' } }));
     };
-    return url.indexOf('/api/eu') === 0 || EU.pronto ? decidir() : EUP.then(decidir);
+    var gr = /^\/api\/db\/([^/?]+)\/([^/?]+)(\?.*)?$/.exec(url), met = String((opcoes && opcoes.method) || 'GET').toUpperCase();
+    var pedido = url.indexOf('/api/eu') === 0 || EU.pronto ? decidir() : EUP.then(decidir);
+    if (gr && (met === 'PUT' || met === 'DELETE') && !/mesclar/.test(gr[3] || '')) {
+      /* outras partes do app gravam direto no servidor (sem passar pelas coleções daqui): anota a gravação, para o vigia de 15 s não achar que "alguém mudou" e redesenhar a tela inteira à toa (a página dava um pulo) */
+      pedido = pedido.then(function (r) {
+        try { if (r && r.ok) r.clone().json().then(function (j) { gravouFora(decodeURIComponent(gr[1]), decodeURIComponent(gr[2]), met === 'DELETE', opcoes && opcoes.body, j); }, function () { }); } catch (e) { }
+        return r;
+      });
+    }
+    return pedido;
   };
+  function gravouFora(nome, id, apagar, corpo, j) {
+    var c = colecoes[nome]; if (!c || !c.carregada || c.parcial || c.pendentes > 0) return;
+    if (apagar) { if (Object.prototype.hasOwnProperty.call(c.mapa, id)) { delete c.mapa[id]; delete c.versoes[id]; c.avisar(); } return; }
+    if (!j || !j.v) return;
+    var dados; try { dados = JSON.parse(corpo); } catch (e) { return; }
+    var mudou = JSON.stringify(c.mapa[id]) !== JSON.stringify(dados);
+    c.mapa[id] = dados; c.versoes[id] = j.v;
+    if (mudou) c.avisar();
+  }
   function req(metodo, caminho, corpo) {
     return fetch(caminho, { method: metodo, headers: corpo !== undefined ? { 'content-type': 'application/json' } : undefined, body: corpo !== undefined ? JSON.stringify(corpo) : undefined, credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {
@@ -134,7 +152,9 @@
           if (ha) return pagina(j.docs[j.docs.length - 1].id);
           if (!primeiraCarga) {
             if (c.pendentes > 0) return;
-            c.mapa = novo; c.versoes = nvers; c.avisar();
+            /* o que o próprio app acabou de gravar já está aqui com a mesma versão: reler só confirma, e redesenhar a tela inteira à toa fazia a página "tremer" */
+            var igual = lidos === Object.keys(c.versoes).length && Object.keys(nvers).every(function (k) { return nvers[k] && nvers[k] === c.versoes[k]; });
+            c.mapa = novo; c.versoes = nvers; if (!igual) c.avisar();
             if (paginas > 1) avisarCarga(c, lidos, true);
           }
           c.token = token; c.parcial = false;

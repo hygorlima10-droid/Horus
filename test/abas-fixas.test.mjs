@@ -41,4 +41,29 @@ async function varrer(ctx, nome, celular) {
 }
 await varrer(await br.newContext({ ...devices['iPhone 13'] }), 'celular', true);
 await varrer(await br.newContext({ viewport: { width: 1280, height: 900 } }), 'computador', false);
+/* a tela não "treme": o app grava umas configurações logo ao abrir; quando o vigia de 15 s confere o servidor, isso NÃO pode virar "alguém mudou" e redesenhar o Início (a página dava um pulinho de alguns pixels). Mudança de verdade (de outro aparelho) continua redesenhando. */
+{
+  const ctx = await br.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage();
+  await page.route(/fonts\./, (x) => x.abort());
+  await page.addInitScript(() => {
+    window.__pulos = []; window.__redes = 0;
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__pulos.push(e.value); }).observe({ type: 'layout-shift', buffered: true });
+    const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    Object.defineProperty(Element.prototype, 'innerHTML', { set(v) { if (this.id === 'colunaFinanceiroPj') window.__redes++; d.set.call(this, v); }, get() { return d.get.call(this); }, configurable: true });
+  });
+  /* para o app regravar as duas configurações de abertura (como na 1ª vez de quem entra), apaga-as antes */
+  { const lg = await fetch(B + '/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ senha: SENHA }), headers: { 'cf-connecting-ip': '9.9.9.73' } }), c0 = lg.headers.get('set-cookie').split(';')[0];
+    for (const k of ['vinculoIniciais', 'importacaoAuto']) await fetch(B + '/api/db/config/' + k, { method: 'DELETE', headers: { cookie: c0 } }); }
+  await page.goto(B + '/'); await page.fill('input[name=senha]', SENHA); await page.click('button[type=submit]'); await page.waitForTimeout(5000);
+  await page.evaluate(() => { window.__pulos.length = 0; window.__redes = 0; });
+  await page.waitForTimeout(17000);   /* passa pelo 1º vigia (15 s) */
+  const q = await page.evaluate(() => ({ pulos: window.__pulos.length, redes: window.__redes }));
+  check(q.pulos === 0 && q.redes === 0, 'computador: depois do vigia de 15 s a tela do Início não pulou nem foi redesenhada à toa (' + q.pulos + ' pulos, ' + q.redes + ' redesenhos)');
+  const ck = (await ctx.cookies()).map((c) => c.name + '=' + c.value).join('; '), id = 'tremor-' + Date.now();
+  await fetch(B + '/api/db/receitasManuais/' + id, { method: 'PUT', headers: { cookie: ck, 'content-type': 'application/json' }, body: JSON.stringify({ descricao: 'TESTE de outro aparelho', valor: 10, coluna: 'pj', data: new Date().toISOString().slice(0, 10), criadoEm: new Date().toISOString() }) });
+  await page.waitForTimeout(16500);
+  check(await page.evaluate(() => window.__redes) > 0, 'computador: uma mudança de verdade (gravada por outro aparelho) continua redesenhando a tela no vigia seguinte');
+  await fetch(B + '/api/db/receitasManuais/' + id, { method: 'DELETE', headers: { cookie: ck } });
+  await ctx.close();
+}
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);
