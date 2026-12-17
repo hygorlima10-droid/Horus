@@ -83,7 +83,9 @@ export async function emitirNota({ dados, cofre, enviar, agora, pausaMs = 1500 }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
     let nfseXml = '';
     try { if (j.nfseXmlGZipB64) nfseXml = new TextDecoder().decode(await gunzip(deB64(j.nfseXmlGZipB64))); } catch (e) { /* a nota existe mesmo sem o XML legível */ }
-    const chave = String(j.chaveAcesso || '').replace(/\D/g, '');
+    /* a chave tem 50 caracteres e pode ter LETRAS (ex.: …1U07S1); só sai o prefixo "NFS". Antes as letras eram jogadas fora e a chave ficava com 48 (17/12, nota nº 1) */
+    const limpa = (x) => { const c = String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return c.length === 53 && c.startsWith('NFS') ? c.slice(3) : c; };
+    const chave = limpa(j.chaveAcesso) || limpa((/<infNFSe[^>]*\sId="([^"]+)"/.exec(nfseXml) || [])[1]);
     return { ok: true, status: r.status, idDps: j.idDps || id, chave, nNFSe: (nfseXml.match(/<nNFSe>(\d+)<\/nNFSe>/) || [])[1] || '', nfseXml, dhProc: j.dataHoraProcessamento || '', ambiente: amb, dpsXml: assinado };
   }
   const erros = erosDoGoverno(texto);

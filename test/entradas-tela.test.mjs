@@ -336,6 +336,13 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
     check(!!dl && /^nfse-3\.xml$/.test(dl.suggestedFilename()), 'XML: o botão entrega o arquivo nfse-3.xml (sem abrir página em branco no celular)'); }
   { const [dp] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#nfWrap [data-nfa="pdf"]')]);
     check(!!dp && /^nfse-3\.pdf$/.test(dp.suggestedFilename()), 'PDF da nota: o botão entrega o arquivo nfse-3.pdf'); }
+  { await page.route('**/api/nfse/danfse/*', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+    await page.click('#nfWrap [data-nfa="pdf"]'); await page.waitForTimeout(600);
+    const temBtn = await vis('#nfWrap [data-nfa="recx"]'); await page.unroute('**/api/nfse/danfse/*');
+    check(temBtn, 'nota sem XML guardado (404): aparece "Buscar o XML no governo"');
+    if (temBtn) { await page.click('#nfWrap [data-nfa="recx"]'); await page.waitForTimeout(300);
+      check(await vis('#nfx_rs') && await vis('#nfWrap [data-nfa="recxok"]'), 'Buscar o XML: pede a senha do certificado e tem o botão de buscar');
+      await page.click('#nfWrap [data-nfa="cancelar"]'); await page.waitForTimeout(300); } }
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(await semNota() === pend0 - 1, 'Produção: a nota que vale tira o recebimento do alerta (' + await semNota() + ' sem nota)');
   // Fase 5: nota que vale — substituir (a antiga vira "substituída") e cancelar (o recebimento volta para "sem nota")

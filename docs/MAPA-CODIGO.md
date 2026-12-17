@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (43513 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (43546 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -63,7 +63,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | modulo-financeiro.js | 488 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
-| notas-fiscais.js | 1259 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
+| notas-fiscais.js | 1292 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. SÓ O PROPRIETÁRIO enxerga e usa (até estabilizar). |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
@@ -116,13 +116,13 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/djen.js | 514 | Publicações do Diário de Justiça Eletrônico Nacional (DJEN/CNJ) |
 | src/documentos.js | 442 | Documentos do cliente e do processo (arquivos no R2) — D1 do estudo docs/ESTUDO-MINIMALISMO-E-DOCUMENTOS.md |
 | src/google.js | 28 | Entrar com o Google (OAuth "authorization code" com PKCE). Só entra quem já tem acesso cadastrado no Horus: o  |
-| src/index.js | 813 | Servidor do Horus (Cloudflare Worker + banco D1). |
+| src/index.js | 820 | Servidor do Horus (Cloudflare Worker + banco D1). |
 | src/indices-atualizacao.js | 56 | Índices oficiais da ATUALIZAÇÃO MONETÁRIA (aba "Atualização"), buscados sozinhos no Banco Central (SGS) e guar |
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 60 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
 | src/migracao.js | 21 | Migrações de dados que rodam sozinhas, uma vez, na primeira requisição depois da atualização. Cada uma é uma ú |
 | src/minutas.js | 278 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
-| src/nfse.js | 310 | Rotas da emissão de NFS-e pelo Horus (Fase 3). SÓ O PROPRIETÁRIO (a tabela de rotas de src/index.js já barra o |
+| src/nfse.js | 346 | Rotas da emissão de NFS-e pelo Horus (Fase 3). SÓ O PROPRIETÁRIO (a tabela de rotas de src/index.js já barra o |
 | src/paginas.js | 90 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |

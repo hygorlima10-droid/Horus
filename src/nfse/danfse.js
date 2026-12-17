@@ -9,7 +9,7 @@ const bloco = (xml, nome) => { const m = new RegExp('<' + nome + '(?:\\s[^>]*)?>
 const tag = (xml, nome) => { const m = new RegExp('<' + nome + '(?:\\s[^>]*)?>([^<]*)</' + nome + '>').exec(xml || ''); return m ? desesc(m[1]).trim() : ''; };
 
 export function lerNfse(xml) {
-  const idm = /<infNFSe[^>]*\sId="(?:NFS)?(\d{40,60})"/.exec(xml);
+  const idm = /<infNFSe[^>]*\sId="(?:NFS)?([0-9A-Z]{50})"/.exec(xml);
   const dps = bloco(xml, 'DPS'), semDps = (xml || '').replace(/<DPS[\s\S]*<\/DPS>/, '');
   const emit = bloco(semDps, 'emit'), ender = bloco(emit, 'enderNac'), vNota = bloco(semDps, 'valores');
   const prest = bloco(dps, 'prest'), reg = bloco(prest, 'regTrib'), toma = bloco(dps, 'toma'), tEnd = bloco(toma, 'end'), tNac = bloco(tEnd, 'endNac');

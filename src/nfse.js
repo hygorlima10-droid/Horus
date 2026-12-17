@@ -13,7 +13,7 @@
    Dados no banco: coleção reservada `_nfse` (cofre, config, pins, tentativas, contador-<ambiente>, trava-<docId>); fora do backup e de /api/db. */
 import { abrirPfx } from './nfse/cofre.js';
 import { postHttps } from './nfse/tls.js';
-import { emitirNota, gzip, gunzip, URLS } from './nfse/emitir.js';
+import { emitirNota, gzip, gunzip, URLS, URLS_ALT } from './nfse/emitir.js';
 import { paraB64, deB64 } from './nfse/xmldsig.js';
 import { cancelarNota, MOTIVOS_CANC } from './nfse/evento.js';
 import { MOTIVOS_SUBST, CHAVE_OK, idDps } from './nfse/dps.js';
@@ -162,6 +162,42 @@ export async function nfseRotas(request, env, partes, auth) {
     if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
     let pdf; try { pdf = danfsePdf(new TextDecoder().decode(await gunzip(deB64(d.xmlGz)))); } catch (e) { console.error('danfse', e); return erro(500, 'internal', 'Não consegui montar o PDF desta nota. O XML continua disponível.'); }
     return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="nfse-' + (d.numero || id) + '.pdf"', 'cache-control': 'no-store' } });
+  }
+
+  /* Recuperar: conserta o que uma regravação antiga do app estragou na nota (17/12, nota nº 1): a chave de acesso (50 caracteres, com letras) e o XML.
+     A chave certa está no idDps guardado; o XML é pedido de novo ao governo pela chave (precisa da senha do certificado, como na emissão). */
+  if (sub === 'recuperar') {
+    if (met !== 'POST') return erro(405, 'method', 'Método não permitido.');
+    let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
+    if (!b || typeof b.docId !== 'string' || !ID_OK.test(b.docId)) return erro(400, 'bad_request', 'Pedido sem identificação da nota.');
+    const nota = await lerNota(env, b.docId);
+    if (!nota || !nota.emitidaPeloHorus) return erro(409, 'nao_recuperavel', 'Só se recupera nota emitida pelo Horus.');
+    const doId = String(nota.idDps || '').toUpperCase().replace(/^NFS/, '');
+    const chave = CHAVE_OK.test(String(nota.chave || '')) ? nota.chave : (CHAVE_OK.test(doId) ? doId : '');
+    if (!chave) return erro(409, 'sem_chave', 'Não consegui descobrir a chave de acesso desta nota.');
+    const chaveCorrigida = chave !== nota.chave;
+    if (chaveCorrigida) { nota.chave = chave; nota.atualizadoEm = new Date().toISOString(); await gravar(env, 'notasFiscais', b.docId, nota); }
+    if (nota.xmlGz) return json({ ok: true, chaveCorrigida, xmlRecuperado: false, jaTinha: true });
+    const ab = await abrirCofreComSenha(env, b.senha, b.docId, 'recuperar'); if (ab.resp) return ab.resp;
+    const amb = Number(nota.ambiente) === 1 ? 1 : 2, enviar = enviador(env, ab.cofre), erros = [];
+    let xml = '';
+    for (const u of [URLS[amb], URLS_ALT[amb]].filter(Boolean)) {
+      try {
+        const r = await enviar(u.replace(/\/nfse$/, '') + '/nfse/' + chave, { method: 'GET', headers: { accept: 'application/json' } }), txt = await r.text();
+        if (r.status >= 200 && r.status < 300) {
+          let j = null; try { j = JSON.parse(txt); } catch (e) { /* pode vir o XML direto */ }
+          if (j && j.nfseXmlGZipB64) { try { xml = new TextDecoder().decode(await gunzip(deB64(j.nfseXmlGZipB64))); } catch (e) { xml = ''; } }
+          else if (/^\s*<\?xml|^\s*<NFSe/.test(txt)) xml = txt;
+          if (xml.includes('<infNFSe')) break; xml = '';
+        }
+        erros.push({ codigo: '', descricao: 'O governo respondeu HTTP ' + r.status + ' ao buscar a nota.' });
+      } catch (e) { erros.push({ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e && e.message || e).slice(0, 300) }); }
+    }
+    await registrar(env, { tipo: 'recuperar', docId: b.docId, ambiente: amb, ok: !!xml, etapa: xml ? 'ok' : 'rede', erros: xml ? [] : erros });
+    if (!xml) return json({ ok: false, etapa: 'governo', chaveCorrigida, erros: erros.length ? erros : [{ codigo: '', descricao: 'O governo não devolveu o XML desta nota.' }] });
+    nota.xmlGz = paraB64(await gzip(new TextEncoder().encode(xml))); nota.atualizadoEm = new Date().toISOString();
+    await gravar(env, 'notasFiscais', b.docId, nota);
+    return json({ ok: true, chaveCorrigida, xmlRecuperado: true });
   }
 
   if (sub === 'verificar') {

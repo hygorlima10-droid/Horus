@@ -82,6 +82,9 @@ let visto = null;
 const falso = (status, corpo) => async (url, init) => { visto = { url, init }; return new Response(typeof corpo === 'function' ? await corpo() : corpo, { status }); };
 let r = await emitirNota({ dados, cofre: aberto, enviar: falso(201, respOk), agora: dados.dhEmi, pausaMs: 0 });
 check(r.ok && r.nNFSe === '42' && r.chave === '1'.repeat(50) && r.nfseXml.includes('Morrinhos'), 'sucesso (201): número 42, chave de 50 números, XML da nota devolvido');
+{ const chL = '521380622' + '11222333000181' + '0000000000001261200001' + 'U07S' + '1';   // chave de 50 caracteres COM letras: não pode perder as letras (17/12, nota nº 1)
+  const rl = await emitirNota({ dados, cofre: aberto, enviar: falso(201, JSON.stringify({ chaveAcesso: 'NFS' + chL, nfseXmlGZipB64: paraB64(await gzip(new TextEncoder().encode(nfseXml))) })), agora: dados.dhEmi });
+  check(rl.ok && rl.chave === chL && rl.chave.length === 50, 'a chave com letras vem inteira (50 caracteres), sem o NFS e sem jogar fora as letras'); }
 check(visto.url === URLS[2] && visto.init.method === 'POST', 'foi para o ambiente de testes, por POST');
 const env = JSON.parse(visto.init.body), enviado = new TextDecoder().decode(await gunzip(deB64(env.dpsXmlGZipB64)));
 check(enviado.startsWith('<?xml version="1.0" encoding="UTF-8"?><DPS') && enviado.includes('<Signature') && enviado.includes('Tomador &amp; Cia'), 'o corpo é {dpsXmlGZipB64}: declaração UTF-8, DPS assinada, texto escapado');
@@ -157,7 +160,7 @@ const vS = new SignedXml({ publicCert: certPem }), assS = await assinarDps(monta
 check(vS.checkSignature(assS) === true, 'a DPS de substituição também assina e confere');
 
 /* DANFSe (PDF da nota): XML FICTÍCIO no formato do governo; confere leitura dos campos, PDF válido e QR */
-const idD = 'NFS' + '5213806' + '2' + '2' + '11222333000181' + '0000000000001' + '2612' + '0000010710';   // 50 números (chave fictícia)
+const idD = 'NFS' + '5213806' + '2' + '2' + '11222333000181' + '0000000000001' + '2612' + '00001U07S1';   // 50 números (chave fictícia)
 const xmlD = '<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="' + idD + '"><xLocEmi>Morrinhos</xLocEmi><xLocPrestacao>Morrinhos</xLocPrestacao><nNFSe>1</nNFSe><xLocIncid>Morrinhos</xLocIncid><xTribNac>Serviços advocatícios</xTribNac><ambGer>2</ambGer><dhProc>2026-12-17T11:31:27-03:00</dhProc>'
   + '<emit><CNPJ>11222333000181</CNPJ><IM>123</IM><xNome>Escritório de Teste Sociedade de Advocacia</xNome><enderNac><xLgr>Rua das Flores</xLgr><nro>10</nro><xBairro>Centro</xBairro><cMun>5213806</cMun><UF>GO</UF><CEP>75650000</CEP></enderNac><fone>6430000000</fone><email>teste@exemplo.com.br</email></emit>'
   + '<valores><vBC>2083.33</vBC><pAliqAplic>5.00</pAliqAplic><vISSQN>104.17</vISSQN><vTotalRet>0.00</vTotalRet><vLiq>2083.33</vLiq></valores>'

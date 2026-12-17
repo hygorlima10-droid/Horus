@@ -36,9 +36,10 @@ const { default: forge } = await import('node-forge');
 const { createServer } = await import('node:http');
 const zlib = await import('node:zlib');
 let modoGov = 'ok', recebidos = [], eventos = [], consultas = [], contaNota = 0;
+const CH_LETRAS = '521380622' + '11222333000181' + '0000000000001261200001' + 'U07S' + '1';   // chave de 50 caracteres COM letras (ficticia)
 const gov = createServer((req, res) => {
   let t = ''; req.on('data', (c) => t += c); req.on('end', () => {
-    if (req.method === 'GET') { consultas.push(req.url); res.setHeader('content-type', 'application/json'); res.statusCode = modoGov === 'proibido' ? 403 : (modoGov === 'fora' ? 503 : 404); res.end(JSON.stringify({ erros: [{ codigo: 'E404', descricao: 'DPS não encontrada.' }] })); return; }
+    if (req.method === 'GET') { consultas.push(req.url); res.setHeader('content-type', 'application/json'); if (modoGov === 'nota') { res.statusCode = 200; res.end(JSON.stringify({ nfseXmlGZipB64: zlib.gzipSync(Buffer.from('<NFSe><infNFSe Id="NFS' + CH_LETRAS + '"><nNFSe>1</nNFSe></infNFSe></NFSe>')).toString('base64') })); return; } res.statusCode = modoGov === 'proibido' ? 403 : (modoGov === 'fora' ? 503 : 404); res.end(JSON.stringify({ erros: [{ codigo: 'E404', descricao: 'DPS não encontrada.' }] })); return; }
     const env = JSON.parse(t), ehEvento = !!env.pedidoRegistroEventoXmlGZipB64, xml = zlib.gunzipSync(Buffer.from(ehEvento ? env.pedidoRegistroEventoXmlGZipB64 : env.dpsXmlGZipB64, 'base64')).toString('utf8'); (ehEvento ? eventos : recebidos).push(xml);
     res.setHeader('content-type', 'application/json');
     if (ehEvento) {   // pedido de cancelamento
@@ -57,7 +58,7 @@ const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cn
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
 for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
-  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['POST', '/api/nfse/verificar'], ['GET', '/api/nfse/xml/r-x'], ['GET', '/api/nfse/danfse/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['POST', '/api/nfse/verificar'], ['GET', '/api/nfse/xml/r-x'], ['GET', '/api/nfse/danfse/r-x'], ['POST', '/api/nfse/recuperar']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
 let st = await dono('GET', '/api/nfse/status');
@@ -82,6 +83,22 @@ const lido = (await dono('GET', '/api/db/notasFiscais')).j.docs.find((d) => d.id
 check(lido && lido.data.status === 'teste' && lido.data.emitidaPeloHorus && lido.data.xmlGz, 'o registro ficou em notasFiscais com o XML compactado');
 const x = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
 check(x.status === 200 && (await x.text()).includes('<nNFSe>1</nNFSe>'), 'o XML da nota pode ser baixado');
+{ const { xmlGz: _x, ...semXml } = lido.data;   // o app não tem o XML: ao marcar "enviado por WhatsApp" ele regrava o registro sem esse campo
+  const pr = await dono('PUT', '/api/db/notasFiscais/r-emissao1', { ...semXml, envios: [{ via: 'WhatsApp', em: '2026-12-17' }] });
+  const x2 = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
+  check(pr.s === 200 && x2.status === 200 && (await x2.text()).includes('<nNFSe>1</nNFSe>'), 'regravar o registro pelo app (ex.: enviado por WhatsApp) NÃO apaga o XML da nota'); }
+{ /* conserta nota estragada por regravação antiga: sem XML e com a chave sem as letras */
+  const { xmlGz: _y, ...semXml2 } = (await dono('GET', '/api/db/notasFiscais')).j.docs.find((d) => d.id === 'r-emissao1').data;
+  await dono('PUT', '/api/db/notasFiscais/r-emissao1', { ...semXml2, xmlGz: '', chave: CH_LETRAS.replace(/\D/g, ''), idDps: 'NFS' + CH_LETRAS });
+  const sem = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
+  modoGov = 'nota';
+  const rec = await dono('POST', '/api/nfse/recuperar', { docId: 'r-emissao1', senha: 'senha-falsa' });
+  modoGov = 'ok'; consultas.length = 0;
+  const depois = (await dono('GET', '/api/db/notasFiscais')).j.docs.find((d) => d.id === 'r-emissao1').data;
+  const x3 = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
+  check(sem.status === 404 && rec.j.ok && rec.j.chaveCorrigida && rec.j.xmlRecuperado && depois.chave === CH_LETRAS && x3.status === 200 && (await x3.text()).includes('<infNFSe'), 'recuperar: a chave volta a ter as letras (50 caracteres) e o XML é buscado de novo no governo');
+  const rs = await dono('POST', '/api/nfse/recuperar', { docId: 'r-emissao1', senha: 'errada' });
+  check(rs.j.ok === true && rs.j.jaTinha, 'recuperar: nota que já tem o XML não pede nada ao governo'); }
 const pd = await fetch(B + '/api/nfse/danfse/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
 check(pd.status === 200 && /application\/pdf/.test(pd.headers.get('content-type')) && new TextDecoder('latin1').decode(await pd.arrayBuffer()).startsWith('%PDF-1.4'), 'o PDF da nota (DANFSe) pode ser baixado');
 const antesDeSenha = recebidos.length;

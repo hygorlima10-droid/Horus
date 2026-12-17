@@ -623,6 +623,13 @@ async function api(request, env, partes, auth) {
       const atualM = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(colecao, id).first();
       dados = { ...(atualM ? JSON.parse(atualM.dados) : {}), ...dados }; mesclado = true;
     }
+    /* NFS-e: o XML da nota (e o do cancelamento) fica só no servidor; o app nunca o recebe. Quando o app regrava o registro (ex.: ao marcar "enviado por WhatsApp") ele vai
+       sem esses campos e a regravação apagava o XML (17/12, nota nº 1). Aqui o servidor devolve ao registro o que já estava guardado. */
+    if (colecao === 'notasFiscais' && id !== 'cfg' && dados && (dados.xmlGz === undefined || dados.eventoXmlGz === undefined)) {
+      const atualX = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind(colecao, id).first();
+      let oX = null; try { oX = atualX ? JSON.parse(atualX.dados) : null; } catch (e) { oX = null; }
+      if (oX) for (const k of ['xmlGz', 'eventoXmlGz']) if (oX[k] && dados[k] === undefined) dados[k] = oX[k];
+    }
     if (new URL(request.url).searchParams.get('soNovo') === '1') {
       /* só cria: se já existe um registro com esse id (outro aparelho acabou de criar), não mexe nele e avisa */
       const r = await env.DB.prepare('INSERT OR IGNORE INTO docs (colecao,id,dados,atualizado) VALUES (?,?,?,?)').bind(colecao, id, JSON.stringify(dados), Date.now()).run();
