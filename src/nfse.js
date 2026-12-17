@@ -17,6 +17,7 @@ import { emitirNota, gzip, gunzip, URLS } from './nfse/emitir.js';
 import { paraB64, deB64 } from './nfse/xmldsig.js';
 import { cancelarNota, MOTIVOS_CANC } from './nfse/evento.js';
 import { MOTIVOS_SUBST, CHAVE_OK, idDps } from './nfse/dps.js';
+import { danfsePdf } from './nfse/danfse.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const erro = (status, code, message) => json({ error: { code, message } }, status);
@@ -152,6 +153,15 @@ export async function nfseRotas(request, env, partes, auth) {
     let d = null; try { d = r && JSON.parse(r.dados); } catch (e) { /* ilegível */ }
     if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
     return new Response(await gunzip(deB64(d.xmlGz)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': 'attachment; filename="nfse-' + (d.numero || id) + '.xml"', 'cache-control': 'no-store' } });
+  }
+
+  if (sub === 'danfse') {   // PDF da nota (DANFSe), montado do XML guardado
+    const id = partes[2]; if (met !== 'GET' || !id || !ID_OK.test(id)) return erro(400, 'bad_request', 'Pedido inválido.');
+    const r = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', id).first();
+    let d = null; try { d = r && JSON.parse(r.dados); } catch (e) { /* ilegível */ }
+    if (!d || !d.xmlGz) return erro(404, 'not_found', 'Esta nota não tem XML guardado.');
+    let pdf; try { pdf = danfsePdf(new TextDecoder().decode(await gunzip(deB64(d.xmlGz)))); } catch (e) { console.error('danfse', e); return erro(500, 'internal', 'Não consegui montar o PDF desta nota. O XML continua disponível.'); }
+    return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="nfse-' + (d.numero || id) + '.pdf"', 'cache-control': 'no-store' } });
   }
 
   if (sub === 'verificar') {

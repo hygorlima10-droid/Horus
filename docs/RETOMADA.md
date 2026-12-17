@@ -8,6 +8,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 - Falhas antigas conhecidas (não são minhas): `delegadas` (só a checagem "conta fixa na Central do advogado"), `cliente-pj` (checa "#mn_endereco", falha igual sem as minhas mudanças), `logos-abertura`, `agenda-pronta`, `delegadas-contas`, `auditoria-final` (varredura longa: estoura os 200 s, igual sem as minhas mudanças), `familiar-inicio-tela` (depende do dia do mês: lança salário no dia 1; falha a partir do dia 2-6, confirmado sem a minha mudança).
 
 ## Últimos chamados (mais novo primeiro; 1 linha cada; manter só os 10 últimos)
+- 17/12 PDF DA NOTA (DANFSe): `src/nfse/danfse.js` + rota `GET /api/nfse/danfse/<id>` + botão "Baixar o PDF da nota" (`nfBaixarPdf` em `cliente/notas-fiscais.js`); QR do portal; sem serviço externo. Conferir os campos com a nota real nº 1 (1ª nota emitida 17/12 11:31).
 - 17/12 (tarde, 4ª): 3 rodadas x 2 endereços todas caíram (6 quedas). `canal.exatos` em `src/nfse/tls.js` agora registra "derrubada após N ms; M bytes". Decisão do dono pendente: esperar ou plano B (binding mTLS Cloudflare, ele sobe o A1 com wrangler).
 - 17/12 (tarde, 3ª): governo derrubou a conexão nos DOIS endereços (14:10Z); 13:52Z tinha respondido → instabilidade do governo. `emitirNota` agora insiste 3 rodadas com pausa (`tentar`, `pausaMs`); erro mostra nº de falhas por endereço; `nfse-emissao` +2 checks. Se persistir após minutos, suspeitar de bloqueio do IP/handshake e usar plano B (binding mTLS da Cloudflare).
 - 17/12 (tarde): 2ª tentativa de nota real caiu em "Stream was cancelled" (conexão derrubada após ClientHello). `src/nfse/emitir.js` agora tenta o outro endereço e mostra qual falhou; teste em `nfse-emissao`. Causa real ainda NÃO confirmada: ver `GET /api/nfse/tentativas` após nova emissão.
@@ -24,7 +25,7 @@ Reescrito (não acrescentado) ao fim de cada chamado. Detalhes de cada decisão:
 
 ## Pendências / ofertas abertas
 - NFS-e: Fase 5 FEITA (16/12; liberar Cancelar a todos os advogados só junto com a ferramenta completa; confirmar corpo do evento e prazo no ambiente de testes). **Fase 6 (calculadora de impostos e alíquota automática) FEITA em 17/12; falta o contador confirmar regime de caixa e a regra de 2027**; **Fase 7** = Conferência notas × Finanças, lançar recebimento da avulsa, Emitir nota por parcela (esboço em `docs/PLANO-NFSE-FASES-5-6.md`). Falta: contador confirmar retenção do ISS pelos tomadores (CTM art. 79, XI) e se houve mudança do CTM depois de mar/2021, confirmar `pTotTribSN` (nominal × efetiva), RBT12 e `cTribMun`; produção só com autorização do dono.
-- Fase 4 ainda sem: DANFSe PDF, XML do mês em zip, CBS/IBS 2027, A3, vários advogados. Pendências antigas: #58 (Secretária de teste), Parte 15 (galeria 390×1280), limpar logs `[diag]` em `test/aplicacoes-extrato.test.mjs`.
+- Fase 4 ainda sem: XML do mês em zip, CBS/IBS 2027, A3, vários advogados. Pendências antigas: #58 (Secretária de teste), Parte 15 (galeria 390×1280), limpar logs `[diag]` em `test/aplicacoes-extrato.test.mjs`.
 
 ## Armadilhas que já custaram caro
 

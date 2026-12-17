@@ -8,6 +8,7 @@ import { montarDps, conferir } from '../src/nfse/dps.js';
 import { assinarDps, assinarEvento, paraB64, deB64 } from '../src/nfse/xmldsig.js';
 import { montarEvento, conferirCancelamento, cancelarNota } from '../src/nfse/evento.js';
 import { abrirPfx } from '../src/nfse/cofre.js';
+import { danfsePdf, lerNfse, urlConsulta } from '../src/nfse/danfse.js';
 import { emitirNota, erosDoGoverno, gzip, gunzip, URLS, URLS_ALT } from '../src/nfse/emitir.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 
@@ -154,5 +155,27 @@ check(montarDps(dSub).xml.includes('<cLocEmi>5213806</cLocEmi><subst><chSubstda>
 check(conferir(dSub).length === 0 && conferir({ ...dSub, substituicao: { chave: '12', cMotivo: '77', xMotivo: 'curta' } }).length === 3, 'conferência da substituição: chave, motivo e explicação');
 const vS = new SignedXml({ publicCert: certPem }), assS = await assinarDps(montarDps(dSub).xml, deB64(ab.pkcs8), ab.cert); vS.loadSignature(new DOMParser().parseFromString(assS, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')[0]);
 check(vS.checkSignature(assS) === true, 'a DPS de substituição também assina e confere');
+
+/* DANFSe (PDF da nota): XML FICTÍCIO no formato do governo; confere leitura dos campos, PDF válido e QR */
+const idD = 'NFS' + '5213806' + '2' + '2' + '11222333000181' + '0000000000001' + '2612' + '0000010710';   // 50 números (chave fictícia)
+const xmlD = '<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="' + idD + '"><xLocEmi>Morrinhos</xLocEmi><xLocPrestacao>Morrinhos</xLocPrestacao><nNFSe>1</nNFSe><xLocIncid>Morrinhos</xLocIncid><xTribNac>Serviços advocatícios</xTribNac><ambGer>2</ambGer><dhProc>2026-12-17T11:31:27-03:00</dhProc>'
+  + '<emit><CNPJ>11222333000181</CNPJ><IM>123</IM><xNome>Escritório de Teste Sociedade de Advocacia</xNome><enderNac><xLgr>Rua das Flores</xLgr><nro>10</nro><xBairro>Centro</xBairro><cMun>5213806</cMun><UF>GO</UF><CEP>75650000</CEP></enderNac><fone>6430000000</fone><email>teste@exemplo.com.br</email></emit>'
+  + '<valores><vBC>2083.33</vBC><pAliqAplic>5.00</pAliqAplic><vISSQN>104.17</vISSQN><vTotalRet>0.00</vTotalRet><vLiq>2083.33</vLiq></valores>'
+  + '<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infDPS Id="DPS1"><tpAmb>2</tpAmb><dhEmi>2026-12-17T11:31:00-03:00</dhEmi><serie>1</serie><nDPS>1</nDPS><dCompet>2026-12-17</dCompet><cLocEmi>5213806</cLocEmi>'
+  + '<prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest>'
+  + '<toma><CNPJ>45723174000110</CNPJ><xNome>Tomador &amp; Cia (teste)</xNome><end><endNac><cMun>5213806</cMun><CEP>75650000</CEP></endNac><xLgr>Av. Brasil</xLgr><nro>S/N</nro><xBairro>Centro</xBairro></end><email>tomador@exemplo.com</email></toma>'
+  + '<serv><locPrest><cLocPrestacao>5213806</cLocPrestacao></locPrest><cServ><cTribNac>171401</cTribNac><xDescServ>Honorários advocatícios - parcela 1 de 3, conforme contrato. ' + 'Texto longo para forçar a quebra de linha da caixa. '.repeat(6) + '</xDescServ></cServ></serv>'
+  + '<valores><vServPrest><vServ>2083.33</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTribSN>4.50</pTotTribSN></totTrib></trib></valores></infDPS></DPS></infNFSe></NFSe>';
+const campos = lerNfse(xmlD);
+check(campos.numero === '1' && campos.chave === idD.slice(3) && campos.chave.length === 50, 'DANFSe: lê número e chave de 50 números');
+check(campos.emitente.doc === '11222333000181' && campos.tomador.doc === '45723174000110' && campos.tomador.nome === 'Tomador & Cia (teste)', 'DANFSe: emitente e tomador (e os & do XML) lidos');
+check(campos.valores.servico === '2083.33' && campos.valores.iss === '104.17' && campos.valores.aliquota === '5.00' && campos.servico.cTribNac === '171401', 'DANFSe: valores do serviço e do ISS lidos (não confunde com os da DPS)');
+const pdfD = danfsePdf(xmlD), txtD = new TextDecoder('latin1').decode(pdfD);
+check(txtD.startsWith('%PDF-1.4') && txtD.trimEnd().endsWith('%%EOF') && /\/Count 1 /.test(txtD), 'DANFSe: PDF de 1 página, cabeçalho e fim corretos');
+const xrefPos = Number(/startxref\n(\d+)\n/.exec(txtD)[1]);
+check(txtD.slice(xrefPos, xrefPos + 4) === 'xref', 'DANFSe: a tabela de endereços do PDF aponta certo');
+check(urlConsulta(campos.chave).includes('chave=' + campos.chave), 'DANFSe: o QR leva à consulta pela chave');
+check(danfsePdf('<NFSe></NFSe>').length > 500, 'DANFSe: XML vazio não quebra (campos viram "-")');
+if (process.env.DANFSE_SAIDA) { (await import('node:fs')).writeFileSync(process.env.DANFSE_SAIDA, pdfD); }
 
 console.log(falhas ? '\n' + falhas + ' falha(s)' : '\ntudo certo'); process.exit(falhas ? 1 : 0);

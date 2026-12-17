@@ -334,6 +334,8 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   check(/nota emitida/i.test(aposP) && /Número da NFS-e\s*3/.test(aposP) && await vis('#nfWrap [data-nfa="zap"]') && await vis('#nfWrap [data-nfa="xml"]') && !(await vis('#nfWrap [data-nfa="desfazer"]')), 'Produção: nota nº 3 emitida; oferece WhatsApp, e-mail e XML; sem "Desfazer"');
   { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#nfWrap [data-nfa="xml"]')]);
     check(!!dl && /^nfse-3\.xml$/.test(dl.suggestedFilename()), 'XML: o botão entrega o arquivo nfse-3.xml (sem abrir página em branco no celular)'); }
+  { const [dp] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#nfWrap [data-nfa="pdf"]')]);
+    check(!!dp && /^nfse-3\.pdf$/.test(dp.suggestedFilename()), 'PDF da nota: o botão entrega o arquivo nfse-3.pdf'); }
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(await semNota() === pend0 - 1, 'Produção: a nota que vale tira o recebimento do alerta (' + await semNota() + ' sem nota)');
   // Fase 5: nota que vale — substituir (a antiga vira "substituída") e cancelar (o recebimento volta para "sem nota")

@@ -28044,9 +28044,9 @@ function nfFichaHtml(){
   if (reg && reg.status === 'emitida'){
     h += '<div class="f-sec"><div class="f-sec-t">Nota emitida ✓</div>' + nfLinha('Número da NFS-e', reg.numero) + (reg.chave ? nfLinha('Chave de acesso', nfChaveMascara(reg.chave)) : '') + nfLinha('Data de emissão', nfDataBr(reg.emissao)) +
       '<div class="pb-acts">' + (reg.arquivoId ? '<button type="button" class="btn btn-primary pb-b" data-nfa="ver">Abrir PDF</button>' : '') +
-      '<button type="button" class="btn btn-ghost pb-b" data-nfa="zap">Enviar por WhatsApp</button><button type="button" class="btn btn-ghost pb-b" data-nfa="mail">Enviar por e-mail</button>' + (reg.emitidaPeloHorus ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="xml">Baixar o XML</button>' : '') +
+      '<button type="button" class="btn btn-ghost pb-b" data-nfa="zap">Enviar por WhatsApp</button><button type="button" class="btn btn-ghost pb-b" data-nfa="mail">Enviar por e-mail</button>' + (reg.emitidaPeloHorus ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="pdf">Baixar o PDF da nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="xml">Baixar o XML</button>' : '') +
       (reg.arquivoId && navigator.share ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="share">Compartilhar o PDF</button>' : '') + '</div>' +
-      '<div class="saldo-data">' + (reg.arquivoId ? 'O WhatsApp e o e-mail abrem com o texto pronto; para mandar o PDF junto, use “Compartilhar o PDF” e escolha o aplicativo.' : (reg.emitidaPeloHorus ? 'Nota emitida pelo Horus. O PDF da nota (DANFSe) ainda não sai por aqui: o WhatsApp e o e-mail levam o texto com número e chave; para anexar o PDF, baixe-o no portal da Receita e use “Editar registro”.' : 'Sem PDF guardado: o WhatsApp e o e-mail levam só o texto com número e chave. Para anexar, edite o registro e envie o PDF.')) + '</div>' +
+      '<div class="saldo-data">' + (reg.arquivoId ? 'O WhatsApp e o e-mail abrem com o texto pronto; para mandar o PDF junto, use “Compartilhar o PDF” e escolha o aplicativo.' : (reg.emitidaPeloHorus ? 'Nota emitida pelo Horus. “Baixar o PDF da nota” gera o DANFSe (no celular, abre o Compartilhar para mandar pelo WhatsApp ou e-mail); o WhatsApp e o e-mail daqui levam o texto com número e chave.' : 'Sem PDF guardado: o WhatsApp e o e-mail levam só o texto com número e chave. Para anexar, edite o registro e envie o PDF.')) + '</div>' +
       (reg.envios && reg.envios.length ? '<div class="saldo-data">Envios: ' + reg.envios.slice(-3).map(function(e){ return e.via + ' em ' + nfDataBr(e.em); }).join(' · ') + '</div>' : '') +
       '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="regform">Editar registro</button>' + (reg.emitidaPeloHorus ? '' : '<button type="button" class="btn btn-ghost pb-b" data-nfa="desfazer">Desfazer (voltar para “sem nota”)</button>') + '</div>' +
       (nfNotaCancelavel(reg) ? nfAcoesNotaHtml(reg) + '<div class="saldo-data">Cancelar avisa a Receita e não tem volta' + (reg.avulsa ? '' : '; o recebimento volta para “Sem nota”') + '. Substituir emite uma nota nova e a Receita cancela esta.</div>' : (reg.emitidaPeloHorus ? '' : '<div class="saldo-data">Registro feito à mão: “Desfazer” só tira do Horus. Para cancelar na Receita, use o Emissor Nacional.</div>')) + '</div>';
@@ -28313,6 +28313,14 @@ function nfBaixarXml(id, numero){
   }).then(function(b){ return nfEntregarArquivo(new Blob([b], { type: 'application/xml' }), nome); })
   .catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui baixar o XML: ' + (e.message || 'erro')); });
 }
+function nfBaixarPdf(id, numero){
+  var nome = 'nfse-' + (numero || id) + '.pdf';
+  fetch('/api/nfse/danfse/' + encodeURIComponent(id), { credentials: 'same-origin' }).then(function(r){
+    if (!r.ok) throw new Error(r.status === 404 ? 'esta nota não tem XML guardado' : 'erro ' + r.status);
+    return r.blob();
+  }).then(function(b){ return nfEntregarArquivo(new Blob([b], { type: 'application/pdf' }), nome); })
+  .catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui baixar o PDF: ' + (e.message || 'erro')); });
+}
 function nfCliqueFolha(ev){
   var b = ev.target.closest ? ev.target.closest('[data-nfa]') : null; if (!b) return;
   var a = b.getAttribute('data-nfa'), rk = b.getAttribute('data-rk') || nfS.ficha;
@@ -28343,6 +28351,8 @@ function nfCliqueFolha(ev){
   else if (a === 'verificar') nfVerificar();
   else if (a === 'manual'){ nfS.modo = 'manual'; nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'emitirok') nfEmitirAgora();
+  else if (a === 'pdf'){ var rp = nfS.docs[nfDocId(nfS.ficha)]; if (rp) nfBaixarPdf(rp.id || nfDocId(nfS.ficha), rp.numero); }
+  else if (a === 'pdfc'){ var rpc = nfS.docs[b.getAttribute('data-id')]; if (rpc) nfBaixarPdf(rpc.id, rpc.numero); }
   else if (a === 'xml'){ var rx = nfS.docs[nfDocId(nfS.ficha)]; if (rx) nfBaixarXml(rx.id || nfDocId(nfS.ficha), rx.numero); }
   else if (a === 'canc'){ nfS.modo = 'canc'; nfS.cc = { enviando: false, res: null, mot: '', txt: '' }; nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'cancok') nfCancelarAgora();
@@ -28612,7 +28622,7 @@ function nfCanceladaFichaHtml(){
     nfLinha('Tomador', nfNomeDe(d), false) + nfLinha('CPF/CNPJ', t.doc, false) + nfLinha('Valor', nfMoeda(d.valor).replace(/\s/g, ' '), false) + nfLinha('Chave de acesso', nfChaveMascara(d.chave)) + nfLinha('Emitida em', nfDataBr(d.emissao), false) +
     nfLinha('Cancelada em', nfDataBr(d.canceladaEm) + (c.por ? ' por ' + c.por : ''), false) + nfLinha('Motivo', (c.motivo || '') + (c.xMotivo ? ' — ' + c.xMotivo : ''), false) +
     (d.substituidaPor ? nfLinha('Substituída pela nota', 'nº ' + (d.substituidaPor.numero || '—'), false) : '') +
-    '<div class="pb-acts">' + (d.xmlGz ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="xmlc" data-id="' + escapeHtml(d.id) + '">Baixar o XML da nota</button>' : '') +
+    '<div class="pb-acts">' + (d.xmlGz ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="pdfc" data-id="' + escapeHtml(d.id) + '">Baixar o PDF da nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="xmlc" data-id="' + escapeHtml(d.id) + '">Baixar o XML da nota</button>' : '') +
     (teste ? '<button type="button" class="btn btn-ghost pb-b" data-nfa="apagarteste" data-id="' + escapeHtml(d.id) + '">Apagar teste</button>' : '') + '</div>' +
     '<div class="saldo-data">' + (d.substituidaPor ? 'A Receita cancelou esta nota junto com a emissão da nova.' : 'O governo já registrou o cancelamento.') + (d.docIdOrigem && !d.avulsa ? ' O recebimento voltou para “Sem nota”.' : '') + '</div></div>';
 }
@@ -28655,7 +28665,7 @@ function nfFichaAvulsaHtml(rk){
   if (nfS.modo === 'emitir' && v) return h + nfConfHtml({ prest: nfCfg().prest || {}, t: v.t, desc: v.desc, valor: v.valor, comp: v.comp, data: v.comp });
   if (t){
     return h + '<div class="f-sec"><div class="f-sec-t">Nota de TESTE emitida (não vale)</div>' + nfLinha('Número', t.numero) + nfLinha('Tomador', t.tomador && t.tomador.nome, false) + nfLinha('Valor', nfMoeda(t.valor), false) +
-      '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="xml">Baixar o XML</button></div>' + (nfNotaCancelavel(t) ? nfAcoesNotaHtml(t) : '') + '</div>';
+      '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="pdf">Baixar o PDF da nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="xml">Baixar o XML</button></div>' + (nfNotaCancelavel(t) ? nfAcoesNotaHtml(t) : '') + '</div>';
   }
   var st = nfS.emi.st, a = v || { t: { nome: '', doc: '', fone: '', email: '', c: {} }, desc: NF_TIPOS_AV[1], valor: '', comp: todayISO() }, c = a.t.c || {};
   var opCli = '<option value="">— escolher quem paga —</option><option value="murilo">Murilo (cadastro das notas)</option>' + (clientes || []).filter(function(x){ return x && x.id && x.nome; }).sort(function(x, y){ return String(x.nome).localeCompare(String(y.nome)); }).map(function(x){ return '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.nome) + '</option>'; }).join('');

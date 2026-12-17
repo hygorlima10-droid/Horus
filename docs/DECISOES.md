@@ -1150,3 +1150,8 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 - Insistir não resolveu: queda firme, não passageira. `src/nfse/tls.js` `canal.exatos`: erro de leitura agora diz "derrubada pelo governo após N ms; M bytes recebidos" (separa reset imediato de espera; "demorou demais" segue igual).
 - Causa ainda desconhecida (host do governo muda de comportamento entre 13:52Z e 14:05Z). Hipóteses: bloqueio do IP/impressão digital do handshake próprio; plano B = binding mTLS da Cloudflare (`NFSE_CERT`, `wrangler.jsonc`), que exige o dono subir o certificado A1 para a Cloudflare (nunca pelo chat).
 - Teste: `verificar:rapido` 27 de 27.
+
+## 17/12 — PDF da nota (DANFSe) pelo Horus
+- Pedido do dono após a 1ª nota real. `src/nfse/danfse.js`: lê o XML guardado (`lerNfse`) e monta o PDF A4 sem serviço externo (escritor mínimo, Helvetica, QR do portal `…/ConsultaPublica/?tpc=1&chave=` via `qrcode-generator`); campos ausentes viram "-". Rota `GET /api/nfse/danfse/<id>` em `src/nfse.js` (só proprietário, como o XML).
+- Cliente: botão "Baixar o PDF da nota" (`nfBaixarPdf`, `data-nfa="pdf"`/`pdfc`) ao lado do XML; texto de ajuda atualizado. Layout é o nosso (campos do modelo oficial), não o do governo: vale o XML. Leitura de campos feita pela estrutura do leiaute; conferir com a nota real nº 1.
+- Testes: `nfse-emissao` (+7 checks, XML fictício, QR decodificado fora do teste), `notas-fiscais-permissoes`, `entradas-tela` (download nfse-3.pdf); `verificar:rapido` ok.

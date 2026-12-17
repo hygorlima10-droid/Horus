@@ -57,7 +57,7 @@ const at = (cnpj) => [{ name: 'commonName', value: 'EMPRESA DE TESTE LTDA:' + cn
 cert.setSubject(at('11222333000181')); cert.setIssuer(at('11222333000181')); cert.sign(par.privateKey, forge.md.sha256.create());
 const pfxB64 = Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], 'senha-falsa', { algorithm: '3des' })).getBytes(), 'binary').toString('base64');
 for (const [nome, u] of [['advogada', ana], ['estagiário', caio]]) {
-  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['POST', '/api/nfse/verificar'], ['GET', '/api/nfse/xml/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
+  for (const [m, rota] of [['GET', '/api/nfse/status'], ['POST', '/api/nfse/certificado'], ['DELETE', '/api/nfse/certificado'], ['DELETE', '/api/nfse/identidade'], ['GET', '/api/nfse/tentativas'], ['PUT', '/api/nfse/ambiente'], ['POST', '/api/nfse/emitir'], ['POST', '/api/nfse/cancelar'], ['POST', '/api/nfse/verificar'], ['GET', '/api/nfse/xml/r-x'], ['GET', '/api/nfse/danfse/r-x']]) check((await u(m, rota, m === 'GET' || m === 'DELETE' ? undefined : {})).s === 403, nome + ' não usa ' + m + ' ' + rota);
 }
 await dono('PUT', '/api/db/notasFiscais/cfg', { desde: '2026-12-01', prest: { nome: 'Empresa de Teste', cnpj: '11.222.333/0001-81', aliq: 6.5 } });
 let st = await dono('GET', '/api/nfse/status');
@@ -82,6 +82,8 @@ const lido = (await dono('GET', '/api/db/notasFiscais')).j.docs.find((d) => d.id
 check(lido && lido.data.status === 'teste' && lido.data.emitidaPeloHorus && lido.data.xmlGz, 'o registro ficou em notasFiscais com o XML compactado');
 const x = await fetch(B + '/api/nfse/xml/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
 check(x.status === 200 && (await x.text()).includes('<nNFSe>1</nNFSe>'), 'o XML da nota pode ser baixado');
+const pd = await fetch(B + '/api/nfse/danfse/r-emissao1', { headers: { cookie: 'sessao=' + TOK.dono } });
+check(pd.status === 200 && /application\/pdf/.test(pd.headers.get('content-type')) && new TextDecoder('latin1').decode(await pd.arrayBuffer()).startsWith('%PDF-1.4'), 'o PDF da nota (DANFSe) pode ser baixado');
 const antesDeSenha = recebidos.length;
 em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao1', { senha: 'errada' }));
 check(em.s === 200 && em.j.ok === false && em.j.etapa === 'senha' && /Senha do certificado errada/.test(em.j.erros[0].descricao) && recebidos.length === antesDeSenha, 'senha errada: avisa e nada vai ao governo');
