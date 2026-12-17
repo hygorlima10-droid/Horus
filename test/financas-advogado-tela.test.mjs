@@ -105,8 +105,8 @@ console.log('\n— Notas fiscais da advogada: só os recebimentos e as notas del
   check(!/Receita secreta do dono|Nota do dono secreta/.test(tx), 'nada do proprietário aparece para a Ana');
   check(/Hon Ana recebeu[\s\S]{0,90}R\$\s?600,00/.test(tx) && /Hon so Ana pago[\s\S]{0,90}R\$\s?1\.000,00/.test(tx), 'o honorário que ela recebeu entra com a parte dela (60% de R$ 1.000 = R$ 600; o só dela, R$ 1.000)');
   check(!/Hon Bruno recebeu|Hon sem divisao pago/.test(tx), 'o que o Bruno recebeu e o processo sem divisão (parte desconhecida) não entram na emissão da Ana');
-  await p.evaluate(() => document.querySelector('#nfWrap [data-nfa="aba"][data-k="emit"]').click()); await p.waitForTimeout(700);
-  check(!/Nota do dono secreta/.test(await p.locator('#nfWrap').innerText()), 'em Emitidas também não aparece a nota do proprietário');
+  await p.evaluate(() => document.querySelector('#nfWrap [data-nfa="aba"][data-k="arq"]').click()); await p.waitForTimeout(700);
+  check(/Emitidas/.test(await p.locator('#nfWrap .nf-mostrando').innerText()) && !/Nota do dono secreta/.test(await p.locator('#nfWrap').innerText()), 'em Arquivadas › Emitidas também não aparece a nota do proprietário');
   await p.evaluate(() => document.querySelector('#nfWrap [data-nfa="aba"][data-k="cfg"]').click()); await p.waitForTimeout(700);
   const dados = await p.evaluate(() => document.getElementById('nfc_pn') && document.getElementById('nfc_pn').value);
   check(dados === 'PJ da Ana' && !/PJ do proprietario/.test(await p.locator('#nfWrap').innerText()), 'em Dados está a PJ dela (não a do proprietário): ' + dados);

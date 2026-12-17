@@ -200,17 +200,17 @@ check(/Nota emitida/i.test(emit) && /1234 5678 9012/.test(emit), 'Notas: registr
 check(await vis('#nfWrap [data-nfa="zap"]') && await vis('#nfWrap [data-nfa="mail"]'), 'Notas: nota emitida oferece enviar por WhatsApp e por e-mail');
 await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(300);
 check(await semNota() === antes - 2, 'Notas: a nota registrada também sai do alerta (' + await semNota() + ' sem nota)');
-await page.click('#nfWrap [data-nfa="aba"][data-k="emit"]'); await page.waitForTimeout(400);
-check(/Nota nº 15/.test(await tx('#nfWrap')), 'Notas: aba Emitidas lista a nota nº 15');
+await arq('emit');
+check(/Nota nº 15/.test(await tx('#nfWrap')), 'Notas: Arquivadas › Emitidas lista a nota nº 15');
 await fotoNf('emitidas');
-check(/\d+ notas? emitidas?/i.test(await tx('#nfWrap .nf-resumo')) && /R\$/.test(await tx('#nfWrap .nf-resumo')), 'Notas: Emitidas traz o resumo do mês (quantas notas e quanto)');
+check(/\d+ notas? emitidas?/i.test(await tx('#nfWrap .nf-resumo')) && /R\$/.test(await tx('#nfWrap .nf-resumo')), 'Notas: Arquivadas › Emitidas traz o resumo do mês (quantas notas e quanto)');
 { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#nfWrap [data-nfa="csv"]')]);
   check(!!dl && /^notas-emitidas-\d{4}-\d{2}\.csv$/.test(dl.suggestedFilename()), 'Notas: "Relatório do mês para o contador" entrega o arquivo notas-emitidas-AAAA-MM.csv'); }
 await page.click('#nfWrap [data-nfa="mes"][data-v="-1"]'); await page.waitForTimeout(300);
-check(/Nenhuma nota de recebimento cadastrado emitida neste mês/i.test(await tx('#nfWrap')), 'Notas: o botão ‹ volta um mês (sem notas nesse mês)');
+check(/Nenhuma nota emitida neste mês/i.test(await tx('#nfWrap')), 'Notas: o botão ‹ volta um mês (sem notas nesse mês)');
 await page.click('#nfWrap [data-nfa="mes"][data-v="1"]'); await page.waitForTimeout(300);
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Notas: a aba cabe em 390 px, sem barra de lado');
-check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-abas'); return !!b && b.getAttribute('role') === 'tablist' && b.querySelectorAll('button[role="tab"]').length === 5; }), 'Notas: sub-abas no mesmo desenho das outras abas (Emissão, Emitidas, Arquivadas, Impostos, Dados)');
+check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-abas'); return !!b && b.getAttribute('role') === 'tablist' && b.querySelectorAll('button[role="tab"]').length === 4 && !b.querySelector('[data-k="emit"]'); }), 'Notas: sub-abas no mesmo desenho das outras abas (Emissão, Arquivadas, Impostos, Dados; as Emitidas moraram em Arquivadas)');
 
 // 7) Notas fiscais (fase 3): emitir pelo Horus (governo de mentira), certificado no cofre, nota avulsa, teste × produção
 {
@@ -273,11 +273,11 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   // avulsa
   await arq('av');
   check(/Nenhuma nota avulsa/.test(await tx('#nfWrap')) && await vis('#nfWrap [data-nfa="avnova"]'), 'Avulsa: Arquivadas › Avulsas começa vazia com o botão "Nova nota avulsa"');
-  check(await page.locator('#nfWrap .segmented.nf-filtro').count() === 0 && await vis('#nfWrap .nf-topo [data-nfa="filtro"]') && !(await vis('#nfWrap .nf-filt-menu')), 'Filtro: os 3 botões saíram; só o funil aparece ao lado de "Nova nota avulsa", com o menu fechado');
+  check(await page.locator('#nfWrap .segmented.nf-filtro').count() === 0 && await vis('#nfWrap .nf-topo [data-nfa="filtro"]') && !(await vis('#nfWrap .nf-filt-menu')), 'Filtro: os botões soltos saíram; só o funil aparece ao lado de "Nova nota avulsa", com o menu fechado');
   const fx = await page.evaluate(() => { const a = document.querySelector('#nfWrap [data-nfa="avnova"]').getBoundingClientRect(), f = document.querySelector('#nfWrap [data-nfa="filtro"]').getBoundingClientRect(); return { mesmaLinha: Math.abs(a.top - f.top) < 12, largura: f.width, altura: f.height, dentro: f.right <= window.innerWidth }; });
   check(fx.mesmaLinha && fx.largura >= 38 && fx.altura >= 38 && fx.dentro, 'Filtro: o funil fica na mesma linha do botão, tocável e dentro da tela (' + Math.round(fx.largura) + '×' + Math.round(fx.altura) + ')');
   await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200);
-  check(/Avulsas \(0\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Dispensadas \(\d+\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Canceladas \(0\)/.test(await tx('#nfWrap .nf-filt-menu')), 'Filtro: o menu do funil tem Avulsas, Dispensadas e Canceladas com as contagens');
+  check(/Emitidas \(\d+\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Avulsas \(0\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Dispensadas \(\d+\)/.test(await tx('#nfWrap .nf-filt-menu')) && /Canceladas \(0\)/.test(await tx('#nfWrap .nf-filt-menu')), 'Filtro: o menu do funil tem Emitidas, Avulsas, Dispensadas e Canceladas com as contagens');
   await page.click('#nfWrap [data-nfa="sub"][data-k="av"]'); await page.waitForTimeout(200);
   check(!(await vis('#nfWrap .nf-filt-menu')) && /Mostrando: Avulsas/.test(await tx('#nfWrap')), 'Filtro: escolher uma opção fecha o menu e mostra qual filtro está valendo');
   await page.click('#nfWrap [data-nfa="avnova"]'); await page.waitForTimeout(400);
@@ -346,7 +346,7 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
   check(await semNota() === pend0 - 1, 'Produção: a nota que vale tira o recebimento do alerta (' + await semNota() + ' sem nota)');
   // Fase 5: nota que vale — substituir (a antiga vira "substituída") e cancelar (o recebimento volta para "sem nota")
-  const abreNota = async (n) => { await page.click('#nfWrap [data-nfa="aba"][data-k="emit"]'); await page.waitForTimeout(400); await page.locator('#nfWrap .nf-card', { hasText: new RegExp('Nota nº ' + n + '(?!\\d)', 'i') }).first().locator('[data-nfa="abrir"]').click(); await page.waitForTimeout(500); };
+  const abreNota = async (n) => { await arq('emit'); await page.locator('#nfWrap .nf-card', { hasText: new RegExp('Nota nº ' + n + '(?!\\d)', 'i') }).first().locator('[data-nfa="abrir"]').click(); await page.waitForTimeout(500); };
   await abreNota(3);
   check(await vis('#nfWrap [data-nfa="canc"]') && await vis('#nfWrap [data-nfa="subst"]') && /Cancelar nota/.test(await tx('#nfWrap')) && !(await vis('#nfWrap [data-nfa="apagarteste"]')), 'Substituir: a nota que vale oferece Cancelar nota e Substituir nota (sem Apagar teste)');
   await page.click('#nfWrap [data-nfa="subst"]'); await page.waitForTimeout(400);

@@ -27811,7 +27811,7 @@ function nfNotaCancelavel(d){ return !!(d && d.emitidaPeloHorus && nfChaveOk(d.c
 function nfCanceladaTexto(d){ return d && d.substituidaPor ? 'Substituída pela nota nº ' + (d.substituidaPor.numero || '—') : 'Cancelada: ' + ((d && d.cancelamento && d.cancelamento.motivo) || 'sem motivo'); }
 
 /* ---------- estado e dados ---------- */
-var nfS = { semXml: {}, ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'av', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '', filtro: false };
+var nfS = { semXml: {}, ok: false, carregando: false, erro: '', docs: {}, cfg: null, aba: 'pend', sub: 'emit', mes: '', avPre: '', ficha: '', modo: '', msg: '', p: null, emi: { st: null, erro: '', enviando: false, res: null, prod: false, msg: '' }, av: null, cc: { enviando: false, res: null, mot: '', txt: '' }, sb: { enviando: false, res: null, v: null }, fichaC: '', filtro: false };
 /* o proprietário e o advogado com a caixa "Notas fiscais" (notas.emitir), e só depois de o servidor confirmar o papel (antes disso o app presume proprietário e faria um pedido que o servidor recusa).
    Cada um enxerga só as próprias notas: o servidor entrega o cofre da pessoa (notasFiscais@<id>) e o certificado dela. */
 function nfPode(){ try{ var e = window.__horusEu; return !!(e && e.pronto && (e.papel === 'proprietario' || e.papel === 'advogado')) && ppCap('notas.emitir'); }catch(x){ return false; } }
@@ -27936,20 +27936,21 @@ function nfLinha(rot, valor, copia){
   return '<div class="nf-lin"><div class="nf-lin-t"><span>' + rot + '</span><b>' + (valor ? escapeHtml(valor) : '<em>falta preencher</em>') + '</b></div>' +
     (valor && copia !== false ? '<button type="button" class="nf-cp" data-nfa="copiar" data-v="' + escapeHtml(valor) + '">Copiar</button>' : '') + '</div>';
 }
-function nfAbaValida(k){ if (k === 'av' || k === 'disp' || k === 'canc'){ nfS.sub = k; return 'arq'; } return ['pend', 'emit', 'arq', 'imp', 'cfg'].indexOf(k) >= 0 ? k : 'pend'; }
+/* 'emit', 'av', 'disp' e 'canc' são filtros da aba Arquivadas (as Emitidas foram unificadas nela em 17/12) */
+function nfAbaValida(k){ if (k === 'emit' || k === 'av' || k === 'disp' || k === 'canc'){ nfS.sub = k; return 'arq'; } return ['pend', 'arq', 'imp', 'cfg'].indexOf(k) >= 0 ? k : 'pend'; }
 function nfTopoHtml(){
   var pn = nfPendentes().length;
-  return mdBarraHtml([['pend', 'Emissão', pn || ''], ['emit', 'Emitidas'], ['arq', 'Arquivadas'], ['imp', 'Impostos'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
+  return mdBarraHtml([['pend', 'Emissão', pn || ''], ['arq', 'Arquivadas'], ['imp', 'Impostos'], ['cfg', 'Dados']], nfS.aba, function(k){ return 'data-nfa="aba" data-k="' + k + '"'; });
 }
-function nfFiltroAtual(){ return nfS.sub === 'disp' || nfS.sub === 'canc' ? nfS.sub : 'av'; }
-/* botão "Nova nota avulsa" em todas as sub-abas; em Arquivadas ganha ao lado o funil que reúne os filtros Avulsas / Dispensadas / Canceladas */
+function nfFiltroAtual(){ return nfS.sub === 'av' || nfS.sub === 'disp' || nfS.sub === 'canc' ? nfS.sub : 'emit'; }
+/* botão "Nova nota avulsa" em todas as sub-abas; em Arquivadas ganha ao lado o funil que reúne os filtros Emitidas / Avulsas / Dispensadas / Canceladas */
 function nfAcoesTopoHtml(){
   var b = '<button type="button" class="btn btn-primary pb-b" data-nfa="avnova">Nova nota avulsa</button>';
   if (nfS.aba !== 'arq') return '<div class="pb-acts">' + b + '</div>';
-  var f = nfFiltroAtual(), ab = !!nfS.filtro, ro = { av: 'Avulsas', disp: 'Dispensadas', canc: 'Canceladas' }, n = { av: nfAvulsas().length, disp: nfPorStatus('dispensada').length, canc: nfCanceladas().length };
-  var h = '<div class="pb-acts nf-topo">' + b + '<button type="button" class="btn btn-ghost pb-b nf-filt-b' + (ab ? ' active' : '') + '" data-nfa="filtro" aria-label="Filtrar as notas arquivadas" aria-expanded="' + (ab ? 'true' : 'false') + '" title="Filtrar"><svg aria-hidden="true"><use href="#ic-funil"/></svg>' + (f !== 'av' ? '<i class="nf-filt-dot"></i>' : '') + '</button></div>' +
+  var f = nfFiltroAtual(), ab = !!nfS.filtro, ro = { emit: 'Emitidas', av: 'Avulsas', disp: 'Dispensadas', canc: 'Canceladas' }, n = { emit: nfEmitidasDoMes(nfMesAtual()).length, av: nfAvulsas().length, disp: nfPorStatus('dispensada').length, canc: nfCanceladas().length };
+  var h = '<div class="pb-acts nf-topo">' + b + '<button type="button" class="btn btn-ghost pb-b nf-filt-b' + (ab ? ' active' : '') + '" data-nfa="filtro" aria-label="Filtrar as notas arquivadas" aria-expanded="' + (ab ? 'true' : 'false') + '" title="Filtrar"><svg aria-hidden="true"><use href="#ic-funil"/></svg>' + (f !== 'emit' ? '<i class="nf-filt-dot"></i>' : '') + '</button></div>' +
     '<div class="nf-mostrando">Mostrando: <b>' + ro[f] + ' (' + n[f] + ')</b></div>';
-  if (ab) h += '<div class="nf-filt-menu" role="radiogroup" aria-label="Filtrar">' + ['av', 'disp', 'canc'].map(function(k){ return '<button type="button" class="nf-filt-op' + (f === k ? ' active' : '') + '" role="radio" aria-checked="' + (f === k ? 'true' : 'false') + '" data-nfa="sub" data-k="' + k + '">' + ro[k] + ' (' + n[k] + ')</button>'; }).join('') + '</div>';
+  if (ab) h += '<div class="nf-filt-menu" role="radiogroup" aria-label="Filtrar">' + ['emit', 'av', 'disp', 'canc'].map(function(k){ return '<button type="button" class="nf-filt-op' + (f === k ? ' active' : '') + '" role="radio" aria-checked="' + (f === k ? 'true' : 'false') + '" data-nfa="sub" data-k="' + k + '">' + ro[k] + ' (' + n[k] + ')</button>'; }).join('') + '</div>';
   return h;
 }
 function nfBadge(){ try{ var e = qs('menuNNotas'); if (!e) return; var n = nfPode() && nfS.ok && nfAtivo() ? nfPendentes().length : 0; e.textContent = n > 0 ? String(n) : ''; }catch(x){} }
@@ -27992,19 +27993,20 @@ function nfListaHtml(){
     var l = nfPendentes();
     try{ h += nfAvisoFaixaHtml(nfRbtDe(todayISO().slice(0, 7)).total, nfAnoDe(todayISO())); }catch(e){}
     h += l.length ? l.map(function(it){ return nfLinhaItemHtml(it, null); }).join('') : '<div class="financeiro-vazio">Nenhum recebimento sem nota. 🎉</div>';
-  } else if (nfS.aba === 'emit'){
-    var mes = nfMesAtual(), todas = nfEmitidasDoMes(mes), cad = todas.filter(function(d){ return !d.avulsa; }), nAv = todas.length - cad.length, tot = 0;
-    todas.forEach(function(d){ tot += Number(d.valor) || 0; });
-    h += '<div class="nf-mes"><button type="button" class="btn btn-ghost pb-b" data-nfa="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>' + nfMesRotulo(mes) + '</b><button type="button" class="btn btn-ghost pb-b" data-nfa="mes" data-v="1" aria-label="Próximo mês">›</button></div>' +
-      '<div class="esq-card nf-resumo"><div><b>' + todas.length + (todas.length === 1 ? ' nota emitida' : ' notas emitidas') + ' · ' + nfMoeda(tot) + '</b><small>' + cad.length + ' de recebimentos cadastrados e ' + nAv + (nAv === 1 ? ' avulsa' : ' avulsas') + ' (as avulsas ficam em Arquivadas)</small></div>' +
-      '<button type="button" class="btn btn-ghost pb-b" data-nfa="csv"' + (todas.length ? '' : ' disabled') + '>Relatório do mês para o contador</button></div>';
-    h += cad.length ? cad.map(function(r){
-      var it = itens.filter(function(x){ return x.rk === r.rk; })[0] || { rk: r.rk, cliente: r.cliente, data: r.data, v: r.valor, tag: r.tag };
-      return nfLinhaItemHtml(it, r);
-    }).join('') : '<div class="financeiro-vazio">Nenhuma nota de recebimento cadastrado emitida neste mês.</div>';
   } else {
     var av = nfAvulsas(), dp = nfPorStatus('dispensada'), cn = nfCanceladas(), f = nfFiltroAtual();
-    if (f === 'av'){
+    if (f === 'emit'){
+      var mes = nfMesAtual(), todas = nfEmitidasDoMes(mes), cad = todas.filter(function(d){ return !d.avulsa; }), nAv = todas.length - cad.length, tot = 0;
+      todas.forEach(function(d){ tot += Number(d.valor) || 0; });
+      h += '<div class="nf-mes"><button type="button" class="btn btn-ghost pb-b" data-nfa="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>' + nfMesRotulo(mes) + '</b><button type="button" class="btn btn-ghost pb-b" data-nfa="mes" data-v="1" aria-label="Próximo mês">›</button></div>' +
+        '<div class="esq-card nf-resumo"><div><b>' + todas.length + (todas.length === 1 ? ' nota emitida' : ' notas emitidas') + ' · ' + nfMoeda(tot) + '</b><small>' + cad.length + ' de recebimentos cadastrados e ' + nAv + (nAv === 1 ? ' avulsa' : ' avulsas') + '</small></div>' +
+        '<button type="button" class="btn btn-ghost pb-b" data-nfa="csv"' + (todas.length ? '' : ' disabled') + '>Relatório do mês para o contador</button></div>';
+      h += todas.length ? todas.map(function(r){
+        if (r.avulsa) return nfAvulsaCardHtml(r);
+        var it = itens.filter(function(x){ return x.rk === r.rk; })[0] || { rk: r.rk, cliente: r.cliente, data: r.data, v: r.valor, tag: r.tag };
+        return nfLinhaItemHtml(it, r);
+      }).join('') : '<div class="financeiro-vazio">Nenhuma nota emitida neste mês.</div>';
+    } else if (f === 'av'){
       h += av.length ? av.map(nfAvulsaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota avulsa ainda.</div>';
     } else if (f === 'canc'){
       h += cn.length ? cn.map(nfCanceladaCardHtml).join('') : '<div class="financeiro-vazio">Nenhuma nota cancelada.</div>';
@@ -28332,7 +28334,7 @@ function nfCliqueFolha(ev){
   var a = b.getAttribute('data-nfa'), rk = b.getAttribute('data-rk') || nfS.ficha;
   if (a === 'aba'){ nfS.aba = nfAbaValida(b.getAttribute('data-k')); nfS.filtro = false; nfS.ficha = ''; nfS.fichaC = ''; nfS.modo = ''; nfS.msg = ''; nfDesenhar(); }
   else if (a === 'filtro'){ nfS.filtro = !nfS.filtro; nfDesenhar(); }
-  else if (a === 'sub'){ var kk = b.getAttribute('data-k'); nfS.sub = kk === 'disp' || kk === 'canc' ? kk : 'av'; nfS.filtro = false; nfDesenhar(); }
+  else if (a === 'sub'){ var kk = b.getAttribute('data-k'); nfS.sub = kk === 'av' || kk === 'disp' || kk === 'canc' ? kk : 'emit'; nfS.filtro = false; nfDesenhar(); }
   else if (a === 'mes'){ nfS.mes = nfMesSomar(nfMesAtual(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
   else if (a === 'csv') nfRelatorioMes();
   else if (a === 'voltar' || a === 'cancelar'){ if (a === 'voltar'){ nfS.ficha = ''; nfS.fichaC = ''; } nfS.modo = ''; nfS.cc.res = null; nfDesenhar(); }
