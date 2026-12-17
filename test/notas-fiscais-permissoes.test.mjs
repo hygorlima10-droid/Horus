@@ -108,8 +108,14 @@ const dv = ((await dono('GET', '/api/nfse/tentativas')).j.lista || [])[0];
 check(dv && dv.tipo === 'verificacao' && !JSON.stringify(dv).includes('senha-falsa'), 'a verificação fica no diário, sem senha');
 
 modoGov = 'erro';
-em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2'));
+const nAntesAliq = recebidos.length;
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2', { aliq: 40 }));
+check(em.s === 400 && recebidos.length === nAntesAliq, 'Fase 6: alíquota fora de 0 a 34% é recusada antes de falar com o governo');
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2', { aliq: 'abc' }));
+check(em.s === 400 && recebidos.length === nAntesAliq, 'Fase 6: alíquota que não é número é recusada');
+em = await dono('POST', '/api/nfse/emitir', pedido('r-emissao2', { aliq: 5.913 }));
 check(em.s === 200 && em.j.ok === false && em.j.erros[0].codigo === 'E0240', 'recusa do governo: o app recebe o código e o texto');
+check(recebidos.length === nAntesAliq + 1 && recebidos[recebidos.length - 1].includes('<pTotTribSN>5.91</pTotTribSN>'), 'Fase 6: a alíquota calculada pelo app (5,91%) vai na DPS, no lugar da digitada em Dados (6,5%)');
 const d2 = ((await dono('GET', '/api/nfse/tentativas')).j.lista || [])[0];
 check(d2 && d2.etapa === 'governo' && d2.erros[0].codigo === 'E0240' && /<Signature/.test(d2.dps) && d2.httpStatus === 400, 'a recusa do governo fica no diário, com a DPS enviada');
 check(!(await dono('GET', '/api/db/notasFiscais')).j.docs.some((d) => d.id === 'r-emissao2'), 'recusada: nada é gravado como emitido');

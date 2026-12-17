@@ -112,11 +112,41 @@ await page.fill('#nfc_pcep', '74000000'); await page.waitForTimeout(900);
 check(await page.inputValue('#nfc_pcep') === '74000-000' && await page.inputValue('#nfp_log') === 'Rua de Teste' && await page.inputValue('#nfp_bai') === 'Centro' && await page.inputValue('#nfp_cid') === 'Goiânia', 'Notas: digitar o CEP do prestador preenche rua, bairro e cidade sozinho (e põe o hífen)');
 await page.fill('#nfc_pcep', '75650000'); await page.fill('#nfp_cid', 'Morrinhos');
 await page.fill('#nfc_pn', 'Advogado de Teste'); await page.fill('#nfc_pc', '11222333000181'); await page.fill('#nfc_desde', mes0 + '-01');
-await page.fill('#nfc_rbt', '340000'); await page.dispatchEvent('#nfc_rbt', 'input'); await page.waitForTimeout(300);
-check(/Faixa 2/.test(await tx('#nfc_rbtr')) && /6,62/.test(await tx('#nfc_rbtr')), 'Notas: ajuda de alíquota do Simples (Anexo IV) calcula 6,62% para R$ 340 mil');
-await page.click('#nfWrap [data-nfa="usaraliq"]'); await page.fill('#nfc_mn', 'Escritório de Teste Ltda'); await page.fill('#nfc_mc', '11444777000161');
+check(!(await vis('#nfc_rbt')) && await vis('#nfc_pam') && !(await vis('#nfc_pal')) && /Vai na nota/i.test(await tx('#nfWrap')) && /17\.14\.01/.test(await tx('#nfWrap')) && /1\.1301\.20\.00/.test(await page.inputValue('#nfc_nbs')), 'Notas (Fase 6): Dados mostra a alíquota calculada pelo Horus, o código 17.14.01 e o NBS; o campo manual fica escondido');
+await page.check('#nfc_pam'); await page.waitForTimeout(150);
+check(await vis('#nfc_pal'), 'Notas (Fase 6): ligar "Ajustar à mão" mostra o campo da alíquota');
+await page.uncheck('#nfc_pam'); await page.waitForTimeout(150);
+check(!(await vis('#nfc_pal')), 'Notas (Fase 6): desligar esconde o campo de novo');
+await page.fill('#nfc_mn', 'Escritório de Teste Ltda'); await page.fill('#nfc_mc', '11444777000161');
 await page.click('#nfWrap [data-nfa="cfgsalvar"]'); await page.waitForTimeout(1200);
 check(/Dados salvos/.test(await tx('#nfWrap')) && await semNota() >= 4, 'Notas: dados salvos e o controle começa a valer (' + await semNota() + ' sem nota)');
+await page.click('#nfWrap [data-nfa="aba"][data-k="imp"]'); await page.waitForTimeout(400);
+{ const t = await tx('#nfWrap');
+  check(/Resumo do m[eê]s/i.test(t) && /Calculadora/i.test(t) && /entrou no m[eê]s/i.test(t) && /boleto do Simples/i.test(t) && /Sua faixa no Simples/i.test(t) && /sem reten[cç][aã]o|n[aã]o ret[eé]m/i.test(t), 'Notas (Fase 6): aba Impostos > Resumo do mês mostra o que entrou, a alíquota, o boleto do Simples, a faixa e o aviso de que o ISS não é retido'); }
+await fotoNf('impostos-resumo');
+await page.click('#nfWrap [data-nfa="impsub"][data-k="calc"]'); await page.waitForTimeout(300);
+check(/Quanto vou pagar/i.test(await tx('#nfWrap')) && /Quanto cobrar/i.test(await tx('#nfWrap')) && /Tabela do Anexo IV/i.test(await tx('#nfWrap')), 'Notas (Fase 6): Calculadora livre com "Quanto vou pagar" e "Quanto cobrar"');
+await page.fill('#nfcal_rbt', '262.400,00'); await page.dispatchEvent('#nfcal_rbt', 'input'); await page.fill('#nfcal_valor', '10.000,00'); await page.dispatchEvent('#nfcal_valor', 'input'); await page.waitForTimeout(300);
+{ const t = await tx('#nfCalRes');
+  check(/5,91%/.test(t) && /591,31/.test(t) && /9\.408,69/.test(t) && /236,52/.test(t) && /354,79/.test(t), 'Notas (Fase 6): R$ 10.000 com receita de 12 meses de R$ 262.400 dá alíquota 5,91%, imposto R$ 591,31 e sobra R$ 9.408,69'); }
+await page.fill('#nfcal_ja', '18.000,00'); await page.dispatchEvent('#nfcal_ja', 'input'); await page.waitForTimeout(250);
+check(/1\.064,36/.test(await tx('#nfCalRes')) && /1\.655,67/.test(await tx('#nfCalRes')), 'Notas (Fase 6): o efeito no boleto do mês usa o que já entrou (R$ 1.064,36 → R$ 1.655,67)');
+await fotoNf('impostos-calculadora');
+await page.click('#nfWrap [data-nfa="calmodo"][data-k="cobrar"]'); await page.waitForTimeout(250);
+await page.fill('#nfcal_valor', '8.000,00'); await page.dispatchEvent('#nfcal_valor', 'input'); await page.waitForTimeout(250);
+check(/8\.502,78/.test(await tx('#nfCalRes')), 'Notas (Fase 6): "Quanto cobrar" para sobrar R$ 8.000 resulta em R$ 8.502,78');
+await page.fill('#nfcal_rbt', '4.900.000'); await page.dispatchEvent('#nfcal_rbt', 'input'); await page.waitForTimeout(200);
+check(/fora do Simples/i.test(await tx('#nfCalRes')), 'Notas (Fase 6): acima de R$ 4,8 milhões a calculadora avisa que sai do Simples');
+await page.click('#nfWrap [data-nfa="calvolta"]'); await page.waitForTimeout(250);
+check(!/fora do Simples/i.test(await tx('#nfCalRes')), 'Notas (Fase 6): "Voltar ao do Horus" refaz a conta com a receita do Horus');
+await page.click('#nfWrap [data-nfa="aba"][data-k="cfg"]'); await page.waitForTimeout(300);
+check(/Faltam recebimentos de/i.test(await tx('#nfWrap')) && await vis('#nfc_rbtv'), 'Notas (Fase 6): Dados avisa que faltam meses de antes do Horus e pede a receita deles');
+await page.click('#nfWrap [data-nfa="rbtmeses"]'); await page.waitForTimeout(250);
+check(await page.evaluate(() => document.querySelectorAll('#nfWrap .nf-mes-l').length === 12), 'Notas (Fase 6): "Ver mês a mês" lista os 12 meses da janela');
+await page.click('#nfWrap [data-nfa="rbtmeses"]'); await page.waitForTimeout(250);
+await page.fill('#nfc_rbtv', '118.000,00'); await page.click('#nfWrap [data-nfa="rbtusar"]'); await page.waitForTimeout(1200);
+{ const t = await tx('#nfWrap'); check(!/Faltam recebimentos de/i.test(t) && /completa/i.test(t), 'Notas (Fase 6): "Usar este valor" reparte a receita pelos meses sem dados e a janela fica completa'); }
+await page.click('#nfWrap [data-nfa="aba"][data-k="pend"]'); await page.waitForTimeout(300);
 const antes = await semNota();
 await fecha(); await page.reload(); await page.waitForTimeout(3800);
 const chip = await tx('#atencaoLista .nf-central');
@@ -130,6 +160,7 @@ await fotoNf('sem-nota');
 await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(500);
 const ficha = await tx('#nfWrap');
 check(/conferir e emitir/i.test(ficha) && /171401|Advocacia/.test(ficha) && /Morrinhos/.test(ficha) && /Murilo|Advogado de Teste/.test(ficha) && /Emitir nota/i.test(ficha) && !/Copiar tudo/.test(ficha) && !/Preparar nota/i.test(ficha), 'Notas: a ficha já abre na conferência para emitir pelo Horus (serviço 171401, município, prestador), sem o caminho manual à vista');
+check(/Al[ií]quota desta nota: \d+,\d\d%/i.test(ficha) && /Imposto estimado/i.test(ficha), 'Notas (Fase 6): a ficha de emissão mostra a alíquota desta nota, o imposto estimado e o que sobra');
 check(await vis('#nfWrap [data-nfa="manual"]') && /Emissor Nacional/.test(ficha), 'Notas: o Emissor Nacional fica como opção secundária dentro da ficha');
 await page.click('#nfWrap [data-nfa="manual"]'); await page.waitForTimeout(300);
 check(/Copiar tudo/.test(await tx('#nfWrap')) && await vis('#nfWrap [data-nfa="regform"]') && await vis('#nfWrap [data-nfa="cancelar"]'), 'Notas: o caminho manual traz Copiar tudo, Abrir o Emissor Nacional e "Já emiti: registrar a nota"');
@@ -178,7 +209,7 @@ await page.click('#nfWrap [data-nfa="mes"][data-v="-1"]'); await page.waitForTim
 check(/Nenhuma nota de recebimento cadastrado emitida neste mês/i.test(await tx('#nfWrap')), 'Notas: o botão ‹ volta um mês (sem notas nesse mês)');
 await page.click('#nfWrap [data-nfa="mes"][data-v="1"]'); await page.waitForTimeout(300);
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Notas: a aba cabe em 390 px, sem barra de lado');
-check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-abas'); return !!b && b.getAttribute('role') === 'tablist' && b.querySelectorAll('button[role="tab"]').length === 4; }), 'Notas: sub-abas no mesmo desenho das outras abas (Emissão, Emitidas, Arquivadas, Dados)');
+check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-abas'); return !!b && b.getAttribute('role') === 'tablist' && b.querySelectorAll('button[role="tab"]').length === 5; }), 'Notas: sub-abas no mesmo desenho das outras abas (Emissão, Emitidas, Arquivadas, Impostos, Dados)');
 
 // 7) Notas fiscais (fase 3): emitir pelo Horus (governo de mentira), certificado no cofre, nota avulsa, teste × produção
 {

@@ -96,7 +96,7 @@ export async function statusNfse(env) {
   const ambiente = ambienteDe(env, config);
   const falta = [];
   if (!cofre) falta.push('certificado');
-  if (!dig(prest.cnpj) || prest.aliq == null || prest.aliq === '') falta.push('dados-prestador');
+  if (!dig(prest.cnpj)) falta.push('dados-prestador');   // a alíquota não é mais obrigatória aqui: o app calcula por nota (Fase 6) e manda no pedido; a de Dados só vale se for ajuste à mão
   const conexao = env.NFSE_CERT && typeof env.NFSE_CERT.fetch === 'function' ? 'cofre-cloudflare' : 'propria';
   return { certificado: cofre ? { ...cofre.titular, enviadoEm: cofre.enviadoEm } : null, conexao, identidadeGoverno: Object.keys(pins).length > 0, ambiente, prestador: !!dig(prest.cnpj), falta, pronto: falta.length === 0 };
 }
@@ -215,7 +215,7 @@ export async function nfseRotas(request, env, partes, auth) {
     let b; try { b = await request.json(); } catch (e) { return erro(400, 'bad_request', 'Pedido inválido.'); }
     if (!b || typeof b.docId !== 'string' || !ID_OK.test(b.docId) || typeof b.rk !== 'string' || !b.rk) return erro(400, 'bad_request', 'Pedido sem identificação da nota.');
     const st = await statusNfse(env);
-    if (!st.pronto) return erro(409, 'nao_pronto', 'A emissão ainda não está pronta: falta ' + st.falta.map((f) => ({ certificado: 'enviar o certificado', 'dados-prestador': 'o CNPJ e a alíquota em Notas fiscais › Dados' }[f] || f)).join('; ') + '.');
+    if (!st.pronto) return erro(409, 'nao_pronto', 'A emissão ainda não está pronta: falta ' + st.falta.map((f) => ({ certificado: 'enviar o certificado', 'dados-prestador': 'o CNPJ em Notas fiscais › Dados' }[f] || f)).join('; ') + '.');
     const antes = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', b.docId).first();
     let ant = null; try { ant = antes ? JSON.parse(antes.dados) : null; } catch (e) { /* recomeça */ }
     /* substituição: a nota nova nasce apontando a antiga (mesmo ambiente, emitida pelo Horus); o governo cancela a antiga sozinho */
@@ -247,12 +247,17 @@ export async function nfseRotas(request, env, partes, auth) {
       const cfgRow = await env.DB.prepare('SELECT dados FROM docs WHERE colecao = ? AND id = ?').bind('notasFiscais', 'cfg').first();
       let cfg = {}; try { cfg = JSON.parse(cfgRow.dados); } catch (e) { /* já conferido em statusNfse */ }
       const p = cfg.prest || {};
+      /* alíquota da nota (Fase 6): o app calcula pela receita dos 12 meses e manda; sem ela, vale a de Dados (ajuste à mão). 0 a 34% */
+      const aliqOk = (x) => x !== '' && x != null && typeof x !== 'boolean' && Number.isFinite(Number(x)) && Number(x) >= 0 && Number(x) < 34;
+      if (b.aliq != null && b.aliq !== '' && !aliqOk(b.aliq)) return erro(400, 'bad_request', 'A alíquota do Simples da nota parece errada (precisa estar entre 0 e 34%).');
+      const aliq = aliqOk(b.aliq) ? Math.round(Number(b.aliq) * 100) / 100 : (aliqOk(p.aliq) ? Number(p.aliq) : null);
+      if (aliq == null) return erro(400, 'sem_aliquota', 'Faltou a alíquota do Simples desta nota. Atualize a página e tente de novo.');
       if (dig(p.cnpj) !== cofreReg.titular.doc) return erro(409, 'cnpj_diferente', 'O CNPJ cadastrado em Notas fiscais › Dados não é o do certificado guardado.');
       const t = b.tomador || {}, s = b.servico || {}, ambiente = st.ambiente;
       const nDPS = await proximoNDps(env, ambiente);
       const dados = {
         ambiente, nDPS, serie: 1,
-        prestador: { cnpj: p.cnpj, im: p.im || '', nome: p.nome || '', aliqSimples: p.aliq, endereco: { cMun: '5213806' } },
+        prestador: { cnpj: p.cnpj, im: p.im || '', nome: p.nome || '', aliqSimples: aliq, endereco: { cMun: '5213806' } },
         tomador: { doc: t.doc, nome: String(t.nome || '').slice(0, 300), fone: t.fone || '', email: t.email || '', endereco: t.endereco && dig(t.endereco.cep) ? t.endereco : undefined },
         servico: { descricao: String(s.descricao || '').slice(0, 2000), valor: Number(s.valor), competencia: String(s.competencia || '').slice(0, 10), cTribNac: '171401', cLocPrestacao: '5213806' },
         retencao: !!b.retencao,
@@ -267,7 +272,7 @@ export async function nfseRotas(request, env, partes, auth) {
         ...(ant || {}), rk: b.rk, cliente: String(base.cliente || t.nome || '').slice(0, 200), data: String(base.data || '').slice(0, 10), tag: String(base.tag || '').slice(0, 80),
         avulsa: !!b.avulsa, valor: dados.servico.valor, descricao: dados.servico.descricao, competencia: dados.servico.competencia,
         status: ambiente === 1 ? 'emitida' : 'teste',   // nota de TESTE não vale e não tira o recebimento da lista "sem nota"
-        numero: r.nNFSe, chave: r.chave, emissao: hojeBR(), emitidaPeloHorus: true, ambiente, nDPS, idDps: r.idDps,
+        numero: r.nNFSe, chave: r.chave, emissao: hojeBR(), emitidaPeloHorus: true, aliqSimples: aliq, ambiente, nDPS, idDps: r.idDps,
         tomador: { nome: dados.tomador.nome, doc: dig(t.doc) }, xmlGz: paraB64(await gzip(new TextEncoder().encode(r.nfseXml || ''))),
         envios: (ant && ant.envios) || [], id: b.docId, atualizadoEm: agora, criadoEm: (ant && ant.criadoEm) || agora,
         ...(velhoSub ? { substituiu: { numero: velhoSub.numero || '', chave: velhoSub.chave } } : {}),
