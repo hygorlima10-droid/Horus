@@ -49,11 +49,22 @@ export async function emitirNota({ dados, cofre, enviar, agora }) {
   const corpo = JSON.stringify({ dpsXmlGZipB64: paraB64(await gzip(new TextEncoder().encode(assinado))) });
   let r, texto;
   const post = async (url) => { const rr = await enviar(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo }); return [rr, await rr.text()]; };
+  const quem = (u) => (/\/v2\//.test(u) ? 'endereço novo (/v2)' : 'endereço antigo');
+  /* a conexão caiu ANTES de a nota seguir (nada foi enviado ao governo): é seguro tentar o outro endereço */
+  const caiuAntes = (e) => !/enviando a requisição|requisição enviada/.test(String(e && e.message));
+  const falhas = [];
   try {
-    [r, texto] = await post(URLS[amb]);
-    const outroEndereco = r.status === 404 || (r.status >= 400 && /'versao' attribute is invalid|E1235/.test(texto) && /versao/.test(texto));
-    if (outroEndereco && URLS_ALT[amb]) { const [r2, t2] = await post(URLS_ALT[amb]); if (r2.status !== 404) { r = r2; texto = t2; } }
-  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 900) }] }; }
+    try { [r, texto] = await post(URLS[amb]); } catch (e) {
+      if (!URLS_ALT[amb] || !caiuAntes(e)) throw e;
+      falhas.push(quem(URLS[amb]) + ': ' + String(e.message || e).slice(0, 300));
+      [r, texto] = await post(URLS_ALT[amb]);   // se este também cair, o erro sai no catch de fora
+    }
+    const outroEndereco = !falhas.length && (r.status === 404 || (r.status >= 400 && /'versao' attribute is invalid|E1235/.test(texto) && /versao/.test(texto)));
+    if (outroEndereco && URLS_ALT[amb]) {
+      try { const [r2, t2] = await post(URLS_ALT[amb]); if (r2.status !== 404) { r = r2; texto = t2; } }
+      catch (e) { if (!caiuAntes(e)) throw e; /* o 2º não abriu: fica a resposta do 1º */ }
+    }
+  } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + (falhas.length ? falhas.join(' | ') + ' | ' + quem(URLS_ALT[amb]) + ': ' : '') + String(e.message || e).slice(0, 900) }] }; }
   let j = null; try { j = JSON.parse(texto); } catch (e) { /* segue com o texto */ }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
     let nfseXml = '';

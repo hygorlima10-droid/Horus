@@ -88,7 +88,7 @@ r = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: 
 check(visto.url === URLS[1] && r.ambiente === 1, 'ambiente 1 vai para o endereço de produção');
 { // 08/12/2026: produção tem dois endereços (antigo = leiaute 1.01, novo /v2 = 1.02); o preferido falhou por endereço/versão → tenta o outro, e o texto do governo mostra o complemento
   const vistas = [];
-  const seq = (...resp) => async (url) => { vistas.push(url); const [st, c] = resp.shift(); return new Response(typeof c === 'function' ? await c() : c, { status: st }); };
+  const seq = (...resp) => async (url) => { vistas.push(url); const [st, c] = resp.shift(); if (st === 0) throw new Error(c); return new Response(typeof c === 'function' ? await c() : c, { status: st }); };
   const errVersao = JSON.stringify({ erros: [{ Codigo: 'E1235', Descricao: 'Falha no esquema XML do DF-e.', Complemento: "The 'versao' attribute is invalid - The value '1.02' is invalid" }] });
   check(URLS[1].includes('/v2/') && URLS_ALT[1].includes('/SefinNacional/'), 'produção prefere o endereço novo (/v2); o antigo fica de reserva');
   let rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([404, 'nao achei'], [201, respOk]), agora: dados.dhEmi });
@@ -99,6 +99,12 @@ check(visto.url === URLS[1] && r.ambiente === 1, 'ambiente 1 vai para o endereç
   check(!rv.ok && vistas.length === 2 && /E1235/.test(rv.erros[0].codigo) && /'versao' attribute is invalid/.test(rv.erros[0].descricao), 'se os dois recusam, mostra o erro com o complemento do governo (não só "falha no esquema")');
   vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([400, JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })]), agora: dados.dhEmi });
   check(!rv.ok && vistas.length === 1, 'outro erro (CEP, tomador…) não tenta o segundo endereço');
+  vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([0, 'Stream was cancelled. [passos: ClientHello enviado]'], [201, respOk]), agora: dados.dhEmi });
+  check(rv.ok && vistas.length === 2, 'conexão caiu antes de enviar a nota (Stream was cancelled) → tenta o outro endereço e emite');
+  vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([0, 'Stream was cancelled. [passos: ClientHello enviado]'], [0, 'O governo demorou demais para responder.']), agora: dados.dhEmi });
+  check(!rv.ok && rv.etapa === 'rede' && vistas.length === 2 && /endereço novo \(\/v2\)/.test(rv.erros[0].descricao) && /endereço antigo/.test(rv.erros[0].descricao) && /Stream was cancelled/.test(rv.erros[0].descricao), 'os dois endereços caíram: o erro diz qual endereço falhou e por quê');
+  vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([0, 'demorou [passos: enviando a requisição (4357 bytes)]'], [201, respOk]), agora: dados.dhEmi });
+  check(!rv.ok && vistas.length === 1, 'caiu DEPOIS de enviar a nota: não repete (evita nota em duplicidade)');
 }
 r = await emitirNota({ dados, cofre: aberto, enviar: falso(400, JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })), agora: dados.dhEmi });
 check(!r.ok && r.etapa === 'governo' && r.erros[0].codigo === 'E0240' && /CEP/.test(r.erros[0].descricao), 'recusa (400): devolve código e texto do governo');
