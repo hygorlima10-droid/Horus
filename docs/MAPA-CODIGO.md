@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (43209 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (43238 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -45,7 +45,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | familiar-fin.js | 103 | ffn | FINANÇAS DO FAMILIAR — o familiar com o módulo "Finanças pessoais" liberado vê só a parte pessoal (PF): |
 | familiar-inicio.js | 108 | fmi | INÍCIO DO FAMILIAR — tela enxuta: saudação + Central de atenção com os próximos vencimentos (esboço aprovado e |
 | familiar.js | 27 | fam | FAMILIAR — conta de um familiar do proprietário (ex.: irmão) só com os módulos liberados (Construção e/ou Fina |
-| fatura.js | 311 | fat | FATURA DO CARTÃO DE CRÉDITO — Extratos › aba "Cartão de crédito" |
+| fatura.js | 340 | fat | FATURA DO CARTÃO DE CRÉDITO — Extratos › aba "Cartão de crédito" |
 | fichas-padrao.js | 88 |  | FICHAS (Parte 9 da auditoria, 14/12): regras comuns a todas as fichas (.overlay > .modal). |
 | fichas.js | 37 |  | FICHAS DE CADASTRO — Onda 3b |
 | financas-botoes.js | 30 |  | Finanças: todos os botões no padrão de cartão do app (36 px, cantos arredondados, cor pela função; nenhum só d |

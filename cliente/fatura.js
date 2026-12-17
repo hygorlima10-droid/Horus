@@ -165,7 +165,7 @@ function fatCard(d){
   if ((x.ignorados || []).length) h += '<div class="saldo-data">Não contam como gasto: ' + x.ignorados.map(function(i){ return escapeHtml(i.t) + ' (' + escapeHtml(i.motivo) + ')'; }).join('; ') + '.</div>';
   var cad = fatDespesasCadastradas();
   if (cad.length) h += '<div class="av">Há <b>' + cad.length + '</b> despesa(s) de cartão cadastrada(s) à mão (' + escapeHtml(cad.slice(0, 3).map(function(c){ return c.nome; }).join(', ')) + (cad.length > 3 ? '…' : '') + '). A fatura lida já vira a despesa de cartão: <button type="button" class="btn-text" data-fat="excl-cad">excluir as cadastradas à mão</button> para não duplicar.</div>';
-  h += '<div class="ext-acoes"><button type="button" class="btn btn-primary" data-fat="confirmar" data-id="' + escapeHtml(id) + '">Confirmar a fatura</button><button type="button" class="btn-text" data-fat="ignorar" data-id="' + escapeHtml(id) + '">Ignorar</button></div></div>';
+  h += '<div class="ext-acoes"><button type="button" class="btn btn-primary" data-fat="confirmar" data-id="' + escapeHtml(id) + '">Confirmar a fatura</button><button type="button" class="btn-text" data-fat="ignorar" data-id="' + escapeHtml(id) + '">Ignorar</button><button type="button" class="btn-text" data-fat="excluir" data-id="' + escapeHtml(id) + '">Excluir</button></div></div>';
   return h;
 }
 /* MÊS DA FATURA (25/11/2026): todo mundo paga na data de vencimento e quer ver as compras da fatura que pagou naquele mês. A despesa "Fatura …" e as compras entram no mês do VENCIMENTO
@@ -229,11 +229,38 @@ function fatDesfazer(id){
   if (dp && typeof persistExcluiDespesaSimples === 'function') cadeia = cadeia.then(function(){ return persistExcluiDespesaSimples(dp.id); });
   return cadeia.then(function(){ return extGravar(d.id, Object.assign({}, d, { status: 'pendente', concluidoEm: null, docsDD: [] })); }).then(function(){ toast('Fatura desfeita: voltou para conferir.'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} });
 }
+/* fatura ainda não lançada (para conferir ou ignorada): a pessoa pode excluí-la de vez (nada foi lançado, então nada se desfaz) ou, se ignorou, trazê-la de volta para conferir.
+   O arquivo enviado já foi lido e a fatura guarda as compras lidas: voltar não precisa enviar o arquivo de novo. */
+function fatExcluir(id){
+  var d = extDocPorId(id); if (!d || d.kind !== 'fatura' || (d.status !== 'pendente' && d.status !== 'ignorado')) return Promise.resolve();
+  var x = d.dados || {}, n = (x.itens || []).length;
+  if (!confirm('Excluir esta fatura' + (x.banco ? ' (' + x.banco + (x.cartao ? ', final ' + x.cartao : '') + ')' : '') + '?\n\n' + (n ? 'As ' + n + ' compra(s) dela não serão lançadas. ' : '') + 'Nada do que já foi lançado muda. Para ter a fatura de novo, é preciso enviar o arquivo outra vez.')) return Promise.resolve();
+  return extApagar(id).then(function(){
+    try{ renderExtratos(); }catch(e){} try{ renderInicioExtratos(); }catch(e){} try{ renderPainelAtencao(); }catch(e){} try{ atualizarContagensMenu(); }catch(e){}
+    toast('Fatura excluída.');
+  });
+}
+function fatVoltar(id){
+  var d = extDocPorId(id); if (!d || d.kind !== 'fatura' || d.status !== 'ignorado') return Promise.resolve();
+  return extGravar(d.id, Object.assign({}, d, { status: 'pendente', ignoradoEm: null })).then(function(){
+    try{ renderExtratos(); }catch(e){} try{ renderInicioExtratos(); }catch(e){} try{ renderPainelAtencao(); }catch(e){} try{ atualizarContagensMenu(); }catch(e){}
+    toast('A fatura voltou para conferir.');
+  });
+}
+function fatIgnoradasHtml(){
+  var ig = fatFaturas('ignorado'); if (!ig.length) return '';
+  return '<div class="financeiro-secao-head"><h4>Faturas ignoradas (' + ig.length + ')</h4></div>' + ig.map(function(d){
+    var x = d.dados || {}, n = (x.itens || []).length;
+    return '<div class="ini-card fat-ig" data-fat-ig="' + escapeHtml(d.id) + '"><div class="fat-lin"><span><b>' + escapeHtml(x.banco || 'Cartão') + (x.cartao ? ' · final ' + escapeHtml(x.cartao) : '') + '</b> <small>' + (x.vencimento ? 'vence ' + escapeHtml(fmtData(x.vencimento)) + ' · ' : '') + n + ' compras · enviada ' + escapeHtml(extFmtQuando(d.lidoEm)) + '</small></span>' + (x.soma != null ? '<b>' + fatM(x.soma) + '</b>' : '') + '</div>' +
+      '<div class="ext-acoes"><button type="button" class="btn btn-ghost" data-fat="voltar" data-id="' + escapeHtml(d.id) + '">Ler de novo</button><button type="button" class="btn-text" data-fat="excluir" data-id="' + escapeHtml(d.id) + '">Excluir</button></div></div>';
+  }).join('');
+}
 /* aba "Cartão de crédito" */
 function fatAbaHtml(){
   var l = fatFaturas('pendente'), ja = fatFaturas('concluido'), h = '';
   h += '<div class="ext-acoes" style="margin:0 0 8px"><button type="button" class="btn btn-primary" data-fat="enviar">Enviar fatura (CSV ou PDF)</button></div>' + (fatS.info ? '<div class="saldo-data" role="status">' + escapeHtml(fatS.info) + '</div>' : '') + (fatS.erro ? '<div class="aviso-sis critico"><span class="as-txt">' + escapeHtml(fatS.erro) + '</span></div>' : '');
   h += '<div class="financeiro-secao-head"><h4>Faturas para conferir' + (l.length ? ' (' + l.length + ')' : '') + '</h4></div>' + (l.length ? l.map(fatCard).join('') : '<div class="financeiro-vazio">Nenhuma fatura esperando. Envie o CSV ou o PDF da fatura em “Enviar documentos” (aba Conta bancária), ou compartilhe do celular.</div>');
+  h += fatIgnoradasHtml();
   /* compras por categoria do mês escolhido */
   var por = {}, tot = 0, n = 0;
   extratos.forEach(function(d){ if (d.tipo !== 'diaadia' || d.origem !== 'cartao' || d.mes !== mesSelecionado) return; Object.keys(d.cats || {}).forEach(function(k0){ var k = (typeof catNomeNovo === 'function') ? catNomeNovo(k0) : k0, c = d.cats[k0]; por[k] = por[k] || { v: 0, n: 0 }; por[k].v = r2(por[k].v + (Number(c.v) || 0)); por[k].n += c.n || 0; tot += Number(c.v) || 0; n += c.n || 0; }); });
@@ -294,7 +321,9 @@ function fatOrigemSegHtml(){
     if (a === 'paga'){ fatS.paga[id] = b.getAttribute('data-v'); return renderExtratos(); }
     if (a === 'excl-cad') return fatExcluirCadastradas();
     if (a === 'confirmar') return fatConfirmar(id);
-    if (a === 'ignorar'){ var d = extDocPorId(id); if (d) return extGravar(d.id, Object.assign({}, d, { status: 'ignorado' })).then(function(){ renderExtratos(); }); }
+    if (a === 'ignorar'){ var d = extDocPorId(id); if (d) return extGravar(d.id, Object.assign({}, d, { status: 'ignorado', ignoradoEm: new Date().toISOString() })).then(function(){ renderExtratos(); try{ atualizarContagensMenu(); }catch(e){} }); }
+    if (a === 'excluir') return fatExcluir(id);
+    if (a === 'voltar') return fatVoltar(id);
     if (a === 'desfazer') return fatDesfazer(id);
     if (a === 'despesa'){ var dd = extDocPorId(id); if (dd && dd.dados && dd.dados.vencimento){ var fc = dd.dados.fechamento || fatFechamento(dd.dados.vencimento); return fatCriarDespesa(id, dd.dados, fc, dd.coluna || dcmColunaDe(dd)).then(function(){ toast('Fatura lançada como despesa de ' + mesLabel(fc.slice(0, 7)) + ' (fecha em ' + fmtData(fc) + ').'); renderExtratos(); try{ renderFinanceiro(); }catch(e){} }); } }
   });
