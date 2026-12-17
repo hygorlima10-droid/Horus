@@ -2,6 +2,8 @@
 
 Pedido do dono (16/12). **Atualizado em 16/12 com o Código Tributário de Morrinhos (LC 005/2000 consolidada até a LC 092, de 18/03/2021, PDF enviado pelo dono; lido por inteiro nos artigos do ISS e na Tabela I).** Pesquisa feita em 16/12/2026 no texto oficial da LC 123/2006 e da LC 214/2025 (Planalto, lidas pelo Jusratio), na página de perguntas e respostas da NFS-e Nacional (gov.br/nfse, versão 1.5 de 23/11/2026) e em notícias. **Não é parecer tributário nem contábil**: serve para o dono e o contador decidirem. Sem dados reais do escritório (valores abaixo são inventados).
 
+**Decisões do dono em 17/12 (após ler este estudo):** (1) **sem retenção** pelo cliente; o ISS fica no boleto do Simples, como já é (isso cancela a "chave de retenção" do §7 e a pergunta 3-A do §8); (2) o CTM **não mudou** depois de 2021; (3) a nota leva a **alíquota efetiva** (resolve o §3); (4) **Anexo IV como padrão**, revisão em 2027; (5) usar o **código tributário municipal de Morrinhos** (o número ainda falta: ver `docs/PLANO-NFSE-FASES-5-6.md`, Fase 6, C4). Esboço da calculadora e das correções: mesmo arquivo.
+
 ## 0. Resumo em 8 linhas
 1. **O 4,5% só está certo enquanto o faturamento dos últimos 12 meses (RBT12) for até R$ 180 mil.** É a alíquota da 1ª faixa do Anexo IV (advocacia). Acima disso a alíquota **efetiva** muda todo mês (ex.: R$ 400 mil → 7,10%; R$ 1 milhão → 10,22%).
 2. **O 4,5% já inclui o ISS e os federais do Simples** (IRPJ, CSLL, Cofins, PIS), tudo no mesmo boleto (DAS). Na 1ª faixa o ISS é 44,5% disso (≈ 2,00 pontos) e os federais ≈ 2,50 pontos.
