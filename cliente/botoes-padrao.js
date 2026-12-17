@@ -60,7 +60,7 @@
     if (c.contains('pb-fora') || c.contains('dg-sel') || (c.contains('acao') && /^Recebi/.test(t))) tp = 'cmp';   /* campo ▾ e o cartão grande "Recebi R$" do Início: só ganham a altura mínima */
     else if (c.contains('agc-ok')) tp = 'ver';
     else if (c.contains('acao-ouro')) tp = 'pri';   /* o botão-bloco dourado (ex.: "Gasto" da Construção) é o principal da tela */   /* o "concluir" (✓) do cartão da Agenda é um Confirmar */
-    else if (!/[A-Za-zÀ-ú0-9]/.test(t)) tp = 'ic';
+    else if (!/[A-Za-zÀ-ú0-9]/.test(t)){ tp = 'ic'; b.setAttribute('data-bt-ic', '1'); }   /* se o texto chegar depois (ex.: "Ver todos (23)" do Início nasce vazio), marcarTipos reclassifica */
     else if (c.contains('acao-excluir') || c.contains('btn-danger-text') || RX_PER.test(t)) tp = 'per';
     else if (c.contains('acao-pagar') || c.contains('q-verde') || RX_VER.test(t)) tp = 'ver';
     else if (c.contains('btn-primary') || c.contains('kc-avancar') || c.contains('q-ouro') || c.contains('ag-novo') || c.contains('ag-novodia') || c.contains('ag-sadd') || RX_PRI.test(t)) tp = 'pri';
@@ -87,7 +87,8 @@
     'button[data-bt]' + X + ':focus-visible,summary[data-bt]' + X + ':focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
     'summary[data-bt]::-webkit-details-marker{display:none}';
   var st2 = document.createElement('style'); st2.id = 'botoesPadraoV2'; st2.textContent = css2; document.head.appendChild(st2);
-  function marcarTipos(){ try{ Array.prototype.forEach.call(document.querySelectorAll(CAND.split(',').map(function(x){ return x + ':not([data-bt])'; }).join(',')), tipoBotao); }catch(e){ console.error('tipos de botão', e); } }
+  function marcarTipos(){ try{ Array.prototype.forEach.call(document.querySelectorAll('button[data-bt-ic]'), function(x){ if (/[A-Za-zÀ-ú0-9]/.test(x.textContent || '')){ x.removeAttribute('data-bt-ic'); x.removeAttribute('data-bt'); } }); }catch(e){ console.error('tipos de botão', e); }
+    try{ Array.prototype.forEach.call(document.querySelectorAll(CAND.split(',').map(function(x){ return x + ':not([data-bt])'; }).join(',')), tipoBotao); }catch(e){ console.error('tipos de botão', e); } }
   function varrer(){ timer = null; try{ Array.prototype.forEach.call(document.querySelectorAll(SEL), classificar); }catch(e){ console.error('botões', e); } marcarTipos(); }
   function agendar(){ if (!timer) timer = setTimeout(varrer, 20); }
   try{ new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); }catch(e){}

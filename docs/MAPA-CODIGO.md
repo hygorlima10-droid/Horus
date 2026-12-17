@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (43501 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (43503 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -20,7 +20,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | atualizacao-motor.js | 232 |  | ATUALIZAÇÃO MONETÁRIA: o motor de cálculo (só contas, sem tela; usado pela aba "Atualização" e pelos testes). |
 | atualizacao.js | 714 |  | ATUALIZAÇÃO MONETÁRIA (menu: Atualização): cálculo de débito atualizado, no formato do demonstrativo do TJDFT, |
 | backup.js | 77 | bk | BACKUP E RESTAURAÇÃO SEGURA |
-| botoes-padrao.js | 96 |  | PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo |
+| botoes-padrao.js | 97 |  | PADRÃO v2 (14/12, aprovado pelo dono no esboço `padrao-botoes.png`): 5 TIPOS, uma cor por função, tamanho pelo |
 | calendario.js | 42 | cl | AUDIÊNCIAS NO CALENDÁRIO DO IPHONE |
 | catalogo.js | 443 | cat | CATÁLOGO ÚNICO DE CATEGORIAS DE DESPESA |
 | categorias.js | 308 |  | CATEGORIAS: ícones e cores, lançamentos dentro de cada categoria (Análises) |

@@ -151,6 +151,7 @@ const antes = await semNota();
 await fecha(); await page.reload(); await page.waitForTimeout(3800);
 const chip = await tx('#atencaoLista .nf-central');
 check(/recebimentos sem nota fiscal/.test(chip) && chip.includes(String(antes)), 'Notas: depois de reabrir o Horus, a Central avisa "' + antes + ' recebimentos sem nota fiscal"');
+check(await page.locator('#atencaoLista .nf-central .pa-soneca').count() === 1, 'Notas: o aviso "recebimentos sem nota fiscal" da Central tem o botão "Dispensar por 5 dias", como os outros alertas');
 await page.click('#atencaoLista .nf-central'); await page.waitForTimeout(700);
 check(await semNota() === antes && await vis('#nfWrap [data-nfa="abrir"]'), 'Notas: o aviso da Central abre a lista "Sem nota", um botão por recebimento');
 check(!/Prepare a nota|Recebimentos desde/i.test(await tx('#nfWrap')) && !/Preparar nota/i.test(await tx('#nfWrap')) && /Emitir nota/i.test(await tx('#nfWrap [data-nfa="abrir"]')) && await vis('#nfWrap [data-nfa="disp"]'), 'Notas: "Sem nota" não tem legenda explicativa; o cartão tem só "Emitir nota" e "Dispensar"');

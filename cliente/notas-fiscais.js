@@ -415,7 +415,7 @@ function nfFichaHtml(){
   }
   if (nfS.modo === 'disp'){
     return h + '<div class="f-sec"><div class="f-sec-t">Dispensar a nota deste recebimento</div><div class="saldo-data" style="margin-bottom:6px">O alerta some. Fica registrado quando e por quê. É decisão e responsabilidade do advogado.</div>' +
-      '<div class="field"><label class="field-label" for="nfd_m">Motivo</label><select id="nfd_m">' + NF_MOTIVOS.map(function(m){ return '<option value="' + m[0] + '">' + m[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label class="field-label" for="nfd_m">Motivo</label><select id="nfd_m" class="filter-select" style="width:100%">' + NF_MOTIVOS.map(function(m){ return '<option value="' + m[0] + '">' + m[1] + '</option>'; }).join('') + '</select></div>' +
       nfCampo('nfd_o', 'Observação (opcional)', '', 'maxlength="200"') + '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="dispsalvar">Dispensar</button><button type="button" class="btn btn-ghost pb-b" data-nfa="cancelar">Cancelar</button></div></div>';
   }
   if (nfS.modo === 'reg'){
@@ -872,7 +872,7 @@ function nfCancHtml(){
     '<div class="pb-aviso" style="border-color:#B3261E;color:#B3261E"><b>Tem certeza que quer cancelar esta nota?</b><br>' +
     (teste ? 'É uma nota de TESTE: o cancelamento vai só para o ambiente de testes do governo.' : 'O cancelamento vai para a Receita e não tem volta.') +
     (av ? ' A nota passa para Arquivadas › Canceladas.' : ' O recebimento volta para “Sem nota” e a nota passa para Arquivadas › Canceladas.') + '</div>' +
-    '<div class="f-sec"><div class="field"><label class="field-label" for="nfc_mot">Motivo</label><select id="nfc_mot" style="width:100%;max-width:100%;box-sizing:border-box"' + (ocup ? ' disabled' : '') + '><option value="">— escolher —</option>' +
+    '<div class="f-sec"><div class="field"><label class="field-label" for="nfc_mot">Motivo</label><select id="nfc_mot" class="filter-select" style="width:100%;max-width:100%;box-sizing:border-box"' + (ocup ? ' disabled' : '') + '><option value="">— escolher —</option>' +
     NF_MOT_CANC.map(function(m){ return '<option value="' + m[0] + '"' + (String(cc.mot) === m[0] ? ' selected' : '') + '>' + escapeHtml(m[1]) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label class="field-label" for="nfc_txt">Explique em poucas palavras (de 15 a 255 letras)</label><textarea id="nfc_txt" rows="3" maxlength="255"' + (ocup ? ' disabled' : '') + '>' + escapeHtml(cc.txt || '') + '</textarea></div>' +
     '<div class="saldo-data">O prazo para cancelar é definido pela prefeitura de Morrinhos. Fora do prazo o governo recusa e é preciso pedir análise fiscal no Emissor Nacional.</div>' +
@@ -914,7 +914,7 @@ function nfSubstHtml(){
     '<div class="field"><label class="field-label" for="nfs_desc">Descrição do serviço</label><textarea id="nfs_desc" rows="3" maxlength="600"' + dis + '>' + escapeHtml(v.desc || '') + '</textarea></div>' +
     '<div class="pb-dois"><div class="field"><label class="field-label" for="nfs_comp">Data do serviço</label><input type="date" id="nfs_comp" value="' + escapeHtml(v.comp || '') + '"' + dis + '></div>' +
     nfCampo('nfs_val', 'Valor (R$)', typeof v.valor === 'number' ? v.valor.toFixed(2).replace('.', ',') : String(v.valor == null ? '' : v.valor), 'inputmode="decimal" maxlength="14"' + dis) + '</div></div></div>' +
-    '<div class="f-sec"><div class="field"><label class="field-label" for="nfs_mot">Motivo da substituição</label><select id="nfs_mot" style="width:100%;max-width:100%;box-sizing:border-box"' + dis + '>' +
+    '<div class="f-sec"><div class="field"><label class="field-label" for="nfs_mot">Motivo da substituição</label><select id="nfs_mot" class="filter-select" style="width:100%;max-width:100%;box-sizing:border-box"' + dis + '>' +
     NF_MOT_SUBST.map(function(m){ return '<option value="' + m[0] + '"' + (String(v.mot) === m[0] ? ' selected' : '') + '>' + escapeHtml(m[1]) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label class="field-label" for="nfs_txt">Explicação (opcional; de 15 a 255 letras)</label><textarea id="nfs_txt" rows="2" maxlength="255"' + dis + '>' + escapeHtml(v.txt || '') + '</textarea></div>' +
     nfErrosGovHtml(sb.res, NF_DICA_PRAZO) +
@@ -1017,11 +1017,11 @@ function nfFichaAvulsaHtml(rk){
   var opCli = '<option value="">— escolher quem paga —</option><option value="murilo">Murilo (cadastro das notas)</option>' + (clientes || []).filter(function(x){ return x && x.id && x.nome; }).sort(function(x, y){ return String(x.nome).localeCompare(String(y.nome)); }).map(function(x){ return '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.nome) + '</option>'; }).join('');
   h += '<div class="f-sec"><div class="f-sec-t">Nota avulsa</div><div class="saldo-data" style="margin-bottom:6px">Para serviços que não vêm de um recebimento cadastrado: consulta, serviço extrajudicial, notas para o Murilo e afins.</div>' +
     (st && !st.pronto ? '<div class="pb-aviso">Para emitir direto pelo Horus falta ' + st.falta.map(function(f){ return NF_FALTAS[f] || f; }).join('; ') + ' (aba Dados).</div>' : '') +
-    '<div class="f-sec-t" style="margin-top:6px">Tomador (quem paga)</div><div class="field"><label class="field-label" for="nfv_cli">Preencher com os dados de</label><select id="nfv_cli">' + opCli + '</select></div>' +
+    '<div class="f-sec-t" style="margin-top:6px">Tomador (quem paga)</div><div class="field"><label class="field-label" for="nfv_cli">Preencher com os dados de</label><select id="nfv_cli" class="filter-select" style="width:100%">' + opCli + '</select></div>' +
     nfCampo('nfv_nome', 'Nome ou razão social', a.t.nome, 'maxlength="150"') + '<div class="pb-dois">' + nfCampo('nfv_doc', 'CPF ou CNPJ', a.t.doc, 'inputmode="numeric" maxlength="18"') + nfCampo('nfv_fone', 'Telefone (WhatsApp)', a.t.fone, 'maxlength="20"') + '</div>' +
     nfCampo('nfv_email', 'E-mail', a.t.email, 'maxlength="80"') + '<div class="pb-dois">' + nfCampo('nfv_cep', 'CEP (preenche o endereço; opcional)', c.cep, 'inputmode="numeric" maxlength="9"') + nfCampo('nfv_num', 'Número', c.numero, 'maxlength="20"') + '</div><div class="saldo-data" id="nfv_cep_msg"></div>' +
     nfCampo('nfv_log', 'Rua / logradouro', c.logradouro, 'maxlength="120"') + nfCampo('nfv_bai', 'Bairro', c.bairro, 'maxlength="60"') + '<div class="pb-dois">' + nfCampo('nfv_cid', 'Cidade', c.cidade, 'maxlength="60"') + nfCampo('nfv_uf', 'UF', c.uf, 'maxlength="2"') + '</div>' +
-    '<div class="f-sec-t" style="margin-top:10px">Serviço e valor</div><div class="field"><label class="field-label" for="nfv_tipo">Tipo de serviço</label><select id="nfv_tipo"><option value="">— escolher —</option>' + NF_TIPOS_AV.map(function(x){ return '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="f-sec-t" style="margin-top:10px">Serviço e valor</div><div class="field"><label class="field-label" for="nfv_tipo">Tipo de serviço</label><select id="nfv_tipo" class="filter-select" style="width:100%"><option value="">— escolher —</option>' + NF_TIPOS_AV.map(function(x){ return '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label class="field-label" for="nfv_desc">Descrição na nota</label><textarea id="nfv_desc" rows="3" maxlength="600">' + escapeHtml(a.desc || '') + '</textarea></div>' +
     '<div class="pb-dois"><div class="field"><label class="field-label" for="nfv_comp">Data do serviço</label><input type="date" id="nfv_comp" value="' + escapeHtml(a.comp || todayISO()) + '"></div>' + nfCampo('nfv_val', 'Valor da nota (R$)', String(a.valor == null ? '' : a.valor).replace('.', ','), 'inputmode="decimal" maxlength="14"') + '</div>' +
     '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avconf">Conferir e emitir</button></div><div class="saldo-data" id="nfv_msg"></div></div>';

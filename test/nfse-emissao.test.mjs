@@ -8,7 +8,7 @@ import { montarDps, conferir } from '../src/nfse/dps.js';
 import { assinarDps, assinarEvento, paraB64, deB64 } from '../src/nfse/xmldsig.js';
 import { montarEvento, conferirCancelamento, cancelarNota } from '../src/nfse/evento.js';
 import { abrirPfx } from '../src/nfse/cofre.js';
-import { emitirNota, erosDoGoverno, gzip, gunzip, URLS } from '../src/nfse/emitir.js';
+import { emitirNota, erosDoGoverno, gzip, gunzip, URLS, URLS_ALT } from '../src/nfse/emitir.js';
 let falhas = 0; const check = (c, m) => { console.log((c ? '  ok   ' : '  FALHA ') + m); if (!c) falhas++; };
 
 /* certificado falso (CNPJ inventado) e .pfx com senha */
@@ -86,6 +86,20 @@ const env = JSON.parse(visto.init.body), enviado = new TextDecoder().decode(awai
 check(enviado.startsWith('<?xml version="1.0" encoding="UTF-8"?><DPS') && enviado.includes('<Signature') && enviado.includes('Tomador &amp; Cia'), 'o corpo é {dpsXmlGZipB64}: declaração UTF-8, DPS assinada, texto escapado');
 r = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: falso(201, respOk), agora: dados.dhEmi });
 check(visto.url === URLS[1] && r.ambiente === 1, 'ambiente 1 vai para o endereço de produção');
+{ // 08/12/2026: produção tem dois endereços (antigo = leiaute 1.01, novo /v2 = 1.02); o preferido falhou por endereço/versão → tenta o outro, e o texto do governo mostra o complemento
+  const vistas = [];
+  const seq = (...resp) => async (url) => { vistas.push(url); const [st, c] = resp.shift(); return new Response(typeof c === 'function' ? await c() : c, { status: st }); };
+  const errVersao = JSON.stringify({ erros: [{ Codigo: 'E1235', Descricao: 'Falha no esquema XML do DF-e.', Complemento: "The 'versao' attribute is invalid - The value '1.02' is invalid" }] });
+  check(URLS[1].includes('/v2/') && URLS_ALT[1].includes('/SefinNacional/'), 'produção prefere o endereço novo (/v2); o antigo fica de reserva');
+  let rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([404, 'nao achei'], [201, respOk]), agora: dados.dhEmi });
+  check(rv.ok && vistas.length === 2 && vistas[0] === URLS[1] && vistas[1] === URLS_ALT[1], 'endereço preferido 404 → tenta o outro e emite');
+  vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([400, errVersao], [201, respOk]), agora: dados.dhEmi });
+  check(rv.ok && vistas.length === 2, 'erro de versão (E1235 versao) → tenta o outro endereço');
+  vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([400, errVersao], [400, errVersao]), agora: dados.dhEmi });
+  check(!rv.ok && vistas.length === 2 && /E1235/.test(rv.erros[0].codigo) && /'versao' attribute is invalid/.test(rv.erros[0].descricao), 'se os dois recusam, mostra o erro com o complemento do governo (não só "falha no esquema")');
+  vistas.length = 0; rv = await emitirNota({ dados: { ...dados, ambiente: 1 }, cofre: aberto, enviar: seq([400, JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })]), agora: dados.dhEmi });
+  check(!rv.ok && vistas.length === 1, 'outro erro (CEP, tomador…) não tenta o segundo endereço');
+}
 r = await emitirNota({ dados, cofre: aberto, enviar: falso(400, JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })), agora: dados.dhEmi });
 check(!r.ok && r.etapa === 'governo' && r.erros[0].codigo === 'E0240' && /CEP/.test(r.erros[0].descricao), 'recusa (400): devolve código e texto do governo');
 r = await emitirNota({ dados, cofre: aberto, enviar: falso(500, '<html>erro</html>'), agora: dados.dhEmi });

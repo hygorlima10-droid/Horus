@@ -87,6 +87,9 @@ check(await nAlertas() === n1, 'depois de recarregar o alerta continua dispensad
 await p.evaluate((k) => { const kk = Object.keys(localStorage).find(x => x.startsWith('horus.central.dispensados.v1')); const o = JSON.parse(localStorage.getItem(kk)); o[k] = new Date(Date.now() - 3 * 3600e3 - 86400000).toISOString().slice(0, 10); localStorage.setItem(kk, JSON.stringify(o)); }, chave);
 await p.reload(); await p.waitForTimeout(3500);
 check(await nAlertas() === n0, 'passados os 5 dias o alerta volta sozinho');
+// botão que nasce vazio e ganha texto depois ("Ver todos (N)" do Início) não pode ficar do tamanho de um botão de ícone
+{ const larg = await p.evaluate(async () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-text'; document.getElementById('atencaoSection').appendChild(b); await new Promise(r => setTimeout(r, 200)); b.textContent = 'Ver todos (23)'; await new Promise(r => setTimeout(r, 300)); const w = b.getBoundingClientRect().width, t = b.getAttribute('data-bt'); b.remove(); return { w, t }; });
+  check(larg.w > 80 && larg.t !== 'ic', '"Ver todos (N)" (botão que nasce vazio) tem a largura do texto, não a de um botão de ícone: ' + JSON.stringify(larg)); }
 // "Mostrar de novo"
 await p.locator('#atencaoLista .pa-soneca').first().click(); await p.waitForTimeout(500);
 await p.click('[data-pa-soneca-voltar]'); await p.waitForTimeout(500);

@@ -3,9 +3,16 @@
 import { montarDps, conferir } from './dps.js';
 import { assinarDps, paraB64, deB64 } from './xmldsig.js';
 
+/* Desde 08/12/2026 o governo mantém DOIS endereços em produção: o antigo (/SefinNacional, só leiaute 1.01) e o novo (/v2, só leiaute 1.02, o que o Horus envia).
+   Em produção o preferido é o novo; nos testes (produção restrita) segue o que já funcionava. Se o preferido não existir (404) ou disser que o leiaute (versao) não vale ali,
+   `emitirNota` tenta o outro: a DPS recusada por esquema nunca vira nota, então tentar de novo é seguro. */
 export const URLS = {
   2: 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional/nfse',   // ambiente de testes (a nota não vale)
-  1: 'https://sefin.nfse.gov.br/SefinNacional/nfse',                    // produção (a nota vale)
+  1: 'https://sefin.nfse.gov.br/v2/nfse',                               // produção (a nota vale), leiaute 1.02
+};
+export const URLS_ALT = {
+  2: 'https://sefin.producaorestrita.nfse.gov.br/v2/nfse',
+  1: 'https://sefin.nfse.gov.br/SefinNacional/nfse',
 };
 const DECL = '<?xml version="1.0" encoding="UTF-8"?>';
 
@@ -23,7 +30,7 @@ export function erosDoGoverno(texto) {
     if (!o || typeof o !== 'object') return;
     if (Array.isArray(o)) { o.forEach(visitar); return; }
     const cod = o.codigo || o.Codigo || o.code, desc = o.descricao || o.Descricao || o.mensagem || o.Mensagem || o.message;
-    if (cod || desc) achados.push({ codigo: String(cod || ''), descricao: String(desc || '').slice(0, 400) });
+    if (cod || desc){ const comp = o.complemento || o.Complemento; achados.push({ codigo: String(cod || ''), descricao: String(desc || '').slice(0, 400) + (comp && String(comp) !== String(desc || '') ? ' — ' + String(comp).slice(0, 400) : '') }); }
     Object.values(o).forEach((v) => { if (v && typeof v === 'object') visitar(v); });
   };
   try { visitar(JSON.parse(texto)); } catch (e) { /* não era JSON */ }
@@ -41,9 +48,11 @@ export async function emitirNota({ dados, cofre, enviar, agora }) {
   const assinado = DECL + await assinarDps(xml, deB64(cofre.pkcs8), cofre.cert);
   const corpo = JSON.stringify({ dpsXmlGZipB64: paraB64(await gzip(new TextEncoder().encode(assinado))) });
   let r, texto;
+  const post = async (url) => { const rr = await enviar(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo }); return [rr, await rr.text()]; };
   try {
-    r = await enviar(URLS[amb], { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo });
-    texto = await r.text();
+    [r, texto] = await post(URLS[amb]);
+    const outroEndereco = r.status === 404 || (r.status >= 400 && /'versao' attribute is invalid|E1235/.test(texto) && /versao/.test(texto));
+    if (outroEndereco && URLS_ALT[amb]) { const [r2, t2] = await post(URLS_ALT[amb]); if (r2.status !== 404) { r = r2; texto = t2; } }
   } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 900) }] }; }
   let j = null; try { j = JSON.parse(texto); } catch (e) { /* segue com o texto */ }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
