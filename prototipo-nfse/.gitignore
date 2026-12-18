@@ -1,0 +1,8 @@
+node_modules/
+saida/
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+windows/*.pfx

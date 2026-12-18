@@ -1,0 +1,27 @@
+TESTE DE NOTA FISCAL - passo a passo (Windows)
+
+O que isto faz
+- Monta uma nota de teste (valor R$ 100, tomador com o CNPJ que voce digitar), assina com o seu certificado A1 e envia ao AMBIENTE DE TESTES do governo.
+- Nao emite nota de verdade e nao cobra nada. Serve para descobrirmos se o Horus consegue falar com a Receita.
+- O certificado e a senha ficam so no seu computador.
+
+Antes de comecar (uma vez so)
+1. Instale o Node.js: https://nodejs.org/pt (baixe a versao LTS e va clicando em "Proximo").
+2. Tenha o arquivo do certificado A1 do CNPJ (termina em .pfx ou .p12) e a senha dele.
+
+Como usar
+1. Extraia esta pasta (clique direito > "Extrair tudo").
+2. Copie o arquivo do certificado (.pfx) para DENTRO desta pasta.
+3. De dois cliques em INICIAR-TESTE.
+   Na primeira vez ele prepara o programa (1 minuto, precisa de internet).
+4. Digite a senha do certificado quando pedir (nao aparece na tela) e confirme com Enter.
+   Depois ele pede o CNPJ do tomador (o do Murilo, so numeros). O governo confere esse numero na Receita, por isso precisa ser real. Ele fica so no seu computador. A nota de teste vai sem endereco do tomador (o governo confere o CEP de verdade).
+5. Ele mostra o que vai enviar e pergunta "Enviar agora? (S/N)". Digite S.
+6. No fim, abra o arquivo resultado.txt desta pasta e me mande o TEXTO dele (copie e cole no chat).
+
+Importante
+- NUNCA me mande o arquivo .pfx, a senha nem esta pasta inteira.
+- Quando terminar, apague o .pfx desta pasta (o original continua com voce).
+- Se o certificado for do cartao/token (A3), este teste nao serve: avise.
+- O resultado.txt tem o CNPJ do seu certificado (nome e numero da empresa). Se preferir, apague essas linhas antes de colar. Nao tem nenhum segredo.
+- Se der erro, tire uma foto da tela e me mande.
