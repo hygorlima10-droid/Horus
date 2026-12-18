@@ -1187,3 +1187,8 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 - Causa (lida no diário `_nfse/tentativas`, só SELECT): o Horus mandou `dhEmi` 16:19:36 e o governo processou às 16:19:32 (relógio dele ~4 s atrás do nosso). Regra E0008: emissão ≤ processamento.
 - Conserto em `src/nfse/emitir.js`: `dhEmi` agora sai com folga de 90 s para trás (`dhComFolga`, sem passar da meia-noite de Brasília); se o governo ainda devolver E0008, refaz a DPS com folga de 6 min e reenvia UMA vez ao mesmo endereço (a DPS recusada não vira nota). Com `agora` fixo (testes) nada muda.
 - Teste: `test/nfse-emissao.test.mjs` (E0008 → reenvia; folgas ~90 s e ~6 min; 2º E0008 para). `verificar:rapido` 27/27.
+
+## 18/12/2026 — "Baixar o PDF da nota" no computador abria a folha de compartilhar do Windows
+- Causa: `nfEntregarArquivo` (`cliente/notas-fiscais.js`) usava `navigator.share` sempre que o navegador dissesse que dava para compartilhar arquivos; o Chrome do Windows diz que sim. Agora só compartilha em tela de toque (`maxTouchPoints > 0` e `pointer: coarse`); no computador baixa direto. O botão explícito "Compartilhar o PDF" não mudou.
+- Teste: `test/entradas-tela.test.mjs` finge o `share` do Windows e exige download sem nenhuma chamada de compartilhar. Passou (1 de 1).
+- Esboço do novo "Resumo do mês" (notas emitidas + avulsas, imposto aproximado dia 20) feito e mostrado ao dono; aguarda decisão (mês pela emissão; faixa contando avulsas; quadro "o que ficou fora").

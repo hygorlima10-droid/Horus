@@ -28307,7 +28307,9 @@ function nfCompartilhar(){
 }
 function nfEntregarArquivo(b, nome){   // no celular abre a folha de compartilhar/salvar em Arquivos; no computador baixa (em página nova o arquivo aparecia em branco)
   var f = new File([b], nome, { type: b.type || 'application/octet-stream' });
-  if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: nome }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui entregar o arquivo: ' + (e.message || 'erro')); });
+  /* a folha de compartilhar só faz sentido no celular (tela de toque); no Windows/Mac o Chrome também a oferece e atrapalhava o "Baixar" (18/12) */
+  var toque = false; try{ toque = (navigator.maxTouchPoints || 0) > 0 && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches; }catch(e){}
+  if (toque && navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: nome }).catch(function(e){ if (e && e.name !== 'AbortError') toast('Não consegui entregar o arquivo: ' + (e.message || 'erro')); });
   var u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = nome; document.body.appendChild(l); l.click(); l.remove();
   setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
 }

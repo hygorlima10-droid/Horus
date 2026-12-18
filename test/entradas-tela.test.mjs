@@ -334,8 +334,11 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   check(/nota emitida/i.test(aposP) && /Número da NFS-e\s*3/.test(aposP) && await vis('#nfWrap [data-nfa="zap"]') && await vis('#nfWrap [data-nfa="xml"]') && !(await vis('#nfWrap [data-nfa="desfazer"]')), 'Produção: nota nº 3 emitida; oferece WhatsApp, e-mail e XML; sem "Desfazer"');
   { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#nfWrap [data-nfa="xml"]')]);
     check(!!dl && /^nfse-3\.xml$/.test(dl.suggestedFilename()), 'XML: o botão entrega o arquivo nfse-3.xml (sem abrir página em branco no celular)'); }
+  /* Windows/Mac: o Chrome oferece navigator.share com arquivos; no computador o "Baixar" tem de baixar, sem abrir a folha de compartilhar (18/12) */
+  await page.evaluate(() => { window.__comp = 0; navigator.canShare = () => true; navigator.share = () => { window.__comp++; return Promise.resolve(); }; });
   { const [dp] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => null), page.click('#nfWrap [data-nfa="pdf"]')]);
     check(!!dp && /^nfse-3\.pdf$/.test(dp.suggestedFilename()), 'PDF da nota: o botão entrega o arquivo nfse-3.pdf'); }
+  check((await page.evaluate(() => window.__comp)) === 0, 'PDF no computador: baixa direto e NÃO abre a folha de compartilhar do Windows');
   { await page.route('**/api/nfse/danfse/*', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
     await page.click('#nfWrap [data-nfa="pdf"]'); await page.waitForTimeout(600);
     const temBtn = await vis('#nfWrap [data-nfa="recx"]'); await page.unroute('**/api/nfse/danfse/*');
