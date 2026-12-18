@@ -314,7 +314,7 @@ function dkSemAssinada(){
   if (!dkPode() || typeof mnT === 'undefined' || !mnT.ok) return [];
   dkTodosCarregar(); if (!dkT.itens) return [];
   var corte = Date.now() - 7 * 86400000;
-  return mnT.docs.filter(function(d){ return d.geradoEm && (d.modelo === 'procuracao' || d.modelo === 'contrato') && Date.parse(d.geradoEm) <= corte && !dkMinAssinada(d); });
+  return mnT.docs.filter(function(d){ return !d.arquivadaEm && d.geradoEm && (d.modelo === 'procuracao' || d.modelo === 'contrato') && Date.parse(d.geradoEm) <= corte && !dkMinAssinada(d); });
 }
 function dkAtencao(){ var l = dkSemAssinada(); return l.length ? [{ n: l.length }] : []; }
 function dkCentralChip(x){

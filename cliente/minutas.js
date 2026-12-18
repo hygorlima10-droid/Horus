@@ -448,7 +448,7 @@ function mnDocAtual(gerou){
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], agora = new Date().toISOString(), antes = mnS.doc || {};
   return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : ''), atendimentoId: mnS.ctx.atendimentoId || '',
     f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), subs: (mnS.subs || []).slice(), titular: mnS.titular, titulares: (mnS.titulares || []).slice(), canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
-    casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0) };
+    casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0), arquivadaEm: antes.arquivadaEm || '' };
 }
 function mnSalvar(gerou){
   if (!mnS.cid) return Promise.resolve();
