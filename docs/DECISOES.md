@@ -1210,3 +1210,6 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 - Por quê: a marca `arquivadaEm` fica na própria minuta (sem coleção nova, sem mexer em permissões/restauração). A ficha do cliente e do processo continuam listando todas (com a tag).
 - Decisão do dono (18/12): MANTER a sub-aba Arquivadas das notas fiscais (não unir ao Resumo).
 - Testes: `minutas-aba` (novo bloco "arquivar e desarquivar"), `layout-minutas`, `minutas-excluir`, `minutas-excluir-equipe` ok; `verificar:rapido` 27/27.
+
+## 18/12 (noite, 4) — Resumo das notas: alinhamento "Dispensados" e aviso removido
+- `cliente/notas-fiscais.js`: `.nf-cal` com `align-items:center` (rótulo alinhado ao valor+botão Ver) e removida do card "Sua faixa no Simples" a frase "Faltam recebimentos de … (antes do Horus). Informe o total em Dados" (continua na aba Dados). Teste: `entradas-tela` ok.
