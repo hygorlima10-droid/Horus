@@ -1,6 +1,6 @@
 /* Emissão da NFS-e Nacional pelo Worker: monta a DPS, assina com o certificado do cofre, compacta (gzip + base64) e envia ao Sefin Nacional.
    A conversa com o governo exige o certificado também na CONEXÃO (mTLS): quem faz isso é `enviar` (src/nfse/tls.js, ou o binding NFSE_CERT da Cloudflare como plano B). */
-import { montarDps, conferir } from './dps.js';
+import { montarDps, conferir, dhBrasilia } from './dps.js';
 import { assinarDps, paraB64, deB64 } from './xmldsig.js';
 
 /* Desde 08/12/2026 o governo mantém DOIS endereços em produção: o antigo (/SefinNacional, só leiaute 1.01) e o novo (/v2, só leiaute 1.02, o que o Horus envia).
@@ -44,11 +44,21 @@ export async function emitirNota({ dados, cofre, enviar, agora, pausaMs = 1500 }
   const falta = conferir(dados);
   if (falta.length) return { ok: false, etapa: 'conferir', erros: [{ codigo: '', descricao: 'Falta ou está errado: ' + falta.join(', ') + '.' }] };
   const amb = Number(dados.ambiente) === 1 ? 1 : 2;
-  const { xml, id } = montarDps({ ...dados, ambiente: amb, verAplic: 'Horus-1', dhEmi: agora });
-  const assinado = DECL + await assinarDps(xml, deB64(cofre.pkcs8), cofre.cert);
-  const corpo = JSON.stringify({ dpsXmlGZipB64: paraB64(await gzip(new TextEncoder().encode(assinado))) });
-  let r, texto;
-  const post = async (url) => { const rr = await enviar(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo }); return [rr, await rr.text()]; };
+  /* O relógio do governo costuma andar ATRÁS do nosso (18/12: emissão 16:19:36, processamento 16:19:32 → E0008, "emissão posterior ao processamento").
+     Por isso a hora de emissão leva uma folga para trás (90 s; 6 min na 2ª tentativa), sem passar da meia-noite de Brasília (a competência não pode ser de um dia depois). */
+  const dhComFolga = (folgaMs) => {
+    const b = new Date(Date.now() - 3 * 3600 * 1000); b.setUTCHours(0, 0, 0, 0);
+    return dhBrasilia(new Date(Math.max(Date.now() - folgaMs, b.getTime() + 3 * 3600 * 1000)));
+  };
+  let id, assinado, corpo;
+  const preparar = async (dhEmi) => {
+    const m = montarDps({ ...dados, ambiente: amb, verAplic: 'Horus-1', dhEmi });
+    id = m.id; assinado = DECL + await assinarDps(m.xml, deB64(cofre.pkcs8), cofre.cert);
+    corpo = JSON.stringify({ dpsXmlGZipB64: paraB64(await gzip(new TextEncoder().encode(assinado))) });
+  };
+  await preparar(agora || dhComFolga(90 * 1000));
+  let r, texto, urlFeita = '';
+  const post = async (url) => { const rr = await enviar(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: corpo }); urlFeita = url; return [rr, await rr.text()]; };
   const quem = (u) => (/\/v2\//.test(u) ? 'endereço novo (/v2)' : 'endereço antigo');
   /* a conexão caiu ANTES de a nota seguir (nada foi enviado ao governo): é seguro tentar o outro endereço */
   const caiuAntes = (e) => !/enviando a requisição|requisição enviada/.test(String(e && e.message));
@@ -79,6 +89,11 @@ export async function emitirNota({ dados, cofre, enviar, agora, pausaMs = 1500 }
       catch (e) { if (!caiuAntes(e)) throw e; /* o 2º não abriu: fica a resposta do 1º */ }
     }
   } catch (e) { return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 900) }] }; }
+  /* E0008 = nossa hora de emissão ficou depois da hora em que o governo processou: a DPS foi recusada (não virou nota), então refazer com folga maior e reenviar é seguro */
+  if (!agora && r.status === 400 && /E0008/.test(String(texto))) {
+    try { await preparar(dhComFolga(6 * 60 * 1000)); const [r3, t3] = await post(urlFeita); r = r3; texto = t3; }
+    catch (e) { if (!caiuAntes(e)) return { ok: false, etapa: 'rede', idDps: id, dpsXml: assinado, erros: [{ codigo: '', descricao: 'Não consegui falar com o governo: ' + String(e.message || e).slice(0, 900) }] }; }
+  }
   let j = null; try { j = JSON.parse(texto); } catch (e) { /* segue com o texto */ }
   if (r.status >= 200 && r.status < 300 && j && (j.nfseXmlGZipB64 || j.chaveAcesso)) {
     let nfseXml = '';

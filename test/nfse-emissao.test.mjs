@@ -116,6 +116,22 @@ check(visto.url === URLS[1] && r.ambiente === 1, 'ambiente 1 vai para o endereç
 }
 r = await emitirNota({ dados, cofre: aberto, enviar: falso(400, JSON.stringify({ erro: [{ codigo: 'E0240', descricao: 'O CEP informado não existe.' }] })), agora: dados.dhEmi, pausaMs: 0 });
 check(!r.ok && r.etapa === 'governo' && r.erros[0].codigo === 'E0240' && /CEP/.test(r.erros[0].descricao), 'recusa (400): devolve código e texto do governo');
+{ /* E0008 (18/12): a hora de emissão não pode passar da hora do processamento no governo, cujo relógio anda atrás do nosso */
+  const horas = []; const lerHora = async (init) => { const x = new TextDecoder().decode(await gunzip(deB64(JSON.parse(init.body).dpsXmlGZipB64))); horas.push(Date.parse((/<dhEmi>([^<]+)<\/dhEmi>/.exec(x) || [])[1])); };
+  const e0008 = JSON.stringify({ erros: [{ Codigo: 'E0008', Descricao: 'A data e hora de emissão da DPS deve ser anterior ou igual à data do seu processamento (dhProc) pelo Sistema Nacional NFS-e.' }] });
+  let chamadas = 0;
+  const governoAtrasado = async (url, init) => { await lerHora(init); chamadas++; return chamadas === 1 ? new Response(e0008, { status: 400 }) : new Response(await respOk(), { status: 201 }); };
+  const t0 = Date.now();
+  const rE = await emitirNota({ dados, cofre: aberto, enviar: governoAtrasado, pausaMs: 0 });
+  check(rE.ok && chamadas === 2, 'E0008: refaz a DPS com folga maior e reenvia uma vez (virou nota)');
+  const folga1 = (t0 - horas[0]) / 1000, folga2 = (t0 - horas[1]) / 1000;
+  check(folga1 >= 80 && folga1 <= 100, '1ª hora de emissão tem ~90 s de folga para trás (' + folga1.toFixed(0) + ' s)');
+  check(folga2 >= 350 && folga2 <= 372 || new Date(horas[1]).getUTCHours() === 3, '2ª tem ~6 min de folga (ou para na meia-noite de Brasília) (' + folga2.toFixed(0) + ' s)');
+  chamadas = 0; horas.length = 0;
+  const sempre = async (url, init) => { await lerHora(init); chamadas++; return new Response(e0008, { status: 400 }); };
+  const rF = await emitirNota({ dados, cofre: aberto, enviar: sempre, pausaMs: 0 });
+  check(!rF.ok && chamadas === 2 && rF.erros[0].codigo === 'E0008', 'E0008 de novo na 2ª: para (só 2 envios) e mostra o erro do governo');
+}
 r = await emitirNota({ dados, cofre: aberto, enviar: falso(500, '<html>erro</html>'), agora: dados.dhEmi, pausaMs: 0 });
 check(!r.ok && r.erros[0].descricao.includes('500'), 'resposta que não é JSON: mensagem simples com o HTTP');
 r = await emitirNota({ dados, cofre: aberto, enviar: async () => { throw new Error('rede caiu'); }, agora: dados.dhEmi, pausaMs: 0 });
