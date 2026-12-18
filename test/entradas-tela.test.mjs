@@ -122,7 +122,7 @@ await page.click('#nfWrap [data-nfa="cfgsalvar"]'); await page.waitForTimeout(12
 check(/Dados salvos/.test(await tx('#nfWrap')) && await semNota() >= 4, 'Notas: dados salvos e o controle começa a valer (' + await semNota() + ' sem nota)');
 await page.click('#nfWrap [data-nfa="aba"][data-k="imp"]'); await page.waitForTimeout(400);
 { const t = await tx('#nfWrap');
-  check(/Resumo do m[eê]s/i.test(t) && /Calculadora/i.test(t) && /total das notas emitidas/i.test(t) && /imposto aproximado/i.test(t) && /Sua faixa no Simples/i.test(t) && /sem reten[cç][aã]o|n[aã]o ret[eé]m/i.test(t), 'Notas (Fase 6): aba Impostos > Resumo do mês mostra o total das notas emitidas, a alíquota, o imposto aproximado, a faixa e o aviso de que o ISS não é retido'); }
+  check(/Resumo do m[eê]s/i.test(t) && /Calculadora/i.test(t) && /notas? emitidas?/i.test(t) && /imposto · vence/i.test(t) && /Sua faixa no Simples/i.test(t) && await page.evaluate(() => [...document.querySelectorAll('#nfWrap .info-btn')].some((b) => /n[aã]o ret[eé]m/i.test(b.getAttribute('data-info-txt') || ''))), 'Notas (Fase 6): aba Impostos > Resumo do mês mostra o total das notas emitidas, a alíquota, o imposto, a faixa, e o aviso de que o ISS não é retido fica no "i" (sem legendas na tela)'); }
 await fotoNf('impostos-resumo');
 await page.click('#nfWrap [data-nfa="impsub"][data-k="calc"]'); await page.waitForTimeout(300);
 check(/Quanto vou pagar/i.test(await tx('#nfWrap')) && /Quanto cobrar/i.test(await tx('#nfWrap')) && /Tabela do Anexo IV/i.test(await tx('#nfWrap')), 'Notas (Fase 6): Calculadora livre com "Quanto vou pagar" e "Quanto cobrar"');
@@ -353,7 +353,7 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   { const esp = await page.evaluate(() => { const num = (x) => Number(String(x).replace(/[^\d,]/g, '').replace(',', '.')) || 0, l = [...document.querySelectorAll('#nfWrap .nf-nlin .nf-v')];
       return { n: l.length, soma: Math.round(l.reduce((a, e) => a + num(e.textContent), 0) * 100) / 100, tot: num((document.querySelector('#nfWrap .nf-kv b') || {}).textContent) }; });
     const t = await tx('#nfWrap');
-    check(esp.n >= 1 && esp.soma === esp.tot && /Notas do m[eê]s/i.test(t) && /Nota nº 3/.test(t) && new RegExp('\\(' + esp.n + ' notas?\\)').test(t), 'Resumo do mês: o total (' + esp.tot + ') é a soma das notas listadas (' + esp.soma + ') e a lista traz a nota nº 3 (' + esp.n + ' nota(s))');
+    check(esp.n >= 1 && esp.soma === esp.tot && /Notas do m[eê]s/i.test(t) && /Nota nº 3/.test(t) && new RegExp(esp.n + ' notas? emitidas?').test(t), 'Resumo do mês: o total (' + esp.tot + ') é a soma das notas listadas (' + esp.soma + ') e a lista traz a nota nº 3 (' + esp.n + ' nota(s))');
     check(await page.evaluate(() => !!document.querySelector('#nfWrap .nf-nlin[data-nfa="abrir"]')), 'Resumo do mês: cada nota da lista abre a ficha');
     check(/Calculada pelos recebimentos da PJ e pelas notas avulsas|Faltam/.test(t) || /Sua faixa no Simples/.test(t), 'Resumo do mês: a faixa do Simples continua à vista'); }
   // Fase 5: nota que vale — substituir (a antiga vira "substituída") e cancelar (o recebimento volta para "sem nota")
