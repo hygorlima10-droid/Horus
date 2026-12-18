@@ -66,4 +66,24 @@ await varrer(await br.newContext({ viewport: { width: 1280, height: 900 } }), 'c
   await fetch(B + '/api/db/receitasManuais/' + id, { method: 'DELETE', headers: { cookie: ck } });
   await ctx.close();
 }
+
+
+/* No Windows a barra de rolagem ocupa ~15 px: quando a página passa a rolar (ou deixa de rolar) o conteúdo anda de lado e a tela "treme" (18/12). O navegador de teste
+   normal esconde a barra; este usa a barra de verdade. A largura útil da página tem de ser a mesma com e sem rolagem (reserva fixa da barra). */
+{
+  const brB = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--headless=new'] });
+  const ctxB = await brB.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctxB.newPage();
+  await pg.route(/fonts\./, (x) => x.abort());
+  await pg.addInitScript(() => { try { localStorage.setItem('horus.leituraAuto', '0'); } catch (e) { } });
+  await pg.goto(B + '/'); await pg.fill('input[name=senha]', SENHA); await pg.click('button[type=submit]'); await pg.waitForTimeout(3500);
+  const larg = () => pg.evaluate(() => ({ w: document.documentElement.clientWidth, l: Math.round(document.getElementById('mnWrap').getBoundingClientRect().left), barra: window.innerWidth - document.documentElement.clientWidth }));
+  await pg.evaluate(() => document.querySelector('#drawer [data-tab="minutas"]').click()); await pg.waitForTimeout(1200);
+  const a = await larg();
+  await pg.evaluate(() => { const d = document.createElement('div'); d.id = '__alto'; d.style.cssText = 'height:3000px'; document.body.appendChild(d); }); await pg.waitForTimeout(300);
+  const b = await larg();
+  await pg.evaluate(() => document.getElementById('__alto').remove()); await pg.waitForTimeout(300);
+  const c = await larg();
+  check(a.w === b.w && b.w === c.w && a.l === b.l && b.l === c.l, 'computador com barra de rolagem: a largura útil e a posição do conteúdo não mudam quando a página passa a rolar e volta (' + a.w + '/' + b.w + '/' + c.w + ' px)');
+  await brB.close();
+}
 await br.close(); console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nTudo certo'); process.exit(falhas ? 1 : 0);

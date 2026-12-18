@@ -1088,7 +1088,13 @@ function nfAnoDe(mes){ return Number(String(mes).slice(0, 4)) || 2026; }
 function nfPjItens(){ return nfItens(false); }
 /* primeiro mês com recebimento no Horus: antes dele a receita só existe se o dono informar */
 function nfInicioHorus(){ var m = ''; nfPjItens().forEach(function(it){ var x = String(it.data || '').slice(0, 7); if (x && (!m || x < m)) m = x; }); return m; }
-function nfRbtDe(mes){ return nfRbt12(nfPjItens(), mes, nfCfg().rbtMeses || {}, nfInicioHorus() || mes); }
+/* receita para a faixa do Simples: os recebimentos (como sempre) MAIS as notas AVULSAS emitidas, que não vêm de recebimento nenhum e por isso ficavam de fora (18/12). Cada avulsa conta no mês da emissão. */
+function nfRbtItens(){
+  var l = nfPjItens().slice();
+  nfAvulsas().forEach(function(d){ if (d.status !== 'emitida') return; var v = Number(d.valor) || 0, dt = String(d.emissao || d.data || '').slice(0, 10); if (v > 0.004 && dt) l.push({ data: dt, v: v }); });
+  return l;
+}
+function nfRbtDe(mes){ return nfRbt12(nfRbtItens(), mes, nfCfg().rbtMeses || {}, nfInicioHorus() || mes); }
 /* a alíquota que vale para uma nota recebida em `data`: a efetiva do mês do recebimento, ou o ajuste à mão de Dados (só se o dono ligou) */
 function nfAliqNota(data){
   var mes = String(data || todayISO()).slice(0, 7), p = nfCfg().prest || {}, rb = nfRbtDe(mes), a = nfAliqIV(rb.total, nfAnoDe(mes));
@@ -1182,18 +1188,35 @@ function nfImpSegsHtml(){
   return '<div class="nf-segs" role="group" aria-label="Impostos">' + a('resumo', 'Resumo do mês') + a('calc', 'Calculadora') + '</div>';
 }
 function nfCalLin(rot, v, tot, sub){ return '<div class="nf-cal' + (tot ? ' tot' : '') + (sub ? ' sub' : '') + '"><span>' + rot + '</span><b>' + v + '</b></div>'; }
+/* totais do mês pelas NOTAS EMITIDAS (data de emissão): as de recebimentos cadastrados e as avulsas; e o que ficou fora delas (dispensado ou ainda sem nota) */
+function nfResumoMes(mes){
+  var notas = nfEmitidasDoMes(mes), o = { notas: notas, tot: 0, dRec: 0, dAv: 0, nRec: 0, nAv: 0, disp: 0, nDisp: 0, sem: 0, nSem: 0 }, desde = (nfS.cfg && nfS.cfg.desde) || '';
+  notas.forEach(function(d){ var v = Number(d.valor) || 0; o.tot += v; if (d.avulsa){ o.dAv += v; o.nAv++; } else { o.dRec += v; o.nRec++; } });
+  nfPjItens().forEach(function(it){
+    if (String(it.data).slice(0, 7) !== mes) return;
+    var reg = nfReg(it.rk); if (reg && reg.status === 'emitida') return;
+    if (reg){ o.disp += it.v; o.nDisp++; } else if (!desde || it.data >= desde){ o.sem += it.v; o.nSem++; }
+  });
+  ['tot', 'dRec', 'dAv', 'disp', 'sem'].forEach(function(k){ o[k] = nfC(o[k]); });
+  return o;
+}
+function nfNotaLinhaHtml(d){
+  return '<button type="button" class="nf-nlin" data-nfa="abrir" data-rk="' + escapeHtml(d.rk) + '"><span><b>Nota nº ' + escapeHtml(d.numero || '—') + ' · ' + escapeHtml(nfNomeDe(d) || 'Sem nome') + '</b>' + (d.avulsa ? ' <i class="nf-tag disp">Avulsa</i>' : '') +
+    '<small>' + escapeHtml(d.tag || (d.avulsa ? 'Avulsa' : 'Honorários')) + ' · ' + nfDataBr(d.emissao || d.data) + '</small></span><b class="nf-v">' + nfMoedaN(d.valor) + '</b></button>';
+}
 function nfImpResumoHtml(){
-  var mes = nfImpMes(), ano = nfAnoDe(mes), itens = nfPjItens().filter(function(it){ return String(it.data).slice(0, 7) === mes; }), entrou = 0;
-  itens.forEach(function(it){ entrou += it.v; });
-  var rb = nfRbtDe(mes), r = nfImpostoMes(entrou, rb.total, ano), p = nfCfg().prest || {};
+  var mes = nfImpMes(), ano = nfAnoDe(mes), m = nfResumoMes(mes), rb = nfRbtDe(mes), r = nfImpostoMes(m.tot, rb.total, ano), p = nfCfg().prest || {};
+  var plural = function(n, a, b){ return n + ' ' + (n === 1 ? a : b); };
   var h = '<div class="nf-mes"><button type="button" class="btn btn-ghost pb-b" data-nfa="impmes" data-v="-1" aria-label="Mês anterior">‹</button><b>' + nfMesRotulo(mes) + '</b><button type="button" class="btn btn-ghost pb-b" data-nfa="impmes" data-v="1" aria-label="Próximo mês">›</button></div>';
-  var c1 = '<div class="md-card"><div class="md-h"><span class="md-k">' + nfMesRotulo(mes) + ' · o que o Simples deve custar</span></div>';
+  var c1 = '<div class="md-card"><div class="md-h"><span class="md-k">' + nfMesRotulo(mes) + ' · notas emitidas e imposto</span></div>';
   if (!r){ c1 += '<div class="pb-aviso">A receita dos 12 meses passa de R$ 4,8 milhões: o escritório sai do Simples e o Horus não calcula o boleto.</div></div>'; }
   else {
-    c1 += '<div class="nf-kv"><div><b>' + nfMoedaN(entrou) + '</b><span>entrou no mês (' + itens.length + (itens.length === 1 ? ' recebimento' : ' recebimentos') + ')</span></div>' +
+    c1 += '<div class="nf-kv"><div><b>' + nfMoedaN(m.tot) + '</b><span>total das notas emitidas (' + plural(m.notas.length, 'nota', 'notas') + ')</span></div>' +
       '<div><b>' + nfPct(r.efetiva) + '</b><span>alíquota efetiva (Anexo IV, faixa ' + r.faixa + ')</span></div>' +
-      '<div><b>' + nfMoedaN(r.imposto) + '</b><span>boleto do Simples (DAS), vence ' + nfVencDas(mes) + '</span></div>' +
+      '<div><b>' + nfMoedaN(r.imposto) + '</b><span>imposto aproximado (DAS), vence ' + nfVencDas(mes) + '</span></div>' +
       '<div><b class="nf-ok">' + nfMoedaN(r.sobra) + '</b><span>sobra depois do imposto</span></div></div>';
+    if (m.notas.length) c1 += '<div class="nf-parte"><span>De recebimentos cadastrados no Horus (' + plural(m.nRec, 'nota', 'notas') + ')</span><b>' + nfMoedaN(m.dRec) + '</b></div><div class="nf-parte"><span>De notas avulsas (' + plural(m.nAv, 'nota', 'notas') + ')</span><b>' + nfMoedaN(m.dAv) + '</b></div>';
+    else c1 += '<div class="nf-nota">Nenhuma nota emitida neste mês.</div>';
     if (r.imposto > 0){
       var seg = [['ISS de Morrinhos', r.iss, '#4453D6'], ['IRPJ', r.irpj, '#6C7BFF'], ['CSLL', r.csll, '#8FA0FF'], ['Cofins', r.cofins, '#C98500'], ['PIS', r.pis, '#E3A400']].filter(function(x){ return x[1] > 0; });
       c1 += '<div class="saldo-data" style="margin:10px 0 4px">De onde vem o boleto</div><div class="nf-bar">' + seg.map(function(x){ return '<i style="width:' + (x[1] / r.imposto * 100).toFixed(2) + '%;background:' + x[2] + '"></i>'; }).join('') + '</div>' +
@@ -1205,17 +1228,28 @@ function nfImpResumoHtml(){
     if (p.aliqManual) c1 += '<div class="nf-nota av">Você ligou o ajuste à mão em Dados (' + nfPct(p.aliq) + '): as notas usam ele; este resumo usa a alíquota calculada pelo Horus.</div>';
     c1 += '</div>';
   }
+  var fora = '';
+  if (r && (m.nDisp || m.nSem)){
+    var extra = nfImpostoMes(m.tot + m.disp + m.sem, rb.total, ano), mais = extra ? nfC(extra.imposto - r.imposto) : 0;
+    fora = '<div class="md-card"><div class="md-h"><span class="md-k">O que ficou fora das notas</span></div>' +
+      (m.nDisp ? '<div class="nf-cal"><span>Recebimentos que você dispensou<br><small>' + plural(m.nDisp, 'recebimento', 'recebimentos') + '</small></span><b>' + nfMoedaN(m.disp) + ' <button type="button" class="btn btn-ghost pb-b" data-nfa="aba" data-k="disp">Ver</button></b></div>' : '') +
+      (m.nSem ? '<div class="nf-cal"><span>Recebimentos ainda sem nota<br><small>' + plural(m.nSem, 'recebimento', 'recebimentos') + '</small></span><b>' + nfMoedaN(m.sem) + ' <button type="button" class="btn btn-ghost pb-b" data-nfa="aba" data-k="pend">Ver</button></b></div>' : '') +
+      '<div class="nf-nota av"><b>Atenção:</b> se esse dinheiro entrou, o contador pode precisar declará-lo no PGDAS-D mesmo sem nota. Com ele, o imposto iria a <b>' + nfMoedaN(extra ? extra.imposto : r.imposto) + '</b> (mais ' + nfMoedaN(mais) + ').</div></div>';
+  }
+  var lista = '<div class="md-card"><div class="md-h"><span class="md-k">Notas do mês</span></div>' + (m.notas.length ? '<div class="nf-nlist">' + m.notas.map(nfNotaLinhaHtml).join('') + '</div>' +
+    '<div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="csv">Relatório do mês para o contador</button></div>' : '<div class="saldo-data">Nenhuma nota emitida neste mês.</div>') +
+    '<div class="saldo-data">Canceladas e de teste não entram. Toque na nota para abrir.</div></div>';
   var f = nfFaltaFaixa(rb.total, ano), c2 = '<div class="md-card"><div class="md-h"><span class="md-k">Sua faixa no Simples</span></div>' + nfCalLin('Receita dos últimos 12 meses', nfMoedaN(rb.total), false);
   if (f){
     var ini = f.faixa > 1 ? nfAnexoIV(ano).faixas[f.faixa - 2][0] : 0, pc = Math.max(0, Math.min(100, (rb.total - ini) / (f.limite - ini) * 100));
     c2 += '<div class="nf-prog"><i style="width:' + pc.toFixed(1) + '%"></i></div><div class="nf-prog-l"><span>' + (ini ? 'R$ ' + (ini / 1000) + ' mil' : 'R$ 0') + '</span><span>faixa ' + f.faixa + '</span><span>R$ ' + (f.limite / 1000) + ' mil</span></div>' +
-      '<div class="saldo-data">' + (f.foraDoSimples ? 'Faltam <b>' + nfMoedaN(f.falta) + '</b> para o limite do Simples.' : 'Faltam <b>' + nfMoedaN(f.falta) + '</b> para a faixa ' + f.proxima + '. ' + nfSobeTxt(f, ano, rb.total)) + ' Calculada pelos recebimentos da PJ (' + nfJanelaTxt(rb) + ').</div>' + nfAvisoFaixaHtml(rb.total, ano);
+      '<div class="saldo-data">' + (f.foraDoSimples ? 'Faltam <b>' + nfMoedaN(f.falta) + '</b> para o limite do Simples.' : 'Faltam <b>' + nfMoedaN(f.falta) + '</b> para a faixa ' + f.proxima + '. ' + nfSobeTxt(f, ano, rb.total)) + ' Calculada pelos recebimentos da PJ e pelas notas avulsas (' + nfJanelaTxt(rb) + ').</div>' + nfAvisoFaixaHtml(rb.total, ano);
   }
   if (rb.faltam.length) c2 += '<div class="nf-nota av">Faltam recebimentos de <b>' + nfFaltamTxt(rb) + '</b> (antes do Horus). Informe o total em <button type="button" class="btn-text" data-nfa="aba" data-k="cfg">Dados</button>.</div>';
   c2 += '</div>';
-  h += '<div class="nf-dois">' + c1 + c2 + '</div>' +
+  h += '<div class="nf-dois">' + c1 + c2 + '</div>' + fora + lista +
     '<div class="nf-nota av"><b>Fora do boleto (o Horus não calcula, só lembra):</b> contribuição patronal e INSS do pró-labore, e imposto de renda dos sócios sobre o que retiram.</div>' +
-    '<div class="nf-nota"><b>É uma estimativa.</b> O valor oficial sai do PGDAS-D do contador. Tabela do Anexo IV de ' + ano + '; em 2027 revemos. Imposto contado pela data do recebimento.</div>';
+    '<div class="nf-nota"><b>É uma estimativa.</b> O valor oficial sai do PGDAS-D do contador. Tabela do Anexo IV de ' + ano + '; em 2027 revemos. Imposto contado pelas notas emitidas no mês (data de emissão).</div>';
   return h;
 }
 function nfCalRbtBase(){ return nfRbtDe(todayISO().slice(0, 7)); }
@@ -1256,7 +1290,7 @@ function nfCalHtml(){
   var h = '<div class="aviso-sis" style="background:var(--surface-2,#f3f1ea)"><span class="as-txt"><b>Tabela do Anexo IV (' + v.ano + ') já carregada.</b> A alíquota sai da receita dos últimos 12 meses; o app preenche com a do Horus e você pode trocar à vontade. Não grava nada e não lança nota.</span></div>' +
     '<div class="md-card"><div class="md-h"><span class="md-k">Seus dados</span></div><div class="nf-segs" role="group" aria-label="O que calcular">' + modo('pagar', 'Quanto vou pagar') + modo('cobrar', 'Quanto cobrar') + '</div>' +
     campo(c.modo === 'cobrar' ? 'Quanto quero que sobre' : 'Valor a cobrar', 'valor', c.valor, 'R$', c.modo === 'cobrar' ? 'o Horus diz quanto cobrar para sobrar isso depois do imposto' : 'qualquer valor: não precisa ser um honorário cadastrado') +
-    campo('Receita dos últimos 12 meses', 'rbt', c.rbt === '' ? String(v.base.total.toFixed(2)).replace('.', ',') : c.rbt, 'R$', 'Do Horus (recebimentos da PJ). Troque para simular outra faixa.', '<div class="saldo-data" style="margin:2px 0 0"' + (c.rbt === '' ? ' hidden' : '') + ' id="nfcal_volta"><button type="button" class="btn-text" data-nfa="calvolta">Voltar ao do Horus</button></div>') +
+    campo('Receita dos últimos 12 meses', 'rbt', c.rbt === '' ? String(v.base.total.toFixed(2)).replace('.', ',') : c.rbt, 'R$', 'Do Horus (recebimentos da PJ e notas avulsas). Troque para simular outra faixa.', '<div class="saldo-data" style="margin:2px 0 0"' + (c.rbt === '' ? ' hidden' : '') + ' id="nfcal_volta"><button type="button" class="btn-text" data-nfa="calvolta">Voltar ao do Horus</button></div>') +
     campo('Já entrou neste mês (opcional)', 'ja', c.ja, 'R$', 'para ver o efeito no boleto do mês') + '</div>' +
     '<div id="nfCalRes">' + nfCalResHtml() + '</div>' +
     '<div class="nf-nota"><b>É uma estimativa.</b> O boleto de verdade é sobre o total do mês e o valor oficial sai do PGDAS-D do contador. Não inclui contribuição patronal nem imposto de renda dos sócios.</div>';
@@ -1290,6 +1324,7 @@ if (typeof document !== 'undefined') (function(){
     '.nf-nota{margin:10px 0 0;padding:9px 11px;border-radius:12px;font-size:13px;line-height:1.45;background:rgba(68,83,214,.10)}.nf-nota.ok{background:rgba(23,112,60,.12)}.nf-nota.av{background:rgba(224,165,38,.18)}' +
     '.nf-bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--line,#E6E9ED)}.nf-bar i{display:block;height:100%}.nf-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:12px}.nf-leg s{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;text-decoration:none}' +
     '.nf-prog{height:10px;border-radius:99px;background:var(--line,#E6E9ED);overflow:hidden;margin-top:8px}.nf-prog i{display:block;height:100%;background:var(--accent,#4453D6)}.nf-prog-l{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft,#5B6670);margin:2px 0 4px}' +
+    '.nf-nlin{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line,#E6E9ED);padding:9px 0;font:inherit;color:inherit;cursor:pointer;min-height:44px}.nf-nlin:first-child{border-top:0}.nf-nlin small{display:block;color:var(--muted,#6B7280);font-size:12px}.nf-nlin .nf-v{white-space:nowrap;font-variant-numeric:tabular-nums}.nf-nlin>span{min-width:0}.nf-parte{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line,#E6E9ED);padding:7px 0;font-size:13.5px}.nf-parte span{color:var(--muted,#6B7280)}.nf-parte b{white-space:nowrap}' +
     '.nf-cal{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px;border-top:1px solid var(--line,#E6E9ED)}.nf-cal b{font-variant-numeric:tabular-nums;white-space:nowrap}.nf-cal.sub{padding-left:14px;font-size:13px;color:var(--ink-soft,#5B6670)}.nf-cal.tot{border-top:2px solid var(--accent,#4453D6);font-weight:800}.nf-cal small{color:var(--ink-soft,#5B6670);font-weight:400}' +
     '.nf-grande{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}.nf-meses{margin:8px 0}.nf-mes-l{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:2px 10px;padding:5px 0;border-bottom:1px solid var(--line,#E6E9ED)}.nf-mes-l small{grid-column:2;font-size:11px;color:var(--ink-soft,#5B6670)}#nfc_palw[hidden]{display:none!important}' +
     '.nf-cp{border:1px solid var(--line,#D8DDE3);background:transparent;color:inherit;border-radius:8px;padding:6px 10px;font-size:13px;min-height:34px;flex:0 0 auto}.nf-ajuda{margin:6px 0 10px;padding:8px 10px;border:1px dashed var(--line,#D8DDE3);border-radius:10px;font-size:13px}';
