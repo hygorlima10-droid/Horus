@@ -1222,3 +1222,8 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 ## 19/12 (2) — Respostas do dono ao plano do Termo de acordo + esboços em imagem (nada implementado)
 - Respostas: PDF primeiro e Word também (Fase 4); acompanhar o pagamento do acordo com separação TOTAL entre honorários (vão para as finanças de cada advogado) e crédito do credor (só controle/cobrança, fora de todo total); 4 jeitos de honorários bastam; cível agora, extrajudicial na Fase 4; contas guardadas no cadastro (cliente PJ e advogados) COM preenchimento manual em campos fixos (banco, agência, conta/tipo, chave Pix, titular, CPF/CNPJ); pode corrigir os defeitos dos modelos.
 - Esboços (tela real, dados inventados): `docs/esbocos/acordo-1..8-*-{desktop,celular}.png`; plano atualizado (seção 7). Aguardam o OK do dono antes da Fase 1.
+
+## 19/12/2026 — Termo de acordo: Fase 1 (motor), rascunho de nota avulsa, esboços v2
+- **Motor** `src/minutas/acordo.js` (modelo `acordo` registrado em modelos.js, montar.js, minutas.js; `extensoNumeroFem` em extenso.js): soma em centavos, parcelas/entrada/única/dação/compra, honorários em 4 jeitos (parcela única = 1), cláusulas numeradas, pedido por fase. Teste `test/termo-acordo.test.mjs` (grupo unitários, dados inventados).
+- **Rascunho de nota fiscal avulsa** (`cliente/notas-fiscais.js`: `nfAvRascunhoSalvar`, ação `avrasc`/`avrascapagar`; `src/nfse.js` remove `av` ao emitir): preenchimento não se perde se o governo falhar; não conta em Emitidas/receita. Teste em `entradas-tela`.
+- **Esboços v2** (`docs/esbocos/acordo-*`): ficha recolhível, multa no padrão, processo/cliente cadastrados, cartão minimalista, Resumo no padrão. Fases 2–5 seguem no plano.

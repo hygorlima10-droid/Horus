@@ -122,15 +122,17 @@ Regras de teste do projeto valem: só testes direcionados; nunca a suíte inteir
 5. **Contas de depósito**: guardar no cadastro (cliente PJ e perfil dos advogados), **com preenchimento manual também**, em campos fixos: banco, agência, conta (e tipo), chave Pix, titular, CPF/CNPJ do titular.
 6. **Corrigir os defeitos dos modelos** (gênero, concordância, centavos): pode.
 
-**Esboços** (telas reais do app com dados inventados; o que é novo leva a etiqueta azul "NOVO"), em `docs/esbocos/`:
-- `acordo-1-ficha-partes-*`: modelo "Termo de acordo", nosso cliente (credor/devedor), processo, parte contrária.
-- `acordo-2-ficha-pagamento-*`: blocos de pagamento, conferência da soma, honorários (4 jeitos), contas (manual ou do cadastro).
-- `acordo-3-ficha-clausulas-*`: cláusulas liga/desliga, multa, pedido ao juízo, disposições específicas, quem assina, botões PDF e Word.
-- `acordo-4-pergunta-*`: "Cadastrar este acordo no controle?" ao gerar.
-- `acordo-5-contas-*`: contas para depósito no cadastro (campos fixos).
-- `acordo-6-pronta-*`: minuta pronta (PDF e Word) com o acordo ligado ao controle.
-- `acordo-7-aba-acordos-*`: cartão do acordo com "Seus honorários" (ouro, entram nas finanças) separado de "Crédito do cliente" (azul tracejado, só controle), situação do termo e cronograma.
-- `acordo-8-resumo-*`: Resumo da aba com os cartões de honorários intactos e um quadro separado do acompanhamento dos acordos dos clientes.
+**Esboços** (versão 2, 19/12: telas reais do app com dados inventados; ficha em seções recolhíveis), em `docs/esbocos/`:
+- `acordo-1-ficha-processo-*`: modelo, processo cadastrado (puxa autos e vara), fase e tratamento das partes; seções recolhidas mostram um resumo.
+- `acordo-2-ficha-partes-*`: nosso cliente (credor/devedor) e parte contrária.
+- `acordo-3-ficha-pagamento-*`: blocos de pagamento e conferência da soma.
+- `acordo-4-ficha-honorarios-*`: 4 jeitos de honorários e parcelas (1 = parcela única, 2, 3, outro).
+- `acordo-5-ficha-clausulas-*`: cláusulas, multa no campo padrão do app, pedido ao juízo.
+- `acordo-6-pergunta-*`: "Cadastrar este acordo na aba Termos de Acordo?" ao gerar.
+- `acordo-7-contas-*`: contas para depósito no cadastro (campos fixos).
+- `acordo-8-pronta-*`: minuta pronta (PDF e Word).
+- `acordo-9-aba-acordos-*`: cartão minimalista (honorários e crédito do cliente sem blocos coloridos).
+- `acordo-10-resumo-*`: Resumo com o acompanhamento dos acordos num cartão branco no padrão do app.
 - Observação do esboço 7: hoje o cartão chama os honorários de "Valor total do acordo"; passa a se chamar "Total dos honorários neste acordo", para não confundir com o crédito do cliente.
 
 ## 8. Ajustes pedidos depois dos esboços (19/12/2026) e como ficam
