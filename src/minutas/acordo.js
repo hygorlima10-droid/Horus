@@ -1,13 +1,18 @@
-/* Termo de acordo (petição ao juízo para homologar acordo): monta as cláusulas a partir de BLOCOS de pagamento.
+/* Termo de acordo: monta as cláusulas a partir de BLOCOS de pagamento. Dois tipos: JUDICIAL (petição ao juízo para homologar; o padrão) e EXTRAJUDICIAL
+   (instrumento particular, d.tipo === 'extrajudicial': sem autos, juízo, homologação, custas e renúncia; com partes identificadas pelo CPF/CNPJ, foro, cláusula de
+   título executivo extrajudicial — art. 784, III, do CPC — e duas testemunhas).
    Corrige sozinho o que os modelos antigos erravam: tratamento (Exequente/Executado | Autor/Réu | Requerente/Requerido | Credor/Devedor) com o gênero e o número certos,
    "01 (uma) parcela" / "02 (duas) parcelas", valores e datas por extenso, soma dos blocos conferida em centavos (a diferença pode cair na última parcela).
    Dados (d): { data (Date), local, fase: 'conhecimento'|'cumprimento'|'execucao', autos, juizo?, termos: 'exequente'|'autor'|'requerente'|'credor', nossoLado: 'credor'|'devedor',
      credores:[parte], devedores:[parte], advogados:[adv], advogadoContrario?, total, ajustarCentavos?, blocos:[…], desconto?, juros?, honorarios, contas, clausulas?, pedido, especificas? }
+   Extrajudicial: { tipo:'extrajudicial', foro?, objeto? (origem do débito, depois de "decorrente de"), testemunhas:[{nome,cpf},{nome,cpf}] } (autos/juizo/fase/pedido não se usam; a entrada só por Pix).
    parte = { nome, sexo 'M'|'F', tipo?: 'pj', cpf?/cnpj? }.  Os dados chegam já limpos de < e > pelo servidor (src/minutas.js). */
 import { B, esc, nome, dataExtenso } from './base.js';
 import { extensoMoeda, extensoNumero, extensoNumeroFem, brl } from './extenso.js';
+import { qualLeve } from './partes.js';
 
 export const FASES = ['conhecimento', 'cumprimento', 'execucao'];
+export const TIPOS = ['judicial', 'extrajudicial'];
 export const PARES = { exequente: ['Exequente', 'Executado'], autor: ['Autor', 'Réu'], requerente: ['Requerente', 'Requerido'], credor: ['Credor', 'Devedor'] };
 const FORMAS = {   // [masculino, feminino, masculino plural, feminino plural]
   Exequente: ['Exequente', 'Exequente', 'Exequentes', 'Exequentes'], Executado: ['Executado', 'Executada', 'Executados', 'Executadas'],
@@ -110,6 +115,7 @@ export function montarAcordo(d) {
   const precisaContaCredor = plano.itens.some((i) => (i.tipo === 'entrada' && i.b.meio === 'pix') || i.tipo === 'parcelas' || i.tipo === 'unica' || (i.tipo === 'entrada' && i.b.subsidiaria))
     ;
   const hPaga = h.modo !== 'sem';
+  const ext = d.tipo === 'extrajudicial';
 
   /* ordem e número das cláusulas (para as remissões "indicada na Cláusula 2") */
   const ordem = ['acordo'];
@@ -118,9 +124,11 @@ export function montarAcordo(d) {
   if (cl.quitacao !== false) ordem.push('quitacao');
   if (cl.baixaRestricoes !== false) ordem.push('restricoes');
   if (!cl.multa || cl.multa.ativa !== false) ordem.push('descumprimento');
-  if (cl.custas !== false) ordem.push('custas');
-  if (cl.renuncia !== false) ordem.push('renuncia');
+  if (ext) ordem.push('titulo');
+  if (!ext && cl.custas !== false) ordem.push('custas');
+  if (!ext && cl.renuncia !== false) ordem.push('renuncia');
   (d.especificas || []).forEach((_, k) => ordem.push('esp' + k));
+  if (ext) ordem.push('foro');
   const N = (id) => ordem.indexOf(id) + 1;
   const refConta = N('contas') ? ` na conta indicada na Cláusula ${N('contas')}` : '';
 
@@ -132,15 +140,19 @@ export function montarAcordo(d) {
   const juizo = (d.juizo && d.juizo.trim()) ? d.juizo.trim().toUpperCase() : 'EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO';
   const todas = d.credores.concat(d.devedores), todasFem = todas.every(femP);
   const intro = `${listaPartes(C, nome)}${esc(` (${C.termo})`)}${esc(' e ')}${listaPartes(D, nome)}${esc(` (${D.termo})`)}${esc(`, já qualificad${todasFem ? 'as' : 'os'} nos autos em epígrafe, vêm, respeitosamente, à presença de Vossa Excelência, informar que se compuseram amigavelmente, nos seguintes termos:`)}`;
-  let html = B.titulo(juizo, { tam: 10.5, antes: 6 }) +
-    B.par(`<b>${esc('Autos n.º ' + d.autos)}</b>`) + B.par(intro);
+  const qualP = (L) => { const E = { nome, txt: esc }, q = L.pessoas.map((p) => qualLeve(p, E)); return q.length < 2 ? q.join('') : q.slice(0, -1).join(esc(', ')) + esc(' e ') + q[q.length - 1]; };
+  const introExt = `${esc('Pelo presente instrumento particular, ')}${qualP(C)}${esc(` (${C.termo})`)}${esc(' e ')}${qualP(D)}${esc(` (${D.termo})`)}${esc(', resolvem, de comum acordo, prevenir ou terminar o litígio mediante transação, nos termos dos arts. 840 e seguintes do Código Civil, e firmam o presente termo, nas cláusulas e condições seguintes:')}`;
+  let html = ext ? B.titulo('TERMO DE ACORDO EXTRAJUDICIAL', { tam: 10.5, antes: 6 }) + B.par(introExt)
+    : B.titulo(juizo, { tam: 10.5, antes: 6 }) + B.par(`<b>${esc('Autos n.º ' + d.autos)}</b>`) + B.par(intro);
 
   /* ---- cláusula do acordo e da forma de pagamento ---- */
-  const objeto = d.fase === 'conhecimento' ? 'objeto da presente ação' : (d.fase === 'cumprimento' ? 'objeto do presente cumprimento de sentença' : 'objeto da presente execução');
+  const objeto = ext ? 'débito objeto deste termo' : (d.fase === 'conhecimento' ? 'objeto da presente ação' : (d.fase === 'cumprimento' ? 'objeto do presente cumprimento de sentença' : 'objeto da presente execução'));
+  const origem = ext && d.objeto && String(d.objeto).trim() ? `, decorrente de ${String(d.objeto).trim().replace(/[.;,\s]+$/, '')}` : '';
   let n2 = 0; const subn = () => `${N('acordo')}.${++n2}.`;
   let acordo = cab('acordo', 'Do acordo e da forma de pagamento',
     esc(`${cap(T(D))} ${V(D, 'reconhece e confessa', 'reconhecem e confessam')} dever ${C.a} ${C.termo} o valor total de `) + esc(money(plano.total)) +
-    esc(`, ${objeto}, e ${T(C)} ${V(C, 'aceita', 'aceitam')} recebê-lo, para pôr fim ao litígio, desde que cumpridas rigorosamente as condições aqui pactuadas.`));
+    esc(ext ? `${origem}, e ${T(C)} ${V(C, 'aceita', 'aceitam')} recebê-lo, para prevenir ou terminar o litígio, desde que cumpridas rigorosamente as condições aqui pactuadas.`
+      : `, ${objeto}, e ${T(C)} ${V(C, 'aceita', 'aceitam')} recebê-lo, para pôr fim ao litígio, desde que cumpridas rigorosamente as condições aqui pactuadas.`));
   acordo += sub(subn(), esc(`O pagamento será feito da seguinte forma:`));
   const letras = 'abcdefghijklmnopqrstuvwxyz'; let li = 0;
   for (const it of plano.itens) {
@@ -156,7 +168,7 @@ export function montarAcordo(d) {
     } else if (it.tipo === 'dacao') {
       const bm = bemTxt(b);
       t = `dação em pagamento, nos termos do art. 356 do Código Civil, de ${bm.texto}, avaliados em ${money(it.v)}${precoUn(it.v, bm.unid, bm.rotuloUn)}${b.local ? `, atualmente armazenados em ${b.local}` : ''}. `
-        + (b.dataEntrega ? `Os bens permanecerão em nome ${D.de} ${D.termo} até ${dExt(b.dataEntrega)}, quando serão entregues ${C.a} ${C.termo} (tradição)` : `A tradição dos bens ocorrerá com a homologação deste acordo`)
+        + (b.dataEntrega ? `Os bens permanecerão em nome ${D.de} ${D.termo} até ${dExt(b.dataEntrega)}, quando serão entregues ${C.a} ${C.termo} (tradição)` : `A tradição dos bens ocorrerá ${ext ? 'na assinatura deste termo' : 'com a homologação deste acordo'}`)
         + `, correndo por conta ${b.despesas === 'credor' ? C.de + ' ' + C.termo : D.de + ' ' + D.termo} as despesas de armazenagem e os riscos de perda ou deterioração até a tradição`
         + `${b.tradicaoAntecipada ? `. ${cap(T(C))} ${V(C, 'poderá', 'poderão')} exigir a tradição antecipada a qualquer tempo, mediante simples comunicação` : ''}`
         + `${b.revenda !== false ? `. Feita a tradição, ${T(C)} ${V(C, 'poderá', 'poderão')} dispor livremente dos bens, inclusive revendê-los` : ''};`;
@@ -204,8 +216,9 @@ export function montarAcordo(d) {
   if (N('restricoes')) html += cab('restricoes', 'Da baixa de restrições', esc(`Cumprido o acordo e compensados os pagamentos, ${T(C)} ${V(C, 'fornecerá', 'fornecerão')} ${D.a} ${D.termo}, em até ${cl.baixaDias || 5} (${extensoNumero(cl.baixaDias || 5)}) dias úteis, carta de anuência para a baixa de eventual protesto e de inscrições em cadastros de inadimplentes (SERASA, SPC e congêneres) relativas ao débito, ficando as providências e as custas dessa baixa por conta ${D.de} ${D.termo}.`));
   if (N('descumprimento')) {
     const p = Number(cl.multa && cl.multa.percentual != null ? cl.multa.percentual : 20);
-    html += cab('descumprimento', 'Do descumprimento', esc(`O atraso no pagamento de qualquer parcela ou o descumprimento de qualquer obrigação deste acordo acarretará, independentemente de notificação ou interpelação, o vencimento antecipado de todas as obrigações vincendas e a incidência de multa de ${pctTxt(p)} sobre o saldo devedor (principal, juros, encargos e honorários), podendo ${T(C)} requerer o prosseguimento do feito pelo valor remanescente, abatidos os pagamentos já feitos.`));
+    html += cab('descumprimento', 'Do descumprimento', esc(`O atraso no pagamento de qualquer parcela ou o descumprimento de qualquer obrigação deste acordo acarretará, independentemente de notificação ou interpelação, o vencimento antecipado de todas as obrigações vincendas e a incidência de multa de ${pctTxt(p)} sobre o saldo devedor (principal, juros, encargos e honorários), podendo ${T(C)} ${ext ? 'exigir, inclusive por execução, o valor remanescente' : 'requerer o prosseguimento do feito pelo valor remanescente'}, abatidos os pagamentos já feitos.`));
   }
+  if (N('titulo')) html += cab('titulo', 'Do título executivo', esc(`Este termo, assinado pelas partes e por duas testemunhas, constitui título executivo extrajudicial, nos termos do art. 784, III, do Código de Processo Civil, apto a embasar a execução do valor acordado em caso de descumprimento.`));
   if (N('custas')) {
     const resp = cl.custasResponsavel === 'credor' ? `${T(C)}` : (cl.custasResponsavel === 'metade' ? 'ambas as partes, em partes iguais' : `${T(D)}`);
     html += cab('custas', 'Das custas', esc(d.fase === 'conhecimento'
@@ -218,18 +231,27 @@ export function montarAcordo(d) {
     html += B.clausula(N('esp' + k), `${e.titulo ? `<b>${esc(e.titulo.replace(/\.$/, ''))}.</b> ` : ''}${esc(par[0] || '')}`) + par.slice(1).map((x) => `<p class="par" style="margin-left:18pt">${esc(x)}</p>`).join('');
   });
 
-  /* ---- pedido ---- */
+  if (N('foro')) {
+    const foro = String(d.foro || '').trim().replace(/^comarca\s+d[aeo]s?\s+/i, '') || String(d.local || '').trim();
+    html += cab('foro', 'Do foro', esc(`Fica eleito o foro da Comarca de ${foro}, para dirimir quaisquer questões decorrentes deste termo, com renúncia a qualquer outro, por mais privilegiado que seja.`));
+  }
+
+  /* ---- pedido (judicial) ou fecho (extrajudicial) ---- */
   const cumpre = d.fase !== 'conhecimento';
   const pedido = d.pedido === 'extinguir'
     ? `Diante do exposto, as partes requerem a Vossa Excelência a homologação deste acordo, por sentença, nos termos do art. 487, III, “b”, do Código de Processo Civil, com a extinção do processo com resolução do mérito, ficando o acordo como título executivo judicial para o caso de descumprimento.`
     : `Diante do exposto, as partes requerem a Vossa Excelência a homologação deste acordo, por sentença, nos termos do art. 487, III, “b”, do Código de Processo Civil, e a suspensão do feito, nos termos do ${cumpre ? 'art. 922' : 'art. 313, II'} do mesmo Código, até o integral cumprimento do acordado, ficando ${T(C)} incumbid${C.plural ? (C.fem ? 'as' : 'os') : (C.fem ? 'a' : 'o')} de comunicar nos autos o cumprimento ou o descumprimento, para as providências cabíveis.`;
-  html += B.par(esc(pedido), { antes: 6 }) + B.par(esc('Nestes termos, pedem deferimento.'));
+  html += ext ? B.par(esc('E, por estarem justas e acordadas, as partes firmam o presente termo, em duas vias de igual teor, na presença das duas testemunhas abaixo.'), { antes: 6 })
+    : B.par(esc(pedido), { antes: 6 }) + B.par(esc('Nestes termos, pedem deferimento.'));
 
   /* ---- assinaturas ---- */
   const sub1 = (a) => `OAB/${a.oab.uf} n.º ${a.oab.numero}`;
-  const rot = d.advogados.map((a) => ({ nome: a.nome, sub: sub1(a) }));
-  if (d.advogadoContrario) rot.push({ nome: d.advogadoContrario.nome, sub: sub1(d.advogadoContrario) });
-  for (const [L, ps] of [[C, d.credores], [D, d.devedores]]) for (const p of ps) rot.push({ nome: p.nome, sub: `${termoDe(L === C ? tc : td, p)}${p.tipo === 'pj' ? ', por seu representante legal' : ''}` });
+  const rotAdv = d.advogados.map((a) => ({ nome: a.nome, sub: sub1(a) }));
+  if (d.advogadoContrario) rotAdv.push({ nome: d.advogadoContrario.nome, sub: sub1(d.advogadoContrario) });
+  const rotPartes = [];
+  for (const [L, ps] of [[C, d.credores], [D, d.devedores]]) for (const p of ps) rotPartes.push({ nome: p.nome, sub: `${termoDe(L === C ? tc : td, p)}${p.tipo === 'pj' ? ', por seu representante legal' : ''}` });
+  const rotTest = (d.testemunhas || []).map((t) => ({ nome: t.nome, sub: `Testemunha · CPF n.º ${t.cpf}` }));
+  const rot = ext ? rotPartes.concat(rotTest, rotAdv) : rotAdv.concat(rotPartes);   // extrajudicial: partes, testemunhas, advogados; judicial: advogados, partes (como sempre)
   html += B.vazio({ antes: 6, depois: 6 }) + B.assinatura(rot, d.local, dataExtenso(d.data));
   return html;
 
@@ -287,21 +309,32 @@ function blocoOk(b, n) {
   return `Tipo de pagamento desconhecido (pagamento ${n}).`;
 }
 export function validarAcordo(d) {
-  if (!FASES.includes(d.fase)) return 'Escolha a fase do processo (conhecimento, cumprimento de sentença ou execução).';
-  if (!txt(d.autos, 60)) return 'Informe o número dos autos.';
-  if (!opc(d.juizo, 200)) return 'O endereçamento ao juízo é longo demais.';
+  if (d.tipo != null && !TIPOS.includes(d.tipo)) return 'Escolha se o termo é judicial ou extrajudicial.';
+  const ext = d.tipo === 'extrajudicial';
+  if (!ext && !FASES.includes(d.fase)) return 'Escolha a fase do processo (conhecimento, cumprimento de sentença ou execução).';
+  if (!ext && !txt(d.autos, 60)) return 'Informe o número dos autos.';
+  if (!ext && !opc(d.juizo, 200)) return 'O endereçamento ao juízo é longo demais.';
   if (!PARES[d.termos]) return 'Escolha o tratamento das partes (Exequente/Executado, Autor/Réu, Requerente/Requerido ou Credor/Devedor).';
   if (d.nossoLado !== 'credor' && d.nossoLado !== 'devedor') return 'Diga se o cliente é o credor ou o devedor.';
   for (const [lista, rot] of [[d.credores, 'credor'], [d.devedores, 'devedor']]) {
     if (!Array.isArray(lista) || lista.length < 1 || lista.length > 4) return `Informe de um a quatro ${rot === 'credor' ? 'credores' : 'devedores'}.`;
-    for (const p of lista) { const e = parteOk(p, `${p && p.nome ? p.nome : 'um ' + rot}`); if (e) return e; }
+    for (const p of lista) {
+      const e = parteOk(p, `${p && p.nome ? p.nome : 'um ' + rot}`); if (e) return e;
+      if (ext && !txt(p.tipo === 'pj' ? p.cnpj : p.cpf, 20)) return `Informe o ${p.tipo === 'pj' ? 'CNPJ' : 'CPF'} de ${p.nome}: no termo extrajudicial as partes são identificadas por ele.`;
+    }
   }
   if (!Array.isArray(d.advogados) || d.advogados.length < 1 || d.advogados.length > 4) return 'Escolha de um a quatro advogados que assinam.';
   for (const a of d.advogados) { const e = advOk(a, `o advogado ${a && a.nome ? a.nome : ''}`.trim()); if (e) return e; }
   if (d.advogadoContrario) { const e = advOk(d.advogadoContrario, 'o advogado da outra parte'); if (e) return e; }
+  if (ext) {
+    if (!opc(d.foro, 120)) return 'O foro é longo demais.';
+    if (!opc(d.objeto, 300)) return 'A descrição do que se trata é longa demais.';
+    const ts = d.testemunhas;
+    if (!Array.isArray(ts) || ts.length !== 2 || ts.some((t) => !t || typeof t !== 'object' || !txt(t.nome, 120) || !txt(t.cpf, 20))) return 'Informe as duas testemunhas (nome e CPF).';
+  }
   if (!valorOk(d.total)) return 'Informe o valor total do acordo.';
   if (!Array.isArray(d.blocos) || d.blocos.length < 1 || d.blocos.length > 8) return 'Informe de um a oito pagamentos.';
-  for (let k = 0; k < d.blocos.length; k++) { const e = blocoOk(d.blocos[k], k + 1); if (e) return e; }
+  for (let k = 0; k < d.blocos.length; k++) { if (ext && d.blocos[k] && d.blocos[k].tipo === 'entrada' && d.blocos[k].meio !== 'pix') return `No termo extrajudicial a entrada só pode ser paga por Pix ou transferência (pagamento ${k + 1}).`; const e = blocoOk(d.blocos[k], k + 1); if (e) return e; }
   const pl = planoPagamento(d);
   if (pl.dif !== 0) return `A soma dos pagamentos (${brl(pl.soma / 100)}) não fecha com o valor total do acordo (${brl(pl.total / 100)}): ${pl.dif > 0 ? 'faltam' : 'sobram'} ${brl(Math.abs(pl.dif) / 100)}. Ajuste os valores ou marque para ajustar na última parcela.`;
   if (d.desconto != null && !(typeof d.desconto === 'object' && Number(d.desconto.percentual) > 0 && Number(d.desconto.percentual) < 100 && dataOk(d.desconto.ate))) return 'Confira o desconto (percentual entre 0 e 100 e a data limite).';
@@ -323,7 +356,7 @@ export function validarAcordo(d) {
   if (cl.multa && cl.multa.ativa !== false && cl.multa.percentual != null && !(Number(cl.multa.percentual) > 0 && Number(cl.multa.percentual) <= 100)) return 'A multa deve ser de 1 a 100%.';
   if (cl.baixaDias != null && !(Number.isInteger(cl.baixaDias) && cl.baixaDias >= 1 && cl.baixaDias <= 60)) return 'O prazo para a baixa de restrições deve ser de 1 a 60 dias.';
   if (cl.custasResponsavel != null && !['devedor', 'credor', 'metade'].includes(cl.custasResponsavel)) return 'Escolha quem paga as custas.';
-  if (d.pedido !== 'suspender' && d.pedido !== 'extinguir') return 'Escolha o pedido final (suspender até o cumprimento ou extinguir o processo).';
+  if (!ext && d.pedido !== 'suspender' && d.pedido !== 'extinguir') return 'Escolha o pedido final (suspender até o cumprimento ou extinguir o processo).';
   if (d.especificas != null) {
     if (!Array.isArray(d.especificas) || d.especificas.length > 8) return 'Use no máximo oito disposições específicas.';
     for (const e of d.especificas) if (!e || !txt(e.texto, 1900) || !opc(e.titulo, 100)) return 'Cada disposição específica precisa de um texto (até 1.900 letras) e, se quiser, um título curto.';

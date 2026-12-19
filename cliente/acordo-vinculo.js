@@ -42,7 +42,7 @@ function avDadosDoTermo(){
   var nossos = acNossos().map(function(x){ return x.nome; }).filter(Boolean).join(' e ');
   var contra = (ac.contras || []).map(function(x){ return qlTitulo(x.nome); }).filter(Boolean).join(' e ');
   var sem = h.modo === 'sem', total = sem ? 0 : (acNum(h.valor) || 0), n = Math.max(1, Math.min(60, parseInt(h.parcelas, 10) || 1));
-  return { processo: qlTitulo(ac.autos), partes: contra ? nossos + ' x ' + contra : nossos, ids: [mnS.cid].concat(mnS.outros).filter(function(i){ return !!clienteById(i); }),
+  return { processo: ac.tipo === 'extrajudicial' ? '' : qlTitulo(ac.autos), partes: contra ? nossos + ' x ' + contra : nossos, ids: [mnS.cid].concat(mnS.outros).filter(function(i){ return !!clienteById(i); }),
     sem: sem, total: total, n: n, primeira: h.vencimento || '', origem: c && c.pagador === 'murilo' ? 'murilo' : 'proprio', minutaId: mnS.docId };
 }
 /* abre a ficha de acordo (a mesma de sempre) já preenchida com o termo */

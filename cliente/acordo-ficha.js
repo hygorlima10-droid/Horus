@@ -6,6 +6,7 @@
    2) TELA: a ficha em seções que recolhem (Modelo, Processo, Partes, Pagamento, Honorários, Contas, Cláusulas); só a seção em edição fica aberta
       e as fechadas mostram um resumo. Chamada por mnDesenhar (cliente/minutas.js) quando o modelo é "acordo"; os campos usam data-acf="caminho"
       (ex.: hon.valor) e os botões data-mna="ac-…". Dinheiro: texto digitado → centavos inteiros; nunca soma de decimais. */
+var AC_TIPOS = [['judicial', 'Judicial'], ['extrajudicial', 'Extrajudicial']];   /* Judicial = petição para homologar (o padrão); Extrajudicial = instrumento particular com 2 testemunhas */
 var AC_FASES = [['conhecimento', 'Conhecimento'], ['cumprimento', 'Cumprimento de sentença'], ['execucao', 'Execução']];
 var AC_PARES = [['exequente', 'Exequente / Executado'], ['autor', 'Autor / Réu'], ['requerente', 'Requerente / Requerido'], ['credor', 'Credor / Devedor']];
 var AC_TERMO_FASE = { conhecimento: 'autor', cumprimento: 'exequente', execucao: 'exequente' };
@@ -25,8 +26,10 @@ function acBlocoNovo(tipo){
   if (tipo === 'compra'){ b.repasseValor = ''; b.repasseData = ''; }
   return b;
 }
+function acEhExt(){ return !!mnS.f.ac && mnS.f.ac.tipo === 'extrajudicial'; }
+function acTestVazias(){ return [{ nome: '', cpf: '' }, { nome: '', cpf: '' }]; }
 function acNovo(){
-  return { fase: 'cumprimento', termos: 'exequente', lado: 'credor', autos: '', vara: '', total: '', ajustar: false,
+  return { tipo: 'judicial', foro: '', objeto: '', testemunhas: acTestVazias(), fase: 'cumprimento', termos: 'exequente', lado: 'credor', autos: '', vara: '', total: '', ajustar: false,
     contras: [acContraVazia()], advContra: { ativo: false, nome: '', sexo: 'M', oabNumero: '', oabUf: 'GO' },
     blocos: [acBlocoNovo('parcelas')], desc: { on: false, pct: '', ate: '' }, juros: { on: false, taxa: '', coop: false },
     hon: { modo: 'adicionais', valor: '', parcelas: '1', vencimento: '' },
@@ -109,9 +112,11 @@ function acBlocoOk(b, n){
   return 'Tipo de pagamento desconhecido (pagamento ' + n + ').';
 }
 function acValidar(d){
-  if (AC_FASES_OK.indexOf(d.fase) < 0) return 'Escolha a fase do processo (conhecimento, cumprimento de sentença ou execução).';
-  if (!acTxt(d.autos, 60)) return 'Informe o número dos autos.';
-  if (!acOpc(d.juizo, 200)) return 'O endereçamento ao juízo é longo demais.';
+  if (d.tipo != null && d.tipo !== 'judicial' && d.tipo !== 'extrajudicial') return 'Escolha se o termo é judicial ou extrajudicial.';
+  var ext = d.tipo === 'extrajudicial';
+  if (!ext && AC_FASES_OK.indexOf(d.fase) < 0) return 'Escolha a fase do processo (conhecimento, cumprimento de sentença ou execução).';
+  if (!ext && !acTxt(d.autos, 60)) return 'Informe o número dos autos.';
+  if (!ext && !acOpc(d.juizo, 200)) return 'O endereçamento ao juízo é longo demais.';
   var okPar = false; AC_PARES.forEach(function(p){ if (p[0] === d.termos) okPar = true; });
   if (!okPar) return 'Escolha o tratamento das partes (Exequente/Executado, Autor/Réu, Requerente/Requerido ou Credor/Devedor).';
   if (d.nossoLado !== 'credor' && d.nossoLado !== 'devedor') return 'Diga se o cliente é o credor ou o devedor.';
@@ -119,14 +124,23 @@ function acValidar(d){
   for (var i = 0; i < ls.length; i++){
     var lista = ls[i][0], rot = ls[i][1];
     if (!Array.isArray(lista) || lista.length < 1 || lista.length > 4) return 'Informe de um a quatro ' + (rot === 'credor' ? 'credores' : 'devedores') + '.';
-    for (var j = 0; j < lista.length; j++){ var p = lista[j], e = acParteOk(p, (p && p.nome ? p.nome : 'um ' + rot)); if (e) return e; }
+    for (var j = 0; j < lista.length; j++){
+      var p = lista[j], e = acParteOk(p, (p && p.nome ? p.nome : 'um ' + rot)); if (e) return e;
+      if (ext && !acTxt(p.tipo === 'pj' ? p.cnpj : p.cpf, 20)) return 'Informe o ' + (p.tipo === 'pj' ? 'CNPJ' : 'CPF') + ' de ' + p.nome + ': no termo extrajudicial as partes são identificadas por ele.';
+    }
   }
   if (!Array.isArray(d.advogados) || d.advogados.length < 1 || d.advogados.length > 4) return 'Escolha de um a quatro advogados que assinam.';
   for (var k = 0; k < d.advogados.length; k++){ var a = d.advogados[k], e2 = acAdvOk(a, ('o advogado ' + (a && a.nome ? a.nome : '')).trim()); if (e2) return e2; }
   if (d.advogadoContrario){ var e3 = acAdvOk(d.advogadoContrario, 'o advogado da outra parte'); if (e3) return e3; }
+  if (ext){
+    if (!acOpc(d.foro, 120)) return 'O foro é longo demais.';
+    if (!acOpc(d.objeto, 300)) return 'A descrição do que se trata é longa demais.';
+    var ts = d.testemunhas;
+    if (!Array.isArray(ts) || ts.length !== 2 || ts.some(function(t){ return !t || typeof t !== 'object' || !acTxt(t.nome, 120) || !acTxt(t.cpf, 20); })) return 'Informe as duas testemunhas (nome e CPF).';
+  }
   if (!acValorOk(d.total)) return 'Informe o valor total do acordo.';
   if (!Array.isArray(d.blocos) || d.blocos.length < 1 || d.blocos.length > 8) return 'Informe de um a oito pagamentos.';
-  for (var m = 0; m < d.blocos.length; m++){ var e4 = acBlocoOk(d.blocos[m], m + 1); if (e4) return e4; }
+  for (var m = 0; m < d.blocos.length; m++){ if (ext && d.blocos[m] && d.blocos[m].tipo === 'entrada' && d.blocos[m].meio !== 'pix') return 'No termo extrajudicial a entrada só pode ser paga por Pix ou transferência (pagamento ' + (m + 1) + ').'; var e4 = acBlocoOk(d.blocos[m], m + 1); if (e4) return e4; }
   var pl = acPlano(d);
   if (pl.dif !== 0) return 'A soma dos pagamentos (' + acBrl(pl.soma) + ') não fecha com o valor total do acordo (' + acBrl(pl.total) + '): ' + (pl.dif > 0 ? 'faltam' : 'sobram') + ' ' + acBrl(Math.abs(pl.dif)) + '. Ajuste os valores ou marque para ajustar na última parcela.';
   if (d.desconto != null && !(typeof d.desconto === 'object' && Number(d.desconto.percentual) > 0 && Number(d.desconto.percentual) < 100 && acDataOk(d.desconto.ate))) return 'Confira o desconto (percentual entre 0 e 100 e a data limite).';
@@ -148,7 +162,7 @@ function acValidar(d){
   if (cl.multa && cl.multa.ativa !== false && cl.multa.percentual != null && !(Number(cl.multa.percentual) > 0 && Number(cl.multa.percentual) <= 100)) return 'A multa deve ser de 1 a 100%.';
   if (cl.baixaDias != null && !(typeof cl.baixaDias === 'number' && cl.baixaDias % 1 === 0 && cl.baixaDias >= 1 && cl.baixaDias <= 60)) return 'O prazo para a baixa de restrições deve ser de 1 a 60 dias.';
   if (cl.custasResponsavel != null && ['devedor', 'credor', 'metade'].indexOf(cl.custasResponsavel) < 0) return 'Escolha quem paga as custas.';
-  if (d.pedido !== 'suspender' && d.pedido !== 'extinguir') return 'Escolha o pedido final (suspender até o cumprimento ou extinguir o processo).';
+  if (!ext && d.pedido !== 'suspender' && d.pedido !== 'extinguir') return 'Escolha o pedido final (suspender até o cumprimento ou extinguir o processo).';
   if (d.especificas != null){
     if (!Array.isArray(d.especificas) || d.especificas.length > 8) return 'Use no máximo oito disposições específicas.';
     for (var n = 0; n < d.especificas.length; n++){ var es = d.especificas[n]; if (!es || !acTxt(es.texto, 1900) || !acOpc(es.titulo, 100)) return 'Cada disposição específica precisa de um texto (até 1.900 letras) e, se quiser, um título curto.'; }
@@ -157,6 +171,7 @@ function acValidar(d){
 }
 
 /* o que foi preenchido → dados do servidor. pessoas = nossos clientes já convertidos (qlParaLeve); advs = advogados que assinam (qlAdvParaMinuta) */
+function acDoc(v, tipo){ var t = qlTitulo(v), n = qlDigitos(t).length; return tipo === 'pj' ? (n === 14 ? qlCnpjMascara(t) : t) : (n === 11 ? qlCpfMascara(t) : t); }   /* CPF/CNPJ com a máscara quando está completo */
 function acConta(c){
   c = c || {}; var o = {};
   ['banco', 'agencia', 'conta', 'pix', 'titular', 'doc'].forEach(function(k){ var v = qlTitulo(c[k]); if (v) o[k] = v; });
@@ -180,12 +195,16 @@ function acBlocoDados(b){
 }
 function acDados(f, pessoas, advs, base){
   var ac = f.ac || acNovo(), d = base || {};
-  var vara = qlTitulo(ac.vara);
-  d.fase = ac.fase; d.autos = qlTitulo(ac.autos); d.termos = ac.termos; d.nossoLado = ac.lado === 'devedor' ? 'devedor' : 'credor';
-  if (vara) d.juizo = 'EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO ' + (/^d[aoe]s?\s/i.test(vara) ? '' : 'DA ') + vara;
+  var vara = qlTitulo(ac.vara), ext = ac.tipo === 'extrajudicial';
+  d.termos = ext ? 'credor' : ac.termos; d.nossoLado = ac.lado === 'devedor' ? 'devedor' : 'credor';
+  if (ext){
+    d.tipo = 'extrajudicial'; if (qlTitulo(ac.foro)) d.foro = qlTitulo(ac.foro); if (qlTitulo(ac.objeto)) d.objeto = qlTitulo(ac.objeto);
+    d.testemunhas = (ac.testemunhas || acTestVazias()).map(function(t){ return { nome: qlTitulo(t.nome), cpf: acDoc(t.cpf, 'pf') }; });
+  } else { d.fase = ac.fase; d.autos = qlTitulo(ac.autos); }
+  if (vara && !ext) d.juizo = 'EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO ' + (/^d[aoe]s?\s/i.test(vara) ? '' : 'DA ') + vara;
   var contras = (ac.contras || []).map(function(c){
     var p = { nome: qlTitulo(c.nome), sexo: c.sexo === 'F' ? 'F' : (c.sexo === 'M' ? 'M' : ''), tipo: c.tipo === 'pj' ? 'pj' : 'pf' };
-    var dc = qlTitulo(c.doc); if (dc){ if (p.tipo === 'pj') p.cnpj = dc; else p.cpf = dc; } return p;
+    var dc = acDoc(c.doc, p.tipo); if (dc){ if (p.tipo === 'pj') p.cnpj = dc; else p.cpf = dc; } return p;
   });
   var nossos = pessoas.map(function(p){ var q = { nome: p.nome, sexo: p.sexo, tipo: p.tipo === 'pj' ? 'pj' : 'pf' }; if (p.cnpj) q.cnpj = p.cnpj; if (p.cpf) q.cpf = p.cpf; return q; });
   d.credores = d.nossoLado === 'credor' ? nossos : contras; d.devedores = d.nossoLado === 'credor' ? contras : nossos;
@@ -203,7 +222,7 @@ function acDados(f, pessoas, advs, base){
   d.clausulas = { quitacao: cl.quitacao !== false, baixaRestricoes: cl.baixa !== false, multa: { ativa: cl.multa !== false, percentual: acNum(cl.multaPct) }, custas: cl.custas !== false, custasResponsavel: cl.custasResp || 'devedor', renuncia: cl.renuncia !== false };
   if (bd) d.clausulas.baixaDias = bd;
   if (d.clausulas.multa.ativa === false) d.clausulas.multa = { ativa: false };
-  d.pedido = ac.pedido === 'extinguir' ? 'extinguir' : 'suspender';
+  if (!ext) d.pedido = ac.pedido === 'extinguir' ? 'extinguir' : 'suspender';
   var es = (ac.esp || []).filter(function(e){ return qlTitulo(e.titulo) || String(e.texto || '').trim(); }).map(function(e){ var o = { texto: String(e.texto || '').trim() }; if (qlTitulo(e.titulo)) o.titulo = qlTitulo(e.titulo); return o; });
   if (es.length) d.especificas = es;
   return d;
@@ -221,7 +240,8 @@ function acPessoaFaltando(c){ if (qlEhPJ(c)) return []; var q = (c && c.qual) ||
 /* ================= 2) TELA ================= */
 function acE(){
   if (!mnS.f.ac){ var n = acNovo(); if (mnS.f.autos) n.autos = mnS.f.autos; mnS.f.ac = n; if (n.autos) acPreencherDeProcesso(n.autos); }   /* vindo de um processo: já preenche vara, fase e parte contrária */
-  return mnS.f.ac;
+  var a = mnS.f.ac; if (!a.tipo) a.tipo = 'judicial'; if (a.foro == null) a.foro = ''; if (a.objeto == null) a.objeto = ''; if (!Array.isArray(a.testemunhas) || a.testemunhas.length !== 2) a.testemunhas = acTestVazias();   /* termo salvo antes do extrajudicial: continua judicial */
+  return a;
 }
 function acGet(path){ var o = acE(), p = path.split('.'); for (var i = 0; i < p.length; i++){ if (o == null) return undefined; o = o[p[i]]; } return o; }
 function acSetPath(path, val){ var o = acE(), p = path.split('.'); for (var i = 0; i < p.length - 1; i++){ if (o[p[i]] == null) o[p[i]] = {}; o = o[p[i]]; } o[p[p.length - 1]] = val; }
@@ -239,7 +259,7 @@ function acChk(path, rot, o){
 }
 function acSeg(path, opcoes, o){
   o = o || {}; var v = String(acGet(path));
-  return '<div class="ac-seg' + (o.cols ? ' c' + o.cols : '') + '">' + opcoes.map(function(x){ return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-mna="ac-seg" data-p="' + path + '" data-v="' + escapeHtml(x[0]) + '">' + escapeHtml(x[1]) + '</button>'; }).join('') + '</div>';
+  return '<div class="ac-seg' + (o.cols ? ' c' + o.cols : '') + '"' + (o.aria ? ' role="group" aria-label="' + escapeHtml(o.aria) + '"' : '') + '>' + opcoes.map(function(x){ return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '" data-mna="ac-seg" data-p="' + path + '" data-v="' + escapeHtml(x[0]) + '">' + escapeHtml(x[1]) + '</button>'; }).join('') + '</div>';
 }
 function acLbl(t, info){ return '<div class="ac-lbl">' + t + (info ? ' ' + infoHtml(info, t) : '') + '</div>'; }
 
@@ -256,9 +276,9 @@ function acPrimeiroErroSecao(){
   /* devolve { sec: id da primeira seção que ainda precisa de algo, ok: {id: true/false} } */
   var a = acE(), ok = {}, d = acDadosAtuais(), pl = null;
   ok.modelo = true;
-  ok.processo = !!(qlTitulo(a.autos) && qlTitulo(mnS.f.local) && /^\d{4}-\d{2}-\d{2}$/.test(mnS.f.data || ''));
+  ok.processo = !!((acEhExt() || qlTitulo(a.autos)) && qlTitulo(mnS.f.local) && /^\d{4}-\d{2}-\d{2}$/.test(mnS.f.data || ''));
   var nossosOk = acNossos().every(function(c){ return acPessoaFaltando(c).length === 0; });
-  ok.partes = nossosOk && (a.contras || []).length > 0 && (a.contras || []).every(function(c){ return qlTitulo(c.nome) && (c.sexo === 'M' || c.sexo === 'F'); }) && mnS.advs.length > 0 && (!a.advContra.ativo || !acAdvOk(d.advogadoContrario, 'x'));
+  ok.partes = nossosOk && (a.contras || []).length > 0 && (a.contras || []).every(function(c){ return qlTitulo(c.nome) && (c.sexo === 'M' || c.sexo === 'F'); }) && mnS.advs.length > 0 && (!a.advContra.ativo || !acAdvOk(d.advogadoContrario, 'x')) && (!acEhExt() || ((a.contras || []).every(function(c){ return qlTitulo(c.doc); }) && (a.testemunhas || []).every(function(t){ return qlTitulo(t.nome) && qlTitulo(t.cpf); })));
   var blocosOk = (d.blocos || []).length > 0 && d.blocos.every(function(b, i){ return !acBlocoOk(b, i + 1); });
   if (blocosOk && acValorOk(d.total)) pl = acPlano(d);
   ok.pagamento = !!(pl && pl.dif === 0) && (!a.desc.on || !(d.desconto && (!(Number(d.desconto.percentual) > 0) || !acDataOk(d.desconto.ate)))) && (!a.juros.on || Number(acNum(a.juros.taxa)) > 0);
@@ -279,19 +299,23 @@ function acResumo(id, info){
   var a = acE(), d = info.d, pl = info.plano, t = '';
   var dinheiro = function(v){ var c = acCents(v); return isFinite(c) && c > 0 ? acBrl(c) : ''; };
   if (id === 'modelo') t = 'Termo de acordo';
-  else if (id === 'processo'){ var fz = AC_FASES.filter(function(x){ return x[0] === a.fase; })[0]; t = (qlTitulo(a.autos) ? '<b>' + escapeHtml(qlTitulo(a.autos)) + '</b> · ' : '') + escapeHtml(fz ? fz[1] : ''); }
+  else if (id === 'processo'){
+    if (acEhExt()) t = '<b>Extrajudicial</b>' + (qlTitulo(a.foro) || qlTitulo(mnS.f.local) ? ' · ' + escapeHtml(qlTitulo(a.foro) || qlTitulo(mnS.f.local)) : '');
+    else { var fz = AC_FASES.filter(function(x){ return x[0] === a.fase; })[0]; t = (qlTitulo(a.autos) ? '<b>' + escapeHtml(qlTitulo(a.autos)) + '</b> · ' : '') + escapeHtml(fz ? fz[1] : ''); }
+  }
   else if (id === 'partes'){ var c0 = mnCliente(), ct = (a.contras || []).filter(function(c){ return qlTitulo(c.nome); })[0]; t = escapeHtml(((c0 ? qlPrimeiroNome(c0.nome) : '') + ' (' + acLadoTxt() + ')') + (ct ? ' × ' + qlTitulo(ct.nome).split(' ').slice(0, 2).join(' ') : '')); }
   else if (id === 'pagamento'){ var tot = dinheiro(a.total); t = escapeHtml((tot ? tot + ' · ' : '') + (a.blocos.length === 1 ? '1 pagamento' : a.blocos.length + ' pagamentos') + (pl && pl.dif !== 0 ? ' · confira a soma' : '')); }
   else if (id === 'honorarios'){ var h = a.hon; t = h.modo === 'sem' ? 'sem honorários' : escapeHtml((dinheiro(h.valor) ? dinheiro(h.valor) + ' · ' : '') + (parseInt(h.parcelas, 10) === 1 ? 'parcela única' : (parseInt(h.parcelas, 10) || '') + ' parcelas')); }
   else if (id === 'contas'){ var need = acContasNecessarias(d), ok = need.filter(function(k){ return acContaPreenchida(d.contas[k]); }).length; t = need.length ? (ok === need.length ? ok + (ok === 1 ? ' conta' : ' contas') : 'faltam contas') : 'nenhuma necessária'; }
-  else if (id === 'clausulas'){ var cl = a.cl, desl = ['quitacao', 'baixa', 'multa', 'custas', 'renuncia'].filter(function(k){ return cl[k] === false; }).length; t = (desl || (a.esp || []).length) ? escapeHtml(desl + ' desligada' + (desl === 1 ? '' : 's') + ((a.esp || []).length ? ' · ' + a.esp.length + ' específica' + (a.esp.length === 1 ? '' : 's') : '')) : 'padrão do escritório'; }
+  else if (id === 'clausulas'){ var cl = a.cl, desl = (acEhExt() ? ['quitacao', 'baixa', 'multa'] : ['quitacao', 'baixa', 'multa', 'custas', 'renuncia']).filter(function(k){ return cl[k] === false; }).length; t = (desl || (a.esp || []).length) ? escapeHtml(desl + ' desligada' + (desl === 1 ? '' : 's') + ((a.esp || []).length ? ' · ' + a.esp.length + ' específica' + (a.esp.length === 1 ? '' : 's') : '')) : 'padrão do escritório'; }
   return t;
 }
+function acTitulo(id){ return id === 'processo' && acEhExt() ? 'Foro e data' : AC_TITULOS[id]; }
 var AC_TITULOS = { modelo: 'Modelo', processo: 'Processo', partes: 'Partes', pagamento: 'Valor e forma de pagamento', honorarios: 'Honorários do advogado', contas: 'Contas para depósito', clausulas: 'Cláusulas' };
 var AC_SETA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function acSecao(id, info, aberta, corpo){
   var ok = info.ok[id], r = acResumo(id, info);
-  return '<div class="ac-sec' + (aberta ? ' on' : '') + '" data-acsec="' + id + '"><button type="button" class="ac-h" data-mna="ac-sec" data-v="' + id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '"><span class="ac-t">' + AC_TITULOS[id] + '</span>' +
+  return '<div class="ac-sec' + (aberta ? ' on' : '') + '" data-acsec="' + id + '"><button type="button" class="ac-h" data-mna="ac-sec" data-v="' + id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '"><span class="ac-t">' + acTitulo(id) + '</span>' +
     (aberta ? '' : '<span class="ac-r">' + (ok ? '<i class="ac-ok">✓</i>' : '<i class="ac-pend">!</i>') + '<span>' + r + '</span></span>') + '<span class="ac-seta">' + AC_SETA + '</span></button>' + (aberta ? '<div class="ac-b">' + corpo + '</div>' : '') + '</div>';
 }
 
@@ -308,7 +332,10 @@ function acCorpoProcesso(){
   var a = acE(), procs = acProcessosDosClientes(), cur = '';
   try{ procs.forEach(function(r){ if (a.autos && prNum(a.autos) === r.num) cur = r.num; }); }catch(e){}
   var op = '<option value="">Digitar à mão</option>' + procs.map(function(r){ var tt = ''; try{ tt = prTitulo(r); }catch(e){} return '<option value="' + escapeHtml(r.num) + '"' + (cur === r.num ? ' selected' : '') + '>' + escapeHtml(r.numero + (tt ? ' · ' + tt : '')) + '</option>'; }).join('');
-  return (procs.length ? '<div class="field"><label class="field-label" for="ac_proc">Processo cadastrado ' + infoHtml('Escolher um processo já cadastrado preenche autos, vara e fase, e tenta achar a parte contrária. Tudo pode ser corrigido depois.', 'Processo cadastrado') + '</label><select id="ac_proc" class="filter-select" style="width:100%" data-acv="proc">' + op + '</select></div>' : '') +
+  var tipo = acSeg('tipo', AC_TIPOS, { cols: 2, aria: 'Tipo do termo' });
+  if (acEhExt()) return tipo + acIn('foro', 'Foro', { max: 120, ph: qlTitulo(mnS.f.local) || 'Cidade/UF' }) + acIn('objeto', 'Origem do débito (opcional)', { max: 300, ph: 'contrato de fornecimento de leite, de 10/03/2025' }) +
+    '<div class="pb-dois">' + mnIn('local', 'Cidade', { max: 60 }) + mnIn('data', 'Data', { tipo: 'date' }) + '</div>';
+  return tipo + (procs.length ? '<div class="field"><label class="field-label" for="ac_proc">Processo cadastrado ' + infoHtml('Escolher um processo já cadastrado preenche autos, vara e fase, e tenta achar a parte contrária. Tudo pode ser corrigido depois.', 'Processo cadastrado') + '</label><select id="ac_proc" class="filter-select" style="width:100%" data-acv="proc">' + op + '</select></div>' : '') +
     '<div class="pb-dois">' + acIn('autos', 'Autos', { max: 60, ph: '0000000-00.0000.0.00.0000' }) + acIn('vara', 'Vara / comarca', { max: 160, ph: '1ª Vara Cível de Rio Verde' }) + '</div>' +
     acLbl('Fase') + acSeg('fase', AC_FASES, { cols: 3 }) +
     acSel('termos', 'Tratamento das partes', AC_PARES, { info: 'Muda só as palavras do texto (Exequente/Executado, Autor/Réu…). O sugerido segue a fase.' }) +
@@ -324,11 +351,12 @@ function acCorpoPartes(){
   h += (a.contras || []).map(function(ct, i){
     var p = 'contras.' + i;
     return '<div class="ac-card"><div class="pb-dois">' + acIn(p + '.nome', 'Nome', { max: 160 }) + acSel(p + '.tipo', 'Tipo', [['pf', 'Pessoa física'], ['pj', 'Pessoa jurídica']]) + '</div>' +
-      '<div class="pb-dois">' + acSel(p + '.sexo', ct.tipo === 'pj' ? 'Tratamento' : 'Sexo', ct.tipo === 'pj' ? [['M', 'o (empresa “o”)'], ['F', 'a (empresa “a”)']] : [['M', 'Masculino'], ['F', 'Feminino']]) + acIn(p + '.doc', ct.tipo === 'pj' ? 'CNPJ (opcional)' : 'CPF (opcional)', { max: 20 }) + '</div>' +
+      '<div class="pb-dois">' + acSel(p + '.sexo', ct.tipo === 'pj' ? 'Tratamento' : 'Sexo', ct.tipo === 'pj' ? [['M', 'o (empresa “o”)'], ['F', 'a (empresa “a”)']] : [['M', 'Masculino'], ['F', 'Feminino']]) + acIn(p + '.doc', (ct.tipo === 'pj' ? 'CNPJ' : 'CPF') + (acEhExt() ? '' : ' (opcional)'), { max: 20 }) + '</div>' +
       '<div class="ac-acoes"><select class="filter-select" data-acv="contra" data-i="' + i + '" aria-label="Preencher com um cliente cadastrado"><option value="">Preencher com um cliente cadastrado…</option>' + cads.map(function(x){ return '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.nome) + '</option>'; }).join('') + '</select>' +
       (a.contras.length > 1 ? '<button type="button" class="btn-text" data-mna="ac-contra-" data-v="' + i + '">Tirar</button>' : '') + '</div></div>';
   }).join('') + (a.contras.length < 4 ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ac-contra+">Incluir outra parte contrária</button>' : '');
   h += acLbl('Advogados do escritório que assinam') + (perfis.length ? perfis.map(function(p){ var f = qlAdvFaltando(p, mnS.firma).filter(function(x){ return x !== 'assinatura'; }); return '<label class="ad-it" style="border:0;padding:5px 0"><input type="checkbox" data-mna="adv" value="' + escapeHtml(p._id) + '"' + (mnS.advs.indexOf(p._id) >= 0 ? ' checked' : '') + '><span class="ad-t"><b>' + escapeHtml(p.nome) + '</b> <small class="saldo-data">' + (f.length ? 'falta: ' + escapeHtml(f.join(', ')) : 'completo') + '</small></span></label>'; }).join('') : mnSemPerfis());
+  if (acEhExt()) h += [0, 1].map(function(i){ return '<div class="pb-dois">' + acIn('testemunhas.' + i + '.nome', 'Testemunha ' + (i + 1), { max: 120 }) + acIn('testemunhas.' + i + '.cpf', 'CPF', { mode: 'numeric', max: 20 }) + '</div>'; }).join('');
   h += acChk('advContra.ativo', 'Há advogado da parte contrária que também assina', { redesenha: true });
   if (a.advContra.ativo) h += '<div class="ac-card"><div class="pb-dois">' + acIn('advContra.nome', 'Nome do advogado', { max: 120 }) + acSel('advContra.sexo', 'Sexo', [['M', 'Masculino'], ['F', 'Feminino']]) + '</div><div class="pb-dois">' + acIn('advContra.oabNumero', 'OAB n.º', { mode: 'numeric', max: 12 }) + acIn('advContra.oabUf', 'UF', { max: 2, ph: 'GO' }) + '</div></div>';
   return h;
@@ -337,8 +365,8 @@ function acBlocoHtml(b, i, n){
   var p = 'blocos.' + i, tip = AC_BLOCOS.filter(function(x){ return x[0] === b.tipo; })[0], h = '';
   var cab = '<div class="ac-bh"><b>' + (i + 1) + '. ' + escapeHtml(tip ? tip[1] : '') + '</b>' + (n > 1 ? '<button type="button" class="btn-text" data-mna="ac-bloco-" data-v="' + i + '">Tirar</button>' : '') + '</div>';
   if (b.tipo === 'entrada'){
-    h = '<div class="pb-dois">' + acIn(p + '.valor', 'Valor (R$)', { mode: 'decimal', max: 16 }) + acIn(p + '.data', b.meio === 'pix' ? 'Data' : 'Data (opcional)', { tipo: 'date' }) + '</div>' + acSel(p + '.meio', 'Como será paga', AC_MEIOS, { redesenha: true }) +
-      acChk(p + '.subsidiaria', 'Se o valor não for liberado, o devedor paga direto até uma data', { redesenha: true, info: 'Para entrada por penhora ou depósito: prevê o que acontece se o dinheiro não for liberado a tempo.' }) + (b.subsidiaria ? acIn(p + '.subsidiariaData', 'Pagar direto até', { tipo: 'date' }) : '');
+    h = '<div class="pb-dois">' + acIn(p + '.valor', 'Valor (R$)', { mode: 'decimal', max: 16 }) + acIn(p + '.data', b.meio === 'pix' ? 'Data' : 'Data (opcional)', { tipo: 'date' }) + '</div>' + (acEhExt() ? '' : acSel(p + '.meio', 'Como será paga', AC_MEIOS, { redesenha: true }) +
+      acChk(p + '.subsidiaria', 'Se o valor não for liberado, o devedor paga direto até uma data', { redesenha: true, info: 'Para entrada por penhora ou depósito: prevê o que acontece se o dinheiro não for liberado a tempo.' }) + (b.subsidiaria ? acIn(p + '.subsidiariaData', 'Pagar direto até', { tipo: 'date' }) : ''));
   } else if (b.tipo === 'parcelas'){
     h = '<div class="pb-dois">' + acIn(p + '.quantidade', 'Quantas parcelas', { mode: 'numeric', max: 3 }) + acIn(p + '.primeiroVencimento', '1º vencimento', { tipo: 'date' }) + '</div>' +
       '<div class="pb-dois">' + acIn(p + '.valor', b.modo === 'total' ? 'Valor total (R$)' : 'Valor de cada parcela (R$)', { mode: 'decimal', max: 16 }) + acSel(p + '.modo', 'O valor é', [['cada', 'Por parcela'], ['total', 'Do total']], { redesenha: true }) + '</div>' +
@@ -426,9 +454,9 @@ function acCorpoClausulas(){
   h += acChk('cl.quitacao', 'Quitação ao final do cumprimento');
   h += acChk('cl.baixa', 'Baixa de restrições (SPC, Serasa, protesto)', { redesenha: true }) + (cl.baixa ? acIn('cl.baixaDias', 'Prazo para a baixa (dias, em branco = padrão)', { mode: 'numeric', max: 2, ph: '5' }) : '');
   h += acChk('cl.multa', 'Multa e vencimento antecipado se não pagar', { redesenha: true }) + (cl.multa ? acIn('cl.multaPct', 'Multa (%)', { mode: 'decimal', max: 6 }) : '');
-  h += acChk('cl.custas', 'Custas e despesas', { redesenha: true }) + (cl.custas ? acSel('cl.custasResp', 'Quem paga as custas', [['devedor', 'O devedor'], ['credor', 'O credor'], ['metade', 'Metade cada um']]) : '');
-  h += acChk('cl.renuncia', 'Renúncia a recurso e embargos');
-  h += acLbl('Pedido ao juízo', 'Suspender: o processo fica parado até o cumprimento. Extinguir: o juiz extingue o processo já com a homologação.') + acSeg('pedido', [['suspender', 'Homologar e suspender até o cumprimento'], ['extinguir', 'Homologar e extinguir']], { cols: 2 });
+  if (!acEhExt()) h += acChk('cl.custas', 'Custas e despesas', { redesenha: true }) + (cl.custas ? acSel('cl.custasResp', 'Quem paga as custas', [['devedor', 'O devedor'], ['credor', 'O credor'], ['metade', 'Metade cada um']]) : '') +
+    acChk('cl.renuncia', 'Renúncia a recurso e embargos');
+  if (!acEhExt()) h += acLbl('Pedido ao juízo', 'Suspender: o processo fica parado até o cumprimento. Extinguir: o juiz extingue o processo já com a homologação.') + acSeg('pedido', [['suspender', 'Homologar e suspender até o cumprimento'], ['extinguir', 'Homologar e extinguir']], { cols: 2 });
   h += acLbl('Disposições específicas', 'Cláusulas livres para o que é particular deste acordo. Entram numeradas no final.');
   h += (a.esp || []).map(function(e, i){ return '<div class="ac-card"><div class="ac-bh"><b>Disposição ' + (i + 1) + '</b><button type="button" class="btn-text" data-mna="ac-esp-" data-v="' + i + '">Tirar</button></div>' + acIn('esp.' + i + '.titulo', 'Título (opcional)', { max: 100 }) +
     '<div class="field"><label class="field-label" for="ac_esp_' + i + '_texto">Texto</label><textarea id="ac_esp_' + i + '_texto" rows="4" maxlength="1900" data-acf="esp.' + i + '.texto">' + escapeHtml(e.texto || '') + '</textarea></div></div>'; }).join('');
@@ -445,6 +473,7 @@ function acFicha(){
 function acAtualizar(){
   var el = qs('ac_conf'); if (el){ var info = { d: acDadosAtuais() }; el.innerHTML = acConferenciaHtml(info); }
   var ht = qs('ac_hontxt'); if (ht) ht.textContent = acHonFrase();
+  var fo = qs('ac_foro'); if (fo) fo.placeholder = qlTitulo(mnS.f.local) || 'Cidade/UF';   /* o foro em branco usa a cidade: a sugestão acompanha o que se digita */
 }
 
 /* ----- ações ----- */
@@ -486,6 +515,10 @@ function acClique(a, v, b){
   else if (a === 'ac-seg'){
     var p = b.getAttribute('data-p'); acSetPath(p, v);
     if (p === 'fase') e.termos = AC_TERMO_FASE[v] || e.termos;
+    if (p === 'tipo'){   /* extrajudicial: tratamento Credor/Devedor e entrada só por Pix (penhora e depósito são do processo) */
+      if (v === 'extrajudicial'){ e.termos = 'credor'; e.blocos.forEach(function(x){ if (x.tipo === 'entrada'){ x.meio = 'pix'; x.subsidiaria = false; } }); }
+      else e.termos = AC_TERMO_FASE[e.fase] || e.termos;
+    }
     if (p === 'hon.parcelas' && v === '4') acSetPath(p, '4');
     mnDesenhar();
   }

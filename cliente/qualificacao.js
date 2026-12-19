@@ -119,7 +119,7 @@ var QL_MODELOS = [
   { id: 'substabelecimento', t: 'Substabelecimento', s: 'com ou sem reserva de poderes', pessoas: 'cliente', max: 1, leve: true },
   { id: 'residencia', t: 'Declaração de residência', s: 'Lei 7.115/83 (pessoa física)', pessoas: 'declarante', max: 1 },
   { id: 'notificacao', t: 'Notificação extrajudicial', s: 'aviso simples com prazo', pessoas: 'notificantes', max: 4, leve: true },
-  { id: 'acordo', t: 'Termo de acordo', s: 'acordo judicial para homologação', pessoas: 'partes', max: 4, leve: true }
+  { id: 'acordo', t: 'Termo de acordo', s: 'judicial ou extrajudicial', pessoas: 'partes', max: 4, leve: true }
 ];
 /* documentos simples (recibo, substabelecimento, notificação): a parte só precisa de nome, sexo e CPF (ou CNPJ), sem a qualificação completa */
 function qlFaltandoLeve(c){

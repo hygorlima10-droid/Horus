@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (44553 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (44586 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -10,7 +10,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | Arquivo | Linhas | Prefixo | Assunto |
 |---|---|---|---|
 | acordo-credito.js | 146 |  | CRÉDITO DO CLIENTE NO ACORDO (Fase 3b). O termo de acordo diz o que o devedor paga (ou entrega) ao credor; iss |
-| acordo-ficha.js | 518 |  | TERMO DE ACORDO na ficha de minutas (Fase 2 do plano docs/PLANO-TERMOS-ACORDO.md). |
+| acordo-ficha.js | 551 |  | TERMO DE ACORDO na ficha de minutas (Fase 2 do plano docs/PLANO-TERMOS-ACORDO.md). |
 | acordo-vinculo.js | 217 |  | TERMO DE ACORDO ↔ aba TERMOS DE ACORDO (Fase 3a). Copia o que o contrato de honorários faz com a Inicial: |
 | agenda-detalhe.js | 330 | agd | AGENDA: DETALHES AO TOCAR, ATALHOS DE STATUS, COPIAR O NÚMERO E MENSAGENS DE WHATSAPP |
 | agenda.js | 1367 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
@@ -140,7 +140,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/transcricao.js | 64 | TRANSCRIÇÃO DE ÁUDIO (atendimentos): provedores intercambiáveis. |
 | src/usuarios.js | 186 | Usuários e convites (Fase 5, etapa 5.2): rotas /api/usuarios, só do proprietário. |
 | src/visitas.js | 20 | VISITAS AO ESCRITÓRIO (coleções `visitas` e `relatoriosVisitas`): quem foi ao escritório, o que queria, quem p |
-| src/minutas/acordo.js | 332 | Termo de acordo (petição ao juízo para homologar acordo): monta as cláusulas a partir de BLOCOS de pagamento. |
+| src/minutas/acordo.js | 365 | Termo de acordo: monta as cláusulas a partir de BLOCOS de pagamento. Dois tipos: JUDICIAL (petição ao juízo pa |
 | src/minutas/base.js | 244 | versaletes: letra por letra (o texto é escapado depois de separar as letras; senão o "amp" de "&amp;" virava l |
 | src/minutas/contrato.js | 202 | percentual por extenso: 30 → "trinta"; 12,5 → "doze vírgula cinco" */ |
 | src/minutas/extenso.js | 33 | feminino: "uma", "duas", "duzentas" (parcelas, vezes); só para números abaixo de um milhão, que é o que cabe e |

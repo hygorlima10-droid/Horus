@@ -8,6 +8,7 @@ import { planoPagamento, dividir, addMeses } from '../src/minutas/acordo.js';
 import { extensoNumeroFem, extensoNumero } from '../src/minutas/extenso.js';
 import { validarAcordo } from '../src/minutas/acordo.js';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 let falhas = 0; const check = (c, m) => { if (!c) { console.log('  FALHA ' + m); falhas++; } return c; };
 
 const adv = (nome, sexo, numero) => ({ nome, sexo, oab: { uf: 'GO', numero } });
@@ -170,6 +171,50 @@ check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa 
 // o texto vindo do pedido nunca entra com marcação
 { const e = base({ especificas: [{ texto: 'Teste <script>alert(1)</script>' }] }); const limpo = montarHtml('acordo', JSON.parse(JSON.stringify(e).replace(/[<>]/g, '')), {}, (x) => x, ''); check(!/<script>alert/.test(limpo), 'sem marcação do pedido (o servidor já tira < e >)'); }
 
+// ---- Fase 4a: termo EXTRAJUDICIAL (instrumento particular) e prova de que o JUDICIAL não mudou
+{
+  const sha = (d) => createHash('sha256').update(montarHtml('acordo', d, {}, (x) => x, '')).digest('hex').slice(0, 16);
+  // fotografia do HTML judicial tirada ANTES da Fase 4a: se mudar um byte, o termo judicial foi alterado sem querer
+  check(sha(base()) === '6dfd1465ab6574dc', 'judicial: texto básico idêntico ao de antes da Fase 4a');
+  check(sha(base({ total: 8700.05, ajustarCentavos: true, blocos: [{ tipo: 'entrada', meio: 'penhora', valor: 3000, data: '2027-01-20', subsidiaria: true, subsidiariaData: '2027-02-10' }, { tipo: 'parcelas', quantidade: 7, valor: 800, primeiroVencimento: '2027-04-10' }], honorarios: { modo: 'adicionais', valor: 587.07, parcelas: 2, primeiroVencimento: '2027-02-15' } })) === 'a4d825e70a89f1af', 'judicial: entrada por penhora + parcelas + honorários idêntico ao de antes');
+  check(sha(base({ fase: 'conhecimento', termos: 'autor', total: 6000, blocos: [{ tipo: 'dacao', bem: 'milho', quantidade: 100, unidade: 'saca', valor: 6000, local: 'Armazém X', despesas: 'devedor', revenda: true }], pedido: 'extinguir', honorarios: { modo: 'sem' }, desconto: { percentual: 5, ate: '2027-01-05' }, juros: { taxaMensal: 1 } })) === 'f6f63f5660fd63f3', 'judicial: dação + desconto + juros + extinguir idêntico ao de antes');
+
+  const T1 = () => ({ nome: 'Joana Exemplo da Silva', cpf: '123.456.789-09' }), T2 = () => ({ nome: 'Marcos Exemplo Souza', cpf: '529.982.247-25' });
+  const X = (o = {}) => base({ tipo: 'extrajudicial', autos: undefined, fase: undefined, pedido: undefined, termos: 'credor', foro: 'Comarca de Rio Verde/GO', objeto: 'contrato de fornecimento de leite, firmado em 10/03/2025.', testemunhas: [T1(), T2()],
+    total: 5000, blocos: [{ tipo: 'entrada', meio: 'pix', valor: 1000, data: '2027-02-01' }, { tipo: 'parcelas', quantidade: 4, valor: 1000, primeiroVencimento: '2027-03-10' }], ...o });
+  const x = texto(X());
+  check(!x.startsWith('ERRO'), 'extrajudicial: o servidor aceita (' + x.slice(0, 140) + ')');
+  tem(x, /TERMO DE ACORDO EXTRAJUDICIAL/, 'extra: título do termo');
+  tem(x, /Pelo presente instrumento particular,.*pessoa jurídica de direito privado, inscrita no CNPJ sob o n\.º 11\.222\.333\/0001-81 \(Credora\) e .*inscrito no CPF sob o n\.º 529\.982\.247-25 \(Devedor\)/, 'extra: partes identificadas pelo CPF/CNPJ');
+  tem(x, /arts\. 840 e seguintes do Código Civil/, 'extra: transação (art. 840 CC)');
+  tem(x, /dever à Credora o valor total de R\$ 5\.000,00 \(cinco mil reais\), decorrente de contrato de fornecimento de leite, firmado em 10\/03\/2025, e a Credora aceita recebê-lo, para prevenir ou terminar o litígio/, 'extra: origem do débito sem ponto sobrando');
+  tem(x, /Do título executivo\. Este termo, assinado pelas partes e por duas testemunhas, constitui título executivo extrajudicial, nos termos do art\. 784, III, do Código de Processo Civil/, 'extra: cláusula do título executivo');
+  tem(x, /Do foro\. Fica eleito o foro da Comarca de Rio Verde\/GO/, 'extra: foro de eleição (sem repetir "Comarca de")');
+  tem(x, /por duas testemunhas|na presença das duas testemunhas abaixo/, 'extra: fecho com testemunhas');
+  tem(x, /Joana Exemplo da Silva.*Testemunha · CPF n\.º 123\.456\.789-09.*Marcos Exemplo Souza.*Testemunha · CPF n\.º 529\.982\.247-25/, 'extra: duas testemunhas na assinatura');
+  tem(x, /Cooperativa Exemplo de Laticínios.*Fulano de Tal.*Joana Exemplo.*Marcos Exemplo.*Hygor Lima/, 'extra: ordem das assinaturas (partes, testemunhas, advogados)');
+  nao(x, /Autos n\.º|Vossa Excelência|homologa|JUIZ|Nestes termos, pedem deferimento|Das custas|Da renúncia|nestes autos|SISBAJUD|alvará/i, 'extra: nada de processo, juízo, homologação, custas, renúncia');
+  tem(x, /podendo a Credora exigir, inclusive por execução, o valor remanescente/, 'extra: descumprimento fala em execução (não em prosseguir o feito)');
+  tem(x, /quitação quanto ao débito objeto deste termo/, 'extra: quitação do débito do termo');
+  // foro em branco usa a cidade; dação sem homologação
+  tem(texto(X({ foro: '', objeto: undefined })), /foro da Comarca de Rio Verde, para dirimir/, 'extra: foro em branco usa a cidade da assinatura');
+  nao(texto(X({ objeto: undefined })), /decorrente de/, 'extra: sem origem do débito, a frase não aparece');
+  const dc = texto(X({ total: 6000, blocos: [{ tipo: 'dacao', bem: 'milho', quantidade: 100, unidade: 'saca', valor: 6000, despesas: 'devedor', revenda: true }], honorarios: { modo: 'sem' }, contas: {} }));
+  tem(dc, /A tradição dos bens ocorrerá na assinatura deste termo/, 'extra: dação sem a palavra "homologação"'); nao(dc, /homologa/i, 'extra: dação não cita homologação');
+  // cláusulas ligam/desligam e as específicas entram ANTES do foro (o foro fecha)
+  const es = texto(X({ especificas: [{ titulo: 'Das garantias', texto: 'Fica constituída a garantia X.' }], clausulas: { quitacao: false, baixaRestricoes: false, multa: { ativa: false } } }));
+  tem(es, /Do título executivo.*Das garantias\..*Do foro/, 'extra: específicas entram antes do foro'); nao(es, /Da quitação|Da baixa|Do descumprimento/, 'extra: cláusulas desligadas somem');
+  // validação
+  check(/duas testemunhas/.test(erro(X({ testemunhas: [T1()] })) || ''), 'extra: recusa com uma testemunha só');
+  check(/duas testemunhas/.test(erro(X({ testemunhas: [T1(), { nome: 'Sem CPF', cpf: '' }] })) || ''), 'extra: recusa testemunha sem CPF');
+  check(/CPF de Fulano de Tal/.test(erro(X({ devedores: [{ nome: 'Fulano de Tal', sexo: 'M' }] })) || ''), 'extra: recusa parte sem CPF');
+  check(/CNPJ de Cooperativa/.test(erro(X({ credores: [{ tipo: 'pj', nome: 'Cooperativa Exemplo', sexo: 'F' }] })) || ''), 'extra: recusa empresa sem CNPJ');
+  check(/só pode ser paga por Pix/.test(erro(X({ blocos: [{ tipo: 'entrada', meio: 'penhora', valor: 5000, data: '2027-02-01' }] })) || ''), 'extra: entrada por penhora/depósito não vale fora do processo');
+  check(/judicial ou extrajudicial/.test(erro(X({ tipo: 'particular' })) || ''), 'tipo desconhecido é recusado');
+  check(erro(X({ autos: undefined, juizo: undefined })) === null, 'extra: não pede autos, juízo, fase nem pedido');
+  check(/número dos autos/.test(erro(base({ autos: '' })) || ''), 'judicial continua pedindo os autos');
+}
+
 // ---- a ficha (cliente/acordo-ficha.js): a conta e a conferência da tela dão o mesmo resultado do servidor
 {
   const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../cliente/acordo-ficha.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../cliente/acordo-credito.js', import.meta.url), 'utf8');
@@ -186,6 +231,12 @@ check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa 
   dif('entrada por penhora sem data e sem subsidiária', { ...M, blocos: [{ tipo: 'entrada', meio: 'penhora', valor: 12700.05 }], contas: { advogado: CONTA_A() } });
   dif('compra com repasse maior que o preço', { ...M, total: 5000, blocos: [{ tipo: 'compra', bem: 'milho', quantidade: 10, unidade: 'saca', valor: 100, repasseValor: 200 }], honorarios: { modo: 'sem' } });
   dif('cliente devedor sem advogado da outra parte', { ...M, nossoLado: 'devedor' });
+  { const XT = [{ nome: 'Joana Exemplo da Silva', cpf: '123.456.789-09' }, { nome: 'Marcos Exemplo Souza', cpf: '529.982.247-25' }];
+    const MX = { ...M, tipo: 'extrajudicial', autos: undefined, fase: undefined, pedido: undefined, termos: 'credor', foro: 'Rio Verde/GO', testemunhas: XT, blocos: [{ tipo: 'entrada', meio: 'pix', valor: 1000, data: '2026-12-20' }, { tipo: 'parcelas', quantidade: 2, valor: 400, primeiroVencimento: '2027-01-10', intervalo: 1 }, { tipo: 'parcelas', quantidade: 7, valorTotal: 4900.05, primeiroVencimento: '2027-03-10', intervalo: 1 }, { tipo: 'dacao', bem: 'milho', quantidade: 100, unidade: 'saca', valor: 6000, despesas: 'devedor' }] };
+    dif('extra completo', MX); dif('extra sem testemunha', { ...MX, testemunhas: [XT[0]] }); dif('extra testemunha sem cpf', { ...MX, testemunhas: [XT[0], { nome: 'X', cpf: '' }] });
+    dif('extra parte sem cpf', { ...MX, devedores: [{ nome: 'Fulano de Tal', sexo: 'M' }] }); dif('extra empresa sem cnpj', { ...MX, credores: [{ tipo: 'pj', nome: 'Coop', sexo: 'F' }] });
+    dif('extra entrada por penhora', { ...MX, blocos: [{ tipo: 'entrada', meio: 'penhora', valor: 12700.05 }] }); dif('extra tipo inválido', { ...MX, tipo: 'x' }); dif('extra foro longo', { ...MX, foro: 'x'.repeat(130) });
+    dif('extra origem longa', { ...MX, objeto: 'x'.repeat(301) }); dif('extra soma não fecha', { ...MX, total: 12700 }); }
   // plano: mesmas somas e ajuste da última parcela
   for (const d of [M, { ...M, total: 12700.04, ajustarCentavos: true }, { ...M, total: 12700.9 }]) { const a = F.acPlano(clone(d)), b = planoPagamento(clone(d)); check(a.soma === b.soma && a.dif === b.dif && a.ajustado === b.ajustado, 'a soma da ficha é a do servidor'); }
 
@@ -213,6 +264,16 @@ check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa 
   check(r.faltando.length === 0, 'ficha preenchida: nada falta  [' + r.faltando + ']');
   check(!validarDados('acordo', clone(r.dados)), 'ficha preenchida: o servidor aceita os dados');
   const tx = texto(r.dados); tem(tx, /em parcela única de R\$ 1\.200,00/, 'ficha: honorários em parcela única saem no texto'); tem(tx, /JUIZ\(A\) DE DIREITO DA 1ª VARA CÍVEL/i, 'ficha: a vara vira o endereçamento'); tem(tx, /100 sacas de milho/, 'ficha: bem entregue sai no texto');
+  { const fx = clone(f); fx.ac.tipo = 'extrajudicial'; fx.ac.foro = 'Rio Verde/GO'; fx.ac.objeto = 'contrato de fornecimento de leite'; fx.ac.testemunhas = [{ nome: 'Joana Exemplo da Silva', cpf: '12345678909' }, { nome: 'Marcos Exemplo Souza', cpf: '529.982.247-25' }];
+    fx.ac.blocos[0].meio = 'pix'; fx.ac.contras[0].doc = '52998224725';
+    const rx = F.qlMontarAcordo(fx, pessoas, advs, { data: fx.data, local: fx.local }, []);
+    check(rx.faltando.length === 0, 'ficha extrajudicial: nada falta  [' + rx.faltando + ']');
+    check(rx.dados.tipo === 'extrajudicial' && rx.dados.autos === undefined && rx.dados.fase === undefined && rx.dados.pedido === undefined && rx.dados.juizo === undefined && rx.dados.termos === 'credor', 'ficha extrajudicial: não manda autos, fase, juízo nem pedido');
+    check(rx.dados.testemunhas[0].cpf === '123.456.789-09' && rx.dados.devedores[0].cpf === '529.982.247-25', 'ficha extrajudicial: CPF completo ganha a máscara (testemunha e parte)');
+    check(!validarDados('acordo', clone(rx.dados)), 'ficha extrajudicial: o servidor aceita os dados');
+    tem(texto(rx.dados), /TERMO DE ACORDO EXTRAJUDICIAL/, 'ficha extrajudicial: sai o texto extrajudicial');
+    const fy = clone(fx); fy.ac.testemunhas[1].cpf = ''; check(/duas testemunhas/.test(F.qlMontarAcordo(fy, pessoas, advs, { data: fy.data, local: fy.local }, []).faltando.join()), 'ficha extrajudicial: falta testemunha aparece em "falta para gerar"');
+    const fz = clone(f); check(F.qlMontarAcordo(fz, pessoas, advs, { data: fz.data, local: fz.local }, []).dados.tipo === undefined, 'ficha judicial: não manda o campo "tipo" (dados idênticos aos de antes)'); }
   // sem soma: avisa
   const f2 = clone(f); f2.ac.total = '12.700,00'; r = F.qlMontarAcordo(f2, pessoas, advs, { data: f2.data, local: f2.local }, []);
   check(r.faltando.length === 1 && /não fecha/.test(r.faltando[0]), 'ficha: soma errada aparece em "falta para gerar"');
