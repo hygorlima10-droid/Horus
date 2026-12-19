@@ -172,8 +172,8 @@ check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa 
 
 // ---- a ficha (cliente/acordo-ficha.js): a conta e a conferência da tela dão o mesmo resultado do servidor
 {
-  const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../cliente/acordo-ficha.js', import.meta.url), 'utf8');
-  const F = new Function(src + ';return { acValidar, acPlano, acDados, acNovo, qlMontarAcordo };')();
+  const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../cliente/acordo-ficha.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../cliente/acordo-credito.js', import.meta.url), 'utf8');
+  const F = new Function(src + ';return { acValidar, acPlano, acDados, acNovo, qlMontarAcordo, acrDoTermo, acrResumo, acrAddMeses };')();
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const dif = (rot, d) => { const a = F.acValidar(clone(d)), b = validarAcordo(clone(d)); check(a === b, `ficha e servidor concordam: ${rot}  [ficha: ${a} | servidor: ${b}]`); };
   const M = base({ total: 12700.05, blocos: [{ tipo: 'entrada', meio: 'pix', valor: 1000, data: '2026-12-20' }, { tipo: 'parcelas', quantidade: 2, valor: 400, primeiroVencimento: '2027-01-10', intervalo: 1 }, { tipo: 'parcelas', quantidade: 7, valorTotal: 4900.05, primeiroVencimento: '2027-03-10' }, { tipo: 'dacao', bem: 'milho', quantidade: 100, unidade: 'saca', valor: 6000, dataEntrega: '2027-04-30', local: 'Armazém Exemplo' }], honorarios: { modo: 'adicionais', valor: 1200, parcelas: 1, primeiroVencimento: '2027-01-19' } });
@@ -188,6 +188,17 @@ check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa 
   dif('cliente devedor sem advogado da outra parte', { ...M, nossoLado: 'devedor' });
   // plano: mesmas somas e ajuste da última parcela
   for (const d of [M, { ...M, total: 12700.04, ajustarCentavos: true }, { ...M, total: 12700.9 }]) { const a = F.acPlano(clone(d)), b = planoPagamento(clone(d)); check(a.soma === b.soma && a.dif === b.dif && a.ajustado === b.ajustado, 'a soma da ficha é a do servidor'); }
+
+  // crédito do cliente (cronograma do acordo): soma = total do termo, datas dos meses curtos, sentido, e nunca com plano aberto
+  { const cr = F.acrDoTermo(clone(M)), pl = planoPagamento(clone(M));
+    check(!!cr && cr.total === pl.total && cr.itens.reduce((t, i) => t + i.valor, 0) === pl.total && cr.sentido === 'receber', 'crédito: os itens somam exatamente o total do termo (' + (cr && cr.total) + ')');
+    check(cr.itens.filter((i) => i.k === 'parcela').length >= 2 && cr.itens.every((i) => Number.isInteger(i.valor) && i.valor > 0 && i.pago === false), 'crédito: parcelas viram itens em centavos inteiros, todos em aberto');
+    check(F.acrDoTermo({ ...clone(M), nossoLado: 'devedor' }).sentido === 'pagar', 'crédito: cliente devedor = a pagar');
+    check(F.acrDoTermo({ ...clone(M), total: 12700 }) === null, 'crédito: com a soma aberta não gera cronograma');
+    const m31 = F.acrDoTermo({ ...clone(M), total: 300, blocos: [{ tipo: 'parcelas', quantidade: 3, valor: 100, primeiroVencimento: '2027-01-31', intervalo: 1 }], honorarios: { modo: 'sem' } });
+    check(m31.itens.map((i) => i.data).join() === '2027-01-31,2027-02-28,2027-03-31', 'crédito: dia 31 cai no último dia do mês curto (' + m31.itens.map((i) => i.data).join() + ')');
+    const rs = F.acrResumo({ itens: [{ valor: 100, pago: true, data: '2020-01-01' }, { valor: 250, pago: false, data: '2020-02-01' }, { valor: 50, pago: false, data: '2999-01-01' }] });
+    check(rs.pago === 100 && rs.falta === 300 && rs.total === 400 && rs.atrasados === 1 && rs.proximo.valor === 250, 'crédito: resumo (pago, falta, atrasados, próximo)'); }
 
   // o que a tela preenche → dados do servidor → texto
   const f = { local: 'Rio Verde', data: '2026-12-20', ac: { ...F.acNovo(), autos: '0001234-56.2026.8.09.0107', vara: '1ª Vara Cível da Comarca de Rio Verde', fase: 'cumprimento', termos: 'exequente', lado: 'credor', total: '12.700,05',

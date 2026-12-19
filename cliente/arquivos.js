@@ -241,7 +241,7 @@ function dkAcao(b){
    Nas listas de minutas aparece a situação; na Central de atenção, procuração/contrato gerados há 7 dias ou mais e ainda sem cópia assinada. */
 var dkT = { itens: null, em: 0, carregando: null };
 var DK_CAT_MODELO = { procuracao: 'procuracao', vistas: 'procuracao', substabelecimento: 'procuracao', contrato: 'contrato', declaracao: 'pessoais', residencia: 'pessoais' };
-var DK_ASSINA = { procuracao: 1, vistas: 1, declaracao: 1, contrato: 1, substabelecimento: 1, residencia: 1 };
+var DK_ASSINA = { procuracao: 1, vistas: 1, declaracao: 1, contrato: 1, substabelecimento: 1, residencia: 1, acordo: 1 };
 function dkCatDoModelo(m){ return DK_CAT_MODELO[m] || 'outros'; }
 function dkRefazMinutas(){
   try{ renderPainelAtencao(); }catch(e){}

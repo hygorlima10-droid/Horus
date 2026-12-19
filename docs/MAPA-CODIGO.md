@@ -2,14 +2,16 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (44179 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (44553 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
 
 | Arquivo | Linhas | Prefixo | Assunto |
 |---|---|---|---|
+| acordo-credito.js | 146 |  | CRÉDITO DO CLIENTE NO ACORDO (Fase 3b). O termo de acordo diz o que o devedor paga (ou entrega) ao credor; iss |
 | acordo-ficha.js | 518 |  | TERMO DE ACORDO na ficha de minutas (Fase 2 do plano docs/PLANO-TERMOS-ACORDO.md). |
+| acordo-vinculo.js | 217 |  | TERMO DE ACORDO ↔ aba TERMOS DE ACORDO (Fase 3a). Copia o que o contrato de honorários faz com a Inicial: |
 | agenda-detalhe.js | 330 | agd | AGENDA: DETALHES AO TOCAR, ATALHOS DE STATUS, COPIAR O NÚMERO E MENSAGENS DE WHATSAPP |
 | agenda.js | 1367 |  | AGENDA DE PRAZOS PROCESSUAIS, AUDIÊNCIAS E TAREFAS |
 | analises.js | 137 |  | PROCESSOS › ANÁLISES: gráficos sobre a atuação do escritório |
@@ -60,10 +62,10 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | linha-cliente.js | 219 | lc | LINHA DO TEMPO DO CLIENTE — tudo o que aconteceu com o cliente, numa tela só. |
 | lote-agenda.js | 202 | lt | AÇÕES EM VÁRIOS ITENS DA AGENDA |
 | minutas-aba.js | 252 |  | Aba MINUTAS (menu lateral): as minutas geradas ou guardadas como rascunho, com busca e filtro por modelo, e o  |
-| minutas.js | 516 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
+| minutas.js | 519 |  | Gerar minuta: a FICHA DA MINUTA (folha aberta pelos atalhos de todos os lugares e pela aba Minutas): procuraçã |
 | modulo-financeiro.js | 488 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
-| modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
+| modulo.js | 430 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
 | notas-fiscais.js | 1364 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. O proprietário e cada advogado com a caixa "Notas fiscais" (notas.emi |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |

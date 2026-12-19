@@ -301,6 +301,7 @@ function mdResumo(mod){
       { ir: 'receb:recebido', ic: 'check-circle', cor: MD_COR.verde, rot: 'Recebido no mês', v: fmtMoeda(sa.recebido), cls: sa.recebido > 0.004 ? 'ok' : '', foot: L.recebido.length + (L.recebido.length === 1 ? ' recebimento em ' : ' recebimentos em ') + escapeHtml(mdMesAno(mesSelecionado)) }];
     g.push(mdCard('Previsto × recebido', mdPer() + mdBarras(meses, S.prev, S.rec, { sel: sel, ca: MD_COR.ouro, cb: MD_COR.verde, ra: 'previsto', rb: 'recebido', titulo: 'Previsto e recebido por mês' }) + mdLeg([[MD_COR.ouro, 'Vence no mês'], [MD_COR.verde, 'Recebido no mês']]) + mdDicaMes(sel, meses), ['receb:recebido', 'ver recebimentos']));
     g.push(mdSituacao(mod, L));
+    try{ var cAc = typeof acrResumoCardHtml === 'function' ? acrResumoCardHtml() : ''; if (cAc) g.push(cAc); }catch(e){ console.error('acordos dos clientes', e); }   /* crédito do cliente: só acompanhamento, fora de "Meus honorários" */
   } else {
     var sv = computeStatsAlvaras(), prox = L.aberto.filter(function(x){ return !x.atraso && x.data && x.data <= somarDias(todayISO(), 7); }).length;
     kp = [{ ir: 'receb:aberto', ic: 'hand-coins', cor: MD_COR.ouro, rot: 'Pendente a receber', v: fmtMoeda(sv.pendente), foot: chipRec(sv.recebido) + arq('alvara') },

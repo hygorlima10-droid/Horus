@@ -9,7 +9,7 @@ function mnCarregarDocs(){
   if (mnT.carregando || !mnPode()) return Promise.resolve();
   mnT.carregando = true;
   return pbApi('/api/db/minutas').then(function(r){ mnT.docs = (r.docs || []).map(function(d){ return Object.assign({ id: d.id }, d.data || {}); }); mnT.erro = ''; })
-    .catch(function(e){ mnT.erro = e.message; }).then(function(){ mnT.carregando = false; mnT.ok = true; mnTabAtualizar(); mnRefazerSecoes(); try{ renderPainelAtencao(); }catch(e){} });
+    .catch(function(e){ mnT.erro = e.message; }).then(function(){ mnT.carregando = false; mnT.ok = true; mnTabAtualizar(); mnRefazerSecoes(); try{ renderPainelAtencao(); }catch(e){} try{ if (activeTab === 'acordos') renderAcordos(); }catch(e){} });
 }
 function mnCarregarSeFalta(){ if (!mnT.ok && !mnT.carregando) mnCarregarDocs(); }
 /* chamada pela ficha quando guarda uma minuta */

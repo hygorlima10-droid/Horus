@@ -44,7 +44,7 @@ function mnNova(ctx){
   mnS = { cid: c ? cid : '', modelo: doc ? doc.modelo : (ctx.modelo || 'procuracao'), outros: doc ? (doc.outros || []).filter(function(i){ return !!clienteById(i); }) : [], assinam: doc ? JSON.parse(JSON.stringify(doc.assinam || {})) : {},
     advs: doc ? (doc.advs || []).slice() : [], subs: doc ? (doc.subs || []).slice() : [], titular: doc ? (doc.titular || '') : '', titulares: doc ? (doc.titulares && doc.titulares.length ? doc.titulares.slice() : (doc.titular ? [doc.titular] : [])) : [], canais: doc ? (doc.canais || []).slice() : [],
     f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1', modalidade: 'fixo', prazo: '10', forma: 'pix', reserva: 'com', notSexo: 'M' },
-    firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : '') }, doc: doc, padrao: !doc };
+    firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : ''), acordoId: doc ? (doc.acordoId || '') : (ctx.acordoId || '') }, doc: doc, padrao: !doc };
   if (caso) mnPreencherDeCaso(caso);
   if (!doc && ctx.f) Object.keys(ctx.f).forEach(function(k){ if (ctx.f[k] != null && ctx.f[k] !== '') mnS.f[k] = ctx.f[k]; });   /* valores já conhecidos (ex.: recibo de uma parcela paga) */
   if (!doc && c && proc){   /* vindo de um processo: os outros clientes dele entram como outras partes e o número vai para os autos */
@@ -448,14 +448,14 @@ function mnResultadoHtml(){
   var r = mnS.resultado;
   return '<div class="f-sec"><div class="f-sec-t">Minuta pronta</div><div class="esq-card"><div><b>' + escapeHtml(r.nome) + '</b><small>' + Math.round(r.tamanho / 1024) + ' KB · PDF · guardada na aba Minutas</small></div></div>' +
     '<div class="pb-acts"><a class="btn btn-primary pb-b" href="' + r.url + '" target="_blank" rel="noopener" data-mna="aberto">Abrir o PDF</a><a class="btn btn-ghost pb-b" href="' + r.url + '" download="' + escapeHtml(r.nome) + '.pdf">Baixar</a></div>' +
-    '<div class="saldo-data" data-ii>Confira o texto antes de imprimir ou mandar para assinatura.</div>' + (typeof dkResultadoHtml === 'function' ? dkResultadoHtml() : '') + '</div>' + mnFinHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
+    '<div class="saldo-data" data-ii>Confira o texto antes de imprimir ou mandar para assinatura.</div>' + (typeof dkResultadoHtml === 'function' ? dkResultadoHtml() : '') + '</div>' + mnFinHtml() + avResultadoHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
 }
 /* a minuta fica guardada (aba Minutas): o que foi escolhido, para reabrir, ajustar e gerar de novo */
 function mnDocAtual(gerou){
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], agora = new Date().toISOString(), antes = mnS.doc || {};
   return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : (mnS.modelo === 'acordo' && mnS.f.ac ? qlTitulo(mnS.f.ac.autos) : '')), atendimentoId: mnS.ctx.atendimentoId || '',
     f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), subs: (mnS.subs || []).slice(), titular: mnS.titular, titulares: (mnS.titulares || []).slice(), canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
-    casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0), arquivadaEm: antes.arquivadaEm || '' };
+    casoId: mnS.ctx.casoId || antes.casoId || '', acordoId: mnS.ctx.acordoId || antes.acordoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0), arquivadaEm: antes.arquivadaEm || '' };
 }
 function mnSalvar(gerou){
   if (!mnS.cid) return Promise.resolve();
@@ -463,11 +463,13 @@ function mnSalvar(gerou){
   return pbApi('/api/db/minutas/' + encodeURIComponent(id), 'PUT', doc).then(function(){
     mnS.docId = id; mnS.doc = Object.assign({ id: id }, doc);
     try{ if (typeof mnAposSalvar === 'function') mnAposSalvar(mnS.doc); }catch(e){}
+    try{ if (typeof avAposSalvar === 'function') avAposSalvar(mnS.doc); }catch(e){}
   });
 }
 function mnGerar(){
   var r = qlMontarMinuta(mnS.modelo, mnEntrada()); if (r.faltando.length || mnS.gerando) return;
   if (mnS.modelo === 'contrato' && !mnS.semCadastro && !mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId)){ mnPerguntarCadastro(); return; }   /* contrato sem honorários cadastrados: pergunta antes */
+  if (mnS.modelo === 'acordo' && !mnS.semCadastro && !avAcordoDaMinuta(mnS.docId, mnS.ctx.acordoId)){ avPerguntar(); return; }   /* termo de acordo sem cadastro na aba Termos de Acordo: pergunta antes */
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0];
   r.dados.nomeArquivo = mod.t + ' - ' + c.nome;
   mnS.gerando = true; mnS.erro = ''; var bt = qs('mn_gerar'); if (bt){ bt.disabled = true; bt.textContent = 'Gerando…'; }
@@ -483,6 +485,7 @@ function mnClique(ev){
   var b = ev.target.closest ? ev.target.closest('[data-mna]') : null; if (!b || b.tagName === 'INPUT') return;
   var a = b.getAttribute('data-mna'), v = b.getAttribute('data-v') || '';
   if (a.indexOf('ac-') === 0 && typeof acClique === 'function') acClique(a, v, b);   /* termo de acordo */
+  else if (a.indexOf('av-') === 0) avClique(a, v);   /* termo de acordo ligado à aba Termos de Acordo */
   else if (a === 'modelo'){ mnS.acAberta = undefined; mnS.modelo = v; mnS.erro = ''; var md = QL_MODELOS.filter(function(x){ return x.id === v; })[0]; if (md && md.max === 1) mnS.outros = []; mnDesenhar(); }
   else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }

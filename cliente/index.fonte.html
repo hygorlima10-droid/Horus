@@ -4729,7 +4729,7 @@ setTimeout(fechar,20000);})();
     if (o === 'pet') return 'pt|' + (x.p && x.p.id) + '|' + (x.p && x.p.estado);
     if (o === 'petuso') return 'ptu|' + (x.u && x.u.nivel);
     if (o === 'atend') return 'at|' + (x.a && x.a.tipo) + '|' + (x.a && x.a.a && x.a.a.id);
-    if (o === 'conf' || o === 'dkass' || o === 'passo' || o === 'revpar') return o;
+    if (o === 'conf' || o === 'dkass' || o === 'passo' || o === 'revpar' || o === 'acred') return o;
     if (o === 'nfsem') return 'nfs';   /* "N recebimentos sem nota fiscal" */
     return '';
   }
@@ -4804,6 +4804,7 @@ setTimeout(fechar,20000);})();
     try{ if (typeof atAtencao === 'function') atAtencao().forEach(function(a){ itens.push({ origem:'atend', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('atendimentos', e); }
     try{ if (typeof vsAtencao === 'function') vsAtencao().forEach(function(a){ itens.push({ origem:'visita', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('visitas', e); }
     try{ if (typeof cfAtencao === 'function') cfAtencao().forEach(function(a){ itens.push({ origem:'conf', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('conferencia', e); }
+    try{ if (typeof acrAtencao === 'function') acrAtencao().forEach(function(a){ itens.push({ origem:'acred', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('acordos dos clientes', e); }
     try{ if (typeof dkAtencao === 'function') dkAtencao().forEach(function(a){ itens.push({ origem:'dkass', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('minutas sem assinada', e); }
     try{ if (typeof nfAtencao === 'function') nfAtencao().forEach(function(a){ itens.push({ origem:'nfsem', ordem:0, dataOrdenacao:0, a: a }); }); }catch(e){ console.error('notas fiscais', e); }
     try{ if (typeof ppAtencao === 'function') ppAtencao().forEach(function(x){ itens.push({ origem:'passo', ordem:0, dataOrdenacao:0, x: x }); }); }catch(e){ console.error('passos', e); }
@@ -5078,6 +5079,7 @@ setTimeout(fechar,20000);})();
       if (x.origem === 'atend') return atCentralChip(x.a);
       if (x.origem === 'visita') return vsCentralChip(x.a);
       if (x.origem === 'conf') return cfCentralChip(x.a);
+      if (x.origem === 'acred') return acrCentralChip(x.a);
       if (x.origem === 'dkass') return dkCentralChip(x.a);
       if (x.origem === 'nfsem') return nfCentralChip(x.a);
       if (x.origem === 'passo') return ppCentralChip(x.x);
@@ -5829,17 +5831,18 @@ setTimeout(fechar,20000);})();
         }
         detail =
           '<div class="card-detail">' +
-            (a.semHonorarios ? '' : '<div class="prazo-line">Valor total do acordo: '+fmtMoeda(a.valorTotalHonorarios)+'</div>') +
+            acrHonorariosHtml(a, (a.semHonorarios ? '<div class="prazo-line">Sem honorários neste acordo</div>' : '<div class="prazo-line">Total dos honorários neste acordo: '+fmtMoeda(a.valorTotalHonorarios)+'</div>') +
             (!a.semHonorarios ? acordoDetalhePagamento(a) : '') +
-            (a.data && !(Array.isArray(a.parcelas) && a.parcelas.length) ? '<div class="prazo-line'+(vencidoAcordo?' atrasado':'')+'">Data '+(status==='recebido'?'de recebimento: '+fmtData(a.dataRecebimento||a.data):'prevista: '+fmtData(a.data)+(vencidoAcordo?' (vencida há '+diasVenc+(diasVenc===1?' dia':' dias')+')':''))+'</div>' : '') +
+            (a.data && !(Array.isArray(a.parcelas) && a.parcelas.length) ? '<div class="prazo-line'+(vencidoAcordo?' atrasado':'')+'">Data '+(status==='recebido'?'de recebimento: '+fmtData(a.dataRecebimento||a.data):'prevista: '+fmtData(a.data)+(vencidoAcordo?' (vencida há '+diasVenc+(diasVenc===1?' dia':' dias')+')':''))+'</div>' : '')) + acrCreditoHtml(a) +
             clientesLinksHtml(a.clienteIds) + montarRelacionadosHtml(a.numeroProcesso, 'acordo', a.id) +
             (a.observacoes ? '<div class="obs">'+escapeHtml(a.observacoes)+'</div>' : '') +
+            avDetalheHtml(a) +
             acoesHtml +
           '</div>';
       }
       return '<div class="card status-'+statusClasse+(open?' open':'')+'" data-acordo-card="'+escapeHtml(a.id)+'">' +
         '<div class="acordo-main" data-acordo-toggle="'+escapeHtml(a.id)+'">' +
-          '<div class="cliente-cell"><div class="nome">'+fvIc('scale', '#8B5CF6')+' <span>'+escapeHtml(a.partes||'Sem nome')+'</span></div><div class="sub">Processo '+escapeHtml(a.numeroProcesso||'—')+'</div>'+acordoChipsHtml(a, status, hoje)+'</div>' +
+          '<div class="cliente-cell"><div class="nome">'+fvIc('scale', '#8B5CF6')+' <span>'+escapeHtml(a.partes||'Sem nome')+'</span></div><div class="sub">Processo '+escapeHtml(a.numeroProcesso||'—')+'</div>'+acordoChipsHtml(a, status, hoje)+avSeloHtml(a)+'</div>' +
           '<div class="origem-cell"><span class="badge origem-'+(a.origem||'murilo')+'">'+(ORIGEM_LABEL_PROCESSO[a.origem]||'Processo do Murilo')+'</span>'+repasseBadge(a, 'acordo')+'</div>' +
           '<div class="valor-cell"><div class="v">'+(a.semHonorarios ? '—' : fmtMoeda(a.valorMeuHonorario))+'</div><div class="status '+(statusClasse==='recebido'?'pago':statusClasse)+'">'+escapeHtml(statusTextoCard)+(status === 'recebido' && !a.semHonorarios ? ppPor(a) : '')+'</div></div>' +
           '<div class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>' +
@@ -5855,7 +5858,7 @@ setTimeout(fechar,20000);})();
         renderAcordos();
       });
     });
-    ligarBaixaDoc(listEl);
+    ligarBaixaDoc(listEl); avLigarCartao(listEl); acrLigarCartao(listEl);
     Array.prototype.forEach.call(listEl.querySelectorAll('[data-acordo-parcela]'), function(el){
       el.addEventListener('click', function(ev){
         ev.stopPropagation();
@@ -7961,7 +7964,7 @@ setTimeout(fechar,20000);})();
   });
 
   function abrirNovoAcordo(){
-    editingAcordoId = null;
+    editingAcordoId = null; window.__minutaParaAcordo = ''; window.__creditoDoTermo = null;
     qs('modalAcordoTitle').textContent = 'Novo termo de acordo';
     esRespIniciar('termosAcordo', null);
     formStateAcordo = { status: 'pendente', honorarios: 'com', origem: 'murilo', pagamento: 'unico' };
@@ -7989,7 +7992,7 @@ setTimeout(fechar,20000);})();
   function abrirEdicaoAcordo(id){
     var a = acordos.find(function(x){ return x.id === id; });
     if (!a) return;
-    editingAcordoId = id;
+    editingAcordoId = id; window.__minutaParaAcordo = ''; window.__creditoDoTermo = null;
     qs('modalAcordoTitle').textContent = 'Editar termo de acordo';
     esRespIniciar('termosAcordo', a);
     var honorariosVal = a.semHonorarios ? 'sem' : 'com';
@@ -8080,6 +8083,8 @@ setTimeout(fechar,20000);})();
     dados.repasse = semHonorarios ? null : lidoRepA.repasse;
     if (acordoAnterior && acordoAnterior.criadoEm) dados.criadoEm = acordoAnterior.criadoEm;
     if (acordoAnterior && acordoAnterior.renegociacoes) dados.renegociacoes = acordoAnterior.renegociacoes;
+    if (!acordoAnterior && window.__minutaParaAcordo){ dados.minutaId = window.__minutaParaAcordo; if (window.__creditoDoTermo) dados.credito = window.__creditoDoTermo; }   /* nasceu de um termo de acordo gerado em Minutas */
+    if (acordoAnterior) ['minutaId', 'termoSit', 'termoSitEm', 'credito', 'descumprimento'].forEach(function(k){ if (acordoAnterior[k] != null) dados[k] = acordoAnterior[k]; });   /* o que o termo e o crédito do cliente guardam não se perde ao editar os honorários */
     if (acordoAnterior && acordoAnterior.arquivado){ dados.arquivado = true; dados.arquivadoEm = acordoAnterior.arquivadoEm || null; }
     if (parcelado){
       dados.parcelas = parcelasAcordoState.map(function(p, i){
@@ -32275,6 +32280,7 @@ function mdResumo(mod){
       { ir: 'receb:recebido', ic: 'check-circle', cor: MD_COR.verde, rot: 'Recebido no mês', v: fmtMoeda(sa.recebido), cls: sa.recebido > 0.004 ? 'ok' : '', foot: L.recebido.length + (L.recebido.length === 1 ? ' recebimento em ' : ' recebimentos em ') + escapeHtml(mdMesAno(mesSelecionado)) }];
     g.push(mdCard('Previsto × recebido', mdPer() + mdBarras(meses, S.prev, S.rec, { sel: sel, ca: MD_COR.ouro, cb: MD_COR.verde, ra: 'previsto', rb: 'recebido', titulo: 'Previsto e recebido por mês' }) + mdLeg([[MD_COR.ouro, 'Vence no mês'], [MD_COR.verde, 'Recebido no mês']]) + mdDicaMes(sel, meses), ['receb:recebido', 'ver recebimentos']));
     g.push(mdSituacao(mod, L));
+    try{ var cAc = typeof acrResumoCardHtml === 'function' ? acrResumoCardHtml() : ''; if (cAc) g.push(cAc); }catch(e){ console.error('acordos dos clientes', e); }   /* crédito do cliente: só acompanhamento, fora de "Meus honorários" */
   } else {
     var sv = computeStatsAlvaras(), prox = L.aberto.filter(function(x){ return !x.atraso && x.data && x.data <= somarDias(todayISO(), 7); }).length;
     kp = [{ ir: 'receb:aberto', ic: 'hand-coins', cor: MD_COR.ouro, rot: 'Pendente a receber', v: fmtMoeda(sv.pendente), foot: chipRec(sv.recebido) + arq('alvara') },
@@ -35576,7 +35582,7 @@ function mnNova(ctx){
   mnS = { cid: c ? cid : '', modelo: doc ? doc.modelo : (ctx.modelo || 'procuracao'), outros: doc ? (doc.outros || []).filter(function(i){ return !!clienteById(i); }) : [], assinam: doc ? JSON.parse(JSON.stringify(doc.assinam || {})) : {},
     advs: doc ? (doc.advs || []).slice() : [], subs: doc ? (doc.subs || []).slice() : [], titular: doc ? (doc.titular || '') : '', titulares: doc ? (doc.titulares && doc.titulares.length ? doc.titulares.slice() : (doc.titular ? [doc.titular] : [])) : [], canais: doc ? (doc.canais || []).slice() : [],
     f: doc ? JSON.parse(JSON.stringify(doc.f || {})) : { data: mnHoje(), endereco: c ? qlEnderecoLinha(c.qual || {}) : '', pagamento: 'boleto', parcelas: '1', modalidade: 'fixo', prazo: '10', forma: 'pix', reserva: 'com', notSexo: 'M' },
-    firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : '') }, doc: doc, padrao: !doc };
+    firma: null, perfis: {}, ativos: null, ok: false, gerando: false, resultado: null, erro: '', busca: '', cbusca: '', docId: doc ? doc.id : '', ctx: { processo: proc, atendimentoId: doc ? (doc.atendimentoId || '') : (ctx.atendimentoId || ''), casoId: doc ? (doc.casoId || '') : (caso ? caso.id : ''), acordoId: doc ? (doc.acordoId || '') : (ctx.acordoId || '') }, doc: doc, padrao: !doc };
   if (caso) mnPreencherDeCaso(caso);
   if (!doc && ctx.f) Object.keys(ctx.f).forEach(function(k){ if (ctx.f[k] != null && ctx.f[k] !== '') mnS.f[k] = ctx.f[k]; });   /* valores já conhecidos (ex.: recibo de uma parcela paga) */
   if (!doc && c && proc){   /* vindo de um processo: os outros clientes dele entram como outras partes e o número vai para os autos */
@@ -35980,14 +35986,14 @@ function mnResultadoHtml(){
   var r = mnS.resultado;
   return '<div class="f-sec"><div class="f-sec-t">Minuta pronta</div><div class="esq-card"><div><b>' + escapeHtml(r.nome) + '</b><small>' + Math.round(r.tamanho / 1024) + ' KB · PDF · guardada na aba Minutas</small></div></div>' +
     '<div class="pb-acts"><a class="btn btn-primary pb-b" href="' + r.url + '" target="_blank" rel="noopener" data-mna="aberto">Abrir o PDF</a><a class="btn btn-ghost pb-b" href="' + r.url + '" download="' + escapeHtml(r.nome) + '.pdf">Baixar</a></div>' +
-    '<div class="saldo-data" data-ii>Confira o texto antes de imprimir ou mandar para assinatura.</div>' + (typeof dkResultadoHtml === 'function' ? dkResultadoHtml() : '') + '</div>' + mnFinHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
+    '<div class="saldo-data" data-ii>Confira o texto antes de imprimir ou mandar para assinatura.</div>' + (typeof dkResultadoHtml === 'function' ? dkResultadoHtml() : '') + '</div>' + mnFinHtml() + avResultadoHtml() + '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="voltar">Voltar à minuta</button><button type="button" class="btn btn-ghost" data-mna="outra">Gerar outra minuta</button><button type="button" class="btn btn-primary" data-mna="fechar">Concluir</button></div>';
 }
 /* a minuta fica guardada (aba Minutas): o que foi escolhido, para reabrir, ajustar e gerar de novo */
 function mnDocAtual(gerou){
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], agora = new Date().toISOString(), antes = mnS.doc || {};
   return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : (mnS.modelo === 'acordo' && mnS.f.ac ? qlTitulo(mnS.f.ac.autos) : '')), atendimentoId: mnS.ctx.atendimentoId || '',
     f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), subs: (mnS.subs || []).slice(), titular: mnS.titular, titulares: (mnS.titulares || []).slice(), canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
-    casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0), arquivadaEm: antes.arquivadaEm || '' };
+    casoId: mnS.ctx.casoId || antes.casoId || '', acordoId: mnS.ctx.acordoId || antes.acordoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0), arquivadaEm: antes.arquivadaEm || '' };
 }
 function mnSalvar(gerou){
   if (!mnS.cid) return Promise.resolve();
@@ -35995,11 +36001,13 @@ function mnSalvar(gerou){
   return pbApi('/api/db/minutas/' + encodeURIComponent(id), 'PUT', doc).then(function(){
     mnS.docId = id; mnS.doc = Object.assign({ id: id }, doc);
     try{ if (typeof mnAposSalvar === 'function') mnAposSalvar(mnS.doc); }catch(e){}
+    try{ if (typeof avAposSalvar === 'function') avAposSalvar(mnS.doc); }catch(e){}
   });
 }
 function mnGerar(){
   var r = qlMontarMinuta(mnS.modelo, mnEntrada()); if (r.faltando.length || mnS.gerando) return;
   if (mnS.modelo === 'contrato' && !mnS.semCadastro && !mnCasoDaMinuta(mnS.docId, mnS.ctx.casoId)){ mnPerguntarCadastro(); return; }   /* contrato sem honorários cadastrados: pergunta antes */
+  if (mnS.modelo === 'acordo' && !mnS.semCadastro && !avAcordoDaMinuta(mnS.docId, mnS.ctx.acordoId)){ avPerguntar(); return; }   /* termo de acordo sem cadastro na aba Termos de Acordo: pergunta antes */
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0];
   r.dados.nomeArquivo = mod.t + ' - ' + c.nome;
   mnS.gerando = true; mnS.erro = ''; var bt = qs('mn_gerar'); if (bt){ bt.disabled = true; bt.textContent = 'Gerando…'; }
@@ -36015,6 +36023,7 @@ function mnClique(ev){
   var b = ev.target.closest ? ev.target.closest('[data-mna]') : null; if (!b || b.tagName === 'INPUT') return;
   var a = b.getAttribute('data-mna'), v = b.getAttribute('data-v') || '';
   if (a.indexOf('ac-') === 0 && typeof acClique === 'function') acClique(a, v, b);   /* termo de acordo */
+  else if (a.indexOf('av-') === 0) avClique(a, v);   /* termo de acordo ligado à aba Termos de Acordo */
   else if (a === 'modelo'){ mnS.acAberta = undefined; mnS.modelo = v; mnS.erro = ''; var md = QL_MODELOS.filter(function(x){ return x.id === v; })[0]; if (md && md.max === 1) mnS.outros = []; mnDesenhar(); }
   else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
@@ -36566,6 +36575,371 @@ function acClique(a, v, b){
   document.head.appendChild(st);
 })();
 
+/* TERMO DE ACORDO ↔ aba TERMOS DE ACORDO (Fase 3a). Copia o que o contrato de honorários faz com a Inicial:
+   a minuta guarda `acordoId`; o acordo cadastrado guarda `minutaId`. A aba continua controlando só os HONORÁRIOS;
+   o que o cliente recebe ou paga no acordo (crédito do cliente) fica em `credito` e nunca entra nas somas (ver acordo-credito.js).
+   Situação do termo: rascunho → gerado → assinado (derivadas da minuta e de Documentos) e protocolado → homologado → em cumprimento →
+   cumprido / descumprido (escolhidas à mão, guardadas em `termoSit` no acordo). */
+var AV_SIT = [
+  ['rascunho', 'Termo em rascunho', '#7A8399'], ['gerado', 'Termo gerado', '#2A78D6'], ['assinado', 'Termo assinado', '#1F8A4C'],
+  ['protocolado', 'Protocolado', '#7B5CD6'], ['homologado', 'Homologado', '#1F8A4C'], ['cumprimento', 'Em cumprimento', '#2A78D6'],
+  ['cumprido', 'Cumprido', '#1F8A4C'], ['descumprido', 'Descumprido', '#D93B3B']
+];
+var AV_MANUAIS = ['protocolado', 'homologado', 'cumprimento', 'cumprido', 'descumprido'];
+function avInfoSit(id){ return AV_SIT.filter(function(x){ return x[0] === id; })[0] || null; }
+
+/* a minuta (termo) ligada a um acordo e o acordo ligado a uma minuta */
+function avMinutaDoAcordo(a){
+  if (!a || typeof mnT === 'undefined') return null;
+  return (mnT.docs || []).filter(function(d){ return d.modelo === 'acordo' && ((a.minutaId && d.id === a.minutaId) || d.acordoId === a.id); })[0] || null;
+}
+function avAcordoDaMinuta(docId, acordoId){
+  return (typeof acordos === 'undefined' ? [] : acordos).filter(function(a){ return (acordoId && a.id === acordoId) || (docId && a.minutaId === docId); })[0] || null;
+}
+/* situação do termo: a escolhida à mão vale; senão sai da minuta (rascunho/gerado) e de Documentos (assinado) */
+function avSituacao(a){
+  if (!a) return null;
+  if (a.termoSit && AV_MANUAIS.indexOf(a.termoSit) >= 0) return a.termoSit;
+  var itens = (a.credito && a.credito.itens) || [];
+  if (itens.length && itens.every(function(i){ return i.pago; })) return 'cumprido';   /* tudo recebido/pago */
+  var d = avMinutaDoAcordo(a); if (!d) return null;
+  if (!d.geradoEm) return 'rascunho';
+  var ass = false; try{ ass = typeof dkMinAssinada === 'function' && dkMinAssinada(d); }catch(e){}
+  return ass ? 'assinado' : 'gerado';
+}
+function avSeloHtml(a){
+  try{ if (typeof mnCarregarSeFalta === 'function') mnCarregarSeFalta(); }catch(e){}
+  var s = avInfoSit(avSituacao(a)); if (!s) return '';
+  return '<div class="av-selo-l"><span class="av-selo" style="--c:' + s[2] + '">' + escapeHtml(s[1]) + '</span></div>';
+}
+
+/* ---------- cadastro a partir do termo ---------- */
+function avDadosDoTermo(){
+  var ac = acE(), h = ac.hon || {}, c = mnCliente();
+  var nossos = acNossos().map(function(x){ return x.nome; }).filter(Boolean).join(' e ');
+  var contra = (ac.contras || []).map(function(x){ return qlTitulo(x.nome); }).filter(Boolean).join(' e ');
+  var sem = h.modo === 'sem', total = sem ? 0 : (acNum(h.valor) || 0), n = Math.max(1, Math.min(60, parseInt(h.parcelas, 10) || 1));
+  return { processo: qlTitulo(ac.autos), partes: contra ? nossos + ' x ' + contra : nossos, ids: [mnS.cid].concat(mnS.outros).filter(function(i){ return !!clienteById(i); }),
+    sem: sem, total: total, n: n, primeira: h.vencimento || '', origem: c && c.pagador === 'murilo' ? 'murilo' : 'proprio', minutaId: mnS.docId };
+}
+/* abre a ficha de acordo (a mesma de sempre) já preenchida com o termo */
+function avPreencherFicha(pre){
+  abrirNovoAcordo();
+  qs('acordoProcessoInput').value = pre.processo || ''; qs('acordoPartesInput').value = pre.partes || '';
+  pickerAbrir('acordo', pre.ids);
+  formStateAcordo.origem = pre.origem; setSegValue('segAcordoOrigem', pre.origem);
+  if (pre.sem){ formStateAcordo.honorarios = 'sem'; setSegValue('segAcordoHonorarios', 'sem'); toggleAcordoHonorariosCampos('sem'); }
+  else {
+    qs('acordoValorTotalInput').value = String(pre.total); qs('acordoValorMeuInput').value = String(pre.total);
+    if (pre.n > 1){
+      parcelasAcordoState = gerarParcelasAuto(pre.total, pre.n, 0, pre.primeira).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false }; });
+      formStateAcordo.pagamento = 'parcelado'; setSegValue('segAcordoPagamento', 'parcelado'); toggleAcordoPagamentoCampos('parcelado'); renderParcelasAcordoEditor();
+    } else { qs('acordoDataInput').value = pre.primeira || ''; }
+    try{ updateAcordoPercentual(); }catch(e){}
+  }
+  window.__minutaParaAcordo = pre.minutaId || '';
+  try{ window.__creditoDoTermo = acrDoTermo(acDadosAtuais()); }catch(e){ window.__creditoDoTermo = null; }   /* o que o cliente recebe/paga: só controle, nunca entra nas somas */
+}
+function avPerguntar(){
+  var ov = qs('overlayMn'); if (!ov) return; mnFecharDlg();
+  var p = avDadosDoTermo(), h = (acE().hon || {});
+  var res = '<b>' + escapeHtml(p.partes || 'Termo de acordo') + '</b>' + (p.processo ? '<br>Processo ' + escapeHtml(p.processo) : '') + '<br>' + (p.sem ? 'Sem honorários neste acordo' : 'Honorários: ' + fmtMoeda(p.total) + (p.n === 1 ? ' em parcela única' : ' em ' + p.n + ' parcelas'));
+  var d = document.createElement('div'); d.id = 'mnDlg'; d.className = 'mn-dlg'; d.setAttribute('data-fp-livre', '1');
+  d.innerHTML = '<div class="mn-dim" data-mna="cad-cancelar"></div><div class="mn-dlgbox" role="dialog" aria-modal="true"><h3>Cadastrar este acordo na aba Termos de Acordo?</h3>' +
+    '<div class="mn-res">' + res + '</div>' +
+    '<div class="mn-dlg-b"><button type="button" class="btn btn-primary" data-mna="av-cad-gerar">Cadastrar e gerar PDF</button><button type="button" class="btn btn-ghost" data-mna="so-gerar">Só gerar o PDF (cadastro depois)</button><button type="button" class="btn-text" data-mna="cad-cancelar">Cancelar</button></div>' +
+    '<div class="saldo-data" style="margin-top:6px">' + infoHtml('“Cadastrar” abre a ficha de honorários do acordo já preenchida. O que o cliente recebe ou paga no acordo fica separado dos seus honorários e não entra nos totais de Finanças.', 'Cadastrar o acordo') + '</div></div>';
+  ov.appendChild(d);
+}
+function avCadastrar(gerarDepois){
+  var c = mnCliente(); if (!c || mnS.modelo !== 'acordo') return;
+  mnS.erro = '';
+  mnSalvar(false).then(function(){
+    var ov = qs('overlayMn'), form = qs('overlayAcordo'); if (!ov || !form) return;
+    ov.classList.remove('show');
+    avPreencherFicha(avDadosDoTermo());
+    var obs = new MutationObserver(function(){
+      if (form.classList.contains('show')) return; obs.disconnect();
+      var tent = 0;   /* a ficha gravou? (o registro chega de volta do servidor em instantes) */
+      (function espera(){
+        var a = avAcordoDaMinuta(mnS.docId, mnS.ctx.acordoId);
+        if (!a && tent++ < 12) return setTimeout(espera, 300);
+        ov.classList.add('show'); mnS.erro = '';
+        if (a){ mnS.ctx.acordoId = a.id; mnSalvar(false).catch(function(){}); }
+        else if (gerarDepois) mnS.erro = 'O acordo não foi cadastrado, então o PDF não foi gerado. Toque em Gerar PDF para tentar de novo.';
+        mnDesenhar(); if (a && gerarDepois) mnGerar();
+      })();
+    });
+    obs.observe(form, { attributes: true, attributeFilter: ['class'] });
+  }).catch(function(e){ mnS.erro = 'Não consegui guardar o termo antes de abrir o cadastro: ' + (e && e.message ? e.message : e); mnDesenhar(); });
+}
+/* depois que a minuta é guardada: se ela nasceu de um acordo do cartão, o acordo passa a apontar para ela */
+function avAposSalvar(doc){
+  if (!doc || doc.modelo !== 'acordo' || !doc.acordoId) return;
+  var a = avAcordoDaMinuta(doc.id, doc.acordoId); if (!a) return;
+  var patch = {};
+  if (a.minutaId !== doc.id) patch.minutaId = doc.id;
+  if (!a.credito && typeof mnS !== 'undefined' && mnS.docId === doc.id){ try{ var cr = acrDoFicha(doc.f && doc.f.ac); if (cr) patch.credito = cr; }catch(e){} }   /* o termo fechado traz o cronograma do cliente */
+  if (Object.keys(patch).length){ try{ persistPatchAcordo(a, patch); }catch(e){} }
+}
+/* bloco que aparece com o PDF pronto */
+function avResultadoHtml(){
+  if (mnS.modelo !== 'acordo') return '';
+  var a = avAcordoDaMinuta(mnS.docId, mnS.ctx.acordoId);
+  return '<div class="f-sec"><div class="f-sec-t">Controle do acordo</div>' + (a
+    ? '<div class="esq-card"><div><b>Cadastrado na aba Termos de Acordo</b><small>' + escapeHtml(a.partes || '') + ' · processo ' + escapeHtml(a.numeroProcesso || '') + '</small></div></div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-mna="av-abrir" data-v="' + escapeHtml(a.id) + '">Abrir o acordo</button></div>'
+    : '<div class="saldo-data">Este acordo ainda não está na aba Termos de Acordo.</div><div class="pb-acts"><button type="button" class="btn btn-ghost pb-b" data-mna="av-cad-depois">Cadastrar este acordo na aba Termos de Acordo</button></div>') + '</div>';
+}
+function avClique(a, v){
+  if (a === 'av-cad-gerar'){ mnFecharDlg(); avCadastrar(true); }
+  else if (a === 'av-cad-depois') avCadastrar(false);
+  else if (a === 'av-abrir'){ qs('overlayMn').classList.remove('show'); try{ if (activeTab !== 'acordos' && typeof setActiveTab === 'function') setActiveTab('acordos'); }catch(e){} try{ expandedAcordoIds.add(v); renderAcordos(); }catch(e){} }
+}
+
+/* ---------- termo a partir do cartão do acordo ---------- */
+function avGerarTermo(acordoId){
+  var a = acordos.filter(function(x){ return x.id === acordoId; })[0]; if (!a) return;
+  var go = function(){
+    var d = avMinutaDoAcordo(a);
+    if (d){ mnNova({ doc: d }); return; }
+    var ids = (a.clienteIds || []).filter(function(i){ return !!clienteById(i); });
+    mnNova({ modelo: 'acordo', acordoId: a.id, cid: ids[0] || '', processo: a.numeroProcesso || '' });
+    mnS.modelo = 'acordo'; mnS.ctx.acordoId = a.id; mnS.outros = ids.slice(1, 4);
+    var ac = acE(), ps = Array.isArray(a.parcelas) ? a.parcelas : [];
+    if (a.semHonorarios) ac.hon = { modo: 'sem', valor: '', parcelas: '1', vencimento: '' };
+    else ac.hon = { modo: 'adicionais', valor: mnDinheiroTxt(a.valorTotalHonorarios), parcelas: String(ps.length || 1), vencimento: (ps[0] && ps[0].data) || a.data || '' };
+    mnDesenhar();
+  };
+  try{ if (typeof mnCarregarDocs === 'function' && !mnT.ok) return mnCarregarDocs().then(go); }catch(e){}
+  go();
+}
+function avMudarSituacao(acordoId, sit){
+  var a = acordos.filter(function(x){ return x.id === acordoId; })[0]; if (!a) return;
+  var patch = { termoSit: AV_MANUAIS.indexOf(sit) >= 0 ? sit : null, termoSitEm: AV_MANUAIS.indexOf(sit) >= 0 ? todayISO() : null };
+  if (sit !== 'descumprido') patch.descumprimento = null;
+  return persistPatchAcordo(a, patch);
+}
+/* linha do detalhe do cartão */
+function avDetalheHtml(a){
+  try{ if (typeof mnPode === 'function' && !mnPode()) return ''; }catch(e){ return ''; }
+  var d = avMinutaDoAcordo(a), s = avSituacao(a);
+  var opc = '<option value="">' + (d ? 'Automática (do termo)' : 'Sem situação') + '</option>' + AV_MANUAIS.map(function(k){ return '<option value="' + k + '"' + (a.termoSit === k ? ' selected' : '') + '>' + escapeHtml(avInfoSit(k)[1]) + '</option>'; }).join('');
+  return '<div class="av-termo"><div class="av-termo-t">Termo de acordo</div>' +
+    '<div class="av-termo-b"><button type="button" class="btn-text" data-av-termo="' + escapeHtml(a.id) + '">' + (d ? 'Abrir o termo' : 'Gerar termo de acordo') + '</button>' +
+    '<label class="av-sit">Situação <select class="filter-select" data-av-sit="' + escapeHtml(a.id) + '">' + opc + '</select></label></div>' + avDivHtml(a) + '</div>';
+}
+
+/* ---------- divergência: o termo gerado diz uma coisa e o cadastro outra ---------- */
+function avDivergencia(a){
+  var d = avMinutaDoAcordo(a); if (!d || !d.geradoEm || !d.f || !d.f.ac) return null;
+  var ac = d.f.ac, h = ac.hon || {}, sem = h.modo === 'sem', dif = [];
+  if (sem !== !!a.semHonorarios) dif.push({ campo: 'hon', txt: 'Honorários: o termo ' + (sem ? 'não tem honorários' : 'tem ' + fmtMoeda(acNum(h.valor) || 0)) + ', o cadastro ' + (a.semHonorarios ? 'não tem' : 'tem ' + fmtMoeda(a.valorTotalHonorarios || 0)) });
+  else if (!sem){ var tv = acNum(h.valor) || 0; if (Math.abs(tv - (Number(a.valorTotalHonorarios) || 0)) > 0.005) dif.push({ campo: 'hon', txt: 'Honorários: o termo diz ' + fmtMoeda(tv) + ', o cadastro ' + fmtMoeda(a.valorTotalHonorarios || 0) }); }
+  var cr = null; try{ cr = acrDoFicha(ac); }catch(e){}
+  if (cr && a.credito && cr.total !== a.credito.total) dif.push({ campo: 'cred', txt: 'Valor do acordo: o termo diz ' + acrBrl(cr.total) + ', o cadastro ' + acrBrl(a.credito.total) });
+  return dif.length ? dif : null;
+}
+function avDivergentes(){ return (typeof acordos === 'undefined' ? [] : acordos).filter(function(a){ return !a.arquivado && avDivergencia(a); }); }
+function avDivHtml(a){
+  var dv = avDivergencia(a); if (!dv) return '';
+  return '<div class="av-div"><b>O termo e o cadastro estão diferentes</b><ul>' + dv.map(function(x){ return '<li>' + escapeHtml(x.txt) + '</li>'; }).join('') + '</ul>' +
+    '<div class="av-desc-b"><button type="button" class="btn btn-ghost" data-av-div="atualizar" data-id="' + escapeHtml(a.id) + '">Atualizar o cadastro com o termo</button><button type="button" class="btn btn-ghost" data-av-div="usar" data-id="' + escapeHtml(a.id) + '">Usar os do cadastro no termo</button></div></div>';
+}
+/* o cadastro passa a seguir o termo. Honorários já recebidos e itens do cliente já pagos nunca são sobrescritos. */
+function avAtualizarCadastro(id){
+  var a = acordos.filter(function(x){ return x.id === id; })[0], d = a && avMinutaDoAcordo(a), dv = a && avDivergencia(a); if (!a || !d || !dv) return;
+  var ac = d.f.ac, h = ac.hon || {}, patch = {}, avisos = [];
+  var recebido = (a.parcelas || []).some(function(p){ return p.pago; }) || a.status === 'recebido' || (a.parciais || []).length > 0;
+  dv.forEach(function(x){
+    if (x.campo === 'hon'){
+      if (recebido){ avisos.push('Os honorários já têm valor recebido: ajuste o cadastro à mão.'); return; }
+      if (h.modo === 'sem'){ Object.assign(patch, { semHonorarios: true, valorTotalHonorarios: 0, valorMeuHonorario: 0, status: null, data: null, dataRecebimento: null, parcelas: null }); return; }
+      var tv = acNum(h.valor) || 0, igual = a.semHonorarios || Number(a.valorMeuHonorario) === Number(a.valorTotalHonorarios), meu = igual ? tv : a.valorMeuHonorario, ps = Array.isArray(a.parcelas) ? a.parcelas : [];
+      Object.assign(patch, { semHonorarios: false, valorTotalHonorarios: tv, valorMeuHonorario: meu });
+      if (a.semHonorarios) patch.status = 'pendente';
+      var prim = h.vencimento || (ps[0] && ps[0].data) || a.data || '';
+      if (ps.length && meu !== a.valorMeuHonorario) patch.parcelas = gerarParcelasAuto(meu, parseInt(h.parcelas, 10) || ps.length, 0, prim).map(function(l, i){ return { numero: i + 1, valor: l.valor, data: l.data, pago: false, dataRecebimento: null }; });
+      else if (!ps.length && prim) patch.data = prim;
+      if (patch.parcelas) Object.assign(patch, acordoDerivado(Object.assign({}, a, patch)));
+    } else if (x.campo === 'cred'){
+      if ((a.credito.itens || []).some(function(i){ return i.pago; })){ avisos.push('Há itens do cliente já pagos: o cronograma não foi trocado.'); return; }
+      patch.credito = acrDoFicha(ac);
+    }
+  });
+  if (avisos.length) toast(avisos.join(' '));
+  if (Object.keys(patch).length){ try{ var p = persistPatchAcordo(a, patch); if (p && p.then) p.then(function(){ toast('Cadastro atualizado com o termo.'); }); }catch(e){} }
+}
+/* o termo passa a usar os honorários do cadastro (não gera o PDF: o advogado confere e gera de novo) */
+function avUsarDoCadastro(id){
+  var a = acordos.filter(function(x){ return x.id === id; })[0], d = a && avMinutaDoAcordo(a); if (!a || !d) return;
+  mnNova({ doc: d });
+  var ac = acE(), ps = Array.isArray(a.parcelas) ? a.parcelas : [];
+  ac.hon = a.semHonorarios ? { modo: 'sem', valor: '', parcelas: '1', vencimento: '' } : Object.assign({}, ac.hon, { valor: mnDinheiroTxt(a.valorTotalHonorarios), parcelas: String(ps.length || 1), vencimento: (ps[0] && ps[0].data) || a.data || (ac.hon && ac.hon.vencimento) || '' });
+  mnS.acAberta = 'honorarios'; mnDesenhar(); toast('O termo passou a usar os honorários do cadastro. Confira e gere o PDF de novo.');
+}
+function avLigarCartao(listEl){
+  Array.prototype.forEach.call(listEl.querySelectorAll('[data-av-termo]'), function(el){ el.addEventListener('click', function(ev){ ev.stopPropagation(); avGerarTermo(el.getAttribute('data-av-termo')); }); });
+  Array.prototype.forEach.call(listEl.querySelectorAll('[data-av-div]'), function(el){ el.addEventListener('click', function(ev){ ev.stopPropagation(); var id = el.getAttribute('data-id'); if (el.getAttribute('data-av-div') === 'atualizar') avAtualizarCadastro(id); else avUsarDoCadastro(id); }); });
+  Array.prototype.forEach.call(listEl.querySelectorAll('[data-av-sit]'), function(el){
+    el.addEventListener('click', function(ev){ ev.stopPropagation(); });
+    el.addEventListener('change', function(ev){ ev.stopPropagation(); avMudarSituacao(el.getAttribute('data-av-sit'), el.value); });
+  });
+}
+(function(){
+  if (typeof document === 'undefined') return;
+  var st = document.createElement('style');
+  st.textContent = '.av-selo-l{margin-top:4px}.av-selo-i{display:inline}.av-selo{display:inline-block;font-size:var(--t1,11px);font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:999px;padding:2px 9px;line-height:1.5}' +
+    '.av-termo{border-top:1px solid var(--line,#e3e6ee);margin-top:8px;padding-top:8px}.av-termo-t{font-weight:700;font-size:var(--t2)}.av-termo-b{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:4px}.av-sit{display:flex;align-items:center;gap:6px;font-size:var(--t2)}.av-sit select{width:auto;max-width:210px}';
+  document.head.appendChild(st);
+})();
+
+/* CRÉDITO DO CLIENTE NO ACORDO (Fase 3b). O termo de acordo diz o que o devedor paga (ou entrega) ao credor; isso é dinheiro DO CLIENTE,
+   não receita do escritório. Fica no acordo cadastrado em `credito` e é só controle: nunca entra em computeStatsAcordos, listarUnidades,
+   Entradas, Finanças nem nos avisos de honorários (esses leem só valorMeuHonorario/parcelas).
+   credito = { sentido: 'receber'|'pagar', total: centavos, itens: [{ id, k, rotulo, valor: centavos, data, pago, pagoEm }], geradoEm }
+   Dinheiro em CENTAVOS inteiros (regra do app para valores novos). */
+function acrAddMeses(s, k){
+  var p = String(s).split('-').map(Number), y = p[0], m = p[1], d = p[2], t = (m - 1) + k, yy = y + Math.floor(t / 12), mm = ((t % 12) + 12) % 12;
+  var ult = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+  return yy + '-' + ('0' + (mm + 1)).slice(-2) + '-' + ('0' + Math.min(d, ult)).slice(-2);
+}
+var ACR_MEIO = { pix: 'Pix', penhora: 'penhora', deposito: 'depósito judicial' };
+/* d = dados do termo (acDados); devolve o crédito, ou null se o plano ainda não está fechado */
+function acrDoTermo(d){
+  if (!d || !(d.blocos || []).length) return null;
+  var pl = null; try{ pl = acPlano(d); }catch(e){ return null; }
+  if (!pl || pl.dif !== 0 || !pl.total) return null;
+  var itens = [], n = 0;
+  var put = function(k, rotulo, valor, data){ if (valor > 0) itens.push({ id: 'i' + (++n), k: k, rotulo: rotulo, valor: valor, data: data || '', pago: false, pagoEm: '' }); };
+  pl.itens.forEach(function(it){
+    var b = it.b;
+    if (it.tipo === 'entrada') put('entrada', 'Entrada (' + (ACR_MEIO[b.meio] || 'Pix') + ')', it.v, b.data);
+    else if (it.tipo === 'unica') put('unica', 'Parcela única', it.v, b.data);
+    else if (it.tipo === 'parcelas'){
+      var q = it.valores.length, rot = b.rotulo || 'Parcela';
+      it.valores.forEach(function(v, i){ put('parcela', rot + ' ' + (i + 1) + '/' + q, v, b.primeiroVencimento ? acrAddMeses(b.primeiroVencimento, i * (b.intervalo || 1)) : ''); });
+    } else if (it.tipo === 'dacao') put('dacao', 'Entrega de ' + (b.bem || 'bem'), it.v, b.dataEntrega);
+    else if (it.tipo === 'compra') put('compra', 'Compra e venda com compensação' + (b.bem ? ' (' + b.bem + ')' : ''), it.abate, b.repasseData);
+  });
+  if (!itens.length) return null;
+  return { sentido: d.nossoLado === 'devedor' ? 'pagar' : 'receber', total: pl.total, itens: itens, geradoEm: new Date().toISOString() };
+}
+/* o mesmo, a partir da ficha guardada na minuta (sem precisar da tela aberta) */
+function acrDoFicha(ac){
+  if (!ac) return null;
+  return acrDoTermo({ total: acNum(ac.total), blocos: (ac.blocos || []).map(acBlocoDados), ajustarCentavos: !!ac.ajustar, nossoLado: ac.lado === 'devedor' ? 'devedor' : 'credor' });
+}
+/* o que já foi pago, o que falta e a próxima data (tudo em centavos) */
+function acrResumo(c){
+  var itens = (c && c.itens) || [], pagos = itens.filter(function(i){ return i.pago; }), abertos = itens.filter(function(i){ return !i.pago; });
+  var soma = function(l){ return l.reduce(function(t, i){ return t + (Number(i.valor) || 0); }, 0); };
+  var hoje = typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10);
+  var datados = abertos.filter(function(i){ return i.data; }).sort(function(a, b){ return a.data < b.data ? -1 : 1; });
+  return { n: itens.length, pagos: pagos.length, pago: soma(pagos), falta: soma(abertos), total: soma(itens), proximo: datados[0] || null, atrasados: datados.filter(function(i){ return i.data < hoje; }).length };
+}
+function acrBrl(cents){ return fmtMoeda((Number(cents) || 0) / 100); }
+
+/* ---------- cartão do acordo: dois blocos de cores distintas ---------- */
+var ACR_INFO_HON = 'Os honorários são do escritório: entram em Finanças e nos totais desta aba.';
+var ACR_INFO_CRED = 'O que o cliente recebe ou paga no acordo é dele, não do escritório: serve só para acompanhar e cobrar, e não entra em Finanças nem nos totais desta aba.';
+function acrHonorariosHtml(a, inner){
+  return '<div class="av-bloco av-hon"><div class="av-bt">Seus honorários ' + (typeof infoHtml === 'function' ? infoHtml(ACR_INFO_HON, 'Seus honorários') : '') + '</div>' + inner + '</div>';
+}
+function acrCreditoHtml(a){
+  var c = a.credito; if (!c || !(c.itens || []).length) return '';
+  var r = acrResumo(c), pct = r.total ? Math.round(r.pago / r.total * 100) : 0, rec = c.sentido !== 'pagar';
+  var linhas = c.itens.map(function(i){
+    var atras = !i.pago && i.data && typeof todayISO === 'function' && i.data < todayISO();
+    return '<div class="av-it' + (i.pago ? ' ok' : '') + (atras ? ' atr' : '') + '"><div class="av-it-t"><b>' + escapeHtml(i.rotulo) + '</b><small>' + (i.data ? (atras ? 'venceu em ' : 'vence em ') + fmtData(i.data) : 'sem data') + (i.pago && i.pagoEm ? ' · pago em ' + fmtData(i.pagoEm) : '') + '</small></div>' +
+      '<div class="av-it-v">' + acrBrl(i.valor) + '</div><button type="button" class="btn-text av-it-b" data-av-pg="' + escapeHtml(a.id) + '" data-i="' + escapeHtml(i.id) + '">' + (i.pago ? 'Desfazer' : (rec ? 'Recebido' : 'Pago')) + '</button></div>';
+  }).join('');
+  return '<div class="av-bloco av-cred"><div class="av-bt">Crédito do cliente ' + (typeof infoHtml === 'function' ? infoHtml(ACR_INFO_CRED, 'Crédito do cliente') : '') + '</div>' +
+    '<div class="av-cr-top"><span>' + (rec ? 'A receber pelo cliente' : 'A pagar pelo cliente') + '</span><b>' + acrBrl(r.total) + '</b></div>' +
+    '<div class="kc-barra"><i style="width:' + pct + '%"></i></div><div class="kc-sub">' + r.pagos + ' de ' + r.n + (r.n === 1 ? ' item' : ' itens') + (rec ? ' recebidos' : ' pagos') + ' · falta ' + acrBrl(r.falta) + (r.atrasados ? ' · ' + r.atrasados + (r.atrasados === 1 ? ' atrasado' : ' atrasados') : '') + '</div>' +
+    '<div class="av-its">' + linhas + '</div>' + acrDescHtml(a, r) + '</div>';
+}
+/* descumprimento: mostra o saldo e a multa do próprio termo antes de registrar */
+function acrMultaPct(a){
+  var d = typeof avMinutaDoAcordo === 'function' ? avMinutaDoAcordo(a) : null, cl = d && d.f && d.f.ac && d.f.ac.cl;
+  return cl && cl.multa !== false ? (acNum(cl.multaPct) || 0) : 0;
+}
+function acrDescHtml(a, r){
+  if (a.termoSit === 'descumprido'){
+    var x = a.descumprimento || {};
+    return '<div class="av-desc"><b>Descumprimento registrado' + (x.em ? ' em ' + fmtData(x.em) : '') + '</b><div>Saldo ' + acrBrl(x.saldo) + (x.multa ? ' + multa de ' + String(x.multaPct).replace('.', ',') + '% (' + acrBrl(x.multa) + ')' : '') + ' = <b>' + acrBrl((x.saldo || 0) + (x.multa || 0)) + '</b> <span class="saldo-data">sem correção nem juros</span></div></div>';
+  }
+  if (!r.falta || a.termoSit === 'cumprido') return '';
+  if (window.__acrDesc !== a.id) return '<div class="av-desc-b"><button type="button" class="btn-text" data-av-desc="abrir" data-id="' + escapeHtml(a.id) + '">Registrar descumprimento</button></div>';
+  var pct = acrMultaPct(a), multa = Math.round(r.falta * pct / 100);
+  return '<div class="av-desc"><b>Registrar descumprimento</b><div>Saldo que falta: <b>' + acrBrl(r.falta) + '</b></div>' + (pct ? '<div>Multa do termo (' + String(pct).replace('.', ',') + '%): <b>' + acrBrl(multa) + '</b></div><div>Total ≈ <b>' + acrBrl(r.falta + multa) + '</b> <span class="saldo-data">sem correção nem juros</span></div>' : '<div class="saldo-data">Este termo não tem multa.</div>') +
+    '<div class="av-desc-b"><button type="button" class="btn-danger-text" data-av-desc="confirmar" data-id="' + escapeHtml(a.id) + '">Registrar</button><button type="button" class="btn-text" data-av-desc="cancelar" data-id="' + escapeHtml(a.id) + '">Cancelar</button></div></div>';
+}
+function acrDescumprir(acordoId){
+  var a = acordos.filter(function(x){ return x.id === acordoId; })[0]; if (!a || !a.credito) return;
+  var r = acrResumo(a.credito), pct = acrMultaPct(a);
+  return persistPatchAcordo(a, { termoSit: 'descumprido', termoSitEm: todayISO(), descumprimento: { em: todayISO(), saldo: r.falta, multaPct: pct, multa: Math.round(r.falta * pct / 100) } });
+}
+function acrMarcarPago(acordoId, itemId){
+  var a = acordos.filter(function(x){ return x.id === acordoId; })[0]; if (!a || !a.credito) return;
+  var c = JSON.parse(JSON.stringify(a.credito));
+  c.itens.forEach(function(i){ if (i.id === itemId){ i.pago = !i.pago; i.pagoEm = i.pago ? todayISO() : ''; } });
+  return persistPatchAcordo(a, { credito: c });
+}
+function acrLigarCartao(listEl){
+  Array.prototype.forEach.call(listEl.querySelectorAll('[data-av-pg]'), function(el){ el.addEventListener('click', function(ev){ ev.stopPropagation(); acrMarcarPago(el.getAttribute('data-av-pg'), el.getAttribute('data-i')); }); });
+  Array.prototype.forEach.call(listEl.querySelectorAll('[data-av-desc]'), function(el){
+    el.addEventListener('click', function(ev){
+      ev.stopPropagation(); var k = el.getAttribute('data-av-desc'), id = el.getAttribute('data-id');
+      if (k === 'confirmar'){ window.__acrDesc = ''; acrDescumprir(id); return; }
+      window.__acrDesc = k === 'abrir' ? id : ''; renderAcordos();
+    });
+  });
+}
+
+/* ---------- Central de atenção e Resumo ---------- */
+function acrLista(){ return (typeof acordos === 'undefined' ? [] : acordos).filter(function(a){ return !a.arquivado && a.credito && (a.credito.itens || []).length; }); }
+function acrAtencao(){
+  var hoje = todayISO(), lim = somarDias(hoje, 3), atras = 0, breve = 0, n = 0, div = 0;
+  acrLista().forEach(function(a){
+    if (a.termoSit === 'cumprido' || a.termoSit === 'descumprido') return;
+    var ab = a.credito.itens.filter(function(i){ return !i.pago && i.data; }), at = ab.filter(function(i){ return i.data < hoje; }).length, br = ab.filter(function(i){ return i.data >= hoje && i.data <= lim; }).length;
+    if (at || br) n++; atras += at; breve += br;
+  });
+  try{ if (typeof avDivergentes === 'function') div = avDivergentes().length; }catch(e){}
+  return (atras || breve || div) ? [{ atras: atras, breve: breve, n: n, div: div }] : [];
+}
+function acrCentralChip(x){
+  var p = []; if (x.atras) p.push(x.atras + (x.atras === 1 ? ' item do crédito do cliente atrasado' : ' itens do crédito do cliente atrasados')); if (x.breve) p.push(x.breve + (x.breve === 1 ? ' vence em até 3 dias' : ' vencem em até 3 dias')); if (x.div) p.push(x.div + (x.div === 1 ? ' termo diferente do cadastro' : ' termos diferentes do cadastro'));
+  return '<div class="stall-chip" data-acr-central="1">' + upData(todayISO(), x.atras ? 'up-d-atraso' : '') + '<div class="up-top"><span>Acordos dos clientes <span class="est ' + (x.atras ? 'est-atraso' : 'est-breve') + '">Acordos</span></span></div><div class="up-when">' + escapeHtml(p.join(' · ')) + ' · toque para ver</div></div>';
+}
+function acrResumoCardHtml(){
+  var l = acrLista(); if (!l.length || typeof mdCard !== 'function') return '';
+  var hoje = todayISO(), rec = 0, pago = 0, falta = 0, atras = 0, prox = [];
+  l.forEach(function(a){
+    var r = acrResumo(a.credito), sinal = a.credito.sentido === 'pagar' ? -1 : 1; if (sinal < 0) return;
+    rec += r.total; pago += r.pago; falta += r.falta;
+    a.credito.itens.forEach(function(i){ if (!i.pago && i.data){ if (i.data < hoje) atras++; prox.push({ a: a, i: i }); } });
+  });
+  prox.sort(function(x, y){ return x.i.data < y.i.data ? -1 : 1; });
+  var linhas = prox.slice(0, 4).map(function(x){ return '<div class="av-rs-l"><span><b>' + escapeHtml(x.a.partes || 'Sem nome') + '</b><small>' + escapeHtml(x.i.rotulo) + ' · ' + (x.i.data < hoje ? 'venceu em ' : 'vence em ') + fmtData(x.i.data) + '</small></span><b>' + acrBrl(x.i.valor) + '</b></div>'; }).join('');
+  return mdCard('Acompanhamento dos acordos dos clientes', '<div class="av-rs-t"><div><small>A receber pelos clientes</small><b>' + acrBrl(falta) + '</b></div><div><small>Já recebido</small><b>' + acrBrl(pago) + '</b></div><div><small>Atrasados</small><b' + (atras ? ' class="neg"' : '') + '>' + atras + '</b></div></div>' + (linhas ? '<div class="av-rs-ls">' + linhas + '</div>' : ''), null, 'O que cada cliente recebe nos acordos. É dinheiro do cliente, não do escritório: não entra nos totais de honorários.');
+}
+if (typeof document !== 'undefined') document.addEventListener('click', function(ev){ var b = ev.target.closest ? ev.target.closest('[data-acr-central]') : null; if (b){ ev.preventDefault(); try{ setActiveTab('acordos'); }catch(e){} } });
+(function(){
+  if (typeof document === 'undefined') return;
+  var st = document.createElement('style');
+  st.textContent = '.av-bloco{border-radius:12px;padding:10px 12px;margin-top:10px}.av-bt{font-weight:800;font-size:var(--t2);display:flex;align-items:center;gap:6px;margin-bottom:4px}' +
+    '.av-hon{background:rgba(183,121,30,.08);border:1.5px solid rgba(183,121,30,.5)}.av-hon .av-bt{color:#B7791E}' +
+    '.av-cred{background:rgba(42,120,214,.07);border:1.5px dashed rgba(42,120,214,.65)}.av-cred .av-bt{color:#2A78D6}' +
+    '.av-cr-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:var(--t2)}.av-cr-top b{font-size:var(--t4,17px)}' +
+    '.av-cred .kc-barra i{background:#2A78D6}.av-its{margin-top:6px}.av-it{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(42,120,214,.18)}.av-it-t{flex:1;min-width:0;display:flex;flex-direction:column}.av-it-t small{color:var(--muted,#6b7385);font-size:var(--t1)}' +
+    '.av-desc,.av-div{background:#fff7e6;border:1px solid #f0d9a8;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:var(--t2);color:#6b4500}.av-desc-b{margin-top:4px;display:flex;gap:8px;flex-wrap:wrap}.av-div ul{margin:4px 0 6px 18px;padding:0}' +
+    '.av-rs-t{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}.av-rs-t small{display:block;color:var(--muted,#6b7385);font-size:var(--t1)}.av-rs-t b{font-size:var(--t4,17px);font-variant-numeric:tabular-nums}.av-rs-t b.neg{color:#D93B3B}' +
+    '.av-rs-ls{margin-top:8px}.av-rs-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line,#e3e6ee);font-size:var(--t2)}.av-rs-l span{min-width:0;display:flex;flex-direction:column}.av-rs-l small{color:var(--muted,#6b7385);font-size:var(--t1)}' +
+    '.av-it-v{font-weight:700;white-space:nowrap}.av-it.ok .av-it-t b,.av-it.ok .av-it-v{opacity:.55;text-decoration:line-through}.av-it.atr .av-it-t small{color:#D93B3B;font-weight:700}.av-it-b{flex-shrink:0}';
+  document.head.appendChild(st);
+})();
+
 /* Aba MINUTAS (menu lateral): as minutas geradas ou guardadas como rascunho, com busca e filtro por modelo, e o atalho "Nova minuta" (para cliente cadastrado ou novo).
    Cada cartão abre a FICHA DA MINUTA (cliente/minutas.js) com tudo como estava, para ajustar e gerar o PDF de novo. As mesmas minutas aparecem na seção "Minutas" do perfil do
    cliente e da ficha do processo, e o atalho "Gerar minuta" de todos esses lugares (e da ficha do atendimento) leva para cá: mnNova(contexto).
@@ -36577,7 +36951,7 @@ function mnCarregarDocs(){
   if (mnT.carregando || !mnPode()) return Promise.resolve();
   mnT.carregando = true;
   return pbApi('/api/db/minutas').then(function(r){ mnT.docs = (r.docs || []).map(function(d){ return Object.assign({ id: d.id }, d.data || {}); }); mnT.erro = ''; })
-    .catch(function(e){ mnT.erro = e.message; }).then(function(){ mnT.carregando = false; mnT.ok = true; mnTabAtualizar(); mnRefazerSecoes(); try{ renderPainelAtencao(); }catch(e){} });
+    .catch(function(e){ mnT.erro = e.message; }).then(function(){ mnT.carregando = false; mnT.ok = true; mnTabAtualizar(); mnRefazerSecoes(); try{ renderPainelAtencao(); }catch(e){} try{ if (activeTab === 'acordos') renderAcordos(); }catch(e){} });
 }
 function mnCarregarSeFalta(){ if (!mnT.ok && !mnT.carregando) mnCarregarDocs(); }
 /* chamada pela ficha quando guarda uma minuta */
@@ -37062,7 +37436,7 @@ function dkAcao(b){
    Nas listas de minutas aparece a situação; na Central de atenção, procuração/contrato gerados há 7 dias ou mais e ainda sem cópia assinada. */
 var dkT = { itens: null, em: 0, carregando: null };
 var DK_CAT_MODELO = { procuracao: 'procuracao', vistas: 'procuracao', substabelecimento: 'procuracao', contrato: 'contrato', declaracao: 'pessoais', residencia: 'pessoais' };
-var DK_ASSINA = { procuracao: 1, vistas: 1, declaracao: 1, contrato: 1, substabelecimento: 1, residencia: 1 };
+var DK_ASSINA = { procuracao: 1, vistas: 1, declaracao: 1, contrato: 1, substabelecimento: 1, residencia: 1, acordo: 1 };
 function dkCatDoModelo(m){ return DK_CAT_MODELO[m] || 'outros'; }
 function dkRefazMinutas(){
   try{ renderPainelAtencao(); }catch(e){}
