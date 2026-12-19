@@ -287,6 +287,18 @@ check(await page.evaluate(() => { const b = document.querySelector('#nfWrap .md-
   await page.click('#nfWrap [data-nfa="avconf"]'); await page.waitForTimeout(300);
   check(/CPF tem 11 números|CNPJ, 14/.test(await tx('#nfv_msg')), 'Avulsa: documento incompleto é recusado antes de emitir');
   await page.fill('#nfv_doc', '11444777000161'); await page.dispatchEvent('#nfv_doc', 'input');
+  // rascunho: guardar a nota avulsa preenchida sem emitir, sair, voltar e continuar de onde parou
+  await page.click('#nfWrap [data-nfa="avrasc"]'); await page.waitForTimeout(500);
+  check(await vis('#nfWrap [data-nfa="avrasc"]') && await page.inputValue('#nfv_val') === '350,00', 'Rascunho: "Salvar rascunho" guarda e a ficha continua preenchida');
+  await page.click('#nfWrap [data-nfa="voltar"]'); await page.waitForTimeout(400);
+  { const t0 = await tx('#nfWrap'); check(/Rascunho/.test(t0) && /350,00/.test(t0) && /Escritório de Teste Ltda/.test(t0) && await vis('#nfWrap [data-nfa="abrir"]') && await vis('#nfWrap [data-nfa="avrascapagar"]'), 'Rascunho: aparece em Arquivadas › Avulsas com o tomador, o valor, "Rascunho", Continuar e Apagar'); }
+  await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200);
+  { const m1 = await tx('#nfWrap'); check(/Avulsas \(1\)/.test(m1), 'Rascunho: entra em Avulsas (1)'); }
+  await page.click('#nfWrap [data-nfa="filtro"]'); await page.waitForTimeout(200);
+  await fecha(); await page.reload(); await page.waitForTimeout(3800); await abreNotas(); await arq('av');
+  await page.click('#nfWrap [data-nfa="abrir"]'); await page.waitForTimeout(500);
+  check(await page.inputValue('#nfv_nome') === 'Escritório de Teste Ltda' && await page.inputValue('#nfv_doc') === '11.444.777/0001-61' && /^350(,00)?$/.test(await page.inputValue('#nfv_val')) && await page.inputValue('#nfv_desc') === 'Consulta jurídica', 'Rascunho: depois de recarregar a página, Continuar traz tudo de volta (tomador, CNPJ, valor e descrição)');
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Rascunho: a ficha cabe em 390 px');
   await page.click('#nfWrap [data-nfa="avconf"]'); await page.waitForTimeout(500);
   check(/conferir e emitir/i.test(await tx('#nfWrap')) && /Consulta jurídica/.test(await tx('#nfWrap')) && /350,00/.test(await tx('#nfWrap')), 'Avulsa: conferência mostra serviço e valor');
   await page.fill('#nfx_sen', 'senha-falsa'); await page.click('#nfWrap [data-nfa="emitirok"]'); await page.waitForTimeout(2500);

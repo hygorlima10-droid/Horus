@@ -2,7 +2,7 @@
 
 Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de linhas (`sed -n 'A,Bp'`). Procurar um nome: `npm run achar -- termo`.
 
-- **Núcleo:** `cliente/index.fonte.html` (43614 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
+- **Núcleo:** `cliente/index.fonte.html` (43649 linhas): telas e lógica que não são módulo. Os módulos `cliente/*.js` entram nele por `python3 cliente/montar.py` (entre `/*XX-INICIO*/` e `/*XX-FIM*/`): **edite o módulo, nunca a cópia dentro do núcleo**.
 - **Gerado, nunca ler nem editar:** `public/index.html` (minificado, uma linha).
 
 ## Módulos do cliente (`cliente/*.js`)
@@ -63,7 +63,7 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | modulo-financeiro.js | 488 | mf | FINANCEIRO E CONSTRUÇÃO — Fase 2, etapa 2.4 (só o proprietário enxerga estas telas) |
 | modulo-juridico.js | 229 | mj | RESUMO DOS MÓDULOS JURÍDICOS — Fase 2, etapa 2.3 |
 | modulo.js | 429 | md | PEÇA PADRÃO DO MÓDULO — Fase 2, etapa 2.2 |
-| notas-fiscais.js | 1329 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. O proprietário e cada advogado com a caixa "Notas fiscais" (notas.emi |
+| notas-fiscais.js | 1364 | nf | NOTAS FISCAIS (NFS-e Nacional) — Fase 1. O proprietário e cada advogado com a caixa "Notas fiscais" (notas.emi |
 | notificacoes.js | 170 |  | NOTIFICAÇÕES NO IPHONE (Web Push): resumo do que vence hoje, às 10h, e alertas novos do app |
 | obra7.js | 448 |  | CONSTRUÇÃO 7B e 7C: financiamento, medições, juros de obra, caixa próprio, checklist, |
 | orcamento.js | 150 | orc | ORÇAMENTO POR CATEGORIA — Fase 3, etapa 3.5 (só o proprietário) |
@@ -121,8 +121,8 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/indices.js | 69 | Índices oficiais de custo da construção, buscados sozinhos (usados na Construção › Calculadora). |
 | src/lote.js | 61 | Gravação em lote, tudo ou nada: POST /api/lote { ops: [ { acao: 'gravar', colecao, id, dados } / { acao: 'excl |
 | src/migracao.js | 21 | Migrações de dados que rodam sozinhas, uma vez, na primeira requisição depois da atualização. Cada uma é uma ú |
-| src/minutas.js | 278 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
-| src/nfse.js | 354 | Rotas da emissão de NFS-e pelo Horus (Fase 3). O PROPRIETÁRIO e o ADVOGADO com a caixa `notas.emitir` (a tabel |
+| src/minutas.js | 280 | Minutas (procuração, procuração para vistas, declaração de hipossuficiência, contrato de honorários) em PDF. |
+| src/nfse.js | 355 | Rotas da emissão de NFS-e pelo Horus (Fase 3). O PROPRIETÁRIO e o ADVOGADO com a caixa `notas.emitir` (a tabel |
 | src/paginas.js | 90 | Páginas de entrada do Horus (login, criar acesso, recuperar). Uma só moldura para as três. */ |
 | src/passos.js | 38 | Próximo passo ⇄ tarefa (Delegadas) ⇄ compromisso (Agenda). |
 | src/pecas.js | 240 | PEÇA SUGERIDA PARA CADA ATO, DESPACHO OU DECISÃO (CPC) |
@@ -137,10 +137,11 @@ Como usar: ache o assunto aqui, abra só o arquivo certo e leia só a janela de 
 | src/transcricao.js | 64 | TRANSCRIÇÃO DE ÁUDIO (atendimentos): provedores intercambiáveis. |
 | src/usuarios.js | 186 | Usuários e convites (Fase 5, etapa 5.2): rotas /api/usuarios, só do proprietário. |
 | src/visitas.js | 20 | VISITAS AO ESCRITÓRIO (coleções `visitas` e `relatoriosVisitas`): quem foi ao escritório, o que queria, quem p |
+| src/minutas/acordo.js | 332 | Termo de acordo (petição ao juízo para homologar acordo): monta as cláusulas a partir de BLOCOS de pagamento. |
 | src/minutas/base.js | 244 | versaletes: letra por letra (o texto é escapado depois de separar as letras; senão o "amp" de "&amp;" virava l |
 | src/minutas/contrato.js | 202 | percentual por extenso: 30 → "trinta"; 12,5 → "doze vírgula cinco" */ |
-| src/minutas/extenso.js | 29 | Números e valores por extenso (português do Brasil) |
-| src/minutas/modelos.js | 161 | Declaração de hipossuficiência de pessoa jurídica: a declarante é a empresa, por seus representantes (texto su |
+| src/minutas/extenso.js | 33 | feminino: "uma", "duas", "duzentas" (parcelas, vezes); só para números abaixo de um milhão, que é o que cabe e |
+| src/minutas/modelos.js | 163 | Declaração de hipossuficiência de pessoa jurídica: a declarante é a empresa, por seus representantes (texto su |
 | src/minutas/montar.js | 31 | arquivos que o papel timbrado e o texto usam (as fontes são da Microsoft e ficam no R2; as imagens são do escr |
 | src/minutas/paginado.js | 178 | Documentos de várias páginas (contrato) no Worker (portado de docs/poc-minutas/motor-paginado.mjs): paginação  |
 | src/minutas/partes.js | 42 | As partes de uma minuta (outorgantes, contratantes, declarante): pessoa física ou jurídica. |

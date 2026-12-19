@@ -339,6 +339,10 @@ function nfLinhaItemHtml(it, reg){
       '<button type="button" class="btn btn-primary pb-b" data-nfa="abrir" data-rk="' + escapeHtml(it.rk) + '">Emitir nota</button><button type="button" class="btn btn-ghost pb-b" data-nfa="disp" data-rk="' + escapeHtml(it.rk) + '">Dispensar</button>') + '</div></div>';
 }
 function nfAvulsaCardHtml(r){
+  if (r.status === 'rascunho'){   /* nota avulsa preenchida e ainda não emitida (guardada para não perder o preenchimento) */
+    return '<div class="esq-card nf-card"><div style="min-width:0"><b>' + escapeHtml(nfNomeDe(r) || 'Nota avulsa') + '</b><small>' + nfDataBr(r.data) + ' · ' + (Number(r.valor) > 0 ? nfMoeda(r.valor) : 'valor a definir') + '</small><span class="nf-tag disp">Rascunho</span></div>' +
+      '<div class="nf-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(r.rk) + '">Continuar</button><button type="button" class="btn btn-ghost pb-b" data-nfa="avrascapagar" data-rk="' + escapeHtml(r.rk) + '">Apagar</button></div></div>';
+  }
   var tag = r.status === 'emitida' ? '<span class="nf-tag ok">Nota nº ' + escapeHtml(r.numero || '—') + '</span>' : (r.status === 'teste' ? '<span class="nf-tag disp">TESTE nº ' + escapeHtml(r.numero || '—') + ' (não vale)</span>' : '<span class="nf-tag falta">Sem nota</span>');
   return '<div class="esq-card nf-card"><div style="min-width:0"><b>' + escapeHtml(nfNomeDe(r) || 'Nota avulsa') + '</b><small>' + nfDataBr(r.emissao || r.data) + ' · ' + escapeHtml(r.tag || 'Avulsa') + ' · ' + nfMoeda(r.valor) + '</small>' + tag + '</div>' +
     '<div class="nf-acts"><button type="button" class="btn btn-ghost pb-b" data-nfa="abrir" data-rk="' + escapeHtml(r.rk) + '">Abrir</button></div></div>';
@@ -696,7 +700,12 @@ function nfCliqueFolha(ev){
   else if (a === 'mes'){ nfS.mes = nfMesSomar(nfMesAtual(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
   else if (a === 'csv') nfRelatorioMes();
   else if (a === 'voltar' || a === 'cancelar'){ if (a === 'voltar'){ nfS.ficha = ''; nfS.fichaC = ''; } nfS.modo = ''; nfS.cc.res = null; nfDesenhar(); }
-  else if (a === 'abrir'){ nfS.ficha = rk; nfS.modo = ''; nfS.emi.res = null; nfEmiCarregar(false); nfDesenhar(); nfTopoDaPagina(); }
+  else if (a === 'abrir'){
+    nfS.ficha = rk; nfS.modo = ''; nfS.emi.res = null;
+    var dr = nfS.docs[nfDocId(rk)];
+    if (dr && dr.avulsa && dr.status === 'rascunho' && dr.av){ nfS.av = JSON.parse(JSON.stringify(dr.av)); nfS.avId = rk; nfS.cepAnt = {}; }   /* continua a nota avulsa de onde parou */
+    nfEmiCarregar(false); nfDesenhar(); nfTopoDaPagina();
+  }
   else if (a === 'disp'){ nfS.ficha = rk; nfS.modo = 'disp'; nfDesenhar(); nfTopoDaPagina(); }
   else if (a === 'editar'){ nfS.modo = 'edit'; nfS.cepAnt = {}; nfDesenhar(); }
   else if (a === 'editsalvar') nfSalvarAjuste(nfS.ficha);
@@ -731,6 +740,15 @@ function nfCliqueFolha(ev){
   else if (a === 'apagarteste') nfApagarTeste(b.getAttribute('data-id') || '');
   else if (a === 'avnova'){ nfS.avPre = ''; nfS.avId = 'av|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); nfS.av = null; nfS.ficha = nfS.avId; nfS.modo = ''; nfS.cepAnt = {}; nfS.emi.res = null; nfDesenhar(); }
   else if (a === 'avconf') nfAvConferir();
+  else if (a === 'avrasc'){
+    var msgR = qs('nfv_msg'), lido = nfAvLerForm();
+    if (!lido.t.nome && !nfDigitos(lido.t.doc) && !(Number(lido.valor) > 0)){ if (msgR) msgR.textContent = 'Preencha ao menos o tomador ou o valor para guardar o rascunho.'; return; }
+    nfAvRascunhoSalvar(lido).then(function(ok){ if (!ok) return; nfS.av = lido; toast('Rascunho guardado em Arquivadas › Avulsas.'); }).catch(function(e){ if (msgR) msgR.textContent = 'Não consegui guardar: ' + (e.message || 'erro'); });
+  }
+  else if (a === 'avrascapagar'){
+    var idR = nfDocId(rk), docR = nfS.docs[idR]; if (!docR || docR.status !== 'rascunho') return;
+    nfApagar(idR).then(function(){ toast('Rascunho apagado.', 'Desfazer', function(){ nfSalvar(idR, docR).then(nfDesenhar); }); nfDesenhar(); }).catch(function(e){ toast('Não consegui apagar: ' + (e.message || 'erro')); });
+  }
   else if (a === 'avvoltar'){ nfS.modo = ''; nfDesenhar(); }
   else if (a === 'impsub'){ nfS.imp.sub = b.getAttribute('data-k') === 'calc' ? 'calc' : 'resumo'; nfDesenhar(); }
   else if (a === 'impmes'){ nfS.imp.mes = nfMesSomar(nfImpMes(), Number(b.getAttribute('data-v')) || 0); nfDesenhar(); }
@@ -1037,6 +1055,21 @@ function nfAvEscolher(v){
   pr('nfv_nome', o.nome); pr('nfv_doc', o.doc); pr('nfv_fone', o.fone); pr('nfv_email', o.email);
   pr('nfv_cep', nfCepMascara(o.c.cep)); pr('nfv_num', o.c.numero); pr('nfv_log', o.c.logradouro); pr('nfv_bai', o.c.bairro); pr('nfv_cid', o.c.cidade); pr('nfv_uf', o.c.uf);
 }
+/* lê a ficha da nota avulsa como está, sem exigir nada (serve para guardar o rascunho) */
+function nfAvLerForm(){
+  var d = nfDigitos(nfLer('nfv_doc')), vs = nfLer('nfv_val').replace(/\./g, '').replace(',', '.'), n = Number(vs);
+  var c = { cep: nfCepMascara(nfLer('nfv_cep')), numero: nfLer('nfv_num'), logradouro: nfLer('nfv_log'), bairro: nfLer('nfv_bai'), cidade: nfLer('nfv_cid'), uf: nfLer('nfv_uf') };
+  return { t: { nome: nfLer('nfv_nome'), doc: d.length === 14 ? qlCnpjMascara(d) : (d.length === 11 ? qlCpfMascara(d) : nfLer('nfv_doc')), fone: nfLer('nfv_fone'), email: nfLer('nfv_email'), c: c, end: nfEndTexto(c) }, desc: nfLer('nfv_desc'), valor: vs !== '' && n > 0 ? n : '', comp: nfLer('nfv_comp') };
+}
+/* guarda a nota avulsa preenchida (ainda não emitida) em Arquivadas › Avulsas; a emissão grava a nota por cima, no mesmo registro */
+function nfAvRascunhoSalvar(a){
+  var rk = nfS.ficha, id = nfDocId(rk);
+  if (String(rk).indexOf('av|') !== 0 || !a) return Promise.resolve(false);
+  if (!a.t.nome && !nfDigitos(a.t.doc) && !(Number(a.valor) > 0)) return Promise.resolve(false);
+  var antes = nfS.docs[id];
+  if (antes && antes.status !== 'rascunho') return Promise.resolve(false);   /* já emitida: nunca sobrescreve */
+  return nfSalvar(id, { rk: rk, status: 'rascunho', avulsa: true, av: { t: a.t, desc: a.desc, valor: a.valor, comp: a.comp }, valor: Number(a.valor) || 0, cliente: a.t.nome, data: a.comp, tag: 'Avulsa', criadoEm: antes && antes.criadoEm }).then(function(){ return true; });
+}
 function nfAvConferir(){
   var msg = qs('nfv_msg'), er = function(m){ if (msg) msg.textContent = m; };
   var d = nfDigitos(nfLer('nfv_doc')), vs = nfLer('nfv_val').replace(/\./g, '').replace(',', '.'), val = Number(vs), comp = nfLer('nfv_comp'), desc = nfLer('nfv_desc'), nome = nfLer('nfv_nome');
@@ -1049,6 +1082,7 @@ function nfAvConferir(){
   if (!comp) return er('Informe a data do serviço.');
   var c = { cep: nfCepMascara(nfLer('nfv_cep')), numero: nfLer('nfv_num'), logradouro: nfLer('nfv_log'), bairro: nfLer('nfv_bai'), cidade: nfLer('nfv_cid'), uf: nfLer('nfv_uf') };
   nfS.av = { t: { nome: nome, doc: d.length === 14 ? qlCnpjMascara(d) : qlCpfMascara(d), fone: nfLer('nfv_fone'), email: nfLer('nfv_email'), c: c, end: nfEndTexto(c) }, desc: desc, valor: val, comp: comp };
+  nfAvRascunhoSalvar(nfS.av).catch(function(){});   /* guarda sozinho: se o governo recusar ou a página fechar, o preenchimento fica */
   nfS.modo = 'emitir'; nfS.emi.res = null; nfEmiCarregar(true); nfDesenhar();
 }
 function nfFichaAvulsaHtml(rk){
@@ -1072,7 +1106,8 @@ function nfFichaAvulsaHtml(rk){
     '<div class="f-sec-t" style="margin-top:10px">Serviço e valor</div><div class="field"><label class="field-label" for="nfv_tipo">Tipo de serviço</label><select id="nfv_tipo" class="filter-select" style="width:100%"><option value="">— escolher —</option>' + NF_TIPOS_AV.map(function(x){ return '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label class="field-label" for="nfv_desc">Descrição na nota</label><textarea id="nfv_desc" rows="3" maxlength="600">' + escapeHtml(a.desc || '') + '</textarea></div>' +
     '<div class="pb-dois"><div class="field"><label class="field-label" for="nfv_comp">Data do serviço</label><input type="date" id="nfv_comp" value="' + escapeHtml(a.comp || todayISO()) + '"></div>' + nfCampo('nfv_val', 'Valor da nota (R$)', String(a.valor == null ? '' : a.valor).replace('.', ','), 'inputmode="decimal" maxlength="14"') + '</div>' +
-    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avconf">Conferir e emitir</button></div><div class="saldo-data" id="nfv_msg"></div></div>';
+    '<div class="pb-acts"><button type="button" class="btn btn-primary pb-b" data-nfa="avconf">Conferir e emitir</button><button type="button" class="btn btn-ghost pb-b" data-nfa="avrasc">Salvar rascunho</button>' +
+      infoHtml('Guarda o que você preencheu sem emitir a nota. Para continuar depois: Arquivadas › Avulsas › Continuar. Ao conferir para emitir, o Horus também guarda o rascunho sozinho, então nada se perde se o governo recusar ou a página fechar.', 'Sobre o rascunho') + '</div><div class="saldo-data" id="nfv_msg"></div></div>';
   return h;
 }
 

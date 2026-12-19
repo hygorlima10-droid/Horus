@@ -331,6 +331,7 @@ export async function nfseRotas(request, env0, partes, auth) {
         envios: (ant && ant.envios) || [], id: b.docId, atualizadoEm: agora, criadoEm: (ant && ant.criadoEm) || agora,
         ...(velhoSub ? { substituiu: { numero: velhoSub.numero || '', chave: velhoSub.chave } } : {}),
       };
+      delete doc.av;   // o rascunho da nota avulsa (tomador, descrição…) vale só até a emissão; a nota emitida guarda o que importa nos campos próprios
       /* a nota antiga já foi cancelada pelo governo junto com a emissão: arquiva primeiro, para nunca ficarem duas "emitidas" */
       let arq = null;
       if (velhoSub) {
