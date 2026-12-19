@@ -113,10 +113,22 @@ Regras de teste do projeto valem: só testes direcionados; nunca a suíte inteir
 - **Dados bancários**: contas e Pix ficam nos cadastros com as permissões atuais; nunca em exemplo, teste ou documento.
 - **Cliente como devedor** muda quem "recebe" e "paga": o cronograma precisa dizer o sentido (a receber / a pagar) para não aparecer como receita.
 
-## 7. Perguntas ao dono (a resposta muda o que construo)
-1. **Word**: o PDF basta no começo, ou a outra parte sempre pede ajuste e você precisa do arquivo editável já na primeira versão? *(recomendo PDF primeiro e Word na Fase 4)*
-2. **Acompanhar o pagamento do acordo** (parcelas do devedor, com aviso de vencimento) ou continuar só com os honorários? *(recomendo acompanhar, fora dos totais do escritório)*
-3. **Os 4 jeitos de honorários** (adicional direto / incluso com nota fiscal / incluso direto / sem) cobrem o que você faz?
-4. **Escopo**: só cível agora (cumprimento, execução, conhecimento) e extrajudicial na Fase 4? Trabalhista e família ficam de fora?
-5. **Contas de depósito** guardadas no cadastro (cliente PJ e perfil dos advogados) para preencher sozinhas?
-6. Posso **corrigir os defeitos** dos modelos (gênero, concordância, soma dos centavos) no texto-base?
+## 7. Decisões do dono (19/12/2026) e esboços
+
+1. **Word**: PDF primeiro, **mas o Word também é necessário** (Fase 4; o botão "Gerar Word" já aparece nos esboços).
+2. **Acompanhar o pagamento do acordo**: sim, com **separação total** entre (a) honorários, que já vão para as finanças de cada advogado, e (b) o crédito do credor, que é só controle e eventual cobrança futura, fora de qualquer total de Finanças.
+3. **Os 4 jeitos de honorários**: bastam por enquanto; outros entram depois.
+4. **Escopo**: cível agora; extrajudicial na Fase 4; trabalhista e família ficam de fora.
+5. **Contas de depósito**: guardar no cadastro (cliente PJ e perfil dos advogados), **com preenchimento manual também**, em campos fixos: banco, agência, conta (e tipo), chave Pix, titular, CPF/CNPJ do titular.
+6. **Corrigir os defeitos dos modelos** (gênero, concordância, centavos): pode.
+
+**Esboços** (telas reais do app com dados inventados; o que é novo leva a etiqueta azul "NOVO"), em `docs/esbocos/`:
+- `acordo-1-ficha-partes-*`: modelo "Termo de acordo", nosso cliente (credor/devedor), processo, parte contrária.
+- `acordo-2-ficha-pagamento-*`: blocos de pagamento, conferência da soma, honorários (4 jeitos), contas (manual ou do cadastro).
+- `acordo-3-ficha-clausulas-*`: cláusulas liga/desliga, multa, pedido ao juízo, disposições específicas, quem assina, botões PDF e Word.
+- `acordo-4-pergunta-*`: "Cadastrar este acordo no controle?" ao gerar.
+- `acordo-5-contas-*`: contas para depósito no cadastro (campos fixos).
+- `acordo-6-pronta-*`: minuta pronta (PDF e Word) com o acordo ligado ao controle.
+- `acordo-7-aba-acordos-*`: cartão do acordo com "Seus honorários" (ouro, entram nas finanças) separado de "Crédito do cliente" (azul tracejado, só controle), situação do termo e cronograma.
+- `acordo-8-resumo-*`: Resumo da aba com os cartões de honorários intactos e um quadro separado do acompanhamento dos acordos dos clientes.
+- Observação do esboço 7: hoje o cartão chama os honorários de "Valor total do acordo"; passa a se chamar "Total dos honorários neste acordo", para não confundir com o crédito do cliente.
