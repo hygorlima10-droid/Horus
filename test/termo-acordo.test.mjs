@@ -1,0 +1,172 @@
+// Termo de acordo (motor do texto): reproduz as estruturas dos três modelos do escritório e mais cenários, com DADOS INVENTADOS.
+// Confere: tratamento e gênero/número (Exequente/Executado, Autor/Réu…), "01 (uma) parcela"/"02 (duas) parcelas", valores e datas por extenso,
+// soma dos blocos em centavos (erro quando não fecha; ajuste na última parcela quando pedido), honorários nos 4 jeitos (inclusive parcela única),
+// cláusulas liga/desliga, disposições específicas, pedido por fase e assinaturas. Sem navegador: só o HTML montado. Use: node test/rodar.mjs termo-acordo
+import { montarHtml, MODELOS } from '../src/minutas/montar.js';
+import { validarDados } from '../src/minutas.js';
+import { planoPagamento, dividir, addMeses } from '../src/minutas/acordo.js';
+import { extensoNumeroFem, extensoNumero } from '../src/minutas/extenso.js';
+let falhas = 0; const check = (c, m) => { if (!c) { console.log('  FALHA ' + m); falhas++; } return c; };
+
+const adv = (nome, sexo, numero) => ({ nome, sexo, oab: { uf: 'GO', numero } });
+const ADV1 = () => adv('Hygor Lima', 'M', '12345'), ADV2 = () => adv('Ana Beatriz Souza', 'F', '23456'), EXT = () => adv('Carlos Eduardo Prado', 'M', '34567');
+const COOP = () => ({ tipo: 'pj', nome: 'Cooperativa Exemplo de Laticínios', cnpj: '11.222.333/0001-81', sexo: 'F' });
+const FULANO = () => ({ nome: 'Fulano de Tal', sexo: 'M', cpf: '529.982.247-25' });
+const MARIA = () => ({ nome: 'Maria Exemplo da Silva', sexo: 'F', cpf: '123.456.789-09' });
+const CONTA_C = () => ({ banco: 'Banco Exemplo', agencia: '0001', conta: '12345-6', titular: 'Cooperativa Exemplo de Laticínios', doc: '11.222.333/0001-81', pix: 'financeiro@exemplo.test' });
+const CONTA_A = () => ({ banco: 'Banco Exemplo', agencia: '0002', conta: '65432-1', titular: 'Hygor Lima Advocacia', doc: '22.333.444/0001-55', pix: 'adv@exemplo.test' });
+const base = (o = {}) => ({
+  data: '2026-12-19', local: 'Rio Verde', fase: 'cumprimento', autos: '0001234-56.2026.8.09.0107', juizo: 'Excelentíssimo Senhor Doutor Juiz de Direito da 1ª Vara Cível da Comarca de Rio Verde - GO',
+  termos: 'exequente', nossoLado: 'credor', credores: [COOP()], devedores: [FULANO()], advogados: [ADV1()],
+  total: 5000, blocos: [{ tipo: 'unica', valor: 5000, data: '2027-01-10' }], honorarios: { modo: 'sem' }, contas: { credor: CONTA_C(), advogado: CONTA_A() }, pedido: 'suspender', ...o,
+});
+const texto = (d) => {
+  const e = validarDados('acordo', JSON.parse(JSON.stringify(d))); if (e) return 'ERRO: ' + e;
+  return montarHtml('acordo', d, {}, (x) => x, '').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/​/g, '').replace(/\s+/g, ' ');
+};
+const tem = (t, re, m) => check(re.test(t), m + '  [procurava ' + re + ']');
+const nao = (t, re, m) => check(!re.test(t), m + '  [não devia ter ' + re + ']');
+const erro = (d) => validarDados('acordo', JSON.parse(JSON.stringify(d)));
+
+check(MODELOS.includes('acordo'), 'o modelo "acordo" está registrado');
+// ---- pequenas peças
+check(extensoNumeroFem(1) === 'uma' && extensoNumeroFem(2) === 'duas' && extensoNumeroFem(22) === 'vinte e duas' && extensoNumeroFem(200) === 'duzentas' && extensoNumeroFem(3) === 'três', 'extenso feminino (uma, duas, vinte e duas, duzentas, três)');
+check(extensoNumero(2) === 'dois', 'extenso masculino continua igual (dois)');
+check(dividir(58707, 2).join() === '29353,29354' && dividir(1000, 3).reduce((a, x) => a + x, 0) === 1000, 'dividir em centavos sem perder nada');
+check(addMeses('2027-01-31', 1) === '2027-02-28' && addMeses('2026-11-10', 3) === '2027-02-10', 'mês seguinte no mesmo dia (dia 31 cai no último dia do mês curto)');
+
+// ---- Modelo A (estrutura): entrada por penhora + 2 parcelas de um valor + 7 de outro; honorários adicionais em 2 parcelas; centavos ajustados na última
+const A = base({
+  total: 8700.05, ajustarCentavos: true, blocos: [
+    { tipo: 'entrada', meio: 'penhora', valor: 3000, data: '2027-01-20', subsidiaria: true, subsidiariaData: '2027-02-10' },
+    { tipo: 'parcelas', quantidade: 2, valor: 400, primeiroVencimento: '2027-02-10', rotulo: 'o saldo, inicialmente' },
+    { tipo: 'parcelas', quantidade: 7, valor: 700, primeiroVencimento: '2027-04-10' }],
+  honorarios: { modo: 'adicionais', valor: 587.07, parcelas: 2, primeiroVencimento: '2027-02-15' },
+});
+let t = texto(A);
+check(!t.startsWith('ERRO'), 'A: o servidor aceita (' + t.slice(0, 120) + ')');
+tem(t, /EXCELENT[ÍI]SSIMO SENHOR DOUTOR JUIZ DE DIREITO DA 1ª VARA/i, 'A: endereçamento ao juízo em maiúsculas');
+tem(t, /Autos n\.º 0001234-56\.2026\.8\.09\.0107/, 'A: número dos autos');
+tem(t, /\(Exequente\).*\(Executado\)/, 'A: tratamento Exequente/Executado');
+tem(t, /já qualificados nos autos em epígrafe, vêm,/, 'A: concordância "já qualificados … vêm"');
+tem(t, /O Executado reconhece e confessa dever à Exequente o valor total de R\$ 8\.700,05 \(oito mil e setecentos reais e cinco centavos\)/, 'A: confissão com valor por extenso');
+tem(t, /a\) entrada de R\$ 3\.000,00 \(três mil reais\), mediante a liberação em favor da Exequente do valor já bloqueado nestes autos \(SISBAJUD\)/, 'A: entrada por penhora');
+tem(t, /Se, por qualquer motivo, o valor não for liberado à Exequente até essa data, o Executado o pagará diretamente/, 'A: cláusula subsidiária');
+tem(t, /02 \(duas\) parcelas mensais e consecutivas de R\$ 400,00 \(quatrocentos reais\) cada, vencendo a primeira em 10 de fevereiro de 2027 e a segunda em 10 de março de 2027/, 'A: 2 parcelas (feminino) com datas');
+tem(t, /07 \(sete\) parcelas mensais e consecutivas, sendo as 06 \(seis\) primeiras de R\$ 700,00 \(setecentos reais\) e a última de R\$ 700,05 \(setecentos reais e cinco centavos\)/, 'A: centavos de diferença caem na última parcela');
+tem(t, /até a última, em 10 de outubro de 2027/, 'A: data da última parcela calculada');
+tem(t, /Além do valor ajustado na Cláusula 1, o Executado pagará, a título de honorários advocatícios, R\$ 587,07 \(quinhentos e oitenta e sete reais e sete centavos\), em 02 \(duas\) parcelas mensais e consecutivas, sendo a primeira de R\$ 293,53 \(.*\) e a última de R\$ 293,54/, 'A: honorários adicionais em 2 parcelas, sem perder 0,01');
+tem(t, /Dos dados para pagamento/, 'A: cláusula dos dados para pagamento');
+tem(t, /conta corrente n\.º 12345-6, agência n\.º 0001, do Banco Exemplo, de titularidade de Cooperativa Exemplo de Laticínios/, 'A: conta do credor por campos fixos');
+tem(t, /Pix, chave adv@exemplo\.test/, 'A: Pix do advogado');
+tem(t, /art\. 922/, 'A: cumprimento de sentença suspende pelo art. 922');
+tem(t, /multa de 20% \(vinte por cento\)/, 'A: multa padrão de 20%');
+nao(t, /art\. 90/, 'A: cumprimento de sentença não pede dispensa de custas pelo art. 90 § 3º');
+nao(t, /undefined|NaN|\[object|\{|\}/, 'A: sem undefined, NaN ou chaves');
+// a mesma soma sem permissão de ajuste NÃO fecha: o servidor recusa e diz quanto falta
+const semAjuste = { ...A, ajustarCentavos: false };
+check(/não fecha.*faltam R\$ 0,05/.test(erro(semAjuste) || ''), 'A sem ajuste: recusa e diz que faltam R$ 0,05 (' + erro(semAjuste) + ')');
+{ const pl = planoPagamento(semAjuste); check(pl.dif === 5 && !pl.ajustado, 'plano: diferença de 5 centavos sem ajuste'); const pl2 = planoPagamento(A); check(pl2.dif === 0 && pl2.ajustado, 'plano: com ajuste a diferença some'); }
+
+// ---- Modelo B (estrutura): dação em pagamento de grãos + saldo em parcela futura; honorários inclusos repassados com nota fiscal; 2º advogado
+const Bm = base({
+  fase: 'execucao', total: 260000, advogados: [ADV1(), ADV2()], advogadoContrario: EXT(),
+  blocos: [
+    { tipo: 'dacao', bem: 'soja em grãos', quantidade: 120000, unidade: 'kg', valor: 240000, local: 'armazém Exemplo, em Rio Verde-GO', dataEntrega: '2027-05-30', tradicaoAntecipada: true },
+    { tipo: 'unica', valor: 20000, data: '2027-08-31' }],
+  honorarios: { modo: 'inclusos_repassados', valor: 26000, parcelas: 1, primeiroVencimento: '2027-09-15' },
+});
+t = texto(Bm);
+check(!t.startsWith('ERRO'), 'B: o servidor aceita (' + t.slice(0, 120) + ')');
+tem(t, /dação em pagamento, nos termos do art\. 356 do Código Civil, de 120\.000 kg de soja em grãos \(equivalentes a 2\.000 sacas de 60 kg\), avaliados em R\$ 240\.000,00 \(duzentos e quarenta mil reais\), o que corresponde a R\$ 120,00 por saca/, 'B: dação com kg convertido em sacas e preço por saca');
+tem(t, /atualmente armazenados em armazém Exemplo, em Rio Verde-GO/, 'B: local dos bens');
+tem(t, /permanecerão em nome do Executado até 30 de maio de 2027, quando serão entregues à Exequente \(tradição\), correndo por conta do Executado as despesas de armazenagem e os riscos/, 'B: prazo, tradição e riscos');
+tem(t, /poderá exigir a tradição antecipada/, 'B: tradição antecipada a pedido');
+tem(t, /poderá dispor livremente dos bens, inclusive revendê-los/, 'B: poder de revenda');
+tem(t, /pagamento em parcela única de R\$ 20\.000,00 \(vinte mil reais\), com vencimento em 31 de agosto de 2027/, 'B: saldo em parcela única futura');
+tem(t, /Do valor total ajustado na Cláusula 1, R\$ 26\.000,00 \(vinte e seis mil reais\) correspondem aos honorários advocatícios, que serão repassados pela Exequente aos advogados, em parcela única de R\$ 26\.000,00 \(vinte e seis mil reais\), com vencimento em 15 de setembro de 2027, na conta indicada na Cláusula 2, mediante a emissão da respectiva nota fiscal/, 'B: honorários inclusos repassados mediante nota fiscal, em parcela única');
+tem(t, /Hygor Lima.*OAB\/GO n\.º 12345.*Ana Beatriz Souza.*OAB\/GO n\.º 23456.*Carlos Eduardo Prado.*OAB\/GO n\.º 34567/, 'B: assinam os dois advogados do escritório e o da outra parte');
+tem(t, /Exequente.*Executado/, 'B: partes assinam com o tratamento');
+
+// ---- Modelo C (estrutura): compra e venda com compensação + saldo em 2 parcelas; honorários inclusos pagos direto; ato cooperativo
+const Cm = base({
+  fase: 'execucao', total: 100000, juros: { taxaMensal: 1, atoCooperativo: true },
+  blocos: [
+    { tipo: 'compra', bem: 'milho em grãos', quantidade: 60000, unidade: 'kg', valor: 70000, repasseValor: 20000, repasseData: '2027-03-15' },
+    { tipo: 'parcelas', quantidade: 2, valorTotal: 50000, primeiroVencimento: '2027-06-10', intervalo: 1 }],
+  honorarios: { modo: 'inclusos_diretos', valor: 8000, parcelas: 3, primeiroVencimento: '2027-04-10' },
+});
+t = texto(Cm);
+check(!t.startsWith('ERRO'), 'C: o servidor aceita (' + t.slice(0, 120) + ')');
+tem(t, /compra e venda, pela Exequente, de 60\.000 kg de milho em grãos \(equivalentes a 1\.000 sacas de 60 kg\), de propriedade do Executado, pelo preço total de R\$ 70\.000,00 \(setenta mil reais\), o que corresponde a R\$ 70,00 por saca, dos quais R\$ 20\.000,00 \(vinte mil reais\) serão repassados ao Executado até 15 de março de 2027 e R\$ 50\.000,00 \(cinquenta mil reais\) ficarão retidos pela Exequente/, 'C: compra e venda com parte repassada e parte retida');
+tem(t, /02 \(duas\) parcelas mensais e consecutivas de R\$ 25\.000,00/, 'C: saldo em duas parcelas iguais');
+tem(t, /juros de 1% \(um por cento\) ao mês, com a finalidade exclusiva de recompor o saldo devedor, sem que isso descaracterize o ato cooperativo/, 'C: juros só para recompor, sem descaracterizar o ato cooperativo');
+tem(t, /serão pagos pelo Executado diretamente ao advogado, em 03 \(três\) parcelas mensais e consecutivas, sendo as 02 \(duas\) primeiras de R\$ 2\.666,66 .* e a última de R\$ 2\.666,68/, 'C: honorários inclusos pagos direto, em 3 parcelas, sem perder centavo');
+check(planoPagamento(Cm).dif === 0, 'C: soma fecha em centavos');
+
+// ---- cenários simples
+t = texto(base({ total: 5000, blocos: [{ tipo: 'unica', valor: 5000, data: '2027-01-10' }] }));
+tem(t, /pagamento em parcela única de R\$ 5\.000,00 \(cinco mil reais\), com vencimento em 10 de janeiro de 2027/, '1: pagamento único');
+tem(t, /Cada parte arcará com os honorários de seus respectivos advogados/, '1: sem honorários');
+tem(t, /Dos honorários advocatícios/, '1: a cláusula de honorários aparece mesmo sem valor (cada um arca com os seus)');
+t = texto(base({ total: 5000, blocos: [{ tipo: 'parcelas', quantidade: 10, valor: 500, primeiroVencimento: '2027-01-10' }] }));
+tem(t, /10 \(dez\) parcelas mensais e consecutivas de R\$ 500,00 \(quinhentos reais\) cada, vencendo a primeira em 10 de janeiro de 2027 e as demais nas mesmas datas dos meses seguintes, até a última, em 10 de outubro de 2027/, '2: 10 parcelas iguais');
+t = texto(base({ total: 7000, blocos: [{ tipo: 'entrada', meio: 'pix', valor: 1000, data: '2027-01-05' }, { tipo: 'parcelas', quantidade: 6, valor: 1000, primeiroVencimento: '2027-02-05' }] }));
+tem(t, /a\) entrada de R\$ 1\.000,00 \(mil reais\), a ser paga pelo Executado até 5 de janeiro de 2027, por Pix ou transferência|a\) entrada de R\$ 1\.000,00 \(mil reais\), a ser paga pelo Executado até 5 de janeiro de 2027, por transferência ou Pix/, '3: entrada por Pix');
+tem(t, /b\) pagamento em 06 \(seis\) parcelas mensais/, '3: parcelas depois da entrada, com letras a) b)');
+t = texto(base({ total: 1000, blocos: [{ tipo: 'parcelas', quantidade: 1, valor: 1000, primeiroVencimento: '2027-01-10' }] }));
+tem(t, /pagamento em parcela única de R\$ 1\.000,00/, 'uma parcela vira "parcela única", não "01 parcelas"');
+t = texto(base({ total: 3000, blocos: [{ tipo: 'unica', valor: 3000, data: '2027-01-10' }], desconto: { percentual: 30, ate: '2027-01-05' } }));
+tem(t, /Se o pagamento integral for efetuado até 5 de janeiro de 2027, a Exequente concederá desconto de 30% \(trinta por cento\) sobre o valor total, que passará a ser de R\$ 2\.100,00 \(dois mil e cem reais\)/, '6: desconto condicional');
+// cliente DEVEDOR, parte feminina, termos Autor/Réu, fase de conhecimento (art. 90 § 3º e art. 313, II)
+t = texto(base({ fase: 'conhecimento', termos: 'autor', nossoLado: 'devedor', credores: [FULANO()], devedores: [MARIA()], advogados: [ADV2()], advogadoContrario: EXT(), honorarios: { modo: 'adicionais', valor: 600, parcelas: 1, primeiroVencimento: '2027-01-30' } }));
+check(!t.startsWith('ERRO'), '12: cliente devedor aceito (' + t.slice(0, 120) + ')');
+tem(t, /\(Autor\).*\(Ré\)/, '12: Autor/Ré (gênero certo)');
+tem(t, /A Ré reconhece e confessa dever ao Autor/, '12: "A Ré … ao Autor"');
+tem(t, /em parcela única de R\$ 600,00 \(seiscentos reais\), com vencimento em 30 de janeiro de 2027, por depósito ou transferência na conta do advogado/, '12: honorários em parcela única, a conta é do advogado da outra parte (beneficiário)');
+tem(t, /art\. 90, § 3\.º/, '12: fase de conhecimento pede dispensa das custas pelo art. 90 § 3º');
+tem(t, /art\. 313, II/, '12: suspensão na fase de conhecimento pelo art. 313, II');
+nao(t, /Executad|Exequente/, '12: não mistura tratamento de outro par');
+tem(t, /Ré(?![\p{L}])/u, '12: assinatura da ré com o tratamento no feminino');
+// plural: dois devedores, uma credora
+t = texto(base({ termos: 'requerente', devedores: [FULANO(), MARIA()] }));
+tem(t, /\(Requerente\).*\(Requeridos\)/, '13: Requerente/Requeridos (plural misto no masculino)');
+tem(t, /Os Requeridos reconhecem e confessam dever à Requerente/, '13: verbo no plural');
+tem(t, /Fulano de Tal.*Maria Exemplo da Silva|FULANO DE TAL.*MARIA EXEMPLO DA SILVA/i, '13: os dois assinam');
+t = texto(base({ termos: 'credor', credores: [MARIA(), { ...MARIA(), nome: 'Joana Exemplo' }], devedores: [FULANO()] }));
+tem(t, /\(Credoras\).*\(Devedor\)/, '13: Credoras (plural feminino)');
+tem(t, /as Credoras aceitam recebê-lo/i, '13: "as Credoras aceitam"');
+// pedido de extinção, cláusulas desligadas, multa editável, disposições específicas
+t = texto(base({ pedido: 'extinguir', clausulas: { baixaRestricoes: false, custas: false, renuncia: false, quitacao: false, multa: { ativa: true, percentual: 10 } }, especificas: [{ titulo: 'Da garantia', texto: 'A penhora sobre o veículo fica mantida até a quitação.\nOcorrida a quitação, será levantada.' }, { texto: 'Cláusula livre sem título.' }] }));
+check(!t.startsWith('ERRO'), '14: aceito (' + t.slice(0, 120) + ')');
+nao(t, /Da baixa de restrições|Das custas|Da renúncia|Da quitação/, '14: cláusulas desligadas não aparecem');
+tem(t, /multa de 10% \(dez por cento\)/, '14: multa editável');
+tem(t, /Da garantia\. A penhora sobre o veículo fica mantida até a quitação\./, '14: disposição específica com título');
+tem(t, /Ocorrida a quitação, será levantada\./, '14: segundo parágrafo da disposição');
+tem(t, /Cláusula livre sem título\./, '14: disposição sem título');
+tem(t, /extinção do processo com resolução do mérito/, '14: pedido de extinção');
+nao(t, /art\. 922/, '14: extinção não fala em suspensão');
+{ const n = [...t.matchAll(/(\d+)\. (Do acordo|Dos dados|Dos honorários|Do descumprimento|Da garantia|Cláusula livre)/g)].map((m) => m[1]).join(); check(n === '1,2,3,4,5,6', 'as cláusulas se numeram sozinhas em sequência (' + n + ')'); }
+// multa desligada
+t = texto(base({ clausulas: { multa: { ativa: false } } })); nao(t, /Do descumprimento/, 'multa/descumprimento desligado');
+
+// ---- validações
+check(/soma dos pagamentos/.test(erro(base({ total: 5000, blocos: [{ tipo: 'unica', valor: 4999.99, data: '2027-01-10' }] })) || ''), 'recusa soma que não fecha por um centavo');
+check(/Informe o valor total/.test(erro(base({ total: 0 })) || ''), 'recusa total zero');
+check(/Escolha a fase/.test(erro(base({ fase: 'x' })) || ''), 'recusa fase inválida');
+check(/tratamento das partes/.test(erro(base({ termos: 'x' })) || ''), 'recusa tratamento inválido');
+check(/Informe a conta/.test(erro(base({ contas: {} })) || ''), 'recusa pagamento por Pix/parcela sem conta de quem recebe');
+check(!erro(base({ total: 240000, blocos: [{ tipo: 'dacao', bem: 'gado', quantidade: 100, unidade: 'cabeca', valor: 240000, dataEntrega: '2027-03-01' }], contas: {} })), 'dação sem nenhum pagamento em dinheiro não exige conta');
+check(/menores que o valor total/.test(erro(base({ honorarios: { modo: 'inclusos_diretos', valor: 5000, parcelas: 1, primeiroVencimento: '2027-02-01' } })) || ''), 'honorários inclusos não passam do total');
+check(/1 a 60 parcelas/.test(erro(base({ honorarios: { modo: 'adicionais', valor: 500, parcelas: 0, primeiroVencimento: '2027-02-01' } })) || ''), 'honorários: pelo menos 1 parcela');
+check(/outra parte, que recebe os honorários/.test(erro(base({ nossoLado: 'devedor', honorarios: { modo: 'adicionais', valor: 500, parcelas: 1, primeiroVencimento: '2027-02-01' } })) || ''), 'cliente devedor com honorários exige o advogado da outra parte');
+check(/data da entrada/.test(erro(base({ total: 100, blocos: [{ tipo: 'entrada', meio: 'pix', valor: 100 }] })) || ''), 'entrada por Pix exige data');
+check(/até quando/.test(erro(base({ total: 100, blocos: [{ tipo: 'entrada', meio: 'penhora', valor: 100, subsidiaria: true }] })) || ''), 'subsidiária exige data');
+check(/Escolha o pedido final/.test(erro(base({ pedido: 'x' })) || ''), 'recusa pedido inválido');
+check(/oito pagamentos/.test(erro(base({ blocos: [] })) || ''), 'recusa zero pagamentos');
+check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa data inválida');
+// o texto vindo do pedido nunca entra com marcação
+{ const e = base({ especificas: [{ texto: 'Teste <script>alert(1)</script>' }] }); const limpo = montarHtml('acordo', JSON.parse(JSON.stringify(e).replace(/[<>]/g, '')), {}, (x) => x, ''); check(!/<script>alert/.test(limpo), 'sem marcação do pedido (o servidor já tira < e >)'); }
+
+console.log(falhas ? `termo-acordo: ${falhas} falha(s)` : 'termo-acordo: ok');
+process.exit(falhas ? 1 : 0);

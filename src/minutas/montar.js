@@ -5,8 +5,8 @@ import { modelos } from './modelos.js';
 import { htmlPaginado, decoracao, PAG } from './paginado.js';
 import { blocosContrato } from './contrato.js';
 
-export const MODELOS = ['declaracao', 'procuracao', 'vistas', 'contrato', 'recibo', 'substabelecimento', 'residencia', 'notificacao'];
-const TITULO_FOLHA = { declaracao: 'Declaração', residencia: 'Declaração', procuracao: 'Procuração', vistas: 'Procuração', recibo: 'Recibo', substabelecimento: 'Substabelecimento', notificacao: 'Notificação' };
+export const MODELOS = ['declaracao', 'procuracao', 'vistas', 'contrato', 'recibo', 'substabelecimento', 'residencia', 'notificacao', 'acordo'];
+const TITULO_FOLHA = { declaracao: 'Declaração', residencia: 'Declaração', procuracao: 'Procuração', vistas: 'Procuração', recibo: 'Recibo', substabelecimento: 'Substabelecimento', notificacao: 'Notificação', acordo: 'Termo de acordo' };
 /* arquivos que o papel timbrado e o texto usam (as fontes são da Microsoft e ficam no R2; as imagens são do escritório) */
 export const ATIVOS_FONTES = ['segoeui.ttf', 'segoeuib.ttf', 'segoeuii.ttf', 'segoeuibi.ttf', 'seguisbi.ttf'];
 export const ATIVOS_IMAGENS = ['image2.png', 'image3.png'];

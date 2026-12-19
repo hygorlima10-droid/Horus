@@ -2,6 +2,7 @@
 import { B, nome, nomeSL, esc, b, i, l, dataExtenso } from './base.js';
 import { partesTexto, assinantes, ehPJ, qualPJ, partesLeves } from './partes.js';
 import { extensoMoeda, extensoNumero, brl } from './extenso.js';
+import { montarAcordo } from './acordo.js';
 
 const fem = (p) => p.sexo === 'F';
 const art = (p, m, f) => (fem(p) ? f : m);
@@ -158,4 +159,5 @@ export const modelos = {
       B.assinatura(ass, d.local, dataExtenso(d.data)) +
       B.vazio({ antes: 6, depois: 0 }) + `<p class="par" style="font-size:9.5pt;margin-top:6pt;text-align:left">${esc('Ciente em ____/____/________.')}<br>${esc('Assinatura d' + (n.sexo === 'F' ? 'a notificada' : 'o notificado') + ': ______________________________')}</p>`;
   },
+  acordo(d) { return montarAcordo(d); },
 };

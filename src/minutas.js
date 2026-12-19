@@ -11,6 +11,7 @@
 import hyphenPt from 'hyphen/pt/index.js';
 import { montarHtml, MODELOS, ATIVOS, ATIVOS_FONTES, ATIVOS_IMAGENS } from './minutas/montar.js';
 import { textoRodape } from './minutas/rodape.js';
+import { validarAcordo } from './minutas/acordo.js';
 import { normalizarUsuario, tem } from './politica.js';
 
 const hifenizar = (w) => hyphenPt.hyphenateSync(w, { hyphenChar: '­', minWordLength: 5 });
@@ -192,6 +193,7 @@ export function validarDados(modelo, d) {
     if (!opc(d.consequencia, 500) || !opc(d.via, 120)) return 'O texto da consequência ou da via de envio é longo demais.';
     return null;
   }
+  if (modelo === 'acordo') return validarAcordo(d);
   return 'Modelo desconhecido.';
 }
 

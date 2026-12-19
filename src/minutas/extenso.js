@@ -18,6 +18,10 @@ export function extensoNumero(n) {
   // "e" só antes do último bloco quando ele é menor que 100 ou múltiplo de 100 (ex.: mil e quinhentos; dois mil trezentos e cinquenta)
   return partes.map(([t, v], k) => (k === 0 ? t : (k === partes.length - 1 && (v < 100 || v % 100 === 0) ? ' e ' : ' ') + t)).join('');
 }
+/* feminino: "uma", "duas", "duzentas" (parcelas, vezes); só para números abaixo de um milhão, que é o que cabe em contagem de parcelas */
+export function extensoNumeroFem(n) {
+  return extensoNumero(n).replace(/\bum\b/g, 'uma').replace(/\bdois\b/g, 'duas').replace(/(\p{L}+)entos\b/gu, '$1entas');
+}
 export function extensoMoeda(v) {
   const reais = Math.floor(v + 1e-9), cent = Math.round((v - reais) * 100);
   const redondo = reais >= 1e6 && reais % 1e6 === 0;
