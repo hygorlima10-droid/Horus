@@ -6,6 +6,8 @@ import { montarHtml, MODELOS } from '../src/minutas/montar.js';
 import { validarDados } from '../src/minutas.js';
 import { planoPagamento, dividir, addMeses } from '../src/minutas/acordo.js';
 import { extensoNumeroFem, extensoNumero } from '../src/minutas/extenso.js';
+import { validarAcordo } from '../src/minutas/acordo.js';
+import { readFileSync } from 'node:fs';
 let falhas = 0; const check = (c, m) => { if (!c) { console.log('  FALHA ' + m); falhas++; } return c; };
 
 const adv = (nome, sexo, numero) => ({ nome, sexo, oab: { uf: 'GO', numero } });
@@ -167,6 +169,48 @@ check(/oito pagamentos/.test(erro(base({ blocos: [] })) || ''), 'recusa zero pag
 check(/Informe a data da minuta/.test(erro(base({ data: 'x' })) || ''), 'recusa data inválida');
 // o texto vindo do pedido nunca entra com marcação
 { const e = base({ especificas: [{ texto: 'Teste <script>alert(1)</script>' }] }); const limpo = montarHtml('acordo', JSON.parse(JSON.stringify(e).replace(/[<>]/g, '')), {}, (x) => x, ''); check(!/<script>alert/.test(limpo), 'sem marcação do pedido (o servidor já tira < e >)'); }
+
+// ---- a ficha (cliente/acordo-ficha.js): a conta e a conferência da tela dão o mesmo resultado do servidor
+{
+  const src = readFileSync(new URL('../cliente/qualificacao.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../cliente/acordo-ficha.js', import.meta.url), 'utf8');
+  const F = new Function(src + ';return { acValidar, acPlano, acDados, acNovo, qlMontarAcordo };')();
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const dif = (rot, d) => { const a = F.acValidar(clone(d)), b = validarAcordo(clone(d)); check(a === b, `ficha e servidor concordam: ${rot}  [ficha: ${a} | servidor: ${b}]`); };
+  const M = base({ total: 12700.05, blocos: [{ tipo: 'entrada', meio: 'pix', valor: 1000, data: '2026-12-20' }, { tipo: 'parcelas', quantidade: 2, valor: 400, primeiroVencimento: '2027-01-10', intervalo: 1 }, { tipo: 'parcelas', quantidade: 7, valorTotal: 4900.05, primeiroVencimento: '2027-03-10' }, { tipo: 'dacao', bem: 'milho', quantidade: 100, unidade: 'saca', valor: 6000, dataEntrega: '2027-04-30', local: 'Armazém Exemplo' }], honorarios: { modo: 'adicionais', valor: 1200, parcelas: 1, primeiroVencimento: '2027-01-19' } });
+  dif('termo completo', M);
+  dif('sem autos', { ...M, autos: '' }); dif('fase inválida', { ...M, fase: 'x' }); dif('soma não fecha', { ...M, total: 12700 }); dif('soma não fecha, ajustando', { ...M, total: 12700.04, ajustarCentavos: true });
+  dif('sem advogado', { ...M, advogados: [] }); dif('sem sexo da parte', { ...M, devedores: [{ nome: 'Fulano de Tal' }] }); dif('honorários parcela 0', { ...M, honorarios: { modo: 'adicionais', valor: 1200, parcelas: 0, primeiroVencimento: '2027-01-19' } });
+  dif('honorários inclusos maiores que o total', { ...M, honorarios: { modo: 'inclusos_diretos', valor: 99999, parcelas: 1, primeiroVencimento: '2027-01-19' } }); dif('sem conta do credor', { ...M, contas: { advogado: CONTA_A() } });
+  dif('sem conta dos honorários', { ...M, contas: { credor: CONTA_C() } }); dif('multa 200%', { ...M, clausulas: { multa: { ativa: true, percentual: 200 } } }); dif('pedido inválido', { ...M, pedido: 'x' });
+  dif('desconto sem data', { ...M, desconto: { percentual: 5 } }); dif('juros 50%', { ...M, juros: { taxaMensal: 50 } }); dif('específica vazia', { ...M, especificas: [{ texto: '' }] });
+  dif('entrada por penhora sem data e sem subsidiária', { ...M, blocos: [{ tipo: 'entrada', meio: 'penhora', valor: 12700.05 }], contas: { advogado: CONTA_A() } });
+  dif('compra com repasse maior que o preço', { ...M, total: 5000, blocos: [{ tipo: 'compra', bem: 'milho', quantidade: 10, unidade: 'saca', valor: 100, repasseValor: 200 }], honorarios: { modo: 'sem' } });
+  dif('cliente devedor sem advogado da outra parte', { ...M, nossoLado: 'devedor' });
+  // plano: mesmas somas e ajuste da última parcela
+  for (const d of [M, { ...M, total: 12700.04, ajustarCentavos: true }, { ...M, total: 12700.9 }]) { const a = F.acPlano(clone(d)), b = planoPagamento(clone(d)); check(a.soma === b.soma && a.dif === b.dif && a.ajustado === b.ajustado, 'a soma da ficha é a do servidor'); }
+
+  // o que a tela preenche → dados do servidor → texto
+  const f = { local: 'Rio Verde', data: '2026-12-20', ac: { ...F.acNovo(), autos: '0001234-56.2026.8.09.0107', vara: '1ª Vara Cível da Comarca de Rio Verde', fase: 'cumprimento', termos: 'exequente', lado: 'credor', total: '12.700,05',
+    contras: [{ nome: 'Fulano de Tal', tipo: 'pf', sexo: 'M', doc: '529.982.247-25' }],
+    blocos: [{ tipo: 'entrada', valor: '1.000,00', meio: 'pix', data: '2026-12-20', subsidiaria: false, subsidiariaData: '' }, { tipo: 'parcelas', quantidade: '2', modo: 'cada', valor: '400,00', primeiroVencimento: '2027-01-10', intervalo: '1', rotulo: '' },
+      { tipo: 'parcelas', quantidade: '7', modo: 'total', valor: '4.900,05', primeiroVencimento: '2027-03-10', intervalo: '1', rotulo: '' },
+      { tipo: 'dacao', bem: 'milho', quantidade: '100', unidade: 'saca', valor: '6.000,00', local: 'Armazém Exemplo', dataEntrega: '2027-04-30', despesas: 'devedor', tradicaoAntecipada: false, revenda: true, mostrarSacas: true }],
+    hon: { modo: 'adicionais', valor: '1.200,00', parcelas: '1', vencimento: '2027-01-19' },
+    contas: { credor: { banco: 'Banco Exemplo', agencia: '0001', conta: '12345-6', tipo: 'corrente', pix: 'financeiro@exemplo.test', titular: 'Cooperativa Exemplo', doc: '' }, advogado: { banco: '', agencia: '', conta: '', tipo: 'corrente', pix: 'adv@exemplo.test', titular: '', doc: '' }, devedor: { banco: '', agencia: '', conta: '', tipo: 'corrente', pix: '', titular: '', doc: '' } } } };
+  const pessoas = [{ tipo: 'pj', nome: 'Cooperativa Exemplo de Laticínios', cnpj: '11.222.333/0001-81', sexo: 'F' }], advs = [{ advogado: ADV1() }];
+  let r = F.qlMontarAcordo(f, pessoas, advs, { data: f.data, local: f.local }, []);
+  check(r.faltando.length === 0, 'ficha preenchida: nada falta  [' + r.faltando + ']');
+  check(!validarDados('acordo', clone(r.dados)), 'ficha preenchida: o servidor aceita os dados');
+  const tx = texto(r.dados); tem(tx, /em parcela única de R\$ 1\.200,00/, 'ficha: honorários em parcela única saem no texto'); tem(tx, /JUIZ\(A\) DE DIREITO DA 1ª VARA CÍVEL/i, 'ficha: a vara vira o endereçamento'); tem(tx, /100 sacas de milho/, 'ficha: bem entregue sai no texto');
+  // sem soma: avisa
+  const f2 = clone(f); f2.ac.total = '12.700,00'; r = F.qlMontarAcordo(f2, pessoas, advs, { data: f2.data, local: f2.local }, []);
+  check(r.faltando.length === 1 && /não fecha/.test(r.faltando[0]), 'ficha: soma errada aparece em "falta para gerar"');
+  f2.ac.total = '12.700,04'; f2.ac.ajustar = true; r = F.qlMontarAcordo(f2, pessoas, advs, { data: f2.data, local: f2.local }, []); check(r.faltando.length === 0, 'ficha: "ajustar na última parcela" fecha a soma');
+  // parte contrária sem nome; cliente devedor
+  const f3 = clone(f); f3.ac.contras[0].nome = ''; r = F.qlMontarAcordo(f3, pessoas, advs, { data: f3.data, local: f3.local }, []); check(r.faltando.length === 1, 'ficha: sem nome da parte contrária não gera');
+  const f4 = clone(f); f4.ac.lado = 'devedor'; f4.ac.advContra = { ativo: true, nome: 'Carlos Eduardo Prado', sexo: 'M', oabNumero: '34.567', oabUf: 'go' }; r = F.qlMontarAcordo(f4, pessoas, advs, { data: f4.data, local: f4.local }, []);
+  check(r.faltando.length === 0 && r.dados.devedores[0].nome.startsWith('Cooperativa') && r.dados.credores[0].nome === 'Fulano de Tal' && r.dados.advogadoContrario.oab.uf === 'GO', 'ficha: cliente devedor troca os lados e aceita o advogado da outra parte');
+}
 
 console.log(falhas ? `termo-acordo: ${falhas} falha(s)` : 'termo-acordo: ok');
 process.exit(falhas ? 1 : 0);

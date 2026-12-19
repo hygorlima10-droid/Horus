@@ -117,6 +117,45 @@ await gerar(); check(/minuta pronta/i.test(await txt('#overlayMnC')), 'o PDF sai
 check(!!(await docs()).find((d) => d.data.modelo === 'notificacao' && d.data.f.prazo === '15'), 'guardado');
 await fechaTudo();
 
+console.log('\n— Termo de acordo (ficha em seções que recolhem)');
+await abrir(idA, 'acordo');
+check(await page.locator('#overlayMn .ac-sec').count() === 7, 'a ficha tem 7 seções (Modelo, Processo, Partes, Pagamento, Honorários, Contas, Cláusulas)');
+check(await page.locator('#overlayMn .ac-sec.on').count() === 1 && await existe('#ac_autos'), 'só uma seção aberta: a primeira que falta (Processo)');
+check(/Falta/i.test(await pend()) && /autos/i.test(await pend()), 'vazio: avisa que faltam os autos');
+const abreSec = async (id) => { await page.click('#overlayMn [data-mna="ac-sec"][data-v="' + id + '"]'); await page.waitForTimeout(300); };
+await campo('#ac_autos', '0001234-56.2026.8.09.0107'); await campo('#ac_vara', '1ª Vara Cível de Rio Verde');
+await page.click('#overlayMn [data-mna="ac-seg"][data-p="fase"][data-v="conhecimento"]'); await page.waitForTimeout(300);
+check(await page.inputValue('#ac_termos') === 'autor', 'trocar a fase sugere o tratamento das partes (Autor/Réu)');
+await page.click('#overlayMn [data-mna="ac-seg"][data-p="fase"][data-v="cumprimento"]'); await page.waitForTimeout(300);
+await abreSec('partes');
+check(await page.locator('#overlayMn .ac-sec.on').count() === 1 && !(await page.locator('#overlayMn [data-acsec="processo"].on').count()) && /0001234-56/.test(await txt('#overlayMn [data-acsec="processo"]')), 'ao abrir outra seção a anterior recolhe e mostra o resumo (autos)');
+await campo('#ac_contras_0_nome', 'Fulano de Tal Exemplo'); await campo('#ac_contras_0_doc', '529.982.247-25');
+await page.locator('#overlayMn input[data-mna="adv"]').first().check().catch(() => { }); await page.waitForTimeout(200);
+await abreSec('pagamento');
+await campo('#ac_total', '1.000,00'); await campo('#ac_blocos_0_quantidade', '2'); await campo('#ac_blocos_0_valor', '400,00'); await campo('#ac_blocos_0_primeiroVencimento', '2027-02-10');
+check(/não fecha/.test(await txt('#ac_conf')) && /faltam R\$ 200,00/.test(await txt('#ac_conf')), 'soma errada: mostra quanto falta (R$ 200,00)');
+await campo('#ac_blocos_0_valor', '500,00'); check(/fecha com R\$ 1\.000,00/.test(await txt('#ac_conf')), 'soma certa: "fecha"');
+await abreSec('honorarios');
+await page.click('#overlayMn [data-mna="ac-seg"][data-p="hon.modo"][data-v="sem"]'); await page.waitForTimeout(300);
+check(!(await existe('#ac_hon_valor')), 'sem honorários: some o campo de valor');
+await page.click('#overlayMn [data-mna="ac-seg"][data-p="hon.modo"][data-v="adicionais"]'); await page.waitForTimeout(300);
+await campo('#ac_hon_valor', '300,00'); await campo('#ac_hon_vencimento', '2027-02-01');
+check(/parcela única de R\$ 300,00/.test(await txt('#ac_hontxt')), 'honorários: "1 (parcela única)" é o padrão e o texto mostra como sai');
+await abreSec('contas');
+check(await existe('#ac_contas_credor_pix') && await existe('#ac_contas_advogado_pix'), 'contas: pede a do credor e a dos honorários (campos fixos: banco, agência, conta, Pix, titular, CPF/CNPJ)');
+await campo('#ac_contas_credor_pix', 'financeiro@exemplo.test'); await campo('#ac_contas_advogado_pix', 'adv@exemplo.test');
+check(/Tudo certo para gerar/.test(await pend()), 'preenchido: pronto para gerar (' + (await pend()).slice(0, 120) + ')');
+await abreSec('clausulas');
+check(await page.inputValue('#ac_cl_multaPct') === '20', 'cláusulas: multa de 20% no campo padrão');
+check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular 390 px: sem rolagem para o lado');
+await gerar(); check(/minuta pronta/i.test(await txt('#overlayMnC')), 'o PDF do termo sai');
+const dAc = (await docs()).find((d) => d.data.modelo === 'acordo');
+check(!!dAc && dAc.data.f.ac.autos === '0001234-56.2026.8.09.0107' && dAc.data.processo === '0001234-56.2026.8.09.0107', 'guardado na aba Minutas com o que foi preenchido');
+await fechaTudo();
+await page.evaluate((d) => window.__horusTeste.mnNova({ doc: d }), Object.assign({ id: dAc.id }, dAc.data)); await page.waitForTimeout(1200);
+check(await page.evaluate(() => window.__horusTeste.mnS().f.ac.contas.credor.pix) === 'financeiro@exemplo.test' && await page.locator('#overlayMn .ac-sec.on').count() <= 1, 'reabrir a minuta traz tudo de volta');
+await fechaTudo();
+
 console.log('\n— Recibo direto da parcela paga');
 const hoje = new Date().toISOString().slice(0, 10);
 await api('POST', '/api/db/casos', { tipo: 'inicial', cliente: 'TESTE-DS Helena Prado', clienteIds: [idA], nomeAcao: 'Ação Do Recibo', numeroProcesso: '', origem: 'proprio', prioridade: 'normal', status: 'pendente', statusDesde: agora, criadoEm: agora, atualizadoEm: agora, modalidadeHonorario: 'fixo', valorHonorarios: 3000, formaPagamento: 'parcelado', avista: null, doProcesso: true, contrato: true,

@@ -118,7 +118,8 @@ var QL_MODELOS = [
   { id: 'recibo', t: 'Recibo de honorários', s: 'quitação de um pagamento recebido', pessoas: 'pagadores', max: 4, leve: true },
   { id: 'substabelecimento', t: 'Substabelecimento', s: 'com ou sem reserva de poderes', pessoas: 'cliente', max: 1, leve: true },
   { id: 'residencia', t: 'Declaração de residência', s: 'Lei 7.115/83 (pessoa física)', pessoas: 'declarante', max: 1 },
-  { id: 'notificacao', t: 'Notificação extrajudicial', s: 'aviso simples com prazo', pessoas: 'notificantes', max: 4, leve: true }
+  { id: 'notificacao', t: 'Notificação extrajudicial', s: 'aviso simples com prazo', pessoas: 'notificantes', max: 4, leve: true },
+  { id: 'acordo', t: 'Termo de acordo', s: 'acordo judicial para homologação', pessoas: 'partes', max: 4, leve: true }
 ];
 /* documentos simples (recibo, substabelecimento, notificação): a parte só precisa de nome, sexo e CPF (ou CNPJ), sem a qualificação completa */
 function qlFaltandoLeve(c){
@@ -144,7 +145,8 @@ function qlMontarMinuta(modelo, ent){
   lista = lista.slice(0, mod.max);
   lista.forEach(function(cl){
     var idx = (ent.assinam || {})[cl.id], r = mod.leve ? qlParaLeve(cl) : qlParaMinuta(cl, idx); pessoas.push(r.pessoa);
-    if (!mod.leve && qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
+    if (mod.id === 'acordo'){ var fa0 = typeof acPessoaFaltando === 'function' ? acPessoaFaltando(cl) : []; if (fa0.length) faltando.push(qlTitulo(cl.nome) + ': ' + fa0.join(', ')); }   /* termo de acordo: nome e sexo bastam */
+    else if (!mod.leve && qlEhPJ(cl) && Array.isArray(idx) && !idx.length) faltando.push(qlTitulo(cl.nome) + ': escolha quem assina pela empresa');
     else if (r.faltando.length) faltando.push(qlTitulo(cl.nome) + ': ' + r.faltando.join(', '));
   });
   var primeiraPF = lista.filter(function(cl){ return !qlEhPJ(cl); })[0];   // o endereço de residência só vale para pessoa física (a pessoa jurídica tem a sede)
@@ -155,6 +157,7 @@ function qlMontarMinuta(modelo, ent){
   var d = { data: data, local: local, endereco: endereco };
   var advs = (ent.advogados || []).map(function(a){ return qlAdvParaMinuta(a, firma); });
   advs.forEach(function(a, i){ var fa = a.faltando.filter(function(x){ return x !== 'assinatura'; }); if (fa.length) faltando.push(qlTitulo(a.advogado.nome || 'advogado') + ': ' + fa.join(', ')); });
+  if (modelo === 'acordo') return qlMontarAcordo(f, pessoas, advs, d, faltando);   /* cliente/acordo-ficha.js */
   if (modelo === 'declaracao'){ d.declarante = pessoas[0]; return { dados: d, faltando: faltando }; }
   if (modelo === 'residencia'){
     if (lista[0] && qlEhPJ(lista[0])) faltando.push('a declaração de residência é só para pessoa física');

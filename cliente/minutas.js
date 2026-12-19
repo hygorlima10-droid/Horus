@@ -57,11 +57,13 @@ function mnNova(ctx){
     ov.addEventListener('input', function(e){
       var t = e.target; if (!t || !t.getAttribute) return;
       var k = t.getAttribute('data-mnf'); if (k){ mnS.f[k] = t.value; mnPendencias(); return; }
+      var kc = t.getAttribute('data-acf'); if (kc){ if (t.type !== 'checkbox' && t.tagName !== 'SELECT'){ acSetPath(kc, t.value); mnPendencias(); } return; }   /* termo de acordo (cliente/acordo-ficha.js) */
       if (t.id === 'mn_busca'){ mnS.busca = t.value; var l = qs('mn_buscalista'); if (l) l.innerHTML = mnSugestoesHtml(); }
       if (t.id === 'mn_cbusca'){ mnS.cbusca = t.value; var l2 = qs('mn_clista'); if (l2) l2.innerHTML = mnClientesHtml(); }
     });
     ov.addEventListener('change', function(e){
       var t = e.target; if (!t || !t.getAttribute) return;
+      if (t.getAttribute('data-acf') || t.getAttribute('data-acv')){ acMudou(t); return; }   /* termo de acordo */
       var a = t.getAttribute('data-mna');
       if (a === 'adv'){ var i = mnS.advs.indexOf(t.value); if (t.checked && i < 0) mnS.advs.push(t.value); if (!t.checked && i >= 0) mnS.advs.splice(i, 1); mnPendencias(); }
       else if (a === 'sub'){ var k2 = mnS.subs.indexOf(t.value); if (t.checked && k2 < 0) mnS.subs.push(t.value); if (!t.checked && k2 >= 0) mnS.subs.splice(k2, 1); mnPendencias(); }
@@ -146,6 +148,7 @@ function mnPendencias(){
   if (mnS.ativos && !mnS.ativos.pronto) fal.unshift('gerador de PDF ainda não pronto');
   el.innerHTML = fal.length ? '<div class="mn-falta"><b>Falta para gerar:</b><ul>' + fal.map(function(x){ return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' : '<div class="mn-ok">Tudo certo para gerar.</div>';
   if (bt) bt.disabled = fal.length > 0 || mnS.gerando;
+  try{ if (mnS.modelo === 'acordo' && typeof acAtualizar === 'function') acAtualizar(); }catch(e){}   /* a conferência da soma acompanha o que se digita */
   return r;
 }
 function mnSugestoesHtml(){
@@ -197,6 +200,7 @@ function mnCamposSimples(mod){
   }
   return h;
 }
+function mnRodapeHtml(){ return '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="fechar">Fechar</button><button type="button" class="btn btn-ghost" data-mna="rascunho">Salvar rascunho</button><button type="button" class="btn btn-primary" data-mna="gerar" id="mn_gerar">' + (mnS.gerando ? 'Gerando…' : 'Gerar PDF') + '</button></div>'; }
 function mnDesenhar(){
   var c = mnCliente();
   if (!c){   /* primeiro passo: quem é o cliente */
@@ -212,10 +216,14 @@ function mnDesenhar(){
     var donoUser = typeof ppPapel === 'function' ? ppPapel() === 'proprietario' : true;
     h += '<div class="pb-aviso">O gerador de PDF ainda não está pronto: ' + (mnS.ativos.renderizador === 'nenhum' ? 'falta ligar o Browser Run. ' : '') + (mnS.ativos.ativos.some(function(a){ return !a.ok; }) ? 'faltam as fontes. ' : '') + (donoUser ? '<button type="button" class="btn-text" data-mna="config">Abrir Configurações › Advogados e escritório</button>' : 'O proprietário precisa ligar em Configurações.') + '</div>';
   }
+  if (mod.id === 'acordo' && typeof acFicha === 'function'){   /* termo de acordo: ficha em seções que recolhem (cliente/acordo-ficha.js) */
+    h += acFicha() + '<div id="mn_pend"></div>' + (mnS.erro ? '<div class="form-error">' + escapeHtml(mnS.erro) + '</div>' : '') + mnRodapeHtml();
+    qs('overlayMnC').innerHTML = h; mnPendencias(); return;
+  }
   /* modelo */
   h += '<div class="f-sec"><div class="f-sec-t">Modelo</div><div class="mn-modelos">' + QL_MODELOS.map(function(m){ return '<button type="button" class="mn-mod' + (m.id === mnS.modelo ? ' on' : '') + '" data-mna="modelo" data-v="' + m.id + '"><b>' + escapeHtml(m.t) + '</b><small>' + escapeHtml(m.s) + '</small></button>'; }).join('') + '</div></div>';
   /* pessoas */
-  var rotP = { declaracao: 'Declarante', residencia: 'Declarante', contrato: 'Contratantes', recibo: 'Quem pagou', substabelecimento: 'Cliente representado', notificacao: 'Notificantes (clientes)' }[mod.id] || 'Outorgantes';
+  var rotP = { declaracao: 'Declarante', residencia: 'Declarante', contrato: 'Contratantes', recibo: 'Quem pagou', acordo: 'Partes', substabelecimento: 'Cliente representado', notificacao: 'Notificantes (clientes)' }[mod.id] || 'Outorgantes';
   h += '<div class="f-sec"><div class="f-sec-t">' + rotP + '</div>' + mnPessoaHtml(c, true) + mnS.outros.map(function(id){ var o = clienteById(id); return o ? mnPessoaHtml(o, false) : ''; }).join('') +
     (mod.max > 1 && mnS.outros.length + 1 < mod.max ? '<div id="mn_add_box"><button type="button" class="btn btn-ghost pb-b" data-mna="addabrir">Incluir outra pessoa (cônjuge, sócio…)</button></div>' : '') + '</div>';
   /* advogados */
@@ -240,8 +248,7 @@ function mnDesenhar(){
       mnIn('foro', 'Foro', { max: 80, ph: mnS.f.local || 'Cidade' }) +
       mnHonForm();
   }
-  h += '</div>' + mnFinHtml() + '<div id="mn_pend"></div>' + (mnS.erro ? '<div class="form-error">' + escapeHtml(mnS.erro) + '</div>' : '') +
-    '<div class="f-rod-in"><button type="button" class="btn btn-ghost" data-mna="fechar">Fechar</button><button type="button" class="btn btn-ghost" data-mna="rascunho">Salvar rascunho</button><button type="button" class="btn btn-primary" data-mna="gerar" id="mn_gerar">' + (mnS.gerando ? 'Gerando…' : 'Gerar PDF') + '</button></div>';
+  h += '</div>' + mnFinHtml() + '<div id="mn_pend"></div>' + (mnS.erro ? '<div class="form-error">' + escapeHtml(mnS.erro) + '</div>' : '') + mnRodapeHtml();
   qs('overlayMnC').innerHTML = h; mnPendencias();
 }
 /* honorários do contrato: valor fixo (boleto, Pix ou cartão) e/ou êxito (a contratada recebe e destaca) */
@@ -431,7 +438,7 @@ function mnPerguntarCadastro(){
 function mnSemPerfis(){ return '<div class="saldo-data">Nenhum advogado cadastrado ainda. O proprietário cadastra em Configurações › Advogados e escritório.</div>'; }
 function mnPessoaHtml(c, principal){
   var md = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], leve = !!(md && md.leve);   /* documentos simples: só nome, sexo e CPF/CNPJ */
-  var pj = qlEhPJ(c), sel = pj && !leve ? mnAssinam(c) : [], f = leve ? qlFaltandoLeve(c) : (pj ? qlPJFaltando(c, sel) : qlFaltando(c));
+  var pj = qlEhPJ(c), sel = pj && !leve ? mnAssinam(c) : [], f = md && md.id === 'acordo' ? acPessoaFaltando(c) : (leve ? qlFaltandoLeve(c) : (pj ? qlPJFaltando(c, sel) : qlFaltando(c)));
   var reps = pj ? ((c.pj && c.pj.representantes) || []) : [];
   return '<div class="esq-card" style="flex-wrap:wrap"><div><b>' + escapeHtml(c.nome) + '</b>' + (pj ? '<small class="saldo-data">pessoa jurídica' + (c.pj && c.pj.cnpj ? ' · ' + escapeHtml(c.pj.cnpj) : '') + '</small>' : '') + '<small class="' + (f.length ? 'esq-falta' : 'esq-ok') + '">' + (f.length ? 'falta: ' + escapeHtml(f.join('; ')) : 'ficha completa') + '</small></div>' +
     '<div style="display:flex;gap:6px;flex-shrink:0">' + (f.length && !pj && typeof lpEscolher === 'function' ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ler" data-v="' + escapeHtml(c.id) + '">Ler de um documento</button>' : '') + (f.length ? '<button type="button" class="btn btn-ghost pb-b" data-mna="ficha" data-v="' + escapeHtml(c.id) + '">Completar</button>' : '') + (principal ? '<button type="button" class="btn-text pb-b" data-mna="trocar">Trocar</button>' : '<button type="button" class="btn-text pb-b" style="color:var(--urgente)" data-mna="tirar" data-v="' + escapeHtml(c.id) + '">Tirar</button>') + '</div>' +
@@ -446,7 +453,7 @@ function mnResultadoHtml(){
 /* a minuta fica guardada (aba Minutas): o que foi escolhido, para reabrir, ajustar e gerar de novo */
 function mnDocAtual(gerou){
   var c = mnCliente(), mod = QL_MODELOS.filter(function(x){ return x.id === mnS.modelo; })[0], agora = new Date().toISOString(), antes = mnS.doc || {};
-  return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : ''), atendimentoId: mnS.ctx.atendimentoId || '',
+  return { cid: mnS.cid, clienteNome: c ? c.nome : '', outros: mnS.outros.slice(), outrosNomes: mnS.outros.map(function(i){ var o = clienteById(i); return o ? o.nome : ''; }).filter(Boolean), modelo: mnS.modelo, titulo: mod.t, processo: mnS.ctx.processo || (mnS.modelo === 'vistas' ? qlTitulo(mnS.f.autos) : (mnS.modelo === 'acordo' && mnS.f.ac ? qlTitulo(mnS.f.ac.autos) : '')), atendimentoId: mnS.ctx.atendimentoId || '',
     f: JSON.parse(JSON.stringify(mnS.f)), advs: mnS.advs.slice(), subs: (mnS.subs || []).slice(), titular: mnS.titular, titulares: (mnS.titulares || []).slice(), canais: mnS.canais.slice(), assinam: JSON.parse(JSON.stringify(mnS.assinam)),
     casoId: mnS.ctx.casoId || antes.casoId || '', criadoEm: antes.criadoEm || agora, atualizadoEm: agora, geradoEm: gerou ? agora : (antes.geradoEm || ''), geradas: (antes.geradas || 0) + (gerou ? 1 : 0), arquivadaEm: antes.arquivadaEm || '' };
 }
@@ -475,7 +482,8 @@ function mnGerar(){
 function mnClique(ev){
   var b = ev.target.closest ? ev.target.closest('[data-mna]') : null; if (!b || b.tagName === 'INPUT') return;
   var a = b.getAttribute('data-mna'), v = b.getAttribute('data-v') || '';
-  if (a === 'modelo'){ mnS.modelo = v; mnS.erro = ''; var md = QL_MODELOS.filter(function(x){ return x.id === v; })[0]; if (md && md.max === 1) mnS.outros = []; mnDesenhar(); }
+  if (a.indexOf('ac-') === 0 && typeof acClique === 'function') acClique(a, v, b);   /* termo de acordo */
+  else if (a === 'modelo'){ mnS.acAberta = undefined; mnS.modelo = v; mnS.erro = ''; var md = QL_MODELOS.filter(function(x){ return x.id === v; })[0]; if (md && md.max === 1) mnS.outros = []; mnDesenhar(); }
   else if (a === 'addabrir'){ var box = qs('mn_add_box'); if (box){ box.innerHTML = '<input type="text" id="mn_busca" placeholder="Digite o nome do cliente…" autocomplete="off"><div id="mn_buscalista" class="cli-sug mn-lista">' + mnSugestoesHtml() + '</div>'; var i = qs('mn_busca'); if (i) i.focus(); } }
   else if (a === 'add'){ if (mnS.outros.indexOf(v) < 0) mnS.outros.push(v); mnS.busca = ''; mnDesenhar(); }
   else if (a === 'tirar'){ mnS.outros = mnS.outros.filter(function(x){ return x !== v; }); mnDesenhar(); }
