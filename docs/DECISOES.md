@@ -1213,3 +1213,8 @@ Pedido do dono: tirar a legenda explicativa das sub-listas de Arquivadas (Avulsa
 
 ## 18/12 (noite, 4) — Resumo das notas: alinhamento "Dispensados" e aviso removido
 - `cliente/notas-fiscais.js`: `.nf-cal` com `align-items:center` (rótulo alinhado ao valor+botão Ver) e removida do card "Sua faixa no Simples" a frase "Faltam recebimentos de … (antes do Horus). Informe o total em Dados" (continua na aba Dados). Teste: `entradas-tela` ok.
+
+## 19/12 — PLANO do Termo de acordo (minuta + vínculo com a aba Termos de acordo) — só plano, nada implementado
+- Estudo dos 3 modelos de acordo anexados pelo dono (o 4º arquivo era cópia de um deles): esqueleto comum de 10 cláusulas, variações (entrada por penhora, parcelas em blocos de valores diferentes, dação em pagamento, compra e venda com compensação, juros, honorários adicionais × inclusos com nota fiscal, 2º advogado) e defeitos a corrigir (gênero/concordância, soma que não fecha por centavos, honorários dentro/fora do total).
+- Proposta em `docs/PLANO-TERMOS-ACORDO.md`: modelo `acordo` na aba Minutas com "blocos de pagamento" + conferência de soma; vínculo `acordoId`/`minutaId` (sem coleção nova) com a aba de acordos; selo de situação; bloco "O acordo" com cronograma FORA dos totais de honorários; 5 fases; 6 perguntas ao dono.
+- Cuidado registrado: o cronograma do acordo é dinheiro do cliente (não receita); `computeStatsAcordos`, Entradas e `COLS_HONORARIOS` não podem somá-lo. Dados reais dos modelos (nomes, contas, valores) NÃO entram em docs/testes.
